@@ -17,3 +17,4 @@ Notes:
 - Both stops are `JMP (abs,X)` jump tables, at $83E8 and $84B8. They need entries in `config/hints.yaml` before the trace goes deeper.
 
 2026-12-12: automatic inline jump tables found $00:83E8 (3 entries) and $00:84B8 (4 entries); code bytes 477 to 1318, indirect stops 2 to 0, conflicts 0 to 2 (at $00:BA0A and $00:BA51).
+2026-12-12: Task 5 research wave 1 (boot, NMI, IRQ, task scheduler): 1 returns, 3 jump_tables, 7 entries, 6 code_pointers, 44 routine names, 46 RAM names; code bytes 1318 to 18842, stops 0 to 30 (all indirect game-logic dispatches), conflicts 2 to 38 (all benign: the differing widths meet at instructions that do not depend on them).

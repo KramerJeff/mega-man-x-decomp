@@ -1,3 +1,21 @@
-jump_tables: []
-returns: {}
-entries: []
+jump_tables:
+  - {at: "$00:8C58", table: "$00:8C60", count: 2, bank: "$00"}
+  - {at: "$00:8C66", table: "$00:8C85", count: 4, bank: "$00"}
+  - {at: "$00:94DB", table: "$00:94E3", count: 2, bank: "$00"}
+returns:
+  "$00:88EC": [true, true]
+entries:
+  - {addr: "$00:89BD", m8: true, x8: true}
+  - {addr: "$00:89C9", m8: true, x8: true}
+  - {addr: "$00:89DB", m8: true, x8: true}
+  - {addr: "$00:B071", m8: true, x8: true}
+  - {addr: "$00:B370", m8: true, x8: true}
+  - {addr: "$00:B416", m8: true, x8: true}
+  - {addr: "$00:E9D8", m8: true, x8: true}
+code_pointers:
+  - {at: "$00:807F", bank: "$00", m8: true, x8: true}
+  - {at: "$00:B248", bank: "$00", m8: true, x8: true}
+  - {at: "$00:B081", bank: "$00", m8: true, x8: true}
+  - {at: "$00:B380", bank: "$00", m8: true, x8: true}
+  - {at: "$00:B426", bank: "$00", m8: true, x8: true}
+  - {at: "$00:E9FC", bank: "$00", m8: true, x8: true}
