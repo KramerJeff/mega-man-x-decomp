@@ -2,7 +2,7 @@ import os
 import re
 import sys
 
-from tools.rom import canonical, snes_to_pc
+from tools.rom import canonical, is_rom_address, snes_to_pc
 
 LINE = re.compile(
     r"^\s*(\S+)\s*=\s*\$([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s*(?:;\s*0x([0-9A-Fa-f]+))?\s*$"
@@ -58,7 +58,7 @@ def parse_file(path, is_ram, rom, ram, sizes, names):
         bank_value = addr >> 16
         if is_ram and bank_value not in (0x7E, 0x7F):
             raise SymbolError(f"{base}:{number}: not a RAM address: {raw}")
-        if not is_ram and bank_value in (0x7E, 0x7F):
+        if not is_ram and not is_rom_address(addr):
             raise SymbolError(f"{base}:{number}: not a ROM address: {raw}")
         table = ram if is_ram else rom
         key = addr if is_ram else canonical(addr)

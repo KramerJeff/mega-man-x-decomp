@@ -106,3 +106,12 @@ def test_rename_appended_line_uses_existing_ending(tmp_path):
     rename([("code_008200", "new_thing")], root)
     data = (tmp_path / "symbols" / "rom.txt").read_bytes()
     assert data == b"init_game = $00:8000\r\nread_pad = $00:8100\r\nnew_thing = $00:8200\r\n"
+
+
+@pytest.mark.parametrize("old", ["code_000010", "code_308000"])
+def test_code_name_outside_rom_refused(tmp_path, old):
+    root = build(tmp_path)
+    before = snapshot(root)
+    with pytest.raises(SymbolError):
+        rename([(old, "new_thing")], root)
+    assert snapshot(root) == before

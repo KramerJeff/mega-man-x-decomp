@@ -2,6 +2,7 @@ import hashlib
 import os
 
 ROM_SHA1 = "c65216760ba99178100a10d98457cf11496c2097"
+ROM_SIZE = 0x180000
 ROM_NAME = "Mega Man X (USA) (Rev 1).sfc"
 
 
@@ -39,6 +40,13 @@ def snes_to_pc(addr: int) -> int:
     if bank >= 0x7E or offset < 0x8000:
         raise ValueError(f"not a ROM address: ${addr:06X}")
     return (bank << 15) | (offset - 0x8000)
+
+
+def is_rom_address(addr: int) -> bool:
+    try:
+        return snes_to_pc(addr) < ROM_SIZE
+    except ValueError:
+        return False
 
 
 def pc_to_snes(offset: int, fast: bool = False) -> int:

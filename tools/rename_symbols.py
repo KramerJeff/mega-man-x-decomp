@@ -3,7 +3,7 @@ import os
 import re
 import sys
 
-from tools.rom import canonical
+from tools.rom import canonical, is_rom_address
 from tools.symbols import LABEL, SymbolError, load_symbols
 
 CODE_NAME = re.compile(r"^code_([0-9A-F]{2})([0-9A-F]{4})$")
@@ -41,7 +41,7 @@ def validate(pairs, sym):
         if not match:
             raise SymbolError(f"unknown symbol {old}")
         addr = (int(match.group(1), 16) << 16) | int(match.group(2), 16)
-        if (addr >> 16) in (0x7E, 0x7F):
+        if not is_rom_address(addr):
             raise SymbolError(f"{old} is not a ROM address")
         if sym.name_for(addr) is not None:
             raise SymbolError(f"{old} is already named {sym.name_for(addr)}")

@@ -129,3 +129,14 @@ def test_exports_use_lf_only(tmp_path):
     export_sym(sym, str(tmp_path / "a.sym"))
     assert b"\r" not in (tmp_path / "a.mlb").read_bytes()
     assert b"\r" not in (tmp_path / "a.sym").read_bytes()
+
+
+@pytest.mark.parametrize("line", ["foo = $30:8000\n", "foo = $00:0010\n", "foo = $01:7FFF\n"])
+def test_rom_file_rejects_non_rom_addresses(tmp_path, line):
+    with pytest.raises(SymbolError):
+        write(tmp_path, line)
+
+
+def test_rom_file_accepts_last_rom_byte(tmp_path):
+    sym = write(tmp_path, "foo = $2F:FFFF\n")
+    assert sym.name_for(0x2FFFFF) == "foo"
