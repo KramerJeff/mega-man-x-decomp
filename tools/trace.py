@@ -1,0 +1,187 @@
+from dataclasses import dataclass, field
+
+import yaml
+
+from tools.decode import decode, instr_size
+from tools.rom import canonical, snes_to_pc
+
+
+@dataclass
+class Entry:
+    addr: int
+    m8: bool
+    x8: bool
+
+
+@dataclass
+class Stop:
+    addr: int
+    reason: str
+
+
+@dataclass
+class Conflict:
+    addr: int
+    first: tuple
+    second: tuple
+
+
+@dataclass
+class JumpTable:
+    at: int
+    table: int
+    count: int
+    bank: int
+
+
+@dataclass
+class Hints:
+    jump_tables: list = field(default_factory=list)
+    returns: dict = field(default_factory=dict)
+    entries: list = field(default_factory=list)
+
+
+@dataclass
+class CodeMap:
+    instrs: dict = field(default_factory=dict)
+    flags: dict = field(default_factory=dict)
+    labels: set = field(default_factory=set)
+    conflicts: list = field(default_factory=list)
+    stops: list = field(default_factory=list)
+
+    @classmethod
+    def empty(cls):
+        return cls()
+
+
+ENDS_PATH = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL", "BRK", "COP", "STP"}
+INDIRECT_MODES = {"absolute_indirect", "absolute_indirect_long", "absolute_x_indirect"}
+
+
+def load_hints(path):
+    with open(path, "r", encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    tables = [
+        JumpTable(t["at"], t["table"], t["count"], t["bank"])
+        for t in raw.get("jump_tables") or []
+    ]
+    returns = {
+        canonical(k): (bool(v[0]), bool(v[1]))
+        for k, v in (raw.get("returns") or {}).items()
+    }
+    entries = [
+        Entry(e["addr"], bool(e["m8"]), bool(e["x8"]))
+        for e in raw.get("entries") or []
+    ]
+    return Hints(tables, returns, entries)
+
+
+def _pc_or_none(rom, addr):
+    try:
+        pc = snes_to_pc(addr)
+    except ValueError:
+        return None
+    return pc if pc < len(rom) else None
+
+
+def _jump_target(instr):
+    if instr.mode == "long":
+        return canonical(instr.operand)
+    if instr.mode == "absolute":
+        return canonical((instr.addr & 0xFF0000) | instr.operand)
+    return canonical(instr.operand)
+
+
+def trace(rom, entries, hints):
+    cm = CodeMap.empty()
+    tables = {canonical(t.at): t for t in hints.jump_tables}
+    seen_conflicts = set()
+    work = []
+
+    for entry in list(entries) + list(hints.entries):
+        addr = canonical(entry.addr)
+        cm.labels.add(addr)
+        work.append((addr, entry.m8, entry.x8, ()))
+
+    def target(addr, instr_addr, m8, x8, keep=()):
+        if _pc_or_none(rom, addr) is None:
+            cm.stops.append(Stop(instr_addr, "non_rom_target"))
+            return False
+        cm.labels.add(addr)
+        work.append((addr, m8, x8, keep))
+        return True
+
+    while work:
+        addr, m8, x8, stack = work.pop()
+        while True:
+            addr = canonical(addr)
+            pc = _pc_or_none(rom, addr)
+            if pc is None:
+                cm.stops.append(Stop(addr, "non_rom"))
+                break
+            if addr in cm.flags:
+                if cm.flags[addr] != (m8, x8):
+                    key = (addr, cm.flags[addr], (m8, x8))
+                    if key not in seen_conflicts:
+                        seen_conflicts.add(key)
+                        cm.conflicts.append(Conflict(addr, cm.flags[addr], (m8, x8)))
+                break
+            size = instr_size(rom[pc], m8, x8)
+            if (addr & 0xFFFF) + size > 0x10000:
+                cm.stops.append(Stop(addr, "bank_cross"))
+                break
+            if pc + size > len(rom):
+                cm.stops.append(Stop(addr, "non_rom"))
+                break
+            instr = decode(rom, pc, addr, m8, x8)
+            cm.instrs[addr] = instr
+            cm.flags[addr] = (m8, x8)
+            mn = instr.mnemonic
+            next_addr = addr + size
+            ends = mn in ENDS_PATH
+
+            if mn == "REP":
+                if instr.operand & 0x20:
+                    m8 = False
+                if instr.operand & 0x10:
+                    x8 = False
+            elif mn == "SEP":
+                if instr.operand & 0x20:
+                    m8 = True
+                if instr.operand & 0x10:
+                    x8 = True
+            elif mn == "PHP":
+                stack = stack + ((m8, x8),)
+            elif mn == "PLP":
+                if stack:
+                    m8, x8 = stack[-1]
+                    stack = stack[:-1]
+                else:
+                    cm.stops.append(Stop(addr, "plp_unknown"))
+            elif mn in ("JSR", "JSL", "JMP", "JML") and instr.mode in INDIRECT_MODES:
+                table = tables.get(addr)
+                if table is None:
+                    cm.stops.append(Stop(addr, "indirect"))
+                else:
+                    tpc = _pc_or_none(rom, table.table)
+                    if tpc is None or tpc + 2 * table.count > len(rom):
+                        cm.stops.append(Stop(addr, "non_rom_target"))
+                    else:
+                        for i in range(table.count):
+                            ptr = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
+                            target(canonical((table.bank << 16) | ptr), addr, m8, x8, stack if mn in ("JMP", "JML") else ())
+            elif mn in ("JSR", "JSL", "JMP", "JML"):
+                dest = _jump_target(instr)
+                ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
+                if mn in ("JSR", "JSL") and ok and dest in hints.returns:
+                    m8, x8 = hints.returns[dest]
+            elif instr.mode in ("relative", "relative_long"):
+                target(canonical(instr.operand), addr, m8, x8, stack)
+
+            if ends:
+                break
+            if (addr & 0xFFFF) + size == 0x10000:
+                cm.stops.append(Stop(addr, "bank_cross"))
+                break
+            addr = next_addr
+    return cm

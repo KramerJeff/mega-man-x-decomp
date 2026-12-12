@@ -93,3 +93,10 @@ def test_sizes_across_all_opcodes_and_widths():
             assert sizes[(False, True)] == sizes[(True, True)]
         else:
             assert len(set(sizes.values())) == 1
+
+
+def test_truncated_operand_raises():
+    import pytest
+
+    with pytest.raises(ValueError):
+        decode(b"\xA9\x34", 0, 0x8000, m8=False, x8=True)

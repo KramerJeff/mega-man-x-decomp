@@ -48,11 +48,17 @@ def _operand_bytes(mode, m8, x8):
     return _OPERAND_BYTES[mode]
 
 
+def instr_size(opcode, m8, x8):
+    return 1 + _operand_bytes(OPCODES[opcode][1], m8, x8)
+
+
 def decode(data, pc, addr, m8, x8):
     opcode = data[pc]
     mnemonic, mode = OPCODES[opcode]
     count = _operand_bytes(mode, m8, x8)
     size = 1 + count
+    if pc + size > len(data):
+        raise ValueError(f"instruction at ${addr:06X} runs past end of data")
     if count == 0:
         return Instr(addr, opcode, mnemonic, mode, size, None)
     raw = int.from_bytes(data[pc + 1:pc + size], "little")
