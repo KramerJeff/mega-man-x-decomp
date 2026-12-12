@@ -114,6 +114,8 @@ def trace(rom, entries, hints):
     cm = CodeMap.empty()
     tables = {canonical(t.at): t for t in hints.jump_tables}
     seen_conflicts = set()
+    owner = {}
+    seen_overlaps = set()
     work = []
 
     for entry in list(entries) + list(hints.entries):
@@ -144,6 +146,11 @@ def trace(rom, entries, hints):
                         seen_conflicts.add(key)
                         cm.conflicts.append(Conflict(addr, cm.flags[addr], (m8, x8)))
                 break
+            if addr in owner:
+                if addr not in seen_overlaps:
+                    seen_overlaps.add(addr)
+                    cm.stops.append(Stop(addr, "overlap"))
+                break
             size = instr_size(rom[pc], m8, x8)
             if (addr & 0xFFFF) + size > 0x10000:
                 cm.stops.append(Stop(addr, "bank_cross"))
@@ -153,6 +160,8 @@ def trace(rom, entries, hints):
                 break
             instr = decode(rom, pc, addr, m8, x8)
             cm.instrs[addr] = instr
+            for b in range(1, size):
+                owner[addr + b] = addr
             cm.flags[addr] = (m8, x8)
             mn = instr.mnemonic
             next_addr = addr + size

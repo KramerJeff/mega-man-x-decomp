@@ -50,6 +50,7 @@ OPERAND = {
 class Emitted(list):
     skipped = 0
     unplaced = 0
+    raw_branches = 0
 
 
 def format_instr(instr, names=None):
@@ -109,8 +110,11 @@ def emit(rom, cm, symbols, out_dir):
     wanted |= named
     written.unplaced = len(symbols.rom) - len(named)
     for instr in (i for group in by_bank.values() for i in group):
-        if instr.mode in ("relative", "relative_long") and instr.operand in starts:
-            wanted.add(instr.operand)
+        if instr.mode in ("relative", "relative_long"):
+            if instr.operand in starts:
+                wanted.add(instr.operand)
+            else:
+                written.raw_branches += 1
     names = {a: _label(symbols, a) for a in wanted}
     for bank in range(banks):
         lines = [f"org ${bank:02X}8000"]

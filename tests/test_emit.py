@@ -127,3 +127,10 @@ def test_symbols_on_data_or_mid_instruction_are_unplaced(tmp_path):
     assert "start:" in text
     assert "mid:" not in text and "on_data:" not in text
     assert result.unplaced == 2
+
+
+def test_raw_branches_counts_branch_to_non_start(tmp_path):
+    rom = make_rom({0x8000: b"\xF0\x01\xA9\x01\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.raw_branches == 1

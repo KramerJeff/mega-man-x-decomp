@@ -255,3 +255,16 @@ def test_trace_project_uses_vectors_and_hints_once(tmp_path, monkeypatch):
     cm = tr.trace_project(rom, str(tmp_path))
     assert seen == [[0x8000]]
     assert {0x8000, 0x9000} <= cm.labels
+
+
+def test_entry_inside_instruction_is_one_overlap_stop():
+    cm = run({0x8000: b"\x20\x02\x80\x60"})
+    overlaps = [s for s in cm.stops if s.reason == "overlap"]
+    assert overlaps == [Stop(0x8002, "overlap")]
+    assert sorted(cm.instrs) == [0x8000, 0x8003]
+    assert sum(i.size for i in cm.instrs.values()) == 4
+
+
+def test_overlap_stop_deduped_per_address():
+    cm = run({0x8000: b"\x20\x02\x80\x20\x02\x80\x60"})
+    assert [s.addr for s in cm.stops if s.reason == "overlap"] == [0x8002]

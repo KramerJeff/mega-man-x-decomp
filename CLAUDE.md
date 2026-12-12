@@ -20,6 +20,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second must prin
 - `python -m tools.symbols export`
 - `python -m tools.rename_symbols old=new [--dry-run]`
 - `python -m tools.progress`
+- `python -m tools.report`
 - `python -m tools.import_cdl file.cdl`
 
 ## Rules
