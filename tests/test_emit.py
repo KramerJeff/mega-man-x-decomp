@@ -107,3 +107,25 @@ def test_every_opcode_roundtrips(tmp_path):
     assert result.skipped == 0
     built = assemble(tmp_path / "main.asm")
     assert built == rom
+
+
+def test_symbol_at_non_label_instruction_gets_label(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\xEA\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    sym = Symbols(rom={0x8001: "second_nop"})
+    result = emit(rom, cm, sym, tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "second_nop:" in text
+    assert result.unplaced == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_symbols_on_data_or_mid_instruction_are_unplaced(tmp_path):
+    rom = make_rom({0x8000: b"\xAD\x34\x12\x60", 0x8010: b"\x01\x02"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    sym = Symbols(rom={0x8001: "mid", 0x8010: "on_data", 0x8000: "start"})
+    result = emit(rom, cm, sym, tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "start:" in text
+    assert "mid:" not in text and "on_data:" not in text
+    assert result.unplaced == 2

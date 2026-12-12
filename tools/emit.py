@@ -49,6 +49,7 @@ OPERAND = {
 
 class Emitted(list):
     skipped = 0
+    unplaced = 0
 
 
 def format_instr(instr, names=None):
@@ -104,6 +105,9 @@ def emit(rom, cm, symbols, out_dir):
         by_bank.setdefault(bank, []).append(instr)
     starts = {i.addr for group in by_bank.values() for i in group}
     wanted = {a for a in cm.labels if a in starts}
+    named = {a for a in symbols.rom if a in starts}
+    wanted |= named
+    written.unplaced = len(symbols.rom) - len(named)
     for instr in (i for group in by_bank.values() for i in group):
         if instr.mode in ("relative", "relative_long") and instr.operand in starts:
             wanted.add(instr.operand)

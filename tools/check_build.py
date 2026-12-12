@@ -42,6 +42,7 @@ def check(no_emit=False):
         entries, _ = vector_entries(rom)
         result = emit(rom, trace(rom, entries, hints), load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
         print(f"skipped overlapping instructions: {result.skipped}")
+        print(f"unplaced symbols: {result.unplaced}")
     out = os.path.join(ROOT, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):
