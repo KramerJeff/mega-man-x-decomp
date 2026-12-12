@@ -22,8 +22,4 @@ def test_compare_size_mismatch():
 
 def test_check_build_on_real_rom(rom):
     assert check() == 0
-
-
-def test_check_build_no_emit_on_real_rom(rom):
-    assert check() == 0
     assert check(no_emit=True) == 0

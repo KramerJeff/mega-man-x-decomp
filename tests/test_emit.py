@@ -7,7 +7,6 @@ from tools.symbols import Symbols
 from tools.trace import CodeMap, Entry, Hints, trace
 
 
-
 def _build(rom, cm, tmp_path):
     emit(rom, cm, Symbols(), tmp_path)
     return assemble(tmp_path / "main.asm")
@@ -103,7 +102,6 @@ def test_every_opcode_roundtrips(tmp_path):
         cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, m8, x8)
         cm.flags[addr] = (m8, x8)
     result = emit(rom, cm, Symbols(), tmp_path)
-    text = (tmp_path / "bank_00.asm").read_text()
     assert result.skipped == 0
     built = assemble(tmp_path / "main.asm")
     assert built == rom

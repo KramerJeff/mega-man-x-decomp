@@ -32,15 +32,13 @@ def check(no_emit=False):
     from tools.emit import emit
     from tools.rom import load_rom, rom_path, verify_rom
     from tools.symbols import load_symbols
-    from tools.trace import load_hints, trace, vector_entries
+    from tools.trace import trace_project
 
     rom = load_rom(rom_path())
     verify_rom(rom)
     asm_dir = os.path.join(ROOT, "asm")
     if not no_emit:
-        hints = load_hints(os.path.join(ROOT, "config", "hints.yaml"))
-        entries, _ = vector_entries(rom)
-        result = emit(rom, trace(rom, entries, hints), load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
+        result = emit(rom, trace_project(rom, ROOT), load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
         print(f"skipped overlapping instructions: {result.skipped}")
         print(f"unplaced symbols: {result.unplaced}")
     out = os.path.join(ROOT, "build", "mmx.sfc")

@@ -236,3 +236,22 @@ def test_load_hints_jump_table_missing_key(tmp_path):
     )
     with pytest.raises(ValueError, match="bank.*1|1.*bank"):
         load_hints(str(p))
+
+
+def test_trace_project_uses_vectors_and_hints_once(tmp_path, monkeypatch):
+    import tools.trace as tr
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text("entries:\n- {addr: 0x9000, m8: true, x8: true}\n")
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60", 0x9000: b"\x60"})
+    seen = []
+    real = tr.trace
+
+    def spy(rom, entries, hints):
+        seen.append([e.addr for e in entries])
+        return real(rom, entries, hints)
+
+    monkeypatch.setattr(tr, "trace", spy)
+    cm = tr.trace_project(rom, str(tmp_path))
+    assert seen == [[0x8000]]
+    assert {0x8000, 0x9000} <= cm.labels

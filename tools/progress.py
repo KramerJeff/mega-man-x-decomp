@@ -53,13 +53,11 @@ def table(result):
 def main():
     from tools.rom import load_rom, rom_path
     from tools.symbols import load_symbols
-    from tools.trace import load_hints, trace, vector_entries
+    from tools.trace import trace_project
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rom = load_rom(rom_path())
-    hints = load_hints(os.path.join(root, "config", "hints.yaml"))
-    entries, _ = vector_entries(rom)
-    cm = trace(rom, list(entries) + list(hints.entries), hints)
+    cm = trace_project(rom, root)
     symbols = load_symbols(os.path.join(root, "symbols"))
     print(table(progress(rom, cm, symbols, os.path.join(root, "docs"))))
     return 0

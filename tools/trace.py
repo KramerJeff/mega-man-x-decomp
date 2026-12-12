@@ -227,6 +227,14 @@ def vector_entries(rom):
     return entries, skipped
 
 
+def trace_project(rom, root):
+    import os
+
+    hints = load_hints(os.path.join(root, "config", "hints.yaml"))
+    entries, _ = vector_entries(rom)
+    return trace(rom, entries, hints)
+
+
 def summarize(cm):
     reasons = {}
     for stop in cm.stops:
@@ -247,11 +255,10 @@ def main():
 
     rom = load_rom(rom_path())
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    hints = load_hints(os.path.join(root, "config", "hints.yaml"))
-    entries, skipped = vector_entries(rom)
+    _, skipped = vector_entries(rom)
     for name, ptr in skipped:
         print(f"skipped {name} vector: ${ptr:04X} is below $8000")
-    summary = summarize(trace(rom, entries, hints))
+    summary = summarize(trace_project(rom, root))
     print(f"instructions: {summary['instructions']}")
     print(f"code bytes: {summary['code_bytes']}")
     print(f"labels: {summary['labels']}")

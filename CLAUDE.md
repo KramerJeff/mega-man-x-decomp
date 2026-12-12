@@ -11,7 +11,16 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 - ROM: the `.sfc` in the repo root, or the path in env `MMX_ROM`.
 
 ## Gate
-Run `python -m pytest`, then `python tools/check_build.py`. The second must print `MATCH c65216760ba99178100a10d98457cf11496c2097`. `check_build.py` arrives in Task 5.
+Run `python -m pytest`, then `python tools/check_build.py`. The second must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+
+## Commands
+- `python -m pytest`
+- `python tools/check_build.py [--no-emit]`
+- `python -m tools.trace`
+- `python -m tools.symbols export`
+- `python -m tools.rename_symbols old=new [--dry-run]`
+- `python -m tools.progress`
+- `python -m tools.import_cdl file.cdl`
 
 ## Rules
 - Target ROM: `Mega Man X (USA) (Rev 1).sfc`, 1,572,864 bytes, sha1 `c65216760ba99178100a10d98457cf11496c2097`. LoROM.
@@ -24,10 +33,9 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second must prin
 - Names are `snake_case` for routines and RAM (`player_dash_update`, `wram_player_x_pos`), `UPPER_SNAKE` for constants.
 
 ## Layout
-- `config/`: `mmx.yaml` (ROM facts), `hints.yaml` (entry points, jump tables, forced M/X, data regions)
+- `config/`: `hints.yaml` (entry points, jump tables, returns)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
 - `tools/`: rom, opcodes, decode, trace, emit, check_build, symbols, rename_symbols, import_cdl, progress
 - `tests/`: pytest, one file per tool
 - `asm/`: generated asm (ignored by git)
-- `docs/`: rom_map, ram_map, systems notes, HISTORY, ROADMAP, plans
-- `port/`: behavioural C port (Phase 4)
+- `docs/`: HISTORY and plans
