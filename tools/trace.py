@@ -58,6 +58,15 @@ ENDS_PATH = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL", "BRK", "COP", "STP
 INDIRECT_MODES = {"absolute_indirect", "absolute_indirect_long", "absolute_x_indirect"}
 
 
+def parse_addr(value):
+    if isinstance(value, int):
+        return value
+    text = str(value).strip().replace(":", "")
+    if text.startswith("$"):
+        return int(text[1:], 16)
+    return int(text, 0)
+
+
 def load_hints(path):
     with open(path, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
@@ -70,7 +79,7 @@ def load_hints(path):
         for k, v in (raw.get("returns") or {}).items()
     }
     entries = [
-        Entry(e["addr"], bool(e["m8"]), bool(e["x8"]))
+        Entry(parse_addr(e["addr"]), bool(e["m8"]), bool(e["x8"]))
         for e in raw.get("entries") or []
     ]
     return Hints(tables, returns, entries)
