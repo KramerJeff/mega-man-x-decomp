@@ -1,0 +1,129 @@
+from tests.helpers import assemble, make_rom
+from tools.decode import decode
+from tools.emit import emit
+from tools.opcodes import OPCODES
+from tools.rom import snes_to_pc
+from tools.symbols import Symbols
+from tools.trace import CodeMap, Entry, Hints, trace
+
+
+def _build(rom, cm, tmp_path):
+    emit(rom, cm, Symbols(), tmp_path)
+    return assemble(tmp_path / "main.asm")
+
+
+def test_all_data_roundtrips(tmp_path):
+    rom = make_rom({0x8000: b"\x01\x02\x03"})
+    emit(rom, CodeMap.empty(), Symbols(), tmp_path)
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_roundtrips(tmp_path):
+    rom = make_rom({0x8000: b"\xC2\x20\xA9\x00\x10\x60"})
+    emit(rom, trace(rom, [Entry(0x8000, True, True)], Hints()), Symbols(), tmp_path)
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_is_text_not_db(tmp_path):
+    rom = make_rom({0x8000: b"\x22\x56\x34\x12"})
+    emit(rom, trace(rom, [Entry(0x8000, True, True)], Hints()), Symbols(), tmp_path)
+    assert "jsl.l $123456" in (tmp_path / "bank_00.asm").read_text().lower()
+
+
+def test_main_and_bank_files(tmp_path):
+    rom = make_rom({})
+    emit(rom, CodeMap.empty(), Symbols(), tmp_path)
+    main = (tmp_path / "main.asm").read_text().splitlines()
+    assert main[0] == "lorom"
+    assert len([l for l in main if l.startswith("incsrc")]) == 48
+    assert (tmp_path / "bank_2F.asm").read_text().splitlines()[0] == "org $2F8000"
+    assert not (tmp_path / "bank_30.asm").exists()
+
+
+def test_db_lines_hold_at_most_16_bytes(tmp_path):
+    rom = make_rom({0x8000: bytes(range(40))})
+    emit(rom, CodeMap.empty(), Symbols(), tmp_path)
+    lines = [l for l in (tmp_path / "bank_00.asm").read_text().splitlines() if l.startswith("db")]
+    assert all(len(l[3:].split(",")) <= 16 for l in lines)
+    assert lines[0] == "db " + ",".join(f"${b:02X}" for b in range(16))
+
+
+def test_label_breaks_db_and_uses_auto_name(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\xEA\x60"})
+    cm = trace(rom, [Entry(0x8001, True, True)], Hints())
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "code_008001:" in text
+    assert text.index("db $EA") < text.index("code_008001:")
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_label_inside_instruction_is_dropped_and_overlap_skipped(tmp_path):
+    rom = make_rom({0x8000: b"\xA9\x00\x10\x60"})
+    cm = trace(rom, [Entry(0x8000, False, True)], Hints())
+    cm.labels.add(0x8001)
+    cm.instrs[0x8001] = decode(rom, snes_to_pc(0x8001), 0x8001, True, True)
+    cm.flags[0x8001] = (True, True)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "code_008001" not in (tmp_path / "bank_00.asm").read_text()
+    assert result.skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_symbol_name_is_used(tmp_path):
+    class Named(Symbols):
+        def name_for(self, addr):
+            return "my_start" if addr == 0x8000 else None
+
+    rom = make_rom({0x8000: b"\x60"})
+    emit(rom, trace(rom, [Entry(0x8000, True, True)], Hints()), Named(), tmp_path)
+    assert "my_start:" in (tmp_path / "bank_00.asm").read_text()
+
+
+def test_every_opcode_roundtrips(tmp_path):
+    cases = []
+    for op in range(256):
+        mode = OPCODES[op][1]
+        if mode == "immediate_m":
+            cases += [(op, True, True), (op, False, True)]
+        elif mode == "immediate_x":
+            cases += [(op, True, True), (op, True, False)]
+        else:
+            cases.append((op, True, True))
+    chunks = {}
+    placed = []
+    for i, (op, m8, x8) in enumerate(cases):
+        addr = 0x8000 + i * 8
+        chunks[addr] = bytes([op, 0x12, 0x34, 0x56])
+        placed.append((addr, m8, x8))
+    rom = make_rom(chunks)
+    cm = CodeMap.empty()
+    for addr, m8, x8 in placed:
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, m8, x8)
+        cm.flags[addr] = (m8, x8)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.skipped == 0
+    built = assemble(tmp_path / "main.asm")
+    assert built == rom
+
+
+def test_symbol_at_non_label_instruction_gets_label(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\xEA\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    sym = Symbols(rom={0x8001: "second_nop"})
+    result = emit(rom, cm, sym, tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "second_nop:" in text
+    assert result.unplaced == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_symbols_on_data_or_mid_instruction_are_unplaced(tmp_path):
+    rom = make_rom({0x8000: b"\xAD\x34\x12\x60", 0x8010: b"\x01\x02"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    sym = Symbols(rom={0x8001: "mid", 0x8010: "on_data", 0x8000: "start"})
+    result = emit(rom, cm, sym, tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "start:" in text
+    assert "mid:" not in text and "on_data:" not in text
+    assert result.unplaced == 2

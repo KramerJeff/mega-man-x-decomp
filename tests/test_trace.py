@@ -1,0 +1,257 @@
+import pytest
+
+from tests.helpers import make_rom
+from tools.trace import (
+    CodeMap,
+    Conflict,
+    Entry,
+    Hints,
+    JumpTable,
+    Stop,
+    load_hints,
+    trace,
+)
+
+
+def run(chunks, hints=None, addr=0x8000, m8=True, x8=True):
+    return trace(make_rom(chunks), [Entry(addr, m8, x8)], hints or Hints())
+
+
+def test_rep_widens_following_immediate():
+    cm = run({0x8000: b"\xC2\x20\xA9\x00\x10\x60"})
+    assert cm.instrs[0x8002].size == 3
+
+
+def test_sep_narrows_following_immediate():
+    cm = run({0x8000: b"\xE2\x20\xA9\x01\x60"}, m8=False)
+    assert cm.instrs[0x8002].size == 2
+
+
+def test_jsr_target_becomes_label():
+    cm = run({0x8000: b"\x20\x10\x80\x60", 0x8010: b"\x60"})
+    assert 0x8010 in cm.labels
+    assert 0x8010 in cm.instrs
+
+
+def test_conflicting_widths_reported():
+    cm = run({0x8000: b"\x20\x20\x80\xC2\x20\x20\x20\x80\x60", 0x8020: b"\xA9\x01\x00\x60"})
+    assert cm.conflicts[0].addr == 0x8020
+
+
+def test_conflict_not_retraced_and_deduped():
+    cm = run({0x8000: b"\x20\x20\x80\x20\x20\x80\xC2\x20\x20\x20\x80\x60", 0x8020: b"\xEA\x60"})
+    assert cm.conflicts == [Conflict(0x8020, (False, True), (True, True))]
+    assert cm.flags[0x8020] == (False, True)
+
+
+def test_jump_table_from_hints():
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    assert {0x8020, 0x8030} <= run(chunks, hints).labels
+
+
+def test_unhinted_indirect_is_a_stop():
+    cm = run({0x8000: b"\x7C\x10\x80"})
+    assert cm.stops[0].reason == "indirect"
+
+
+def test_unhinted_indirect_call_continues():
+    cm = run({0x8000: b"\xFC\x10\x80\xEA\x60"})
+    assert cm.stops[0].reason == "indirect"
+    assert 0x8003 in cm.instrs
+
+
+def test_bank_cross_stops():
+    cm = run({0xFFFE: b"\xEA\xEA"}, addr=0xFFFE)
+    assert cm.stops[0].reason == "bank_cross"
+    assert 0xFFFF in cm.instrs
+
+
+def test_bank_cross_on_long_operand():
+    cm = run({0xFFFE: b"\xAD\x00\x80"}, addr=0xFFFE)
+    assert cm.stops == [Stop(0xFFFE, "bank_cross")]
+    assert 0xFFFE not in cm.instrs
+
+
+def test_non_rom_jump_stops():
+    cm = run({0x8000: b"\x22\x00\x00\x7E\x60"})
+    assert cm.stops == [Stop(0x8000, "non_rom_target")]
+    assert 0x7E0000 not in cm.labels
+
+
+def test_non_rom_low_jsr_stops():
+    cm = run({0x8000: b"\x20\x00\x20\x60"})
+    assert cm.stops == [Stop(0x8000, "non_rom_target")]
+    assert 0x8003 in cm.instrs
+
+
+def test_brk_and_cop_end_path():
+    for op in (0x00, 0x02):
+        cm = run({0x8000: bytes([op, 0x00, 0xEA])})
+        assert 0x8002 not in cm.instrs
+
+
+def test_stp_ends_path():
+    cm = run({0x8000: b"\xDB\xEA"})
+    assert 0x8001 not in cm.instrs
+
+
+def test_branch_continues_both_ways():
+    cm = run({0x8000: b"\xD0\x02\xEA\xEA\x60"})
+    assert {0x8002, 0x8004} <= set(cm.instrs)
+    assert 0x8004 in cm.labels
+
+
+def test_bra_ends_path():
+    cm = run({0x8000: b"\x80\x02\xEA\xEA\x60"})
+    assert 0x8002 not in cm.instrs
+    assert 0x8004 in cm.instrs
+
+
+def test_php_plp_restores_state():
+    cm = run({0x8000: b"\x08\xC2\x30\x28\xA9\x01\x60"})
+    assert cm.instrs[0x8004].size == 2
+    assert cm.flags[0x8004] == (True, True)
+
+
+def test_plp_with_empty_stack_is_stop_and_continues():
+    cm = run({0x8000: b"\x28\xA9\x01\x60"})
+    assert cm.stops == [Stop(0x8000, "plp_unknown")]
+    assert 0x8001 in cm.instrs
+
+
+def test_xce_ignored():
+    cm = run({0x8000: b"\xFB\xA9\x01\x60"})
+    assert cm.instrs[0x8001].size == 2
+
+
+def test_returns_hint_sets_state_after_call():
+    chunks = {0x8000: b"\x20\x10\x80\xA9\x01\x00\x60", 0x8010: b"\x60"}
+    hints = Hints(returns={0x8010: (False, True)})
+    cm = run(chunks, hints)
+    assert cm.instrs[0x8003].size == 3
+
+
+def test_call_without_returns_hint_keeps_state():
+    cm = run({0x8000: b"\x20\x10\x80\xA9\x01\x60", 0x8010: b"\x60"})
+    assert cm.instrs[0x8003].size == 2
+
+
+def test_hint_entries_are_traced():
+    hints = Hints(entries=[Entry(0x9000, False, True)])
+    cm = run({0x8000: b"\x60", 0x9000: b"\xA9\x01\x00\x60"}, hints)
+    assert cm.instrs[0x9000].size == 3
+    assert 0x9000 in cm.labels
+    assert 0x8000 in cm.labels
+
+
+def test_fastrom_mirror_is_same_address():
+    cm = run({0x8000: b"\x22\x10\x80\x80\x60", 0x8010: b"\x60"})
+    assert 0x8010 in cm.labels
+    assert all(a < 0x800000 for a in cm.instrs)
+
+
+def test_entry_canonicalised():
+    cm = run({0x8000: b"\x60"}, addr=0x808000)
+    assert 0x8000 in cm.instrs
+
+
+def test_empty():
+    cm = CodeMap.empty()
+    assert cm.instrs == {} and cm.flags == {} and cm.labels == set()
+    assert cm.conflicts == [] and cm.stops == []
+
+
+def test_load_hints(tmp_path):
+    p = tmp_path / "h.yaml"
+    p.write_text(
+        "jump_tables:\n  - {at: 0x8000, table: 0x8010, count: 2, bank: 0}\n"
+        "returns:\n  0x8010: [false, true]\n"
+        "entries:\n  - {addr: 0x9000, m8: true, x8: false}\n"
+    )
+    h = load_hints(str(p))
+    assert h.jump_tables == [JumpTable(0x8000, 0x8010, 2, 0)]
+    assert h.returns == {0x8010: (False, True)}
+    assert h.entries == [Entry(0x9000, True, False)]
+
+
+def test_load_hints_missing_keys(tmp_path):
+    p = tmp_path / "h.yaml"
+    p.write_text("{}\n")
+    h = load_hints(str(p))
+    assert h == Hints()
+
+
+def test_committed_hints_file_loads():
+    import os
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert isinstance(load_hints(os.path.join(root, "config", "hints.yaml")), Hints)
+
+
+def test_branch_target_inherits_php_stack():
+    cm = run({0x8000: b"\x08\xC2\x30\xD0\x01\xEA\x28\xA9\x01\x60"})
+    assert cm.flags[0x8007] == (True, True)
+    assert Stop(0x8006, "plp_unknown") not in cm.stops
+
+
+def test_vector_entries_and_skipped():
+    from tools.trace import vector_entries
+
+    rom = make_rom({0xFFEA: b"\x00\x90", 0xFFEE: b"\x00\x01", 0xFFFC: b"\x00\x80", 0xFFE4: b"\x00\xA0", 0xFFE6: b"\x00\xB0"})
+    entries, skipped = vector_entries(rom)
+    assert {e.addr for e in entries} == {0x9000, 0x8000, 0xA000, 0xB000}
+    assert all(e.m8 and e.x8 for e in entries)
+    assert skipped == [("IRQ", 0x0100)]
+
+
+def test_summarize_counts():
+    from tools.trace import summarize
+
+    cm = run({0x8000: b"\x20\x10\x80\x60", 0x8010: b"\x7C\x00\x80"})
+    s = summarize(cm)
+    assert s["instructions"] == 3
+    assert s["code_bytes"] == 7
+    assert s["labels"] == 2
+    assert s["stops"] == {"indirect": 1}
+    assert s["conflicts"] == 0
+
+
+def test_load_hints_accepts_string_jump_table_and_returns(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text(
+        'jump_tables:\n- {at: "$80:83E8", table: "$80:8400", count: 2, bank: "$80"}\n'
+        'returns:\n  "$80:9000": [false, true]\n'
+    )
+    h = load_hints(str(p))
+    assert h.jump_tables == [JumpTable(0x8083E8, 0x808400, 2, 0x80)]
+    assert h.returns == {0x009000: (False, True)}
+
+
+def test_load_hints_jump_table_missing_key(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text(
+        "jump_tables:\n- {at: 0x8000, table: 0x8010, count: 2, bank: 0}\n"
+        "- {at: 0x8000, table: 0x8010, count: 2}\n"
+    )
+    with pytest.raises(ValueError, match="bank.*1|1.*bank"):
+        load_hints(str(p))
+
+
+def test_trace_project_uses_vectors_and_hints_once(tmp_path, monkeypatch):
+    import tools.trace as tr
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text("entries:\n- {addr: 0x9000, m8: true, x8: true}\n")
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60", 0x9000: b"\x60"})
+    seen = []
+    real = tr.trace
+
+    def spy(rom, entries, hints):
+        seen.append([e.addr for e in entries])
+        return real(rom, entries, hints)
+
+    monkeypatch.setattr(tr, "trace", spy)
+    cm = tr.trace_project(rom, str(tmp_path))
+    assert seen == [[0x8000]]
+    assert {0x8000, 0x9000} <= cm.labels

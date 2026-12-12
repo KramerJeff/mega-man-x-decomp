@@ -1,0 +1,17 @@
+# History
+
+## 2026-12-12: First trace
+
+Command: `python -m tools.trace`, with empty `config/hints.yaml`. Entries: the NMI ($00:FFEA), IRQ ($00:FFEE), RESET ($00:FFFC), COP ($00:FFE4) and BRK ($00:FFE6) vectors, bank $00, 8-bit M and X.
+
+```
+instructions: 228
+code bytes: 477
+labels: 29
+stops indirect: 2
+conflicts: 0
+```
+
+Notes:
+- No vector was skipped. NMI, IRQ, COP and BRK point at $FFA4, $FFA8 and $FFAC, which are `JML` stubs into bank $80 ($80:8168, $80:84A1, $80:8097). Nothing points into WRAM.
+- Both stops are `JMP (abs,X)` jump tables, at $83E8 and $84B8. They need entries in `config/hints.yaml` before the trace goes deeper.

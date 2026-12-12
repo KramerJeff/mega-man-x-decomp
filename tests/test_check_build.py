@@ -1,0 +1,25 @@
+from tools.check_build import check, compare
+
+
+def test_compare_match():
+    assert compare(b"abc", b"abc") is None
+
+
+def test_compare_diff_reports_first_and_count():
+    original = bytearray(0x10000)
+    built = bytearray(original)
+    built[0x10] = 1
+    built[0x8005] = 1
+    msg = compare(bytes(built), bytes(original))
+    assert msg == "DIFF first=$00:8010 count=2"
+
+
+def test_compare_size_mismatch():
+    msg = compare(b"abcd", b"abc")
+    assert msg.startswith("DIFF")
+    assert "size" in msg
+
+
+def test_check_build_on_real_rom(rom):
+    assert check() == 0
+    assert check(no_emit=True) == 0

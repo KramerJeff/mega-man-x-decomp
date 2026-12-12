@@ -1,0 +1,41 @@
+# Mega Man X decompilation
+
+## Goal
+Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into a byte-matching asar disassembly, then a behavioural C port.
+
+## Environment
+- Python: `C:\Users\jeffk\AppData\Local\Programs\Python\Python312\python.exe` (call by full path; `python` on PATH is a Store stub).
+- asar 1.91: `tools/bin/asar.exe`
+- Snes9x: `C:\Program Files\Snes9x`
+- Mesen2: `C:\Tools\Mesen2`
+- ROM: the `.sfc` in the repo root, or the path in env `MMX_ROM`.
+
+## Gate
+Run `python -m pytest`, then `python tools/check_build.py`. The second must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+
+## Commands
+- `python -m pytest`
+- `python tools/check_build.py [--no-emit]`
+- `python -m tools.trace`
+- `python -m tools.symbols export`
+- `python -m tools.rename_symbols old=new [--dry-run]`
+- `python -m tools.progress`
+- `python -m tools.import_cdl file.cdl`
+
+## Rules
+- Target ROM: `Mega Man X (USA) (Rev 1).sfc`, 1,572,864 bytes, sha1 `c65216760ba99178100a10d98457cf11496c2097`. LoROM.
+- The ROM, and any file holding bytes copied from it (`assets/`, generated `asm/` with `db` blocks), is never committed. Add both to `.gitignore` before the first commit.
+- Every commit keeps `python tools/check_build.py` printing `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+- Never work on `main`; one branch per feature. All git work is done by a Sonnet agent.
+- Test-driven: every tool gets its failing test first.
+- No code comments in source or tools. Explanations go in `docs/`.
+- Recomp code is PolyForm Noncommercial. Read it and compare against it, never copy its code into this repo.
+- Names are `snake_case` for routines and RAM (`player_dash_update`, `wram_player_x_pos`), `UPPER_SNAKE` for constants.
+
+## Layout
+- `config/`: `hints.yaml` (entry points, jump tables, returns)
+- `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
+- `tools/`: rom, opcodes, decode, trace, emit, check_build, symbols, rename_symbols, import_cdl, progress
+- `tests/`: pytest, one file per tool
+- `asm/`: generated asm (ignored by git)
+- `docs/`: HISTORY and plans
