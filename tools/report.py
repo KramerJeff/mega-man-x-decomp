@@ -1,6 +1,8 @@
 import os
 import tempfile
 
+from tools.suggest import suggest
+
 
 def _fmt(addr):
     return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
@@ -30,7 +32,7 @@ def report(rom, cm, symbols, emitted):
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": getattr(emitted, "raw_branches", 0),
         "auto_tables": [_table_dict(t) for t in getattr(cm, "auto_tables", [])],
-        "code_pointer_candidates": [],
+        "code_pointer_candidates": [dict(vars(c)) for c in suggest(rom, cm)[:50]],
     }
 
 
@@ -60,6 +62,12 @@ def render_markdown(r):
     lines += ["", "## Conflicts", "", "| Address | First | Second |", "| --- | --- | --- |"]
     for addr, first, second in r["conflict_list"]:
         lines.append(f"| {_fmt(addr)} | {_flags(first)} | {_flags(second)} |")
+    lines += ["", "## Auto jump tables", "", "| Instruction | Table | Count |", "| --- | --- | --- |"]
+    for t in r["auto_tables"]:
+        lines.append(f"| {_fmt(t['at'])} | {_fmt(t['table'])} | {t['count']} |")
+    lines += ["", "## Code pointer candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
+    for c in r["code_pointer_candidates"]:
+        lines.append(f"| {_fmt(c['at'])} | {_fmt(c['target'])} | {c['kind']} | {c['score']} |")
     return "\n".join(lines) + "\n"
 
 

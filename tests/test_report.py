@@ -64,3 +64,18 @@ def test_real_rom_matches_check(rom, capsys):
     r = report(rom, cm, symbols, emitted)
     assert r["skipped_overlaps"] == skipped
     assert r["unplaced_symbols"] == unplaced
+
+
+def test_report_lists_candidates_and_auto_tables():
+    chunks = {
+        0x8000: b"\xC2\x20\xA9\x00\x90\x7C\x08\x80\x0B\x90\x60",
+        0x9000: b"\xEA" * 10 + b"\x60",
+    }
+    r = build(chunks)
+    assert r["code_pointer_candidates"][0] == {"at": 0x8002, "target": 0x9000, "kind": "immediate", "score": 11}
+    assert r["auto_tables"][0]["table"] == 0x8008
+    text = render_markdown(r)
+    assert "## Auto jump tables" in text
+    assert "| $00:8005 | $00:8008 | 1 |" in text
+    assert "## Code pointer candidates" in text
+    assert "| $00:8002 | $00:9000 | immediate | 11 |" in text

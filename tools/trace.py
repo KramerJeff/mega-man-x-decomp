@@ -36,11 +36,32 @@ class JumpTable:
 
 
 @dataclass
+class CodePointer:
+    at: int
+    bank: int
+    m8: bool
+    x8: bool
+
+
+@dataclass
+class CodeTable:
+    table: int
+    count: int
+    bank: int
+    m8: bool
+    x8: bool
+    stride: int = 2
+    long: bool = False
+
+
+@dataclass
 class Hints:
     jump_tables: list = field(default_factory=list)
     returns: dict = field(default_factory=dict)
     entries: list = field(default_factory=list)
     reject: list = field(default_factory=list)
+    code_pointers: list = field(default_factory=list)
+    code_tables: list = field(default_factory=list)
 
 
 @dataclass
@@ -95,7 +116,33 @@ def load_hints(path):
         for e in raw.get("entries") or []
     ]
     reject = [canonical(parse_addr(a)) for a in raw.get("reject") or []]
-    return Hints(tables, returns, entries, reject)
+    pointers = []
+    for index, p in enumerate(raw.get("code_pointers") or []):
+        for key in ("at", "bank", "m8", "x8"):
+            if key not in p:
+                raise ValueError(f"code_pointers[{index}] is missing {key}")
+        pointers.append(
+            CodePointer(parse_addr(p["at"]), parse_addr(p["bank"]), bool(p["m8"]), bool(p["x8"]))
+        )
+    code_tables = []
+    for index, t in enumerate(raw.get("code_tables") or []):
+        for key in ("table", "count", "bank", "m8", "x8"):
+            if key not in t:
+                raise ValueError(f"code_tables[{index}] is missing {key}")
+        long = bool(t.get("long", False))
+        stride = t.get("stride", 3 if long else 2)
+        code_tables.append(
+            CodeTable(
+                parse_addr(t["table"]),
+                t["count"],
+                parse_addr(t["bank"]),
+                bool(t["m8"]),
+                bool(t["x8"]),
+                stride,
+                long,
+            )
+        )
+    return Hints(tables, returns, entries, reject, pointers, code_tables)
 
 
 def _pc_or_none(rom, addr):
@@ -147,6 +194,7 @@ def trace(rom, entries, hints, auto_tables=True):
     cm = CodeMap.empty()
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
+    pointers = {canonical(p.at): p for p in hints.code_pointers}
     seen_conflicts = set()
     owner = {}
     seen_overlaps = set()
@@ -164,6 +212,18 @@ def trace(rom, entries, hints, auto_tables=True):
         cm.labels.add(addr)
         work.append((addr, m8, x8, keep))
         return True
+
+    for ct in hints.code_tables:
+        size = 3 if ct.long else 2
+        tpc = _pc_or_none(rom, ct.table)
+        last = ct.stride * (ct.count - 1) + size
+        if ct.count < 1 or tpc is None or tpc + last > len(rom):
+            cm.stops.append(Stop(canonical(ct.table), "non_rom_target"))
+            continue
+        for i in range(ct.count):
+            raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
+            dest = raw if ct.long else (ct.bank << 16) | raw
+            target(canonical(dest), canonical(ct.table), ct.m8, ct.x8)
 
     while work:
         addr, m8, x8, stack = work.pop()
@@ -242,6 +302,11 @@ def trace(rom, entries, hints, auto_tables=True):
                     m8, x8 = hints.returns[dest]
             elif instr.mode in ("relative", "relative_long"):
                 target(canonical(instr.operand), addr, m8, x8, stack)
+
+            pointer = pointers.get(addr)
+            if pointer is not None and size == 3 and instr.mode != "relative_long":
+                dest = canonical((pointer.bank << 16) | instr.operand)
+                target(dest, addr, pointer.m8, pointer.x8)
 
             if ends:
                 break

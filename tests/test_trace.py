@@ -3,6 +3,8 @@ import pytest
 from tests.helpers import make_rom
 from tools.trace import (
     CodeMap,
+    CodePointer,
+    CodeTable,
     Conflict,
     Entry,
     Hints,
@@ -335,3 +337,115 @@ def test_load_hints_reads_reject(tmp_path):
     path = tmp_path / "hints.yaml"
     path.write_text('reject:\n  - "$00:8000"\n  - 0x9000\n', encoding="utf-8")
     assert load_hints(str(path)).reject == [0x8000, 0x9000]
+
+
+IMM16 = b"\xA9\x00\x90\x60"
+
+
+def test_code_pointer_makes_target_entry_and_label():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=True, x8=True)])
+    cm = run({0x8000: IMM16, 0x9000: b"\xEA\x60"}, hints, m8=False)
+    assert 0x9000 in cm.labels
+    assert 0x9000 in cm.instrs
+
+
+def test_immediate_without_hint_adds_nothing():
+    cm = run({0x8000: IMM16, 0x9000: b"\xEA\x60"}, m8=False)
+    assert 0x9000 not in cm.labels
+    assert 0x9000 not in cm.instrs
+
+
+def test_code_pointer_uses_hint_widths():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=False, x8=True)])
+    cm = run({0x8000: IMM16, 0x9000: b"\xA9\x01\x00\x60"}, hints, m8=False)
+    assert cm.instrs[0x9000].size == 3
+    assert cm.flags[0x9000] == (False, True)
+
+
+def test_code_pointer_uses_hint_bank():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x01, m8=True, x8=True)])
+    cm = run({0x8000: IMM16, 0x019000: b"\x60"}, hints, m8=False)
+    assert 0x019000 in cm.instrs
+
+
+def test_code_pointer_to_non_rom_is_a_stop():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x7E, m8=True, x8=True)])
+    cm = run({0x8000: IMM16}, hints, m8=False)
+    assert [(s.addr, s.reason) for s in cm.stops] == [(0x8000, "non_rom_target")]
+
+
+def test_code_table_adds_entries():
+    words = b"\x00\x90\x00\x91\x00\x92"
+    chunks = {0x8000: b"\x60", 0x8100: words, 0x9000: b"\x60", 0x9100: b"\x60", 0x9200: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8100, count=3, bank=0x00, m8=True, x8=True)])
+    cm = run(chunks, hints)
+    assert {0x9000, 0x9100, 0x9200} <= cm.labels
+    assert {0x9000, 0x9100, 0x9200} <= set(cm.instrs)
+
+
+def test_code_table_widths_and_stride():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\xFF\xFF\x00\x91", 0x9000: b"\xA9\x01\x00\x60", 0x9100: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 2, 0x00, False, True, stride=4)])
+    cm = run(chunks, hints)
+    assert cm.flags[0x9000] == (False, True)
+    assert 0x9100 in cm.instrs
+
+
+def test_code_table_long_reads_three_byte_entries():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\x01\x00\x91\x02", 0x019000: b"\x60", 0x029100: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 2, 0x00, True, True, stride=3, long=True)])
+    cm = run(chunks, hints)
+    assert {0x019000, 0x029100} <= set(cm.instrs)
+
+
+def test_code_table_non_rom_entry_is_a_stop():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\x7E"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 1, 0x00, True, True, long=True, stride=3)])
+    cm = run(chunks, hints)
+    assert any(s.reason == "non_rom_target" for s in cm.stops)
+
+
+def test_load_hints_reads_code_pointers_and_tables(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text(
+        "code_pointers:\n  - {at: '$00:807F', bank: '$00', m8: true, x8: false}\n"
+        "code_tables:\n  - {table: '$00:8100', count: 3, bank: '$01', m8: true, x8: true}\n"
+        "  - {table: '$00:8200', count: 2, bank: '$00', m8: true, x8: true, long: true}\n"
+        "  - {table: '$00:8300', count: 2, bank: '$00', m8: true, x8: true, stride: 4}\n",
+        encoding="utf-8",
+    )
+    h = load_hints(str(path))
+    assert h.code_pointers == [CodePointer(0x807F, 0, True, False)]
+    assert h.code_tables[0] == CodeTable(0x8100, 3, 1, True, True)
+    assert h.code_tables[1].long is True and h.code_tables[1].stride == 3
+    assert h.code_tables[2].stride == 4
+
+
+def test_load_hints_defaults_empty(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text("entries: []\n", encoding="utf-8")
+    h = load_hints(str(path))
+    assert h.code_pointers == [] and h.code_tables == []
+
+
+def test_load_hints_code_pointer_missing_key(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text("code_pointers:\n  - {at: '$00:807F', bank: '$00', m8: true}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"code_pointers\[0\].*x8"):
+        load_hints(str(path))
+
+
+def test_load_hints_code_table_missing_key(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text(
+        "code_tables:\n  - {table: '$00:8100', count: 3, bank: '$00', m8: true, x8: true}\n  - {table: '$00:8100', bank: '$00', m8: true, x8: true}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=r"code_tables\[1\].*count"):
+        load_hints(str(path))
+
+
+def test_auto_table_bound_by_lowest_target_alone():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x90\x07\x80\x00\x90\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].count == 2
