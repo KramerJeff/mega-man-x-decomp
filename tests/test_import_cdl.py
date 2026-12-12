@@ -80,8 +80,8 @@ def test_merge_preserves_existing(tmp_path):
     assert merge_into_hints(str(p), new) == 1
     raw = yaml.safe_load(p.read_text())
     assert raw["extra"] == "keep"
-    assert raw["jump_tables"] == [{"at": 32768, "table": 32784, "count": 2, "bank": 0}]
-    assert raw["returns"] == {32800: [False, True]}
+    assert raw["jump_tables"] == [{"at": "$00:8000", "table": "$00:8010", "count": 2, "bank": "$00"}]
+    assert raw["returns"] == {"$00:8020": [False, True]}
     h = load_hints(str(p))
     assert h.entries[0] == Entry(0x9000, False, True)
     assert h.entries[1] == Entry(0xA000, True, True)
@@ -103,3 +103,36 @@ def test_load_hints_accepts_string_addresses(tmp_path):
         Entry(0x018005, True, False),
         Entry(0x8000, False, False),
     ]
+
+
+def test_merge_round_trip_writes_dollar_strings(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text(
+        'jump_tables:\n- {at: "$80:83E8", table: "$80:8400", count: 2, bank: "$80"}\n'
+        'returns:\n  "$80:9000": [false, true]\n'
+    )
+    before = load_hints(str(p))
+    assert merge_into_hints(str(p), [Entry(0x018005, True, True)]) == 1
+    after = load_hints(str(p))
+    assert after.jump_tables == before.jump_tables
+    assert after.returns == before.returns
+    raw = yaml.safe_load(p.read_text())
+    assert raw["jump_tables"][0] == {"at": "$80:83E8", "table": "$80:8400", "count": 2, "bank": "$80"}
+    assert raw["returns"] == {"$80:9000": [False, True]}
+    assert raw["entries"][0]["addr"] == "$01:8005"
+
+
+def test_merge_rewrites_integer_addresses_as_strings(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text(
+        "jump_tables:\n- {at: 32768, table: 32784, count: 2, bank: 0}\n"
+        "returns:\n  32800: [false, true]\n"
+    )
+    before = load_hints(str(p))
+    merge_into_hints(str(p), [Entry(0xA000, True, True)])
+    after = load_hints(str(p))
+    assert after.jump_tables == before.jump_tables
+    assert after.returns == before.returns
+    raw = yaml.safe_load(p.read_text())
+    assert raw["jump_tables"][0]["at"] == "$00:8000"
+    assert list(raw["returns"]) == ["$00:8020"]

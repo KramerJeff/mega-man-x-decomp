@@ -63,6 +63,27 @@ def format_addr(addr):
     return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
 
 
+def format_bank(bank):
+    return f"${bank:02X}"
+
+
+def _normalize(raw):
+    tables = raw.get("jump_tables")
+    if tables:
+        raw["jump_tables"] = [
+            {
+                **t,
+                "at": format_addr(parse_addr(t["at"])),
+                "table": format_addr(parse_addr(t["table"])),
+                "bank": format_bank(parse_addr(t["bank"])),
+            }
+            for t in tables
+        ]
+    returns = raw.get("returns")
+    if returns:
+        raw["returns"] = {format_addr(parse_addr(k)): v for k, v in returns.items()}
+
+
 def merge_into_hints(hints_path, entries):
     with open(hints_path, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
@@ -78,6 +99,7 @@ def merge_into_hints(hints_path, entries):
         added += 1
     if added:
         raw["entries"] = existing
+        _normalize(raw)
         with open(hints_path, "w", encoding="utf-8") as f:
             yaml.safe_dump(raw, f, sort_keys=False)
     return added

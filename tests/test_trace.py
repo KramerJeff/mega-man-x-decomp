@@ -1,3 +1,5 @@
+import pytest
+
 from tests.helpers import make_rom
 from tools.trace import (
     CodeMap,
@@ -213,3 +215,24 @@ def test_summarize_counts():
     assert s["labels"] == 2
     assert s["stops"] == {"indirect": 1}
     assert s["conflicts"] == 0
+
+
+def test_load_hints_accepts_string_jump_table_and_returns(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text(
+        'jump_tables:\n- {at: "$80:83E8", table: "$80:8400", count: 2, bank: "$80"}\n'
+        'returns:\n  "$80:9000": [false, true]\n'
+    )
+    h = load_hints(str(p))
+    assert h.jump_tables == [JumpTable(0x8083E8, 0x808400, 2, 0x80)]
+    assert h.returns == {0x009000: (False, True)}
+
+
+def test_load_hints_jump_table_missing_key(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text(
+        "jump_tables:\n- {at: 0x8000, table: 0x8010, count: 2, bank: 0}\n"
+        "- {at: 0x8000, table: 0x8010, count: 2}\n"
+    )
+    with pytest.raises(ValueError, match="bank.*1|1.*bank"):
+        load_hints(str(p))

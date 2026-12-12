@@ -70,12 +70,21 @@ def parse_addr(value):
 def load_hints(path):
     with open(path, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
-    tables = [
-        JumpTable(t["at"], t["table"], t["count"], t["bank"])
-        for t in raw.get("jump_tables") or []
-    ]
+    tables = []
+    for index, t in enumerate(raw.get("jump_tables") or []):
+        for key in ("at", "table", "count", "bank"):
+            if key not in t:
+                raise ValueError(f"jump_tables[{index}] is missing {key}")
+        tables.append(
+            JumpTable(
+                parse_addr(t["at"]),
+                parse_addr(t["table"]),
+                t["count"],
+                parse_addr(t["bank"]),
+            )
+        )
     returns = {
-        canonical(k): (bool(v[0]), bool(v[1]))
+        canonical(parse_addr(k)): (bool(v[0]), bool(v[1]))
         for k, v in (raw.get("returns") or {}).items()
     }
     entries = [
