@@ -121,3 +121,11 @@ def test_cli_export_writes_files():
     assert os.path.exists(os.path.join(root, "build", "mmx.mlb"))
     assert os.path.exists(os.path.join(root, "build", "mmx.sym"))
     assert main(["bogus"]) == 2
+
+
+def test_exports_use_lf_only(tmp_path):
+    sym = Symbols(rom={0x018917: "foo"}, ram={0x7E00D8: "bar"})
+    export_mlb(sym, str(tmp_path / "a.mlb"))
+    export_sym(sym, str(tmp_path / "a.sym"))
+    assert b"\r" not in (tmp_path / "a.mlb").read_bytes()
+    assert b"\r" not in (tmp_path / "a.sym").read_bytes()

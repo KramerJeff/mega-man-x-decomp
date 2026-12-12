@@ -126,12 +126,12 @@ def emit(rom, cm, symbols, out_dir):
             start = snes_to_pc(pos)
             lines.extend(_db_lines(rom[start:start + end - pos]))
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
-        with open(path, "w", newline="\n") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
         written.append(path)
     main = ["lorom"] + [f'incsrc "bank_{b:02X}.asm"' for b in range(banks)]
     main_path = os.path.join(out_dir, "main.asm")
-    with open(main_path, "w", newline="\n") as f:
+    with open(main_path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(main) + "\n")
     written.insert(0, main_path)
     return written

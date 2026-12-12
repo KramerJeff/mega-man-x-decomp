@@ -11,12 +11,12 @@ SYMBOL_LINE = re.compile(r"^(\s*)(\S+)(\s*=.*)$", re.S)
 
 
 def read(path):
-    with open(path, newline="") as f:
+    with open(path, "r", encoding="utf-8", newline="") as f:
         return f.read()
 
 
 def write(path, text):
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
 
 
@@ -75,10 +75,11 @@ def rename(pairs, root, dry_run=False):
     if additions:
         path = os.path.join(sym_dir, "rom.txt")
         text = new_texts.get(path, "")
+        ending = "\r\n" if "\r\n" in text else "\n"
         if text and not text.endswith("\n"):
-            text += "\n"
+            text += ending
         for old, addr in additions.items():
-            text += f"{mapping[old]} = ${addr >> 16:02X}:{addr & 0xFFFF:04X}\n"
+            text += f"{mapping[old]} = ${addr >> 16:02X}:{addr & 0xFFFF:04X}{ending}"
         new_texts[path] = text
     word = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(o) for o in mapping) + r")(?![A-Za-z0-9_])")
     for path in sorted(glob.glob(os.path.join(root, "docs", "**", "*.md"), recursive=True)):

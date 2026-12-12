@@ -100,7 +100,7 @@ def merge_into_hints(hints_path, entries):
     if added:
         raw["entries"] = existing
         _normalize(raw)
-        with open(hints_path, "w", encoding="utf-8") as f:
+        with open(hints_path, "w", encoding="utf-8", newline="\n") as f:
             yaml.safe_dump(raw, f, sort_keys=False)
     return added
 

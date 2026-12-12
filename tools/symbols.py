@@ -42,7 +42,7 @@ def parse_file(path, is_ram, rom, ram, sizes, names):
     if not os.path.exists(path):
         return
     base = os.path.basename(path)
-    with open(path) as f:
+    with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
     for number, raw in enumerate(lines, 1):
         text = raw.strip()
@@ -85,7 +85,7 @@ def export_mlb(sym, path):
         lines.append(f"SnesPrgRom:{snes_to_pc(addr):X}:{sym.rom[addr]}")
     for addr in sorted(sym.ram):
         lines.append(f"SnesWorkRam:{addr - 0x7E0000:X}:{sym.ram[addr]}")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
 
@@ -94,7 +94,7 @@ def export_sym(sym, path):
     lines = ["[labels]"]
     for addr, name in entries:
         lines.append(f"{addr >> 16:02X}:{addr & 0xFFFF:04X} {name}")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
 

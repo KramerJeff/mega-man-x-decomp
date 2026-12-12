@@ -90,3 +90,19 @@ def test_refused_rename_changes_nothing(tmp_path, pairs):
         rename(pairs, root)
     assert snapshot(root) == before
     assert {p: os.stat(p).st_mtime_ns for p in before} == mtimes
+
+
+def test_rename_preserves_non_ascii_docs(tmp_path):
+    root = build(tmp_path)
+    doc = tmp_path / "docs" / "systems" / "arrow.md"
+    doc.write_bytes("init_game \u0141\u2192 read_pad\n".encode("utf-8"))
+    rename([("init_game", "game_boot")], root)
+    assert doc.read_bytes() == "game_boot \u0141\u2192 read_pad\n".encode("utf-8")
+
+
+def test_rename_appended_line_uses_existing_ending(tmp_path):
+    root = build(tmp_path)
+    (tmp_path / "symbols" / "rom.txt").write_bytes(b"init_game = $00:8000\r\nread_pad = $00:8100\r\n")
+    rename([("code_008200", "new_thing")], root)
+    data = (tmp_path / "symbols" / "rom.txt").read_bytes()
+    assert data == b"init_game = $00:8000\r\nread_pad = $00:8100\r\nnew_thing = $00:8200\r\n"
