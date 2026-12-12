@@ -14,7 +14,7 @@ def build(chunks, entries=None):
 
     from tools.emit import emit
 
-    rom = make_rom(chunks)
+    rom = make_rom(chunks, size=0x20000)
     cm = trace(rom, entries or [Entry(0x8000, True, True)], Hints())
     symbols = Symbols()
     with tempfile.TemporaryDirectory() as d:
@@ -35,6 +35,7 @@ def test_report_fields_and_sorted_stops():
     assert r["stops_by_reason"] == {"indirect": 1, "overlap": 1}
     assert r["auto_tables"] == []
     assert r["code_pointer_candidates"] == []
+    assert r["immediate_candidates"] == []
     assert r["raw_branches"] == 0
     assert r["conflicts"] == 0
 
@@ -72,10 +73,12 @@ def test_report_lists_candidates_and_auto_tables():
         0x9000: b"\xEA" * 10 + b"\x60",
     }
     r = build(chunks)
-    assert r["code_pointer_candidates"][0] == {"at": 0x8002, "target": 0x9000, "kind": "immediate", "score": 11}
+    assert r["immediate_candidates"][0] == {"at": 0x8002, "target": 0x9000, "kind": "immediate", "score": 11}
+    assert r["code_pointer_candidates"] == []
     assert r["auto_tables"][0]["table"] == 0x8008
     text = render_markdown(r)
     assert "## Auto jump tables" in text
     assert "| $00:8005 | $00:8008 | 1 |" in text
-    assert "## Code pointer candidates" in text
+    assert "## Immediate candidates" in text
+    assert "## Table candidates" in text
     assert "| $00:8002 | $00:9000 | immediate | 11 |" in text

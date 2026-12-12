@@ -6,7 +6,7 @@ NOPS = b"\xEA" * 10 + b"\x60"
 
 
 def build(chunks, m8=False):
-    rom = make_rom(chunks)
+    rom = make_rom(chunks, size=0x10000)
     return rom, trace(rom, [Entry(0x8000, m8, True)], Hints())
 
 
@@ -103,3 +103,32 @@ def test_format_candidate():
 def test_immediate_target_may_be_eight_bit_code():
     rom, cm = build({0x8000: b"\xA9\x00\x90\x60", 0x9000: b"\xA9\x01\xEA\xEA\xEA\xEA\xEA\xEA\xEA\xEA\x60"})
     assert [c.score for c in suggest(rom, cm)] == [10]
+
+
+def test_fall_through_into_traced_code_is_kept():
+    chunks = {0x8000: b"\xA9\x04\x90\x20\x08\x90\x60", 0x9004: b"\xEA" * 4, 0x9008: b"\xEA\x60"}
+    rom, cm = build(chunks)
+    assert [(c.target, c.score) for c in suggest(rom, cm)] == [(0x9004, 4)]
+
+
+def test_table_targets_already_traced_are_skipped():
+    words = b"\x00\x90\x00\x91\x00\x92"
+    chunks = {0x8000: b"\x20\x00\x90\x60", 0xC000: words, 0x9000: NOPS, 0x9100: NOPS, 0x9200: NOPS}
+    rom, cm = build(chunks)
+    assert [(c.at, c.target) for c in suggest(rom, cm)] == [(0xC000, 0x9100)]
+
+
+def test_table_run_is_capped_at_64_words():
+    words = b"".join((0x9000 + 0x10 * i).to_bytes(2, "little") for i in range(70))
+    chunks = {0x8000: b"\x60", 0x8100: words}
+    for i in range(70):
+        chunks[0x9000 + 0x10 * i] = NOPS
+    rom, cm = build(chunks)
+    assert [c.at for c in suggest(rom, cm) if c.kind == "table"] == [0x8100, 0x8180]
+
+
+def test_immediates_listed_before_tables():
+    words = b"\x00\x90\x00\x91\x00\x92"
+    chunks = {0x8000: b"\xA9\x00\xA0\x60", 0xA000: b"\xEA\xEA\xEA\x60", 0xC000: words, 0x9000: NOPS, 0x9100: NOPS, 0x9200: NOPS}
+    rom, cm = build(chunks)
+    assert [c.kind for c in suggest(rom, cm)] == ["immediate", "table"]

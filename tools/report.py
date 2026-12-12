@@ -21,6 +21,7 @@ def report(rom, cm, symbols, emitted):
     reasons = {}
     for stop in cm.stops:
         reasons[stop.reason] = reasons.get(stop.reason, 0) + 1
+    candidates = suggest(rom, cm)
     return {
         "code_bytes": sum(by_bank.values()),
         "code_bytes_by_bank": dict(sorted(by_bank.items())),
@@ -32,7 +33,8 @@ def report(rom, cm, symbols, emitted):
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": getattr(emitted, "raw_branches", 0),
         "auto_tables": [_table_dict(t) for t in getattr(cm, "auto_tables", [])],
-        "code_pointer_candidates": [dict(vars(c)) for c in suggest(rom, cm)[:50]],
+        "immediate_candidates": [dict(vars(c)) for c in candidates if c.kind == "immediate"],
+        "code_pointer_candidates": [dict(vars(c)) for c in candidates if c.kind == "table"][:50],
     }
 
 
@@ -49,7 +51,8 @@ def render_markdown(r):
     lines.append(f"| Unplaced symbols | {r['unplaced_symbols']} |")
     lines.append(f"| Raw branch operands | {r['raw_branches']} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")
-    lines.append(f"| Code pointer candidates | {len(r['code_pointer_candidates'])} |")
+    lines.append(f"| Immediate candidates | {len(r['immediate_candidates'])} |")
+    lines.append(f"| Table candidates | {len(r['code_pointer_candidates'])} |")
     lines += ["", "## Code bytes by bank", "", "| Bank | Bytes |", "| --- | --- |"]
     for bank, size in r["code_bytes_by_bank"].items():
         lines.append(f"| ${bank:02X} | {size} |")
@@ -65,7 +68,10 @@ def render_markdown(r):
     lines += ["", "## Auto jump tables", "", "| Instruction | Table | Count |", "| --- | --- | --- |"]
     for t in r["auto_tables"]:
         lines.append(f"| {_fmt(t['at'])} | {_fmt(t['table'])} | {t['count']} |")
-    lines += ["", "## Code pointer candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
+    lines += ["", "## Immediate candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
+    for c in r["immediate_candidates"]:
+        lines.append(f"| {_fmt(c['at'])} | {_fmt(c['target'])} | {c['kind']} | {c['score']} |")
+    lines += ["", "## Table candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
     for c in r["code_pointer_candidates"]:
         lines.append(f"| {_fmt(c['at'])} | {_fmt(c['target'])} | {c['kind']} | {c['score']} |")
     return "\n".join(lines) + "\n"

@@ -10,6 +10,7 @@ MAX_SCAN = 64
 MIN_SCORE = 8
 MIN_CLEAN = 3
 MIN_RUN = 3
+MAX_RUN = 64
 TERMINATORS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
 BAD_MNEMONICS = {"BRK", "COP", "STP", "WDM"}
 
@@ -34,6 +35,8 @@ def _scan(rom, cm, inner, target, m8, x8):
     addr = canonical(target)
     count = 0
     while count < MAX_SCAN:
+        if count and addr in cm.instrs:
+            return count, True
         pc = _pc_or_none(rom, addr)
         if pc is None:
             return 0, False
@@ -97,7 +100,7 @@ def _tables(rom, cm, inner):
             addr = base | pos
             run = []
             cursor = pos
-            while cursor <= 0xFFFE:
+            while cursor <= 0xFFFE and len(run) < MAX_RUN:
                 a = base | cursor
                 if a in inner or a in cm.instrs or (a + 1) in inner or (a + 1) in cm.instrs:
                     break
@@ -109,19 +112,22 @@ def _tables(rom, cm, inner):
             if len(run) < MIN_RUN:
                 pos += 1
                 continue
+            pos = cursor
+            run = [t for t in run if t not in cm.instrs]
+            if not run:
+                continue
             results = [_scan(rom, cm, inner, t, True, True) for t in run]
             score = min(r[0] for r in results)
             clean = all(r[1] for r in results)
             if _keep(score, clean):
                 found.append(Candidate(addr, run[0], "table", score))
-            pos = cursor
     return found
 
 
 def suggest(rom, cm):
     inner = _covered(cm)
     found = _immediates(rom, cm, inner) + _tables(rom, cm, inner)
-    found.sort(key=lambda c: (-c.score, c.at))
+    found.sort(key=lambda c: (c.kind != "immediate", -c.score, c.at))
     return found
 
 

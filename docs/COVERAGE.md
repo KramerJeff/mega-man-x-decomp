@@ -11,7 +11,8 @@
 | Unplaced symbols | 0 |
 | Raw branch operands | 0 |
 | Auto jump tables | 2 |
-| Code pointer candidates | 50 |
+| Immediate candidates | 2 |
+| Table candidates | 50 |
 
 ## Code bytes by bank
 
@@ -43,12 +44,17 @@
 | $00:84B8 | $00:84BB | 4 |
 | $00:83E8 | $00:83EB | 3 |
 
-## Code pointer candidates
+## Immediate candidates
 
 | At | Target | Kind | Score |
 | --- | --- | --- | --- |
 | $00:807F | $00:852C | immediate | 64 |
 | $00:8088 | $00:8580 | immediate | 64 |
+
+## Table candidates
+
+| At | Target | Kind | Score |
+| --- | --- | --- | --- |
 | $06:CBAE | $06:FC00 | table | 64 |
 | $06:DEA8 | $06:FE00 | table | 64 |
 | $06:E3EA | $06:FF00 | table | 64 |
@@ -97,3 +103,5 @@
 | $12:B9C7 | $12:8500 | table | 64 |
 | $12:BA01 | $12:8A00 | table | 64 |
 | $12:BA09 | $12:8A00 | table | 64 |
+| $12:DA47 | $12:8800 | table | 64 |
+| $12:DA57 | $12:8900 | table | 64 |
