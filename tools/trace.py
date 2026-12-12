@@ -185,3 +185,62 @@ def trace(rom, entries, hints):
                 break
             addr = next_addr
     return cm
+
+
+VECTORS = (
+    ("NMI", 0xFFEA),
+    ("IRQ", 0xFFEE),
+    ("RESET", 0xFFFC),
+    ("COP", 0xFFE4),
+    ("BRK", 0xFFE6),
+)
+
+
+def vector_entries(rom):
+    entries = []
+    skipped = []
+    for name, at in VECTORS:
+        pc = snes_to_pc(at)
+        ptr = int.from_bytes(rom[pc:pc + 2], "little")
+        if ptr < 0x8000:
+            skipped.append((name, ptr))
+        else:
+            entries.append(Entry(ptr, True, True))
+    return entries, skipped
+
+
+def summarize(cm):
+    reasons = {}
+    for stop in cm.stops:
+        reasons[stop.reason] = reasons.get(stop.reason, 0) + 1
+    return {
+        "instructions": len(cm.instrs),
+        "code_bytes": sum(i.size for i in cm.instrs.values()),
+        "labels": len(cm.labels),
+        "stops": reasons,
+        "conflicts": len(cm.conflicts),
+    }
+
+
+def main():
+    import os
+
+    from tools.rom import load_rom, rom_path
+
+    rom = load_rom(rom_path())
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    hints = load_hints(os.path.join(root, "config", "hints.yaml"))
+    entries, skipped = vector_entries(rom)
+    for name, ptr in skipped:
+        print(f"skipped {name} vector: ${ptr:04X} is below $8000")
+    summary = summarize(trace(rom, entries, hints))
+    print(f"instructions: {summary['instructions']}")
+    print(f"code bytes: {summary['code_bytes']}")
+    print(f"labels: {summary['labels']}")
+    for reason in sorted(summary["stops"]):
+        print(f"stops {reason}: {summary['stops'][reason]}")
+    print(f"conflicts: {summary['conflicts']}")
+
+
+if __name__ == "__main__":
+    main()

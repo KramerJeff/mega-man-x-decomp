@@ -191,3 +191,25 @@ def test_branch_target_inherits_php_stack():
     cm = run({0x8000: b"\x08\xC2\x30\xD0\x01\xEA\x28\xA9\x01\x60"})
     assert cm.flags[0x8007] == (True, True)
     assert Stop(0x8006, "plp_unknown") not in cm.stops
+
+
+def test_vector_entries_and_skipped():
+    from tools.trace import vector_entries
+
+    rom = make_rom({0xFFEA: b"\x00\x90", 0xFFEE: b"\x00\x01", 0xFFFC: b"\x00\x80", 0xFFE4: b"\x00\xA0", 0xFFE6: b"\x00\xB0"})
+    entries, skipped = vector_entries(rom)
+    assert {e.addr for e in entries} == {0x9000, 0x8000, 0xA000, 0xB000}
+    assert all(e.m8 and e.x8 for e in entries)
+    assert skipped == [("IRQ", 0x0100)]
+
+
+def test_summarize_counts():
+    from tools.trace import summarize
+
+    cm = run({0x8000: b"\x20\x10\x80\x60", 0x8010: b"\x7C\x00\x80"})
+    s = summarize(cm)
+    assert s["instructions"] == 3
+    assert s["code_bytes"] == 7
+    assert s["labels"] == 2
+    assert s["stops"] == {"indirect": 1}
+    assert s["conflicts"] == 0
