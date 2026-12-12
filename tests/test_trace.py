@@ -268,3 +268,70 @@ def test_entry_inside_instruction_is_one_overlap_stop():
 def test_overlap_stop_deduped_per_address():
     cm = run({0x8000: b"\x20\x02\x80\x20\x02\x80\x60"})
     assert [s.addr for s in cm.stops if s.reason == "overlap"] == [0x8002]
+
+
+def test_inline_table_stops_at_lowest_target():
+    rom = make_rom({0x8000: b"\x7C\x03\x80" + b"\x09\x80\x0A\x80" + b"\x00" + b"\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert [t.count for t in cm.auto_tables] == [2] and {0x8009, 0x800A} <= cm.labels
+
+
+def test_rejected_guess_is_a_stop():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x0A\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(reject=[0x8000]))
+    assert cm.auto_tables == [] and cm.stops[0].reason == "indirect"
+
+
+def test_hint_beats_guess():
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8003, count=1, bank=0)])
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x0A\x80\x00\x60\x60"})
+    assert trace(rom, [Entry(0x8000, True, True)], hints).auto_tables == []
+
+
+def test_auto_table_is_marked_auto():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].auto is True
+
+
+def test_auto_tables_can_be_turned_off():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(), auto_tables=False)
+    assert cm.auto_tables == [] and cm.stops[0].reason == "indirect"
+
+
+def test_no_valid_word_means_no_table():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x00"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables == [] and cm.stops[0].reason == "indirect"
+
+
+def test_jsr_indirect_x_guess():
+    rom = make_rom({0x8000: b"\xFC\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert [t.count for t in cm.auto_tables] == [1]
+
+
+def test_table_not_adjacent_is_not_guessed():
+    rom = make_rom({0x8000: b"\x7C\x10\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables == []
+
+
+def test_table_capped_at_128_entries():
+    words = b"".join((0xA000 + 2 * i).to_bytes(2, "little") for i in range(200))
+    rom = make_rom({0x8000: b"\x7C\x03\x80" + words})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].count == 128
+
+
+def test_table_stops_at_bank_end():
+    rom = make_rom({0xFFF8: b"\x7C\xFB\xFF" + b"\xFF\xFF\xFF\xFF\xFF\xFF"})
+    cm = trace(rom, [Entry(0xFFF8, True, True)], Hints())
+    assert cm.auto_tables[0].count == 2
+
+
+def test_load_hints_reads_reject(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text('reject:\n  - "$00:8000"\n  - 0x9000\n', encoding="utf-8")
+    assert load_hints(str(path)).reject == [0x8000, 0x9000]

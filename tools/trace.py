@@ -32,6 +32,7 @@ class JumpTable:
     table: int
     count: int
     bank: int
+    auto: bool = False
 
 
 @dataclass
@@ -39,6 +40,7 @@ class Hints:
     jump_tables: list = field(default_factory=list)
     returns: dict = field(default_factory=dict)
     entries: list = field(default_factory=list)
+    reject: list = field(default_factory=list)
 
 
 @dataclass
@@ -48,6 +50,7 @@ class CodeMap:
     labels: set = field(default_factory=set)
     conflicts: list = field(default_factory=list)
     stops: list = field(default_factory=list)
+    auto_tables: list = field(default_factory=list)
 
     @classmethod
     def empty(cls):
@@ -91,7 +94,8 @@ def load_hints(path):
         Entry(parse_addr(e["addr"]), bool(e["m8"]), bool(e["x8"]))
         for e in raw.get("entries") or []
     ]
-    return Hints(tables, returns, entries)
+    reject = [canonical(parse_addr(a)) for a in raw.get("reject") or []]
+    return Hints(tables, returns, entries, reject)
 
 
 def _pc_or_none(rom, addr):
@@ -110,9 +114,39 @@ def _jump_target(instr):
     return canonical(instr.operand)
 
 
-def trace(rom, entries, hints):
+MAX_AUTO_ENTRIES = 128
+
+
+def _guess_table(rom, instr):
+    if instr.mode != "absolute_x_indirect":
+        return None
+    bank = instr.addr & 0xFF0000
+    base = (instr.addr & 0xFFFF) + 3
+    if instr.operand != base:
+        return None
+    lowest = 0x10000
+    count = 0
+    while count < MAX_AUTO_ENTRIES:
+        pos = base + 2 * count
+        if pos >= lowest or pos + 2 > 0x10000:
+            break
+        tpc = _pc_or_none(rom, bank | pos)
+        if tpc is None or tpc + 2 > len(rom):
+            break
+        word = int.from_bytes(rom[tpc:tpc + 2], "little")
+        if word < 0x8000:
+            break
+        lowest = min(lowest, word)
+        count += 1
+    if count == 0:
+        return None
+    return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
+
+
+def trace(rom, entries, hints, auto_tables=True):
     cm = CodeMap.empty()
     tables = {canonical(t.at): t for t in hints.jump_tables}
+    rejected = {canonical(a) for a in hints.reject}
     seen_conflicts = set()
     owner = {}
     seen_overlaps = set()
@@ -187,6 +221,10 @@ def trace(rom, entries, hints):
                     cm.stops.append(Stop(addr, "plp_unknown"))
             elif mn in ("JSR", "JSL", "JMP", "JML") and instr.mode in INDIRECT_MODES:
                 table = tables.get(addr)
+                if table is None and auto_tables and addr not in rejected:
+                    table = _guess_table(rom, instr)
+                    if table is not None:
+                        cm.auto_tables.append(table)
                 if table is None:
                     cm.stops.append(Stop(addr, "indirect"))
                 else:

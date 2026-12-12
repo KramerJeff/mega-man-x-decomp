@@ -15,3 +15,5 @@ conflicts: 0
 Notes:
 - No vector was skipped. NMI, IRQ, COP and BRK point at $FFA4, $FFA8 and $FFAC, which are `JML` stubs into bank $80 ($80:8168, $80:84A1, $80:8097). Nothing points into WRAM.
 - Both stops are `JMP (abs,X)` jump tables, at $83E8 and $84B8. They need entries in `config/hints.yaml` before the trace goes deeper.
+
+2026-12-12: automatic inline jump tables found $00:83E8 (3 entries) and $00:84B8 (4 entries); code bytes 477 to 1318, indirect stops 2 to 0, conflicts 0 to 2 (at $00:BA0A and $00:BA51).
