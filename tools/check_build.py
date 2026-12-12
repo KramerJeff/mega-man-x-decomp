@@ -31,7 +31,7 @@ def compare(built, original):
 def check(no_emit=False):
     from tools.emit import emit
     from tools.rom import load_rom, rom_path, verify_rom
-    from tools.symbols import Symbols
+    from tools.symbols import load_symbols
     from tools.trace import load_hints, trace, vector_entries
 
     rom = load_rom(rom_path())
@@ -40,7 +40,7 @@ def check(no_emit=False):
     if not no_emit:
         hints = load_hints(os.path.join(ROOT, "config", "hints.yaml"))
         entries, _ = vector_entries(rom)
-        result = emit(rom, trace(rom, entries, hints), Symbols(), asm_dir)
+        result = emit(rom, trace(rom, entries, hints), load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
         print(f"skipped overlapping instructions: {result.skipped}")
     out = os.path.join(ROOT, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
