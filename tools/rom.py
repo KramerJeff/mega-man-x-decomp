@@ -26,3 +26,21 @@ def verify_rom(data: bytes) -> None:
     digest = hashlib.sha1(data).hexdigest()
     if digest != ROM_SHA1:
         raise RomMismatch(f"expected {ROM_SHA1}, got {digest}")
+
+
+def canonical(addr: int) -> int:
+    return addr & 0x7FFFFF
+
+
+def snes_to_pc(addr: int) -> int:
+    addr = canonical(addr)
+    bank = addr >> 16
+    offset = addr & 0xFFFF
+    if bank >= 0x7E or offset < 0x8000:
+        raise ValueError(f"not a ROM address: ${addr:06X}")
+    return (bank << 15) | (offset - 0x8000)
+
+
+def pc_to_snes(offset: int, fast: bool = False) -> int:
+    addr = ((offset >> 15) << 16) | (offset & 0x7FFF) | 0x8000
+    return addr | 0x800000 if fast else addr
