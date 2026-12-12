@@ -2,8 +2,31 @@ jump_tables:
   - {at: "$00:8C58", table: "$00:8C60", count: 2, bank: "$00"}
   - {at: "$00:8C66", table: "$00:8C85", count: 4, bank: "$00"}
   - {at: "$00:94DB", table: "$00:94E3", count: 2, bank: "$00"}
+  - {at: "$00:8CB3", table: "$00:8CC9", count: 12, bank: "$00"}
+  - {at: "$00:EFC8", table: "$00:EFF0", count: 4, bank: "$00"}
+  - {at: "$07:815E", table: "$07:8166", count: 5, bank: "$07"}
+  - {at: "$00:A51C", table: "$00:A528", count: 8, bank: "$00"}
+  - {at: "$00:DEF1", table: "$00:DF08", count: 9, bank: "$00"}
+  - {at: "$00:DDE5", table: "$00:DE13", count: 3, bank: "$00"}
+  - {at: "$01:8162", table: "$01:819F", count: 2, bank: "$01"}
+  - {at: "$03:8018", table: "$03:8028", count: 3, bank: "$03"}
+  - {at: "$00:A035", table: "$00:A075", count: 7, bank: "$00"}
+  - {at: "$00:A361", table: "$00:A36E", count: 8, bank: "$00"}
+  - {at: "$00:ABA3", table: "$00:ABB4", count: 3, bank: "$00"}
+  - {at: "$00:C42E", table: "$00:C436", count: 4, bank: "$00"}
+  - {at: "$00:BCCA", table: "$00:BCD9", count: 4, bank: "$00"}
+  - {at: "$00:EE8F", table: "$00:EEBE", count: 4, bank: "$00"}
+  - {at: "$00:E3B4", table: "$00:E3BB", count: 3, bank: "$00"}
+  - {at: "$00:A641", table: "$00:A652", count: 3, bank: "$00"}
 returns:
   "$00:88EC": [true, true]
+  "$00:CD78": [true, true]
+  "$00:BB54": [false, false]
+  "$02:82D3": [true, false]
+  "$02:82ED": [true, false]
+  "$02:8307": [true, false]
+  "$02:8321": [true, false]
+  "$02:833E": [true, false]
 entries:
   - {addr: "$00:89BD", m8: true, x8: true}
   - {addr: "$00:89C9", m8: true, x8: true}

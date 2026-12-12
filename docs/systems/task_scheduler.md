@@ -56,15 +56,15 @@ The saved P, Y and X are pushed with the task's own register widths, and `task_s
 | Slot | Start | Created by | Notes |
 | --- | --- | --- | --- |
 | 0 | `boot_task` $852C | `reset_init` | Start-up screens and setup, then jumps to `main_task_loop` |
-| 1 | $B091 | $B075 (JSL wrapper $B071) | Called from game code in banks $03, $07, $08 |
-| 1 | $B38D | $B374 (JSL wrapper $B370) | |
-| 2 | $B436 | $B41A (JSL wrapper $B416) | |
-| 3 | $E6B1 | $E9D8 (JSL) | Called from many places in banks $00, $01, $03 |
+| 1 | `stage_gfx_load_task` $B091 | `stage_gfx_load_task_start` $B075 (JSL wrapper $B071) | Loads a stage's graphics sets. See `game_modes.md` |
+| 1 | `gfx_list_load_task` $B38D | `gfx_list_load_task_start` $B374 (JSL wrapper $B370) | Loads a list of graphics sets |
+| 2 | `stage_vram_upload_task` $B436 | `stage_vram_upload_task_start` $B41A (JSL wrapper $B416) | DMAs stage data to VRAM, $400 bytes a frame |
+| 3 | `text_box_task` $E6B1 | `text_box_task_start` $E9D8 (JSL) | Prints a message to BG3 |
 | 4 | `fade_in_task` $89C9 | `fade_in_task_start` $89BD | Runs `fade_in` then exits |
 | 4 | `fade_out_task` $89DB | `fade_out_task_start` $89CF | Runs `fade_out` then exits |
 | 6 | `decompress_task` $B25B | `decompress_task_start` $B23C | Decompresses data into $7F:0000 in the background |
 
-`main_task_loop` ($8C4E) clears $38-$3C, then each frame calls the routine for `wram_game_mode` from the table at $8C60 and yields. Mode 0 ($8C64) dispatches again on `wram_game_submode` through the table at $8C85; pressing Start there sets mode 2 ($91AA). Each level of the game's state machine uses the next byte in slot 0's free area.
+`main_task_loop` ($8C4E) clears $38-$3C, then each frame calls the routine for `wram_game_mode` from the table at $8C60 and yields. The modes, and the second loop `play_loop` that runs a game, are in `game_modes.md`.
 
 `fade_in` ($8973) and `fade_out` ($8995) step `wram_screen_brightness` by one every two frames using `task_sleep`.
 
