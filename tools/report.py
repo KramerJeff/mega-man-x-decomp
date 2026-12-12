@@ -29,6 +29,7 @@ def report(rom, cm, symbols, emitted):
         "stops": sorted((s.addr, s.reason) for s in cm.stops),
         "conflicts": len(cm.conflicts),
         "conflict_list": [(c.addr, c.first, c.second) for c in cm.conflicts],
+        "inline_data_bytes": sum(getattr(cm, "inline_data", {}).values()),
         "skipped_overlaps": emitted.skipped,
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": getattr(emitted, "raw_branches", 0),
@@ -45,6 +46,7 @@ def _flags(flags):
 def render_markdown(r):
     lines = ["# Code coverage", "", "## Summary", "", "| Metric | Value |", "| --- | --- |"]
     lines.append(f"| Code bytes | {r['code_bytes']} |")
+    lines.append(f"| Inline data bytes | {r['inline_data_bytes']} |")
     lines.append(f"| Stops | {len(r['stops'])} |")
     lines.append(f"| Conflicts | {r['conflicts']} |")
     lines.append(f"| Skipped overlapping instructions | {r['skipped_overlaps']} |")

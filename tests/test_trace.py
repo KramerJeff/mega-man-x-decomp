@@ -449,3 +449,68 @@ def test_auto_table_bound_by_lowest_target_alone():
     rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x90\x07\x80\x00\x90\x60"})
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     assert cm.auto_tables[0].count == 2
+
+
+INLINE_CHUNKS = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60"}
+
+
+def test_inline_args_resume_after_bytes():
+    cm = run(INLINE_CHUNKS, Hints(inline_args={0x8010: 2}))
+    assert 0x8003 not in cm.instrs
+    assert cm.instrs[0x8005].mnemonic == "RTS"
+    assert cm.inline_data == {0x8003: 2}
+
+
+def test_inline_args_long_call():
+    chunks = {0x8000: b"\x22\x10\x80\x00\x34\x12\x60", 0x8010: b"\x6B"}
+    cm = run(chunks, Hints(inline_args={0x8010: 2}))
+    assert cm.instrs[0x8006].mnemonic == "RTS"
+    assert cm.inline_data == {0x8004: 2}
+
+
+def test_no_inline_hint_decodes_bytes_as_code():
+    cm = run(INLINE_CHUNKS)
+    assert 0x8003 in cm.instrs
+    assert cm.inline_data == {}
+
+
+def test_inline_args_crossing_bank_end_stops():
+    chunks = {0xFFFC: b"\x20\x10\x80", 0x8010: b"\x60"}
+    cm = run(chunks, Hints(inline_args={0x8010: 4}), addr=0xFFFC)
+    assert Stop(0xFFFC, "bank_cross") in cm.stops
+
+
+def test_inline_args_with_returns_hint_applies_to_resumed_path():
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\xA9\x01\x00\x60", 0x8010: b"\x60"}
+    hints = Hints(inline_args={0x8010: 2}, returns={0x8010: (False, True)})
+    cm = run(chunks, hints)
+    assert cm.instrs[0x8005].size == 3
+
+
+def test_path_landing_in_inline_bytes_overlaps():
+    chunks = {0x8000: b"\x20\x10\x80\xEA\xEA\x60", 0x8010: b"\x60"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8004, True, True), Entry(0x8000, True, True)], hints)
+    assert 0x8004 not in cm.instrs
+    assert Stop(0x8004, "overlap") in cm.stops
+
+
+def test_earlier_decoded_instruction_is_kept_but_inline_recorded():
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8000, True, True), Entry(0x8003, True, True)], hints)
+    assert 0x8003 in cm.instrs
+    assert cm.inline_data == {0x8003: 2}
+
+
+def test_load_hints_inline_args(tmp_path):
+    p = tmp_path / "h.yaml"
+    p.write_text('inline_args:\n  "$80:8010": 2\n  0x9000: 1\n')
+    assert load_hints(str(p)).inline_args == {0x8010: 2, 0x9000: 1}
+
+
+def test_load_hints_inline_args_rejects_non_positive(tmp_path):
+    p = tmp_path / "h.yaml"
+    p.write_text('inline_args:\n  "$80:8010": 0\n')
+    with pytest.raises(ValueError, match="8010"):
+        load_hints(str(p))

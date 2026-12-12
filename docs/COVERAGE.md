@@ -5,6 +5,7 @@
 | Metric | Value |
 | --- | --- |
 | Code bytes | 1318 |
+| Inline data bytes | 0 |
 | Stops | 0 |
 | Conflicts | 2 |
 | Skipped overlapping instructions | 0 |

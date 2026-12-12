@@ -62,6 +62,7 @@ class Hints:
     reject: list = field(default_factory=list)
     code_pointers: list = field(default_factory=list)
     code_tables: list = field(default_factory=list)
+    inline_args: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -72,6 +73,7 @@ class CodeMap:
     conflicts: list = field(default_factory=list)
     stops: list = field(default_factory=list)
     auto_tables: list = field(default_factory=list)
+    inline_data: dict = field(default_factory=dict)
 
     @classmethod
     def empty(cls):
@@ -142,7 +144,13 @@ def load_hints(path):
                 long,
             )
         )
-    return Hints(tables, returns, entries, reject, pointers, code_tables)
+    inline_args = {}
+    for key, count in (raw.get("inline_args") or {}).items():
+        callee = canonical(parse_addr(key))
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            raise ValueError(f"inline_args {callee:06X} needs a positive byte count")
+        inline_args[callee] = count
+    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args)
 
 
 def _pc_or_none(rom, addr):
@@ -260,6 +268,7 @@ def trace(rom, entries, hints, auto_tables=True):
             mn = instr.mnemonic
             next_addr = addr + size
             ends = mn in ENDS_PATH
+            inline_count = 0
 
             if mn == "REP":
                 if instr.operand & 0x20:
@@ -300,6 +309,8 @@ def trace(rom, entries, hints, auto_tables=True):
                 ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
                 if mn in ("JSR", "JSL") and ok and dest in hints.returns:
                     m8, x8 = hints.returns[dest]
+                if mn in ("JSR", "JSL") and ok:
+                    inline_count = hints.inline_args.get(dest, 0)
             elif instr.mode in ("relative", "relative_long"):
                 target(canonical(instr.operand), addr, m8, x8, stack)
 
@@ -313,6 +324,14 @@ def trace(rom, entries, hints, auto_tables=True):
             if (addr & 0xFFFF) + size == 0x10000:
                 cm.stops.append(Stop(addr, "bank_cross"))
                 break
+            if inline_count:
+                if (next_addr & 0xFFFF) + inline_count > 0x10000:
+                    cm.stops.append(Stop(addr, "bank_cross"))
+                    break
+                cm.inline_data[next_addr] = inline_count
+                for b in range(inline_count):
+                    owner.setdefault(next_addr + b, next_addr)
+                next_addr += inline_count
             addr = next_addr
     return cm
 

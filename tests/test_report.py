@@ -82,3 +82,15 @@ def test_report_lists_candidates_and_auto_tables():
     assert "## Immediate candidates" in text
     assert "## Table candidates" in text
     assert "| $00:8002 | $00:9000 | immediate | 11 |" in text
+
+
+def test_report_counts_inline_data_bytes(tmp_path):
+    from tools.emit import emit
+    from tools.trace import CodeMap
+
+    rom = make_rom({})
+    cm = CodeMap.empty()
+    cm.inline_data = {0x8003: 2, 0x9000: 3}
+    r = report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path))
+    assert r["inline_data_bytes"] == 5
+    assert "| Inline data bytes | 5 |" in render_markdown(r)

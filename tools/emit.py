@@ -95,10 +95,16 @@ def emit(rom, cm, symbols, out_dir):
     by_bank = {}
     written = Emitted()
     end_of = {}
+    inline_bytes = {
+        start + i for start, length in cm.inline_data.items() for i in range(length)
+    }
     for addr in sorted(cm.instrs):
         instr = cm.instrs[addr]
         bank = addr >> 16
         top = end_of.get(bank, 0)
+        if any(b in inline_bytes for b in range(addr, addr + instr.size)):
+            written.skipped += 1
+            continue
         if addr < top or (addr & 0xFFFF) + instr.size > 0x10000 or bank >= banks:
             written.skipped += 1
             continue
