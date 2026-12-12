@@ -1,0 +1,10 @@
+*.sfc
+*.smc
+build/
+asm/
+assets/
+tools/bin/
+.superpowers/
+__pycache__/
+.pytest_cache/
+*.pyc
