@@ -1,6 +1,7 @@
 import os
 import tempfile
 
+from tools.check_build import format_banks
 from tools.rom import fmt_addr
 from tools.suggest import suggest
 
@@ -56,6 +57,8 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "raw_indirect": emitted.raw_indirect,
         "raw_table_words": emitted.raw_table_words,
         "raw_data_refs": emitted.raw_data_refs,
+        "yield_dependent_refs": emitted.yield_dependent_refs,
+        "yield_dependent_ref_banks": dict(emitted.yield_dependent_ref_banks),
         "spc_code_bytes": emitted.spc_code_bytes,
         "spc_raw_branches": emitted.spc_raw_branches,
         "tables_skipped": emitted.tables_skipped,
@@ -85,6 +88,8 @@ def render_markdown(r):
     lines.append(f"| Raw indirect jumps | {r['raw_indirect']} |")
     lines.append(f"| Raw table words | {r['raw_table_words']} |")
     lines.append(f"| Raw data refs | {r['raw_data_refs']} |")
+    lines.append(f"| Yield-dependent refs | {r['yield_dependent_refs']} |")
+    lines.append(f"| Yield-dependent refs by bank | {format_banks(r['yield_dependent_ref_banks'])} |")
     lines.append(f"| Tables skipped | {r['tables_skipped']} |")
     lines.append(f"| SPC code bytes | {r['spc_code_bytes']} |")
     lines.append(f"| SPC raw branches | {r['spc_raw_branches']} |")
@@ -125,6 +130,7 @@ def render_markdown(r):
 
 def main():
     from tools.emit import emit
+    from tools.extract_assets import load_assets
     from tools.rom import load_rom, rom_path
     from tools.spc_trace import load_spc_blocks
     from tools.symbols import load_symbols
@@ -135,7 +141,14 @@ def main():
     cm = trace_project(rom, root)
     symbols = load_symbols(os.path.join(root, "symbols"))
     with tempfile.TemporaryDirectory() as tmp:
-        emitted = emit(rom, cm, symbols, tmp, (), load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
+        emitted = emit(
+            rom,
+            cm,
+            symbols,
+            tmp,
+            load_assets(os.path.join(root, "config", "assets.yaml")),
+            load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
+        )
     text = render_markdown(report(rom, cm, symbols, emitted))
     print(text)
     path = os.path.join(root, "docs", "COVERAGE.md")

@@ -4,13 +4,15 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import canonical
+from tools.rom import canonical, fmt_addr, parse_aram_addr, parse_snes_addr, pc_or_none, pc_to_snes, snes_to_pc
 from tools.spc_decode import format_spc, spc_decode
 
 _TOKEN = re.compile(r"\{([a-z])\}")
 _STOPS = {"bra", "jmp", "ret", "reti", "brk", "stop", "sleep"}
-_ADDR = re.compile(r"^\$([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})$")
-_ARAM = re.compile(r"^\$([0-9A-Fa-f]{4})$")
+_KEYS = {"name", "rom", "aram", "length", "kind", "entry", "entries", "code_tables", "data"}
+_KINDS = ("driver", "music", "samples", "data")
+UPLOAD_BANK_BIAS = 0x89
+MAX_CHAIN = 64
 
 
 @dataclass
@@ -82,6 +84,7 @@ def spc_trace(block_bytes, aram, entries, code_tables=()):
             if addr in result.instrs:
                 break
             if addr >= end:
+                result.raw_branches += 1
                 break
             if addr < aram:
                 raise ValueError(f"entry ${addr:04X} is below the block")
@@ -156,27 +159,74 @@ def spc_lines(block_bytes, aram, spc, data_labels=()):
 
 
 def _aram(text, where):
-    match = _ARAM.match(str(text))
-    if not match:
-        raise ValueError(f"{where}: sound-RAM addresses look like $AAAA")
-    return int(match.group(1), 16)
+    try:
+        return parse_aram_addr(text)
+    except ValueError:
+        raise ValueError(f"{where}: sound-RAM addresses look like $AAAA, got {text!r}") from None
+
+
+def _aram_list(entry, key, where):
+    values = entry.get(key, ())
+    if not isinstance(values, (list, tuple)):
+        raise ValueError(f"{where}: {key} must be a list")
+    return tuple(_aram(a, where) for a in values)
+
+
+def _code_tables(entry, where):
+    items = entry.get("code_tables", ())
+    if not isinstance(items, (list, tuple)):
+        raise ValueError(f"{where}: code_tables must be a list")
+    tables = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError(f"{where}: code_tables items must be mappings")
+        unknown = set(item) - {"table", "count"}
+        if unknown:
+            raise ValueError(f"{where}: unknown code_tables keys {sorted(unknown)}")
+        if "table" not in item or "count" not in item:
+            raise ValueError(f"{where}: code_tables items need table and count")
+        count = item["count"]
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            raise ValueError(f"{where}: code_tables count must be a positive integer")
+        tables.append((_aram(item["table"], where), count))
+    return tuple(tables)
 
 
 def _parse_block(entry, index):
+    if not isinstance(entry, dict):
+        raise ValueError(f"spc block {index}: expected a mapping")
     name = entry.get("name", index)
-    match = _ADDR.match(str(entry.get("rom", "")))
-    if not match:
-        raise ValueError(f"spc block {name}: rom must look like $BB:AAAA")
-    rom = canonical((int(match.group(1), 16) << 16) | int(match.group(2), 16))
+    where = f"spc block {name}"
+    unknown = set(entry) - _KEYS
+    if unknown:
+        raise ValueError(f"{where}: unknown keys {sorted(unknown)}")
+    for key in ("rom", "aram", "length", "kind"):
+        if key not in entry:
+            raise ValueError(f"{where}: missing {key}")
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"spc block {index}: name must be a string")
+    kind = entry["kind"]
+    if kind not in _KINDS:
+        raise ValueError(f"{where}: kind {kind!r} must be one of {', '.join(_KINDS)}")
+    length = entry["length"]
+    if not isinstance(length, int) or isinstance(length, bool) or length <= 0:
+        raise ValueError(f"{where}: length must be a positive integer")
+    try:
+        rom = parse_snes_addr(entry["rom"])
+    except ValueError:
+        raise ValueError(f"{where}: rom must look like $BB:AAAA") from None
+    if (rom & 0xFFFF) < 0x8000:
+        raise ValueError(f"{where}: {fmt_addr(rom)} is not a ROM address")
+    aram = _aram(entry["aram"], where)
+    if aram + length > 0x10000:
+        raise ValueError(f"{where}: runs past the end of sound-RAM")
     extra = {}
     if "entry" in entry:
-        extra["entry"] = _aram(entry["entry"], f"spc block {name}")
-    extra["entries"] = tuple(_aram(a, f"spc block {name}") for a in entry.get("entries", ()))
-    extra["code_tables"] = tuple(
-        (_aram(t["table"], f"spc block {name}"), t["count"]) for t in entry.get("code_tables", ())
-    )
-    extra["data"] = tuple(_aram(a, f"spc block {name}") for a in entry.get("data", ()))
-    return SpcBlock(name, rom, _aram(entry["aram"], f"spc block {name}"), entry["length"], entry["kind"], **extra)
+        extra["entry"] = _aram(entry["entry"], where)
+    extra["entries"] = _aram_list(entry, "entries", where)
+    extra["code_tables"] = _code_tables(entry, where)
+    extra["data"] = _aram_list(entry, "data", where)
+    return SpcBlock(name, rom, aram, length, kind, **extra)
 
 
 def load_spc_blocks(path):
@@ -184,4 +234,85 @@ def load_spc_blocks(path):
         return []
     with open(path, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f) or []
-    return [_parse_block(entry, i) for i, entry in enumerate(raw)]
+    if not isinstance(raw, list):
+        raise ValueError("spc file must be a list")
+    blocks = [_parse_block(entry, i) for i, entry in enumerate(raw)]
+    names = set()
+    for block in blocks:
+        if block.name in names:
+            raise ValueError(f"duplicate spc block name {block.name}")
+        names.add(block.name)
+    ordered = sorted(blocks, key=lambda b: snes_to_pc(b.start))
+    for a, b in zip(ordered, ordered[1:]):
+        if snes_to_pc(b.start) < snes_to_pc(a.start) + a.length:
+            raise ValueError(f"spc blocks {a.name} and {b.name} overlap")
+    return blocks
+
+
+@dataclass(frozen=True)
+class UploadEntry:
+    index: int
+    at: int
+    word: int
+    bank_byte: int
+
+    @property
+    def used(self):
+        return self.word != 0 or self.bank_byte != 0
+
+    @property
+    def bank(self):
+        return (self.bank_byte + UPLOAD_BANK_BIAS) & 0xFF
+
+    @property
+    def header(self):
+        return canonical((self.bank << 16) | (self.word & 0x7FFF) | 0x8000)
+
+    @property
+    def mirror(self):
+        return self.bank & 0x80
+
+
+@dataclass(frozen=True)
+class UploadChain:
+    headers: tuple
+    end_header: int
+    entry: int
+
+
+def read_upload_table(rom, table):
+    pc = pc_or_none(rom, table)
+    if pc is None or pc + 3 > len(rom):
+        return []
+    first = UploadEntry(0, table, int.from_bytes(rom[pc:pc + 2], "little"), rom[pc + 2])
+    first_pc = pc_or_none(rom, first.header)
+    if not first.used or first_pc is None or first_pc <= pc or (first_pc - pc) % 3:
+        return []
+    count = (first_pc - pc) // 3
+    entries = []
+    for i in range(count):
+        at = pc + 3 * i
+        entries.append(UploadEntry(i, table + 3 * i, int.from_bytes(rom[at:at + 2], "little"), rom[at + 2]))
+    return entries
+
+
+def walk_upload(rom, blocks, header):
+    by_rom = {b.rom: b for b in blocks}
+    headers = []
+    at = header
+    while len(headers) <= MAX_CHAIN:
+        if (at & 0xFFFF) + 4 > 0x10000:
+            return None
+        pc = pc_or_none(rom, at)
+        if pc is None or pc + 4 > len(rom):
+            return None
+        length = int.from_bytes(rom[pc:pc + 2], "little")
+        aram = int.from_bytes(rom[pc + 2:pc + 4], "little")
+        if length == 0:
+            return UploadChain(tuple(headers), at, aram)
+        block = by_rom.get(pc_to_snes(pc + 4))
+        if block is None or block.length != length or block.aram != aram:
+            return None
+        headers.append((at, block))
+        at = pc_to_snes(pc + 4 + length)
+    return None

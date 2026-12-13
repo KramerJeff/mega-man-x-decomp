@@ -3,7 +3,7 @@ import os
 import pytest
 
 from tests.helpers import make_rom
-from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, Entry, Hints, JumpTable
 from tools.trace import trace
 from tools.validate_hints import Problem, validate
 
@@ -176,3 +176,95 @@ def test_code_table_target_mid_instruction_flagged():
     table = CodeTable(0x8010, 1, 0, True, True)
     cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8020, True, True)], Hints())
     assert "target_mid_instruction" in [p.kind for p in validate(rom, Hints(code_tables=[table]), cm)]
+
+
+HALVES_ROM = {0x8000: b"\xA9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"}
+
+
+def _halves_case(chunks=HALVES_ROM, hi=0x8000, lo=0x8003, m8=True):
+    rom = make_rom(chunks)
+    halves = CodePointerHalves(hi, lo, 0, m8, True)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(code_pointer_halves=[halves]))
+    return validate(rom, Hints(code_pointer_halves=[halves]), cm)
+
+
+def test_good_code_pointer_halves_are_clean():
+    assert _halves_case() == []
+
+
+def test_code_pointer_halves_untraced_site_flagged():
+    assert _halves_case(lo=0x9000)[0].kind == "at_not_traced"
+
+
+def test_code_pointer_halves_site_not_eight_bit_load_flagged():
+    chunks = {0x8000: b"\xAD\x80\x00\xA9\xFF\x60", 0x80FF: b"\x60"}
+    assert _halves_case(chunks)[0].kind == "code_pointer_mismatch"
+
+
+def test_code_pointer_halves_wide_load_flagged():
+    chunks = {0x8000: b"\xC2\x20\xA9\x80\x00\xA9\xFF\x00\x60", 0x80FF: b"\x60"}
+    assert _halves_case(chunks, 0x8002, 0x8005)[0].kind == "code_pointer_mismatch"
+
+
+def test_code_pointer_halves_non_load_flagged():
+    chunks = {0x8000: b"\xC9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"}
+    assert _halves_case(chunks)[0].kind == "code_pointer_mismatch"
+
+
+def test_code_pointer_halves_target_not_a_start_flagged():
+    chunks = {0x8000: b"\xA9\x80\xEB\xA9\xFF\x20\xFE\x80\x60", 0x80FE: b"\xA9\x60\x60"}
+    assert _halves_case(chunks)[0].kind == "code_pointer_mismatch"
+
+
+def _data_case(chunks, table=None, hints=None):
+    rom = make_rom(chunks)
+    table = table or DataTable(0x8010, 2, 0)
+    hints = hints or Hints(data_tables=[table])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    return validate(rom, hints, cm)
+
+
+DATA_CHUNKS = {0x8000: b"\x60", 0x8010: b"\x20\x80\x22\x80", 0x8020: b"\x01\x02\x03"}
+
+
+def test_good_data_table_is_clean():
+    assert _data_case(DATA_CHUNKS) == []
+
+
+def test_data_table_target_in_code_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x00\x80"}
+    assert _data_case(chunks)[0].kind == "target_in_code"
+
+
+def test_data_table_target_below_8000_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x22\x10"}
+    assert _data_case(chunks)[0].kind == "bad_target"
+
+
+def test_data_table_target_inside_another_table_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x41\x80", 0x8040: b"\x20\x80\x20\x80"}
+    hints = Hints(data_tables=[DataTable(0x8010, 2, 0), DataTable(0x8040, 2, 0)])
+    assert any(p.kind == "target_in_table" for p in _data_case(chunks, hints=hints))
+
+
+def test_data_table_over_code_flagged():
+    chunks = {0x8000: b"\xEA\xEA\xEA\xEA\x60", **{k: v for k, v in DATA_CHUNKS.items() if k != 0x8000}}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    problems = validate(rom, Hints(data_tables=[DataTable(0x8002, 1, 0)]), cm)
+    assert "table_in_code" in [p.kind for p in problems]
+
+
+def test_data_table_outside_the_rom_flagged():
+    assert _data_case(DATA_CHUNKS, DataTable(0x8010, 100000, 0))[0].kind == "bad_table"
+
+
+def test_data_table_target_inside_its_own_table_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x11\x80"}
+    assert any(p.kind == "target_in_table" for p in _data_case(chunks))
+
+
+def test_data_table_overlapping_another_table_flagged():
+    hints = Hints(data_tables=[DataTable(0x8010, 2, 0), DataTable(0x8012, 2, 0)])
+    chunks = {**DATA_CHUNKS, 0x8014: b"\x20\x80\x20\x80"}
+    assert any(p.kind == "table_overlap" for p in _data_case(chunks, hints=hints))

@@ -7,7 +7,7 @@ from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodeTable, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, JumpTable
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -863,3 +863,378 @@ def test_data_address_inside_code_table_refused(tmp_path):
     payload = b"\x6F\x05\x04\x06\x04\x6F\x6F"
     with pytest.raises(ValueError, match="0402"):
         _emit_spc(_driver_rom(payload), tmp_path, [_driver(length=7, code_tables=((0x0401, 2),), data=(0x0402,))])
+
+
+def test_emitted_data_name_not_counted_unplaced(tmp_path):
+    symbols = Symbols(rom={0x8010: "my_data"})
+    rom = make_rom({0x8000: b"\xBD\x10\x80\x60", 0x8010: b"\x11\x22"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: 0x00 for a in cm.instrs}
+    written = emit(rom, cm, symbols, tmp_path)
+    assert "my_data:" in (tmp_path / "bank_00.asm").read_text()
+    assert written.unplaced == 0
+
+
+def test_unreferenced_data_symbol_still_unplaced(tmp_path):
+    rom = make_rom({0x8000: b"\x60", 0x8010: b"\x11\x22"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    written = emit(rom, cm, Symbols(rom={0x8010: "lonely"}), tmp_path)
+    assert written.unplaced == 1
+
+
+def _mirror_40_rom(opcode):
+    chunks = {0x8000: bytes([opcode]) + b"\x10\x80\x40\x60", 0x8010: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8010, True, True)], Hints())
+    return rom, cm
+
+
+def test_jsl_mirror_40_renders_suffix(tmp_path):
+    rom, cm = _mirror_40_rom(0x22)
+    written = emit(rom, cm, Symbols(), tmp_path)
+    assert "jsl.l code_008010|$400000" in (tmp_path / "bank_00.asm").read_text()
+    assert written.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jml_mirror_40_renders_suffix(tmp_path):
+    rom, cm = _mirror_40_rom(0x5C)
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "jml.l code_008010|$400000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_table_entry_mirror_40_renders_suffix(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\xC0\x41", 0x01C000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x01C000, True, True)], Hints())
+    cm.tables[0x8010] = TableUse(0x8010, 1, 3, True, 0x01, "code")
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "dl code_01C000|$400000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_table_entry_mirror_c0_renders_suffix(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\xC0\xC1", 0x01C000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x01C000, True, True)], Hints())
+    cm.tables[0x8010] = TableUse(0x8010, 1, 3, True, 0x01, "code")
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "dl code_01C000|$C00000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+SET_DB_80 = b"\xA9\x80\x48\xAB"
+
+
+def test_yield_dependent_read_labelled_from_keep_view_and_counted(tmp_path):
+    chunks = {
+        0x8000: SET_DB_80 + b"\x20\x20\x80" + SET_DB_80 + b"\x20\x40\x80\xAD\x00\xA0\xAD\x00\x10\x60",
+        0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",
+        0x8040: b"\x9A\x60",
+        0xA000: b"\x11\x22",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.data_bank[0x8011] is None
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "lda.w data_00A000" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert result.yield_dependent_refs == 1
+    assert result.yield_dependent_ref_banks == {0x00: 1}
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_yield_dependent_refs_zero_without_yield(tmp_path):
+    chunks = {0x8000: SET_DB_80 + b"\xAD\x00\xA0\x60", 0xA000: b"\x11"}
+    rom = make_rom(chunks)
+    result = emit(rom, trace(rom, [Entry(0x8000, True, True)], Hints()), Symbols(), tmp_path)
+    assert result.yield_dependent_refs == 0 and result.yield_dependent_ref_banks == {}
+
+
+UPLOAD_TABLE = b"\x09\x00\x00" + b"\x00\x00\x00" + b"\x16\x00\x00"
+BIAS_CODE = b"\xE2\x20\xBF\x02\x80\x89\x18\x69\x89\x60"
+
+
+def _upload_blocks():
+    from tools.spc_trace import SpcBlock
+
+    return [
+        SpcBlock("drv", 0x09800D, 0x0400, 4, "data"),
+        SpcBlock("pad", 0x09801A, 0x0500, 2, "data"),
+    ]
+
+
+def _upload_rom(extra=None):
+    chunks = {
+        0x8000: BIAS_CODE,
+        0x098000: UPLOAD_TABLE,
+        0x098009: b"\x04\x00\x00\x04\x01\x02\x03\x04\x00\x00\xC0\x02\x7D",
+        0x098016: b"\x02\x00\x00\x05\xAA\xBB\x00\x00\x00\x00",
+    }
+    chunks.update(extra or {})
+    return make_rom(chunks)
+
+
+def _upload_symbols():
+    return Symbols({0x098000: "spc_upload_table", 0x098002: "spc_upload_table_bank"}, {}, {})
+
+
+def _emit_upload(rom, tmp_path, blocks, assets=(), cm=None):
+    cm = cm or trace(rom, [Entry(0x8000, False, False)], Hints())
+    emitted = emit(rom, cm, _upload_symbols(), tmp_path, assets, blocks)
+    return emitted, (tmp_path / "bank_09.asm").read_text()
+
+
+def test_upload_table_entry_is_label_expression(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks())
+    assert "dw spc_upload_00&$7FFF" in text and "spc_upload_00:" in text
+    assert "db ((spc_upload_00|$800000)>>16)-!SPC_UPLOAD_BANK_BIAS" in text
+    assert "dw spc_upload_02&$7FFF" in text
+    assert "!SPC_UPLOAD_BANK_BIAS = $89" in (tmp_path / "main.asm").read_text()
+    assert emitted.spc_upload_entries_typed == 2
+    assert emitted.spc_upload_entries_numeric == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_block_header_length_is_expression(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks())
+    assert "dw spc_block_drv_end-spc_block_drv, $0400" in text
+    assert "dw spc_block_pad_end-spc_block_pad, $0500" in text
+    assert "dw 0, $02C0" in text and "dw 0, $0000" in text
+    assert "spc_block_drv:" in text and "spc_block_drv_end:" in text
+    assert emitted.spc_headers_typed == 4
+
+
+def test_moving_a_block_updates_its_table_entry(tmp_path):
+    rom = _upload_rom()
+    _emit_upload(rom, tmp_path, _upload_blocks())
+    path = tmp_path / "bank_09.asm"
+    text = path.read_text()
+    assert "db $7D\n" in text
+    path.write_text(text.replace("db $7D\n", ""))
+    shifted = assemble(tmp_path / "main.asm")
+    base = snes_to_pc(0x098000)
+    assert shifted[base + 6:base + 8] == b"\x15\x00"
+    assert shifted[base + 0x15:base + 0x19] == b"\x02\x00\x00\x05"
+
+
+def test_bank_crossing_block_length_is_expression(tmp_path):
+    from tools.spc_trace import SpcBlock
+
+    rom = make_rom({
+        0x8000: BIAS_CODE,
+        0x098000: b"\x09\x00\x00\x00\x00\x00\xF4\x7F\x00",
+        0x098009: b"\x00\x00\xC0\x02",
+        0x09FFF4: b"\x0C\x00\x00\x04" + bytes(range(1, 13)) + b"\x00\x00\x00\x00",
+    })
+    blocks = [SpcBlock("wide", 0x09FFF8, 0x0400, 12, "data")]
+    _, text = _emit_upload(rom, tmp_path, blocks)
+    assert "dw spc_block_wide_end-spc_block_wide-$8000*((spc_block_wide_end>>16)-(spc_block_wide>>16)), $0400" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_upload_headers_inside_asset_stay_numeric(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("blob", 0x098009, 4, "data")])
+    assert "spc_upload_00" not in text and "spc_block_drv" not in text
+    assert "dw spc_upload_02&$7FFF" in text
+    assert emitted.spc_upload_entries_typed == 1
+
+
+def test_upload_with_unknown_block_stays_numeric(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks()[:1])
+    assert "spc_upload_02" not in text and "dw spc_upload_00&$7FFF" in text
+    assert emitted.spc_upload_entries_typed == 1
+
+
+def test_apu_upload_bank_bias_uses_define(tmp_path):
+    rom = _upload_rom()
+    _emit_upload(rom, tmp_path, _upload_blocks())
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "adc.b #!SPC_UPLOAD_BANK_BIAS" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_missing_bias_pattern_refused(tmp_path):
+    rom = _upload_rom({0x8000: b"\x60"})
+    with pytest.raises(ValueError, match="bias"):
+        _emit_upload(rom, tmp_path, _upload_blocks())
+
+
+def test_missing_bias_pattern_refused_even_with_halves_overrides(tmp_path):
+    rom = _upload_rom({0x8000: b"\xA9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"})
+    hints = Hints(code_pointer_halves=[CodePointerHalves(0x8000, 0x8003, 0x00, True, True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    with pytest.raises(ValueError, match="bias"):
+        _emit_upload(rom, tmp_path, _upload_blocks(), cm=cm)
+
+
+def _payload_assets():
+    return [Asset("drv", 0x09800D, 4, "data"), Asset("pad", 0x09801A, 2, "data")]
+
+
+def test_payload_asset_lines_up(tmp_path):
+    rom = _upload_rom()
+    assets = _payload_assets()
+    extract(rom, assets, str(tmp_path / "assets"))
+    emitted, text = _emit_upload(rom, tmp_path / "asm", _upload_blocks(), assets)
+    assert 'incbin "../assets/drv.bin"' in text and 'incbin "../assets/pad.bin"' in text
+    assert text.index("spc_block_drv:") < text.index('incbin "../assets/drv.bin"') < text.index("spc_block_drv_end:")
+    assert "dw spc_block_drv_end-spc_block_drv, $0400" in text
+    assert emitted.spc_upload_entries_typed == 2
+    assert emitted.spc_headers_typed == 4
+    assert assemble(tmp_path / "asm" / "main.asm") == rom
+
+
+def test_bank_crossing_payload_assets_split(tmp_path):
+    from tools.spc_trace import SpcBlock
+
+    rom = make_rom({
+        0x8000: BIAS_CODE,
+        0x098000: b"\x09\x00\x00\x00\x00\x00\xF4\x7F\x00",
+        0x098009: b"\x00\x00\xC0\x02",
+        0x09FFF4: b"\x0C\x00\x00\x04" + bytes(range(1, 13)) + b"\x00\x00\x00\x00",
+    })
+    blocks = [SpcBlock("wide", 0x09FFF8, 0x0400, 12, "data")]
+    assets = [Asset("wide_a", 0x09FFF8, 8, "data"), Asset("wide_b", 0x0A8000, 4, "data")]
+    extract(rom, assets, str(tmp_path / "assets"))
+    emitted, text = _emit_upload(rom, tmp_path / "asm", blocks, assets)
+    assert 'incbin "../assets/wide_a.bin"' in text
+    assert "dw spc_block_wide_end-spc_block_wide-$8000*((spc_block_wide_end>>16)-(spc_block_wide>>16)), $0400" in text
+    assert emitted.spc_upload_entries_typed == 2
+    assert assemble(tmp_path / "asm" / "main.asm") == rom
+
+
+@pytest.mark.parametrize("asset", [
+    Asset("early", 0x09800E, 3, "data"),
+    Asset("early", 0x09800D, 3, "data"),
+    Asset("early", 0x09800D, 5, "data"),
+])
+def test_misaligned_payload_asset_refused(tmp_path, asset):
+    rom = _upload_rom()
+    with pytest.raises(ValueError, match="early.*drv"):
+        _emit_upload(rom, tmp_path, _upload_blocks(), [asset])
+
+
+def _header_asset_rom():
+    return make_rom({0xFFC0: bytes(range(1, 17))})
+
+
+def test_asset_start_on_emitted_label_allowed(tmp_path):
+    rom = _header_asset_rom()
+    symbols = Symbols({0xFFC0: "header_name"}, {}, {})
+    emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert text.index("rom_header:") < text.index('incbin "../assets/hdr.bin"')
+
+
+def test_asset_end_on_symbol_allowed(tmp_path):
+    rom = _header_asset_rom()
+    symbols = Symbols({0xFFD0: "after_name"}, {}, {})
+    emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
+
+
+def test_asset_start_on_unplaced_symbol_refused(tmp_path):
+    rom = _asset_rom()
+    symbols = Symbols({0x018010: "lost_start"}, {}, {})
+    with pytest.raises(ValueError, match="lost_start"):
+        emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("font", 0x018010, 32, "graphics")])
+
+
+def test_asset_over_symbol_inside_refused(tmp_path):
+    rom = _header_asset_rom()
+    symbols = Symbols({0xFFC8: "inside_name"}, {}, {})
+    with pytest.raises(ValueError, match="inside_name"):
+        emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
+
+
+HALVES_CHUNKS = {0x8000: b"\xA9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"}
+
+
+def _halves_emit(tmp_path):
+    rom = make_rom(HALVES_CHUNKS)
+    hints = Hints(code_pointer_halves=[CodePointerHalves(0x8000, 0x8003, 0x00, True, True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result
+
+
+def test_code_pointer_halves_use_labels(tmp_path):
+    rom, result = _halves_emit(tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "lda.b #(code_0080FF>>8)&$FF" in text
+    assert "lda.b #code_0080FF&$FF" in text
+    assert result.code_pointer_halves_labelled == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_pointer_halves_follow_the_target_across_a_page(tmp_path):
+    rom, _ = _halves_emit(tmp_path)
+    path = tmp_path / "bank_00.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("code_0080FF:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(tmp_path / "main.asm")
+    assert built[1] == 0x81 and built[4] == 0x00
+
+
+DT_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x20\x80\x22\x80\x20\x80",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def _data_table_emit(tmp_path, chunks=None, symbols=None, table=None):
+    rom = make_rom(chunks or DT_CHUNKS)
+    hints = Hints(data_tables=[table or DataTable(0x8010, 3, 0x00)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, symbols or Symbols(), tmp_path)
+    return rom, result
+
+
+def test_data_table_words_become_labels(tmp_path):
+    rom, result = _data_table_emit(tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert text.count("dw data_008020") == 2
+    assert "dw data_008022" in text
+    assert text.count("data_008020:") == 1
+    assert "data_008010:" in text
+    assert result.data_table_words == 3
+    assert result.raw_table_words == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_table_target_reuses_symbol_name(tmp_path):
+    rom, _ = _data_table_emit(tmp_path, symbols=Symbols({0x8022: "my_data", 0x8010: "my_table"}))
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw my_data" in text and "my_table:" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_table_words_follow_a_shifted_target(tmp_path):
+    rom, _ = _data_table_emit(tmp_path)
+    path = tmp_path / "bank_00.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_008020:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(tmp_path / "main.asm")
+    assert built[0x10:0x16] == b"\x21\x80\x23\x80\x21\x80"
+
+
+def test_data_table_with_a_code_target_stays_numeric(tmp_path):
+    chunks = {**DT_CHUNKS, 0x8010: b"\x20\x80\x00\x80\x20\x80"}
+    rom, result = _data_table_emit(tmp_path, chunks)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw data_" not in text
+    assert result.data_table_words == 0
+    assert result.raw_table_words == 3 and result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom

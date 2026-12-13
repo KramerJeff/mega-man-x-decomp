@@ -28,6 +28,10 @@ def compare(built, original):
     return f"DIFF first=${pc_to_snes(diffs[0]) >> 16:02X}:{pc_to_snes(diffs[0]) & 0xFFFF:04X} count={len(diffs)}"
 
 
+def format_banks(banks):
+    return " ".join(f"${b:02X} {n}" for b, n in sorted(banks.items())) or "none"
+
+
 class BuildResult:
     def __init__(self, rom, codemap, emitted, message, sha1):
         self.rom = rom
@@ -81,12 +85,17 @@ def check(no_emit=False, result=None, root=None):
         print(f"skipped overlapping instructions: {result.emitted.skipped}")
         print(f"unplaced symbols: {result.emitted.unplaced}")
         print(f"raw data refs: {result.emitted.raw_data_refs}")
+        print(f"yield-dependent refs: {result.emitted.yield_dependent_refs}")
+        print(f"yield-dependent refs by bank: {format_banks(result.emitted.yield_dependent_ref_banks)}")
         print(f"raw indirect: {result.emitted.raw_indirect}")
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")
+        print(f"data table words: {result.emitted.data_table_words}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")
         print(f"spc raw branches: {result.emitted.spc_raw_branches}")
+        print(f"spc upload entries typed: {result.emitted.spc_upload_entries_typed}, numeric: {result.emitted.spc_upload_entries_numeric}")
+        print(f"spc headers typed: {result.emitted.spc_headers_typed}")
     if result.message is None:
         print(f"MATCH {result.sha1}")
         return 0

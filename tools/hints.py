@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import canonical, fmt_addr
+from tools.rom import canonical, fmt_addr, parse_snes_addr
 
 
 @dataclass
@@ -31,6 +31,22 @@ class CodePointer:
 
 
 @dataclass
+class CodePointerHalves:
+    hi: int
+    lo: int
+    bank: int
+    m8: bool
+    x8: bool
+
+
+@dataclass
+class DataTable:
+    table: int
+    count: int
+    bank: int
+
+
+@dataclass
 class CodeTable:
     table: int
     count: int
@@ -55,12 +71,17 @@ class Hints:
     code_tables: list = field(default_factory=list)
     inline_args: dict = field(default_factory=dict)
     data_banks: dict = field(default_factory=dict)
+    code_pointer_halves: list = field(default_factory=list)
+    data_tables: list = field(default_factory=list)
 
 
 def parse_addr(value):
     if isinstance(value, int):
         return value
-    text = str(value).strip().replace(":", "")
+    if isinstance(value, str) and ":" in value:
+        text = value.strip()
+        return parse_snes_addr(text) | ((int(text[1:3], 16) & 0x80) << 16)
+    text = str(value).strip()
     if text.startswith("$"):
         return int(text[1:], 16)
     return int(text, 0)
@@ -75,12 +96,16 @@ SECTIONS = {
     "code_tables",
     "inline_args",
     "data_banks",
+    "code_pointer_halves",
+    "data_tables",
 }
 
 ITEM_KEYS = {
     "jump_tables": ("at", "table", "count", "bank"),
     "entries": ("addr", "m8", "x8"),
     "code_pointers": ("at", "bank", "m8", "x8"),
+    "code_pointer_halves": ("hi", "lo", "bank", "m8", "x8"),
+    "data_tables": ("table", "count", "bank"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
 }
 OPTIONAL_KEYS = {"code_tables": ("stride", "long")}
@@ -237,6 +262,24 @@ def load_hints(path):
                 _flag(where, "long", t["long"]) if "long" in t else False,
             )
         )
+    halves = [
+        CodePointerHalves(
+            _addr(where, "hi", h["hi"]),
+            _addr(where, "lo", h["lo"]),
+            _addr(where, "bank", h["bank"]),
+            _flag(where, "m8", h["m8"]),
+            _flag(where, "x8", h["x8"]),
+        )
+        for _, where, h in _items(raw, "code_pointer_halves")
+    ]
+    data_tables = [
+        DataTable(
+            _addr(where, "table", t["table"]),
+            _positive(where, t, "count"),
+            _addr(where, "bank", t["bank"]),
+        )
+        for _, where, t in _items(raw, "data_tables")
+    ]
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -255,7 +298,12 @@ def load_hints(path):
     _check_unique("reject", reject)
     _check_unique("code_pointers", (p.at for p in pointers))
     _check_unique("code_tables", (t.table for t in code_tables))
-    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks)
+    _check_unique(
+        "code_pointer_halves",
+        [a for h in halves for a in (h.hi, h.lo)] + [p.at for p in pointers],
+    )
+    _check_unique("data_tables", (t.table for t in data_tables))
+    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables)
 
 
 def _keyed(hints):
@@ -268,6 +316,11 @@ def _keyed(hints):
         keyed[("code_pointers", canonical(p.at))] = p
     for t in hints.code_tables:
         keyed[("code_tables", canonical(t.table))] = t
+    for t in hints.data_tables:
+        keyed[("data_tables", canonical(t.table))] = t
+    for h in hints.code_pointer_halves:
+        keyed[("code_pointer_halves", canonical(h.hi))] = h
+        keyed[("code_pointer_halves", canonical(h.lo))] = h
     for a, v in hints.returns.items():
         keyed[("returns", canonical(a))] = v
     for a, v in hints.inline_args.items():
@@ -293,6 +346,8 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.code_tables + second.code_tables,
         {**first.inline_args, **second.inline_args},
         {**first.data_banks, **second.data_banks},
+        first.code_pointer_halves + second.code_pointer_halves,
+        first.data_tables + second.data_tables,
     )
 
 

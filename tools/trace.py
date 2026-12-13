@@ -2,7 +2,7 @@ import heapq
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
@@ -41,12 +41,24 @@ class CodeMap:
     unused_hints: list = field(default_factory=list)
     tables: dict = field(default_factory=dict)
     code_pointer_sites: dict = field(default_factory=dict)
+    code_pointer_half_sites: dict = field(default_factory=dict)
+    data_tables: list = field(default_factory=list)
     data_bank: dict = field(default_factory=dict)
     indirect_targets: dict = field(default_factory=dict)
     seeds: set = field(default_factory=set)
     code_table_spans: list = field(default_factory=list)
     callee_db_exit: dict = field(default_factory=dict)
     callee_db_exits: dict = field(default_factory=dict)
+    yield_db: int | None = None
+    yield_dependent: set = field(default_factory=set)
+    keep_data_bank: dict = field(default_factory=dict)
+    reset_path: set = field(default_factory=set)
+
+    def strict_db(self, addr):
+        return self.data_bank.get(addr)
+
+    def label_db(self, addr):
+        return self.keep_data_bank.get(addr, self.strict_db(addr))
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -115,6 +127,11 @@ def trace(rom, entries, hints, auto_tables=True):
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
     pointers = {canonical(p.at): p for p in hints.code_pointers}
+    half_sites = {}
+    for h in hints.code_pointer_halves:
+        half_sites[canonical(h.hi)] = (h, "hi")
+        half_sites[canonical(h.lo)] = (h, "lo")
+    half_values = {}
     returns = {canonical(k): v for k, v in hints.returns.items()}
     inline_args = {canonical(k): v for k, v in hints.inline_args.items()}
     seen_conflicts = set()
@@ -142,6 +159,15 @@ def trace(rom, entries, hints, auto_tables=True):
         jpc = pc_or_none(rom, jt.table)
         if jt.count >= 1 and jpc is not None and jpc + 2 * jt.count <= len(rom):
             table_bytes.update(range(canonical(jt.table), canonical(jt.table) + 2 * jt.count))
+
+    for dt in hints.data_tables:
+        dpc = pc_or_none(rom, dt.table)
+        if dpc is None or dpc + 2 * dt.count > len(rom):
+            cm.stops.append(Stop(canonical(dt.table), "bad_hint"))
+            continue
+        used.add(("data_table", canonical(dt.table)))
+        cm.data_tables.append(dt)
+        table_bytes.update(range(canonical(dt.table), canonical(dt.table) + 2 * dt.count))
 
     for ct in hints.code_tables:
         size = 3 if ct.long else 2
@@ -263,6 +289,20 @@ def trace(rom, entries, hints, auto_tables=True):
                 cm.code_pointer_sites[addr] = dest
                 target(dest, addr, pointer.m8, pointer.x8)
 
+            half = half_sites.get(addr)
+            if half is not None and size == 2 and instr.mode == "immediate_m":
+                hint, part = half
+                half_values[(canonical(hint.hi), part)] = (addr, instr.operand)
+                hi = half_values.get((canonical(hint.hi), "hi"))
+                lo = half_values.get((canonical(hint.hi), "lo"))
+                if hi is not None and lo is not None and (canonical(hint.hi), "done") not in half_values:
+                    half_values[(canonical(hint.hi), "done")] = True
+                    used.add(("code_pointer_halves", canonical(hint.hi)))
+                    dest = canonical((hint.bank << 16) | (hi[1] << 8) | lo[1])
+                    cm.code_pointer_half_sites[hi[0]] = (dest, "hi")
+                    cm.code_pointer_half_sites[lo[0]] = (dest, "lo")
+                    target(dest, lo[0], hint.m8, hint.x8)
+
             if ends:
                 break
             if (addr & 0xFFFF) + size == 0x10000:
@@ -278,14 +318,22 @@ def trace(rom, entries, hints, auto_tables=True):
                 next_addr += inline_count
             addr = next_addr
     cm.unused_hints = _unused_hints(hints, used, cm)
+    cm.reset_path = _reset_path(rom, cm)
     cm.callee_db_exit = summarize_callee_db(cm, hints)
     cm.data_bank = track_data_bank(cm, hints)
+    keep = _keep_rule_data_bank(cm, hints)
+    cm.keep_data_bank = {
+        a: db for a, db in keep.items() if db is not None and cm.data_bank.get(a, db) != db
+    }
+    cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     return cm
 
 
 KEEPS = "keeps"
 NEVER_RETURNS = "never_returns"
 ENTRY_DB = "entry"
+YIELD_DB = "yield"
+SITE = "site"
 DB_SET_CAP = 8
 STACK_CAP = 16
 MIRROR_BIT = 0x80
@@ -411,6 +459,10 @@ def _merge_mirrors(values):
     return values - drop
 
 
+def _is_site(value):
+    return isinstance(value, tuple)
+
+
 def _apply_summary(summaries, callees, dbs):
     if not callees:
         return {None}
@@ -419,9 +471,16 @@ def _apply_summary(summaries, callees, dbs):
         for value in summaries.get(callee, ()):
             if value == ENTRY_DB:
                 out |= dbs
+            elif _is_site(value) and value[1] == ENTRY_DB:
+                out |= {(SITE, d) for d in dbs}
             else:
                 out.add(value)
     return _merge_mirrors(out)
+
+
+def _split_sites(values):
+    sites = {v[1] for v in values if _is_site(v)}
+    return sites, {v for v in values if not _is_site(v)}
 
 
 def _one_db(values):
@@ -429,7 +488,7 @@ def _one_db(values):
 
 
 def _classify(exits):
-    exits = _merge_mirrors(exits)
+    exits = _merge_mirrors(_split_sites(exits)[1])
     if not exits:
         return NEVER_RETURNS
     if exits == {ENTRY_DB}:
@@ -453,7 +512,7 @@ def _meet_sets(old, new):
     return dbs, _meet_stack(old[1], new[1]), imm
 
 
-def _routine_exit(cm, entry, forced, summaries, callee_set):
+def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True):
     states = {}
     work = []
     exits = set()
@@ -478,7 +537,11 @@ def _routine_exit(cm, entry, forced, summaries, callee_set):
             exits |= dbs
             continue
         if mn in ("TCS", "TXS"):
-            exits |= dbs
+            if yields:
+                exits |= {(SITE, d) for d in dbs}
+                exits.add(YIELD_DB)
+            else:
+                exits |= dbs
             continue
         if mn == "PLB" and not stack:
             continue
@@ -488,7 +551,11 @@ def _routine_exit(cm, entry, forced, summaries, callee_set):
         after = instr.addr + instr.size
         after += cm.inline_data.get(after, 0)
         if mn in ("JSR", "JSL"):
-            values = _apply_summary(summaries, _call_targets(cm, instr), dbs)
+            callees = _call_targets(cm, instr)
+            if reads is not None:
+                reads.update(callees)
+            sites, values = _split_sites(_apply_summary(summaries, callees, dbs))
+            exits |= {(SITE, d) for d in sites}
             if values:
                 join(after, (frozenset(values), stack, None))
         elif mn in ("JMP", "JML"):
@@ -497,7 +564,11 @@ def _routine_exit(cm, entry, forced, summaries, callee_set):
             else:
                 targets = [_jump_target(instr)]
             for dest in targets:
+                if dest in cm.reset_path:
+                    continue
                 if dest in callee_set:
+                    if reads is not None:
+                        reads.add(dest)
                     exits |= _apply_summary(summaries, [dest], dbs)
                 else:
                     join(dest, (out_db, out_stack, out_imm))
@@ -508,28 +579,72 @@ def _routine_exit(cm, entry, forced, summaries, callee_set):
 
 
 def summarize_callee_db(cm, hints):
+    summaries = _summaries(cm, hints, True)
+    cm.callee_db_exits = summaries
+    return {c: _classify(v) for c, v in summaries.items()}
+
+
+def _yields(exits):
+    return YIELD_DB in exits or any(_is_site(v) for v in exits)
+
+
+def _summaries(cm, hints, yields, start=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     callee_set = set()
     for addr, instr in cm.instrs.items():
         if instr.mnemonic in ("JSR", "JSL"):
             callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
     summaries = {c: set() for c in callee_set}
-    changed = True
-    while changed:
-        changed = False
-        for callee in sorted(callee_set):
-            new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set)
-            if new != summaries[callee]:
-                summaries[callee] = new
-                changed = True
-    cm.callee_db_exits = summaries
-    return {c: _classify(v) for c, v in summaries.items()}
+    pending = set(callee_set)
+    if start is not None:
+        pending = {c for c in callee_set if _yields(start.get(c, ()))}
+        summaries.update({c: set(start[c]) for c in callee_set - pending if c in start})
+    readers = {}
+    while pending:
+        callee = min(pending)
+        pending.discard(callee)
+        reads = set()
+        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields)
+        for read in reads:
+            readers.setdefault(read, set()).add(callee)
+        if new != summaries[callee]:
+            summaries[callee] = new
+            pending |= readers.get(callee, set())
+    return summaries
 
 
 def track_data_bank(cm, hints):
+    result, cm.yield_db = _track(cm, hints, cm.callee_db_exits)
+    return result
+
+
+def _keep_rule_data_bank(cm, hints):
+    return _track(cm, hints, _summaries(cm, hints, False, cm.callee_db_exits))[0]
+
+
+def _track(cm, hints, summaries):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     states = {}
     work = []
+    site_values = set()
+    yield_returns = set()
+    yield_db = [YIELD_DB]
+
+    def resolve(values):
+        out = {yield_db[0] if v == YIELD_DB else v for v in values}
+        out.discard(YIELD_DB)
+        return _merge_mirrors(out)
+
+    def add_sites(sites):
+        sites = {v for v in sites if v != YIELD_DB}
+        if sites <= site_values:
+            return
+        site_values.update(sites)
+        new = _one_db(_merge_mirrors(set(site_values)))
+        if new != yield_db[0]:
+            yield_db[0] = new
+            for dest, stack in yield_returns:
+                join(dest, (new, stack, None))
 
     def join(addr, state):
         if addr not in cm.instrs:
@@ -555,8 +670,15 @@ def track_data_bank(cm, hints):
             if is_call:
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                values = _apply_summary(cm.callee_db_exits, _call_targets(cm, instr), {db})
-                join(dest, (_one_db(values) if values else db, stack, None))
+                sites, values = _split_sites(_apply_summary(summaries, _call_targets(cm, instr), {db}))
+                add_sites(sites)
+                if YIELD_DB in values:
+                    yield_returns.add((dest, stack))
+                    resolved = resolve(values)
+                    if resolved:
+                        join(dest, (_one_db(resolved), stack, None))
+                else:
+                    join(dest, (_one_db(values) if values else db, stack, None))
             else:
                 join(dest, (out_db, out_stack, out_imm))
     result = {}
@@ -564,13 +686,15 @@ def track_data_bank(cm, hints):
         state = states.get(addr)
         db = forced.get(addr, state[0] if state else None)
         result[addr] = db
-    return result
+    return result, None if yield_db[0] == YIELD_DB else yield_db[0]
 
 
 def _unused_hints(hints, used, cm):
     declared = {("jump_table", canonical(t.at)) for t in hints.jump_tables}
     declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
+    declared |= {("code_pointer_halves", canonical(h.hi)) for h in hints.code_pointer_halves}
+    declared |= {("data_table", canonical(t.table)) for t in hints.data_tables}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
     for a in hints.data_banks:
@@ -593,6 +717,28 @@ VECTORS = (
     ("COP", 0xFFE4),
     ("BRK", 0xFFE6),
 )
+
+
+RESET_VECTOR = 0xFFFC
+
+
+def _reset_path(rom, cm):
+    pc = snes_to_pc(RESET_VECTOR)
+    if pc + 2 > len(rom):
+        return set()
+    start = int.from_bytes(rom[pc:pc + 2], "little")
+    seen = set()
+    work = [start]
+    while work:
+        addr = work.pop()
+        if addr in seen or addr not in cm.instrs:
+            continue
+        seen.add(addr)
+        instr = cm.instrs[addr]
+        if instr.mnemonic in ("TCS", "TXS"):
+            continue
+        work.extend(dest for dest, is_call in _successors(cm, instr) if not is_call)
+    return seen
 
 
 def vector_entries(rom):

@@ -4,8 +4,10 @@ from tests.helpers import make_rom
 from tools.trace import (
     CodeMap,
     CodePointer,
+    CodePointerHalves,
     CodeTable,
     Conflict,
+    DataTable,
     Entry,
     Hints,
     JumpTable,
@@ -981,3 +983,236 @@ def test_routine_with_no_exit_is_marked_never_returns():
     cm = run(chunks)
     assert cm.callee_db_exit[0x8020] == NEVER_RETURNS
     assert cm.data_bank[0x8007] == 0x86
+
+
+def _round_robin_summaries(cm, hints):
+    from tools.trace import _call_targets, _routine_exit
+    from tools.rom import canonical
+
+    forced = {canonical(a): b for a, b in hints.data_banks.items()}
+    callee_set = set()
+    for instr in cm.instrs.values():
+        if instr.mnemonic in ("JSR", "JSL"):
+            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    summaries = {c: set() for c in callee_set}
+    changed = True
+    while changed:
+        changed = False
+        for callee in sorted(callee_set):
+            new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set)
+            if new != summaries[callee]:
+                summaries[callee] = new
+                changed = True
+    return summaries
+
+
+def _same_as_round_robin(chunks, hints=None):
+    from tools.trace import summarize_callee_db
+
+    hints = hints or Hints()
+    cm = run(chunks, hints)
+    reference = _round_robin_summaries(cm, hints)
+    result = summarize_callee_db(cm, hints)
+    assert cm.callee_db_exits == reference
+    assert result == {c: _classify_for_test(v) for c, v in reference.items()}
+
+
+def _classify_for_test(exits):
+    from tools.trace import _classify
+
+    return _classify(exits)
+
+
+def test_callee_summary_worklist_same_result_chain():
+    _same_as_round_robin(
+        {
+            0x8000: b"\x20\x20\x80\x60",
+            0x8020: b"\x20\x40\x80\x60",
+            0x8040: b"\x20\x60\x80\x60",
+            0x8060: b"\xA9\x7E\x48\xAB\x60",
+        }
+    )
+
+
+def test_callee_summary_worklist_same_result_mutual_recursion():
+    _same_as_round_robin(
+        {
+            0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+            0x8020: b"\xF0\x03\x20\x40\x80\x60",
+            0x8040: b"\xA9\x7E\x48\xAB\x20\x20\x80\x60",
+        }
+    )
+
+
+def test_callee_summary_worklist_same_result_tail_jump_into_callee():
+    _same_as_round_robin(
+        {
+            0x8000: b"\x20\x20\x80\x20\x40\x80\x60",
+            0x8020: b"\x4C\x40\x80",
+            0x8040: b"\xA9\x7E\x48\xAB\x60",
+        }
+    )
+
+
+def test_callee_summary_worklist_same_result_never_returns():
+    _same_as_round_robin({0x8000: b"\x20\x20\x80\x60", 0x8020: b"\x20\x40\x80\x60", 0x8040: b"\x80\xFE"})
+
+
+def test_callee_summary_worklist_same_result_real_rom(real_check):
+    cm = real_check.codemap
+    reference = _round_robin_summaries(cm, real_check.hints)
+    assert cm.callee_db_exits == reference
+    assert cm.callee_db_exit == {c: _classify_for_test(v) for c, v in reference.items()}
+
+
+YIELD_CHUNKS = {
+    0x8000: SET_DB_86 + b"\x20\x20\x80" + SET_DB_86 + b"\xEA\xEA\x20\x40\x80\xEA\x60",
+    0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",
+    0x8040: b"\x9A\x60",
+}
+
+
+def test_yield_db_is_join_of_yield_sites():
+    cm = run(YIELD_CHUNKS)
+    assert cm.yield_db is None
+
+
+def test_after_yield_caller_takes_yield_db():
+    cm = run(YIELD_CHUNKS)
+    assert cm.data_bank[0x008010] is None
+    assert cm.data_bank[0x008007] is None
+
+
+def test_yield_dependent_counted():
+    cm = run(YIELD_CHUNKS)
+    assert 0x008010 in cm.yield_dependent
+    assert 0x008004 not in cm.yield_dependent
+
+
+def test_data_banks_hint_restores_after_yield():
+    cm = run(YIELD_CHUNKS, Hints(data_banks={0x008010: 0x86}))
+    assert cm.data_bank[0x008010] == 0x86
+    assert 0x008010 not in cm.yield_dependent
+
+
+def test_single_yield_site_gives_its_db():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x40\x80\xEA\x60", 0x8040: b"\x9A\x60"}
+    cm = run(chunks)
+    assert cm.yield_db == 0x86
+    assert cm.data_bank[0x8007] == 0x86
+
+
+def test_yield_site_db_resolves_through_nested_call():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\x20\x40\x80\x60",
+        0x8040: b"\x9A\x60",
+    }
+    cm = run(chunks)
+    assert cm.yield_db == 0x86
+
+
+def test_no_yield_leaves_yield_db_none_and_nothing_dependent():
+    cm = run({0x8000: SET_DB_86 + b"\xEA\x60"})
+    assert cm.yield_db is None and cm.yield_dependent == set()
+
+
+def test_keep_rule_summaries_reuse_matches_full_run(real_check):
+    from tools.trace import _summaries
+
+    cm = real_check.codemap
+    full = _summaries(cm, real_check.hints, False)
+    assert _summaries(cm, real_check.hints, False, cm.callee_db_exits) == full
+
+
+def test_jump_into_reset_path_never_returns():
+    from tools.trace import NEVER_RETURNS
+
+    chunks = {
+        0x8000: b"\xEA\xEA\x9A\x60",
+        0x9000: SET_DB_86 + b"\x20\x20\x90\xEA\x60",
+        0x9020: b"\x4C\x01\x80",
+        0xFFFC: b"\x00\x80",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x9000, True, True)], Hints())
+    assert 0x8001 in cm.reset_path
+    assert cm.callee_db_exit[0x9020] == NEVER_RETURNS
+    assert cm.yield_db is None
+    assert cm.data_bank[0x9007] == 0x86
+
+
+def test_keep_bank_stored_where_it_differs_from_known_strict_bank():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x40\x80\xA9\x06\x48\xAB\x20\x40\x80\xEA\x60",
+        0x8040: b"\x9A\x60",
+    }
+    cm = run(chunks)
+    assert cm.yield_db == 0x86
+    assert cm.data_bank[0x800E] == 0x86
+    assert cm.keep_data_bank[0x800E] == 0x06
+    assert 0x800E not in cm.yield_dependent
+    assert 0x8007 not in cm.keep_data_bank
+
+
+HALVES_AT_PAGE = b"\xA9\x80\xEB\xA9\xFF\x60"
+
+
+def _halves(m8=True, x8=True, bank=0, lo=0x8003):
+    return Hints(code_pointer_halves=[CodePointerHalves(0x8000, lo, bank, m8, x8)])
+
+
+def test_code_pointer_halves_seed_the_target():
+    cm = run({0x8000: HALVES_AT_PAGE, 0x80FF: b"\x60"}, _halves())
+    assert 0x80FF in cm.instrs and 0x80FF in cm.labels
+    assert cm.code_pointer_half_sites == {0x8000: (0x80FF, "hi"), 0x8003: (0x80FF, "lo")}
+    assert cm.unused_hints == []
+
+
+def test_code_pointer_halves_use_hint_widths_and_bank():
+    chunks = {0x8000: HALVES_AT_PAGE, 0x0180FF: b"\xA9\x01\x00\x60"}
+    cm = run(chunks, _halves(m8=False, bank=1))
+    assert cm.instrs[0x0180FF].size == 3 and cm.flags[0x0180FF] == (False, True)
+
+
+def test_code_pointer_halves_unused_when_a_site_is_not_eight_bit_immediate():
+    cm = run({0x8000: b"\xAD\x80\x00\xA9\xFF\x60", 0x80FF: b"\x60"}, _halves())
+    assert cm.unused_hints == [("code_pointer_halves", "$00:8000")]
+    assert 0x80FF not in cm.instrs
+
+
+def test_code_pointer_halves_unused_when_never_reached():
+    cm = run({0x8000: b"\x60"}, _halves())
+    assert cm.unused_hints == [("code_pointer_halves", "$00:8000")]
+
+
+def test_code_pointer_halves_to_non_rom_is_a_stop():
+    cm = run({0x8000: HALVES_AT_PAGE}, _halves(bank=0x7E))
+    assert any(s.reason == "non_rom_target" for s in cm.stops)
+
+
+def test_data_table_bytes_are_not_decoded_as_code():
+    hints = Hints(data_tables=[DataTable(0x8001, 2, 0)])
+    cm = run({0x8000: b"\xEA\xA9\x01\x60"}, hints)
+    assert 0x8001 not in cm.instrs
+    assert any(s.addr == 0x8001 and s.reason == "overlap" for s in cm.stops)
+    assert cm.data_tables == [DataTable(0x8001, 2, 0)]
+    assert cm.unused_hints == []
+
+
+def test_data_table_outside_the_rom_is_a_bad_hint():
+    hints = Hints(data_tables=[DataTable(0x8100, 100000, 0)])
+    cm = run({0x8000: b"\x60"}, hints)
+    assert Stop(0x8100, "bad_hint") in cm.stops
+    assert cm.data_tables == []
+    assert cm.unused_hints == [("data_table", "$00:8100")]
+
+
+def test_label_db_prefers_the_keep_view_and_strict_db_does_not():
+    cm = CodeMap.empty()
+    cm.data_bank = {0x8000: 0x86, 0x8010: None}
+    cm.keep_data_bank = {0x8000: 0x06, 0x8020: 0x05}
+    assert cm.label_db(0x8000) == 0x06 and cm.strict_db(0x8000) == 0x86
+    assert cm.label_db(0x8010) is None and cm.strict_db(0x8010) is None
+    assert cm.label_db(0x8020) == 0x05 and cm.strict_db(0x8020) is None
+    assert cm.label_db(0x9000) is None

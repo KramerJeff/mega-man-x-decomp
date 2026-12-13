@@ -36,9 +36,21 @@ Static tracing stops at pointer tables. Playing the game with Mesen2's code/data
 6. Run `python tools/check_build.py` and confirm it prints MATCH.
 
 ## Relocation check
-This checks that nothing in the game depends on a fixed address inside bank $01. The build puts one extra `nop` at $01:8000, so all of bank $01 sits one byte later, and drops one `$FF` padding byte from the end of the bank so the ROM keeps its size. Every jump, table and reference to bank $01 is rewritten by the assembler. If the port is faithful, the game plays the same.
-1. Run `python -m tools.shift_build --at '$01:8000'`. It writes `build/shifted.sfc` and prints `WROTE`. It does not touch `asm/`.
-2. Open `build/shifted.sfc` in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). A checksum warning is normal; the header checksum is left unchanged.
-3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway.
+This checks that nothing in the game depends on a fixed address inside a bank. Each build puts one extra `nop` at the first instruction of one bank, so all of that bank sits one byte later, and drops one `$FF` padding byte so the ROM keeps its size (bank $00 gives up a byte of the padding before its vector stubs, so the header and vectors stay put). Every jump, table and reference to the bank is rewritten by the assembler, and the header checksum is fixed. If the port is faithful, the game plays the same.
+1. Build one ROM per bank with `python -m tools.shift_build --at '$BB:8000' --out build/shifted_BB.sfc` (bank $01 writes `build/shifted.sfc` by default). It prints `WROTE` and does not touch `asm/`.
+
+| File | Command | Shifted bank |
+| --- | --- | --- |
+| `build/shifted_00.sfc` | `python -m tools.shift_build --at '$00:8000' --out build/shifted_00.sfc` | $00 |
+| `build/shifted.sfc` | `python -m tools.shift_build --at '$01:8000'` | $01 |
+| `build/shifted_02.sfc` | `python -m tools.shift_build --at '$02:8000' --out build/shifted_02.sfc` | $02 |
+| `build/shifted_03.sfc` | `python -m tools.shift_build --at '$03:8000' --out build/shifted_03.sfc` | $03 |
+| `build/shifted_04.sfc` | `python -m tools.shift_build --at '$04:8000' --out build/shifted_04.sfc` | $04 |
+| `build/shifted_07.sfc` | `python -m tools.shift_build --at '$07:8000' --out build/shifted_07.sfc` | $07 |
+| `build/shifted_08.sfc` | `python -m tools.shift_build --at '$08:8000' --out build/shifted_08.sfc` | $08 |
+
+Banks $05 and $06 are refused unless `--force` is given: raw data references with an unknown data bank and 767 yield-dependent references point into them, so a shift there is not proven safe.
+2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.
+3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway. For $00 also watch the fade in and fade out between screens, and for $04 the stage tile patches and the text boxes.
 4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.
-Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works.
+Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works. The other six files are untested.

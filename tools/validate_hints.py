@@ -92,6 +92,49 @@ def _table_problems(rom, at, start, stride, count, targets, inside, m8, x8):
     return problems
 
 
+def _table_cover(hints):
+    cover = {}
+    for t in hints.jump_tables:
+        for b in range(canonical(t.table), canonical(t.table) + 2 * t.count):
+            cover.setdefault(b, canonical(t.table))
+    for t in hints.code_tables:
+        size = 3 if t.long else 2
+        for i in range(t.count):
+            for b in range(canonical(t.table) + i * t.stride, canonical(t.table) + i * t.stride + size):
+                cover.setdefault(b, canonical(t.table))
+    for t in hints.data_tables:
+        for b in range(canonical(t.table), canonical(t.table) + 2 * t.count):
+            cover.setdefault(b, canonical(t.table))
+    return cover
+
+
+def _data_table_problems(rom, hints, placed, inside):
+    problems = []
+    cover = _table_cover(hints)
+    for table in hints.data_tables:
+        at = canonical(table.table)
+        tpc = pc_or_none(rom, at)
+        if tpc is None or tpc + 2 * table.count > len(rom):
+            problems.append(Problem("bad_table", at, f"{table.count} words run outside the ROM"))
+            continue
+        if any(b in placed or b in inside for b in range(at, at + 2 * table.count)):
+            problems.append(Problem("table_in_code", at, "table bytes are placed code"))
+        if any(cover.get(b, at) != at for b in range(at, at + 2 * table.count)):
+            problems.append(Problem("table_overlap", at, "table bytes overlap another table"))
+        for i in range(table.count):
+            word = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
+            target = canonical((table.bank << 16) | word)
+            if word < 0x8000 or pc_or_none(rom, target) is None:
+                problems.append(Problem("bad_target", at, f"target {fmt_addr(target)} is not in the bank"))
+            elif target in placed or target in inside:
+                problems.append(Problem("target_in_code", at, f"target {fmt_addr(target)} is placed code"))
+            elif at <= target < at + 2 * table.count:
+                problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside its own table"))
+            elif cover.get(target, at) != at:
+                problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside another table"))
+    return problems
+
+
 def validate(rom, hints, cm):
     problems = []
     placed = cm.placed_instrs()
@@ -144,6 +187,31 @@ def validate(rom, hints, cm):
             problems.append(
                 Problem("code_pointer_mismatch", at, f"target {fmt_addr(target)} is not a placed instruction start")
             )
+    for halves in hints.code_pointer_halves:
+        sites = {}
+        for part, site in (("hi", halves.hi), ("lo", halves.lo)):
+            at = canonical(site)
+            instr = cm.instrs.get(at)
+            if instr is None:
+                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                continue
+            if instr.mnemonic != "LDA" or instr.mode != "immediate_m" or instr.size != 2:
+                problems.append(
+                    Problem("code_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not an 8-bit immediate load")
+                )
+                continue
+            sites[part] = instr.operand
+        if len(sites) == 2:
+            target = canonical((halves.bank << 16) | (sites["hi"] << 8) | sites["lo"])
+            if target not in placed:
+                problems.append(
+                    Problem(
+                        "code_pointer_mismatch",
+                        canonical(halves.hi),
+                        f"target {fmt_addr(target)} is not a placed instruction start",
+                    )
+                )
+    problems.extend(_data_table_problems(rom, hints, placed, inside))
     for site in hints.data_banks:
         at = canonical(site)
         if at not in cm.instrs:
