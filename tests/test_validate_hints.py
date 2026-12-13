@@ -56,14 +56,33 @@ def test_target_decoding_to_brk_flagged():
 
 
 def test_target_inside_instruction_flagged():
-    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x14\x80", 0x8014: b"\xA9\x01\x60"}
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x15\x80", 0x8014: b"\xA9\x01\x60"}
     rom = make_rom(chunks)
-    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8014, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 1, 0)]))
-    chunks2 = dict(chunks)
-    chunks2[0x8010] = b"\x15\x80"
-    rom2 = make_rom(chunks2)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8014, True, True)], Hints())
     hints = Hints(jump_tables=[JumpTable(0x8000, 0x8010, 1, 0)])
-    assert "target_mid_instruction" in [p.kind for p in validate(rom2, hints, cm)]
+    assert "target_mid_instruction" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_table_in_other_bank_is_operand_mismatch():
+    rom = make_rom(GOOD)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x018010, 2, 0)])
+    assert "operand_mismatch" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_non_indirect_instruction_is_operand_mismatch():
+    chunks = {0x8000: b"\x4C\x10\x80", 0x8010: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8010, 1, 0)])
+    assert "operand_mismatch" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_untraced_site_flagged():
+    rom = make_rom(GOOD)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    hints = Hints(jump_tables=[JumpTable(0x9000, 0x9010, 2, 0)])
+    assert [p.kind for p in validate(rom, hints, cm)] == ["at_not_traced"]
 
 
 def test_problem_fields():

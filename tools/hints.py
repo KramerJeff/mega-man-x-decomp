@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass, field
 
 import yaml
@@ -241,8 +242,6 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
 
 
 def load_project_hints(root):
-    import os
-
     main = load_hints(os.path.join(root, "config", "hints.yaml"))
     generated = os.path.join(root, "config", "hints_generated.yaml")
     if not os.path.exists(generated):

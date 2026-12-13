@@ -136,3 +136,10 @@ def test_merge_rewrites_integer_addresses_as_strings(tmp_path):
     raw = yaml.safe_load(p.read_text())
     assert raw["jump_tables"][0]["at"] == "$00:8000"
     assert list(raw["returns"]) == ["$00:8020"]
+
+
+def test_merge_skips_entries_in_generated_file(tmp_path):
+    p = tmp_path / "hints.yaml"
+    p.write_text("entries: []\n")
+    (tmp_path / "hints_generated.yaml").write_text("entries:\n- {addr: 0x9000, m8: true, x8: true}\n")
+    assert merge_into_hints(str(p), [Entry(0x9000, True, True), Entry(0xA000, True, True)]) == 1

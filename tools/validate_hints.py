@@ -1,9 +1,11 @@
 import os
+import sys
 from dataclasses import dataclass
 
 from tools.decode import decode, instr_size
 from tools.hints import load_project_hints
-from tools.rom import canonical, fmt_addr, pc_or_none
+from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
+from tools.trace import trace_project
 
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
 ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
@@ -62,12 +64,21 @@ def validate(rom, hints, cm):
     for table in hints.jump_tables:
         at = canonical(table.at)
         instr = cm.instrs.get(at)
-        if instr is not None and instr.operand != table.table & 0xFFFF:
+        if instr is None:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            continue
+        table_addr = canonical(table.table)
+        if (
+            instr.mode != "absolute_x_indirect"
+            or instr.mnemonic not in ("JMP", "JSR")
+            or instr.operand != table_addr & 0xFFFF
+            or table_addr >> 16 != at >> 16
+        ):
             problems.append(
                 Problem(
                     "operand_mismatch",
                     at,
-                    f"operand ${instr.operand:04X} but table {fmt_addr(canonical(table.table))}",
+                    f"{instr.mnemonic} {instr.mode} operand {instr.operand:04X} vs table {fmt_addr(table_addr)}",
                 )
             )
         targets = _read_targets(rom, table)
@@ -97,11 +108,6 @@ def validate(rom, hints, cm):
 
 
 def main():
-    import sys
-
-    from tools.rom import load_rom, rom_path
-    from tools.trace import trace_project
-
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rom = load_rom(rom_path())
     problems = validate(rom, load_project_hints(root), trace_project(rom, root))
