@@ -495,14 +495,6 @@ def test_path_landing_in_inline_bytes_overlaps():
     assert Stop(0x8004, "overlap") in cm.stops
 
 
-def test_earlier_decoded_instruction_is_kept_but_inline_recorded():
-    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60"}
-    hints = Hints(inline_args={0x8010: 2})
-    cm = trace(make_rom(chunks), [Entry(0x8000, True, True), Entry(0x8003, True, True)], hints)
-    assert 0x8003 in cm.instrs
-    assert cm.inline_data == {0x8003: 2}
-
-
 def test_load_hints_inline_args(tmp_path):
     p = tmp_path / "h.yaml"
     p.write_text('inline_args:\n  "$80:8010": 2\n  0x9000: 1\n')
@@ -640,3 +632,49 @@ def test_instruction_straddling_table_overlaps():
     cm = trace(rom, [Entry(0x8000, True, True)], hints)
     assert 0x8000 not in cm.instrs
     assert Stop(0x8000, "overlap") in cm.stops
+
+
+CONFLICT_CHUNKS = {
+    0x8000: b"\x4C\x00\xA0",
+    0x9000: b"\x4C\x00\xA0",
+    0xA000: b"\xA9\x01\x00\x60",
+    0xB000: b"\xC2\x20\x4C\x00\xA0",
+}
+
+
+def snapshot(cm):
+    return (cm.conflicts, cm.flags, cm.labels, sorted(cm.instrs))
+
+
+def test_entry_order_does_not_change_result():
+    rom = make_rom(CONFLICT_CHUNKS)
+    entries = [Entry(0x8000, True, True), Entry(0x9000, False, True), Entry(0xB000, True, True)]
+    forward = trace(rom, entries, Hints())
+    backward = trace(rom, list(reversed(entries)), Hints())
+    assert forward.conflicts
+    assert snapshot(forward) == snapshot(backward)
+
+
+def test_hint_entry_order_does_not_change_result():
+    rom = make_rom(CONFLICT_CHUNKS)
+    entries = [Entry(0x8000, True, True), Entry(0x9000, False, True), Entry(0xB000, True, True)]
+    forward = trace(rom, [], Hints(entries=entries))
+    backward = trace(rom, [], Hints(entries=list(reversed(entries))))
+    assert snapshot(forward) == snapshot(backward)
+
+
+def test_earlier_decoded_instruction_is_kept_but_inline_recorded():
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8003, True, True), Entry(0x9000, True, True)], hints)
+    assert 0x8003 in cm.instrs
+    assert cm.inline_data == {0x8003: 2}
+
+
+def test_summarize_excludes_instructions_inside_inline_bytes():
+    from tools.trace import summarize
+
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8003, True, True), Entry(0x9000, True, True)], hints)
+    assert summarize(cm)["code_bytes"] == 3 + 1 + 1 + 3

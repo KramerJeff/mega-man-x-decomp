@@ -34,7 +34,7 @@ def test_report_fields_and_sorted_stops():
     assert r["stops"] == sorted(r["stops"])
     assert r["stops_by_reason"] == {"indirect": 1, "overlap": 1}
     assert r["auto_tables"] == []
-    assert r["code_pointer_candidates"] == []
+    assert r["table_candidates"] == []
     assert r["immediate_candidates"] == []
     assert r["raw_branches"] == 0
     assert r["conflicts"] == 0
@@ -62,7 +62,7 @@ def test_real_rom_matches_check(rom, capsys):
     symbols = load_symbols(os.path.join(ROOT, "symbols"))
     with tempfile.TemporaryDirectory() as d:
         emitted = emit(rom, cm, symbols, d)
-    r = report(rom, cm, symbols, emitted)
+    r = report(rom, cm, symbols, emitted, with_suggest=False)
     assert r["skipped_overlaps"] == skipped
     assert r["unplaced_symbols"] == unplaced
 
@@ -74,7 +74,7 @@ def test_report_lists_candidates_and_auto_tables():
     }
     r = build(chunks)
     assert r["immediate_candidates"][0] == {"at": 0x8002, "target": 0x9000, "kind": "immediate", "score": 11}
-    assert r["code_pointer_candidates"] == []
+    assert r["table_candidates"] == []
     assert r["auto_tables"][0]["table"] == 0x8008
     text = render_markdown(r)
     assert "## Auto jump tables" in text
@@ -109,3 +109,65 @@ def test_report_lists_unused_hints(tmp_path):
     assert "## Unused hints" in text
     assert "| jump_table | $00:9000 |" in text
     assert "| Unused hints | 2 |" in text
+
+
+def sample_report(monkeypatch=None, tmp_path=None, **kw):
+    from tools.emit import emit
+    from tools.trace import CodeMap, Conflict
+    from tools.hints import JumpTable
+
+    rom = make_rom({}, size=0x20000)
+    cm = CodeMap.empty()
+    cm.conflicts = [Conflict(0x9000, (True, True), (False, True)), Conflict(0x8100, (True, True), (False, True))]
+    cm.auto_tables = [JumpTable(0x9000, 0x9003, 2, 0, True), JumpTable(0x8000, 0x8003, 1, 0, True)]
+    return report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path), **kw)
+
+
+def test_report_sorts_conflicts_and_auto_tables(tmp_path):
+    r = sample_report(tmp_path=tmp_path)
+    assert [c[0] for c in r["conflict_list"]] == [0x8100, 0x9000]
+    assert [t["at"] for t in r["auto_tables"]] == [0x8000, 0x9000]
+    assert set(r["auto_tables"][0]) == {"at", "table", "count", "bank", "auto"}
+
+
+def fake_suggest(monkeypatch, tables=60, immediates=3):
+    import tools.report as report_module
+    from tools.suggest import Candidate
+
+    found = [Candidate(0x8000 + i, 0x9000 + i, "immediate", 9) for i in range(immediates)]
+    found += [Candidate(0xA000 + 2 * i, 0xB000 + i, "table", 9) for i in range(tables)]
+    monkeypatch.setattr(report_module, "suggest", lambda rom, cm: found)
+
+
+def test_table_candidates_total_is_not_capped(tmp_path, monkeypatch):
+    fake_suggest(monkeypatch)
+    r = sample_report(tmp_path=tmp_path)
+    assert len(r["table_candidates"]) == 50
+    assert r["table_candidates_total"] == 60
+    assert "code_pointer_candidates" not in r
+    assert "| Table candidates | 60 |" in render_markdown(r)
+
+
+def test_with_suggest_false_skips_suggest(tmp_path, monkeypatch):
+    import tools.report as report_module
+
+    def boom(rom, cm):
+        raise AssertionError("suggest was called")
+
+    monkeypatch.setattr(report_module, "suggest", boom)
+    r = sample_report(tmp_path=tmp_path, with_suggest=False)
+    assert r["immediate_candidates"] == []
+    assert r["table_candidates"] == []
+    assert r["table_candidates_total"] == 0
+
+
+def test_report_code_bytes_exclude_inline_overlaps(tmp_path):
+    from tools.emit import emit
+
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"}
+    rom = make_rom(chunks, size=0x20000)
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(rom, [Entry(0x8003, True, True), Entry(0x9000, True, True)], hints)
+    r = report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path))
+    assert r["code_bytes"] == 8
+    assert r["code_bytes"] == sum(r["code_bytes_by_bank"].values())

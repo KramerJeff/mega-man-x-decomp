@@ -145,8 +145,8 @@ def test_inline_args_emit_as_db_and_roundtrip(tmp_path):
 
 
 def test_inline_range_overrides_decoded_instruction(tmp_path):
-    rom = make_rom({0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60"})
-    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8003, True, True)], Hints(inline_args={0x8010: 2}))
+    rom = make_rom({0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"})
+    cm = trace(rom, [Entry(0x8003, True, True), Entry(0x9000, True, True)], Hints(inline_args={0x8010: 2}))
     out = emit(rom, cm, Symbols(), tmp_path)
     assert out.skipped == 1
     assert "db $34,$12" in (tmp_path / "bank_00.asm").read_text().lower()

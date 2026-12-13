@@ -5,35 +5,45 @@ from tools.rom import fmt_addr
 from tools.suggest import suggest
 
 
-def _table_dict(table):
-    if isinstance(table, dict):
-        return dict(table)
-    return dict(vars(table))
+def _auto_table(table):
+    return {
+        "at": table.at,
+        "table": table.table,
+        "count": table.count,
+        "bank": table.bank,
+        "auto": table.auto,
+    }
 
 
-def report(rom, cm, symbols, emitted):
+def _candidate(c):
+    return {"at": c.at, "target": c.target, "kind": c.kind, "score": c.score}
+
+
+def report(rom, cm, symbols, emitted, with_suggest=True):
     by_bank = {}
-    for addr, instr in cm.instrs.items():
+    for addr, instr in cm.placed_instrs().items():
         by_bank[addr >> 16] = by_bank.get(addr >> 16, 0) + instr.size
     reasons = {}
     for stop in cm.stops:
         reasons[stop.reason] = reasons.get(stop.reason, 0) + 1
-    candidates = suggest(rom, cm)
+    candidates = suggest(rom, cm) if with_suggest else []
+    tables = [_candidate(c) for c in candidates if c.kind == "table"]
     return {
         "code_bytes": sum(by_bank.values()),
         "code_bytes_by_bank": dict(sorted(by_bank.items())),
         "stops_by_reason": dict(sorted(reasons.items())),
         "stops": sorted((s.addr, s.reason) for s in cm.stops),
         "conflicts": len(cm.conflicts),
-        "conflict_list": [(c.addr, c.first, c.second) for c in cm.conflicts],
-        "inline_data_bytes": sum(getattr(cm, "inline_data", {}).values()),
+        "conflict_list": sorted((c.addr, c.first, c.second) for c in cm.conflicts),
+        "inline_data_bytes": sum(cm.inline_data.values()),
         "skipped_overlaps": emitted.skipped,
         "unplaced_symbols": emitted.unplaced,
-        "raw_branches": getattr(emitted, "raw_branches", 0),
+        "raw_branches": emitted.raw_branches,
         "unused_hints": list(cm.unused_hints),
-        "auto_tables": [_table_dict(t) for t in getattr(cm, "auto_tables", [])],
-        "immediate_candidates": [dict(vars(c)) for c in candidates if c.kind == "immediate"],
-        "code_pointer_candidates": [dict(vars(c)) for c in candidates if c.kind == "table"][:50],
+        "auto_tables": sorted((_auto_table(t) for t in cm.auto_tables), key=lambda t: t["at"]),
+        "immediate_candidates": [_candidate(c) for c in candidates if c.kind == "immediate"],
+        "table_candidates": tables[:50],
+        "table_candidates_total": len(tables),
     }
 
 
@@ -53,7 +63,7 @@ def render_markdown(r):
     lines.append(f"| Unused hints | {len(r['unused_hints'])} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")
     lines.append(f"| Immediate candidates | {len(r['immediate_candidates'])} |")
-    lines.append(f"| Table candidates | {len(r['code_pointer_candidates'])} |")
+    lines.append(f"| Table candidates | {r['table_candidates_total']} |")
     lines += ["", "## Code bytes by bank", "", "| Bank | Bytes |", "| --- | --- |"]
     for bank, size in r["code_bytes_by_bank"].items():
         lines.append(f"| ${bank:02X} | {size} |")
@@ -76,7 +86,7 @@ def render_markdown(r):
     for c in r["immediate_candidates"]:
         lines.append(f"| {fmt_addr(c['at'])} | {fmt_addr(c['target'])} | {c['kind']} | {c['score']} |")
     lines += ["", "## Table candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
-    for c in r["code_pointer_candidates"]:
+    for c in r["table_candidates"]:
         lines.append(f"| {fmt_addr(c['at'])} | {fmt_addr(c['target'])} | {c['kind']} | {c['score']} |")
     return "\n".join(lines) + "\n"
 

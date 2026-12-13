@@ -1,3 +1,4 @@
+import heapq
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
@@ -32,6 +33,16 @@ class CodeMap:
     @classmethod
     def empty(cls):
         return cls()
+
+    def placed_instrs(self):
+        inline = {
+            start + i for start, length in self.inline_data.items() for i in range(length)
+        }
+        return {
+            addr: instr
+            for addr, instr in self.instrs.items()
+            if not any(b in inline for b in range(addr, addr + instr.size))
+        }
 
 
 ENDS_PATH = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL", "BRK", "COP", "STP"}
@@ -91,14 +102,14 @@ def trace(rom, entries, hints, auto_tables=True):
     for entry in list(entries) + list(hints.entries):
         addr = canonical(entry.addr)
         cm.labels.add(addr)
-        work.append((addr, entry.m8, entry.x8, ()))
+        heapq.heappush(work, (addr, entry.m8, entry.x8, ()))
 
     def target(addr, instr_addr, m8, x8, keep=()):
         if pc_or_none(rom, addr) is None:
             cm.stops.append(Stop(instr_addr, "non_rom_target"))
             return False
         cm.labels.add(addr)
-        work.append((addr, m8, x8, keep))
+        heapq.heappush(work, (addr, m8, x8, keep))
         return True
 
     for jt in hints.jump_tables:
@@ -121,7 +132,7 @@ def trace(rom, entries, hints, auto_tables=True):
             target(canonical(dest), canonical(ct.table), ct.m8, ct.x8)
 
     while work:
-        addr, m8, x8, stack = work.pop()
+        addr, m8, x8, stack = heapq.heappop(work)
         while True:
             addr = canonical(addr)
             pc = pc_or_none(rom, addr)
@@ -279,9 +290,10 @@ def summarize(cm):
     reasons = {}
     for stop in cm.stops:
         reasons[stop.reason] = reasons.get(stop.reason, 0) + 1
+    placed = cm.placed_instrs()
     return {
-        "instructions": len(cm.instrs),
-        "code_bytes": sum(i.size for i in cm.instrs.values()),
+        "instructions": len(placed),
+        "code_bytes": sum(i.size for i in placed.values()),
         "labels": len(cm.labels),
         "stops": reasons,
         "conflicts": len(cm.conflicts),
