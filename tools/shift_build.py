@@ -13,6 +13,7 @@ from tools.symbols import Symbols, load_symbols
 from tools.trace import trace_project
 
 MARK = "shift_here"
+MIN_PADDING = 16
 BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 
 
@@ -28,7 +29,7 @@ def _trim_padding(lines):
     run = 0
     while run < len(tail) and tail[-1 - run] == tail[-1]:
         run += 1
-    if run < 2:
+    if run < MIN_PADDING or tail[-1] not in ("FF", "00"):
         return None
     end = lines[-1]
     values = BYTE.findall(end)
@@ -39,6 +40,8 @@ def _trim_padding(lines):
 
 
 def _shift(rom, root, at, work):
+    if at >> 16 == 0:
+        return ShiftResult(False, "bank $00 holds the header and vectors and has no free space to remove")
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
     symbols = Symbols({**base.rom, at: MARK}, base.ram, base.sizes)
@@ -46,9 +49,10 @@ def _shift(rom, root, at, work):
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
-    if f"{MARK}:" not in lines:
+    label = lines.index(f"{MARK}:") if f"{MARK}:" in lines else None
+    if label is None or lines[label + 1].startswith(("db ", "dw ", "dl ")):
         return ShiftResult(False, f"${at:06X} is not the start of a placed instruction")
-    lines.insert(lines.index(f"{MARK}:"), "nop")
+    lines.insert(label, "nop")
     trimmed = _trim_padding(lines)
     if trimmed is None:
         return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove")
@@ -65,7 +69,7 @@ def shift_build(rom, root, at, out):
             return failed
         built = os.path.join(work, "shifted.sfc")
         try:
-            run_asar(os.path.join(work, "main.asm"), built)
+            run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True)
         except RuntimeError as error:
             return ShiftResult(False, str(error))
         with open(built, "rb") as f:

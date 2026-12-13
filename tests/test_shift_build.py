@@ -45,7 +45,7 @@ def test_shift_moves_following_code_by_one(tmp_path):
     assert len(built) == len(rom)
     assert built[pc] == 0xEA
     assert built[pc + 1:pc + 3] == rom[pc:pc + 2]
-    assert built[:0x8000] == rom[:0x8000]
+    assert built[:0x7FDC] == rom[:0x7FDC] and built[0x7FE0:0x8000] == rom[0x7FE0:0x8000]
 
 
 def test_shift_updates_label_references(tmp_path):
@@ -71,13 +71,13 @@ def test_shift_removes_one_padding_byte_from_bank_end(tmp_path):
 
 
 def test_no_free_space_reports_reason(tmp_path):
-    rom, result, out = _run(tmp_path, _chunks({0x01FFFE: b"\x01\x02"}))
+    rom, result, out = _run(tmp_path, _chunks({0x01FFFD: b"\x01\x00\x00"}))
     assert not result.ok and "free space" in result.reason
     assert not out.exists()
 
 
 def test_asar_error_reports_reason(tmp_path, monkeypatch):
-    def boom(main, out):
+    def boom(main, out, fix_checksum=False):
         raise RuntimeError("asar failed: boom")
 
     monkeypatch.setattr("tools.shift_build.run_asar", boom)
@@ -103,3 +103,61 @@ def test_does_not_touch_repo_asm(tmp_path):
     _run(tmp_path)
     after = os.path.getmtime(os.path.join(ROOT, "asm", "main.asm")) if os.path.exists(os.path.join(ROOT, "asm", "main.asm")) else None
     assert before == after
+
+
+def test_short_zero_run_after_data_is_not_free_space(tmp_path):
+    rom, result, out = _run(tmp_path, _chunks({0x01FFF0: b"\x01" * 13 + b"\x00" * 3}))
+    assert not result.ok and "free space" in result.reason
+
+
+def test_non_ff_non_zero_padding_is_not_free_space(tmp_path):
+    rom, result, out = _run(tmp_path, _chunks({0x01FFE0: b"\x55" * 32}))
+    assert not result.ok and "free space" in result.reason
+
+
+def test_bank_zero_is_refused(tmp_path):
+    rom, result, out = _run(tmp_path, at=0x008000)
+    assert not result.ok and "bank $00" in result.reason
+
+
+def test_address_in_unreached_data_reports_reason(tmp_path):
+    rom, result, out = _run(tmp_path, at=0x018002)
+    assert not result.ok and "instruction" in result.reason
+
+
+def test_shifted_rom_checksum_is_consistent(tmp_path):
+    rom, result, out = _run(tmp_path)
+    built = out.read_bytes()
+    complement = int.from_bytes(built[0x7FDC:0x7FDE], "little")
+    checksum = int.from_bytes(built[0x7FDE:0x7FE0], "little")
+    assert complement ^ checksum == 0xFFFF
+    body = sum(built) - sum(built[0x7FDC:0x7FE0])
+    assert checksum == (body + 0x1FE) & 0xFFFF
+
+
+def test_real_rom_differences_are_all_explained(tmp_path, rom):
+    from tools.check_build import ROOT
+
+    out = tmp_path / "real.sfc"
+    result = shift_build(rom, ROOT, 0x018000, str(out))
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    assert len(built) == len(rom)
+    assert built[0x8000] == 0xEA
+    old = bytearray(rom)
+    new = bytearray(built)
+    old[0x8000:0x10000] = b"\x00" + rom[0x8000:0xFFFF]
+    new[0x8000] = 0
+    ignored = set(range(0x7FDC, 0x7FE0))
+    diffs = [i for i in range(len(old)) if old[i] != new[i] and i not in ignored]
+    assert diffs
+    consumed = set()
+    for p in diffs:
+        if p in consumed:
+            continue
+        before = int.from_bytes(old[p:p + 2], "little")
+        after = int.from_bytes(new[p:p + 2], "little")
+        assert after == before + 1 and before >= 0x8000, hex(p)
+        consumed.update((p, p + 1))
+        if not 0x8000 <= p < 0x10000:
+            assert old[p - 1] in (0x22, 0x5C) and old[p + 2] & 0x7F == 1, hex(p)
