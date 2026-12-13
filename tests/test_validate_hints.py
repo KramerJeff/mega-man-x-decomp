@@ -4,7 +4,7 @@ import pytest
 
 from tests.helpers import make_rom
 from tools.hints import Entry, Hints, JumpTable
-from tools.trace import trace, trace_project
+from tools.trace import trace
 from tools.validate_hints import Problem, validate
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -89,8 +89,5 @@ def test_problem_fields():
     assert Problem("bad_target", 0x8000, "x").kind == "bad_target"
 
 
-def test_real_hints_validate_clean(rom):
-    from tools.hints import load_project_hints
-
-    cm = trace_project(rom, ROOT)
-    assert validate(rom, load_project_hints(ROOT), cm) == []
+def test_real_hints_validate_clean(real_check):
+    assert validate(real_check.rom, real_check.hints, real_check.codemap) == []

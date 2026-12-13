@@ -14,7 +14,7 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest` (full suite takes about a minute)
+- `python -m pytest` (full suite takes about 95 seconds, mostly asar round trips in test_emit)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
 - `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`
