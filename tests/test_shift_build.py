@@ -167,36 +167,6 @@ def test_shifted_rom_checksum_is_consistent(tmp_path):
     assert checksum == (body + 0x1FE) & 0xFFFF
 
 
-def test_real_rom_differences_are_all_explained(tmp_path, rom, real_check, monkeypatch):
-    from tools.check_build import ROOT
-
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
-
-    out = tmp_path / "real.sfc"
-    result = shift_build(rom, ROOT, 0x018000, str(out))
-    assert result.ok, result.reason
-    built = out.read_bytes()
-    assert len(built) == len(rom)
-    assert built[0x8000] == 0xEA
-    old = bytearray(rom)
-    new = bytearray(built)
-    old[0x8000:0x10000] = b"\x00" + rom[0x8000:0xFFFF]
-    new[0x8000] = 0
-    ignored = set(range(0x7FDC, 0x7FE0))
-    diffs = [i for i in range(len(old)) if old[i] != new[i] and i not in ignored]
-    assert diffs
-    consumed = set()
-    for p in diffs:
-        if p in consumed:
-            continue
-        before = int.from_bytes(old[p:p + 2], "little")
-        after = int.from_bytes(new[p:p + 2], "little")
-        assert after == before + 1 and before >= 0x8000, hex(p)
-        consumed.update((p, p + 1))
-        if not 0x8000 <= p < 0x10000:
-            assert old[p - 1] in (0x22, 0x5C) and old[p + 2] & 0x7F == 1, hex(p)
-
-
 def test_shift_keeps_assets_intact(tmp_path):
     root = _root(tmp_path)
     (tmp_path / "root" / "config" / "assets.yaml").write_text(
@@ -271,3 +241,144 @@ def test_main_passes_force(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "load_rom", lambda path: b"")
     assert module.main(["--at", "$05:8000", "--out", str(tmp_path / "x.sfc"), "--force"]) == 0
     assert seen["force"] is True
+
+
+BARE_MODES = {
+    "absolute",
+    "absolute_x",
+    "absolute_y",
+    "absolute_indirect",
+    "absolute_indirect_long",
+    "absolute_x_indirect",
+    "long",
+    "long_x",
+}
+SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x07, 0x08]
+CHECKSUM = range(0x7FDC, 0x7FE0)
+NOP = 0xEA
+
+
+def _word_items(real_check):
+    items = []
+    for instr in real_check.codemap.placed_instrs().values():
+        pc = snes_to_pc(instr.addr)
+        if instr.mode in BARE_MODES or (instr.mode in ("immediate_m", "immediate_x") and instr.size == 3):
+            items.append(("operand", pc + 1, 3 if instr.size == 4 else 2, instr.size == 4))
+    for use in real_check.codemap.tables.values():
+        size = 3 if use.long else 2
+        for i in range(use.count):
+            items.append(("table", snes_to_pc(use.table + i * use.stride), size, use.long))
+    for table in real_check.codemap.data_tables:
+        for i in range(table.count):
+            items.append(("data_table", snes_to_pc(table.table + 2 * i), 2, False))
+    for at in range(0xFFE4, 0x10000, 2):
+        items.append(("vector", snes_to_pc(at), 2, False))
+    return items
+
+
+def _half_items(real_check):
+    halves = []
+    for hint in real_check.hints.code_pointer_halves:
+        halves.append((snes_to_pc(hint.hi) + 1, snes_to_pc(hint.lo) + 1))
+    return halves
+
+
+def _layout(rom, at, end):
+    pc = snes_to_pc(at)
+    expected = rom[:pc] + bytes([NOP]) + rom[pc:end - 1] + rom[end:]
+    return pc, end, expected
+
+
+def _run_end(real_check, bank):
+    stub = next((a for a, n in real_check.symbols.rom.items() if n == "nmi_vector_stub"), None)
+    if bank == 0 and stub is not None:
+        return snes_to_pc(stub)
+    return snes_to_pc(bank << 16 | 0x8000) + 0x8000
+
+
+def _classify(real_check, rom, built, at):
+    bank = at >> 16
+    runend = _run_end(real_check, bank)
+    pc, end, expected = _layout(rom, at, runend)
+
+    def moved(q):
+        return q + 1 if pc <= q < end - 1 else q
+
+    explained = set()
+    grown = {}
+    bad = []
+
+    def word(data, q, size):
+        return int.from_bytes(data[q:q + size], "little")
+
+    for kind, q, size, long in _word_items(real_check):
+        old = word(rom, q, size)
+        new = word(built, moved(q), size)
+        if new == old:
+            continue
+        low_old, low_new = old & 0xFFFF, new & 0xFFFF
+        if (low_new - low_old) & 0xFFFF == 1 and (new >> 16) == (old >> 16):
+            explained.update(range(moved(q), moved(q) + size))
+            grown[kind] = grown.get(kind, 0) + 1
+        else:
+            bad.append((kind, q))
+    for hi, lo in _half_items(real_check):
+        old = rom[hi] << 8 | rom[lo]
+        new = built[moved(hi)] << 8 | built[moved(lo)]
+        if new == old:
+            continue
+        if new == old + 1:
+            explained.update((moved(hi), moved(lo)))
+            grown["halves"] = grown.get("halves", 0) + 1
+        else:
+            bad.append(("halves", hi))
+    unexplained = [
+        p
+        for p in range(len(built))
+        if built[p] != expected[p] and p not in explained and p not in CHECKSUM
+    ]
+    return grown, bad, unexplained, expected
+
+
+@pytest.fixture(scope="module")
+def first_placed(real_check):
+    first = {}
+    for addr in sorted(real_check.codemap.placed_instrs()):
+        first.setdefault(addr >> 16, addr)
+    return first
+
+
+@pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
+def test_real_rom_shift_each_bank(tmp_path, rom, real_check, first_placed, monkeypatch, bank):
+    from tools.check_build import ROOT
+
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
+    at = first_placed[bank]
+    assert at == (bank << 16 | 0x8000)
+    out = tmp_path / f"shifted_{bank:02X}.sfc"
+    result = shift_build(rom, ROOT, at, str(out))
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    assert len(built) == 1572864 == len(rom)
+    assert built[snes_to_pc(at)] == NOP
+    grown, bad, unexplained, expected = _classify(real_check, rom, built, at)
+    assert not bad, bad[:10]
+    assert not unexplained, [hex(p) for p in unexplained[:20]]
+    assert grown
+    if bank == 0:
+        for site in (0x0089C4, 0x0089D6):
+            q = snes_to_pc(site) + 1
+            assert built[q + 1] == rom[q] + 1
+        assert grown["halves"] == 2
+    if bank == 4:
+        assert grown["data_table"] == 131
+
+
+@pytest.mark.parametrize("at", [0x058000, 0x06E3A0])
+def test_real_rom_banks_five_and_six_are_refused_without_force(tmp_path, rom, at):
+    from tools.check_build import ROOT
+
+    out = tmp_path / "refused.sfc"
+    result = shift_build(rom, ROOT, at, str(out))
+    assert not result.ok and "--force" in result.reason and f"bank ${at >> 16:02X}" in result.reason
+    assert not out.exists()
