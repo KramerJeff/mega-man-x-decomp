@@ -92,6 +92,6 @@ A byte scan of every non-code byte in the ROM found 313 three-byte runs that end
 | $01:FEBB, $01:FEF6 | Stale calls of $1D08 type $0A to $01:A274 and $01:A290 (`jsr.w code_01A273+1`, `code_01A28F+1`) and to $01:9F8A, $01:A18C, $01:9FB2 | Already symbolic; they keep the same wrong target relative to the code | Harmless (the type looks unused) |
 | $01:A19D, $01:A1B7 | `LDA [$1A],Y` in the routine at $01:A18C, reached only by the stale call above | Its pointer comes from the caller's slot | Harmless |
 | End of bank $01 | $FF padding emitted as `db` | `tools.shift_build` removes one byte | Needed by the shift |
-| $00:FFDC-$00:FFDF | Header checksum | `check_build` assembles with `--fix-checksum=off`; a shifted ROM keeps the old checksum | Harmless for the game (it never reads it); some emulators warn |
+| $00:FFDC-$00:FFDF | Header checksum | `check_build` assembles with `--fix-checksum=off` to match the ROM; `shift_build` assembles with the checksum fixed | None |
 
 The game checks its own code bytes in four places in bank $01: `cmp.l code_018544` at $01:943C, `lda.l code_018544+1` at $01:960C (the operand of `INC $1F9E`, compared with `#$1F9E`), `lda.l code_01853D` at $01:995A and `cmp.l code_019674` at $01:995E. Each sets bit $80 of $1F9E on a mismatch. $04:9F9C-$04:9FA6 compare code bytes in bank $04 with each other. All are labels, so they still match after a shift.
