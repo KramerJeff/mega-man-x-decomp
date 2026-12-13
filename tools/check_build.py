@@ -41,6 +41,8 @@ def check(no_emit=False):
         result = emit(rom, trace_project(rom, ROOT), load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
         print(f"skipped overlapping instructions: {result.skipped}")
         print(f"unplaced symbols: {result.unplaced}")
+        print(f"raw jumps: {result.raw_jumps}")
+        print(f"raw table words: {result.raw_table_words}")
     out = os.path.join(ROOT, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):

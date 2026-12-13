@@ -11,6 +11,8 @@
 | Skipped overlapping instructions | 0 |
 | Unplaced symbols | 0 |
 | Raw branch operands | 0 |
+| Raw jumps | 0 |
+| Raw table words | 0 |
 | Unused hints | 0 |
 | Waiting for callers | 2 |
 | Auto jump tables | 55 |

@@ -178,14 +178,23 @@ def emit(rom, cm, symbols, out_dir):
         for i in group:
             placed.update(range(i.addr, i.addr + i.size))
     table_items = {}
+    covered = {}
     for use in cm.tables.values():
         size = 3 if use.long else 2
         span = range(use.table, use.table + (use.count - 1) * use.stride + size)
         items = list(_table_entries(rom, use)) if use.count >= 1 and use.stride >= size else []
-        crosses = any((at & 0xFFFF) + sz > 0x10000 for at, sz, _, _ in items)
+        crosses = any(
+            (at & 0xFFFF) < 0x8000 or (at & 0xFFFF) + sz > 0x10000 for at, sz, _, _ in items
+        )
+        clashes = any(
+            covered.get(b, (at, sz)) != (at, sz)
+            for at, sz, _, _ in items
+            for b in range(at, at + sz)
+        )
         if (
             not items
             or crosses
+            or clashes
             or snes_to_pc(use.table) + len(span) > len(rom)
             or any(b in placed for b in span)
         ):
@@ -193,6 +202,7 @@ def emit(rom, cm, symbols, out_dir):
             continue
         written.tables_written += 1
         for at, sz, target, mirror in items:
+            covered.update((b, (at, sz)) for b in range(at, at + sz))
             table_items[at] = (use, sz, target, mirror)
             if target in starts:
                 wanted.add(target)

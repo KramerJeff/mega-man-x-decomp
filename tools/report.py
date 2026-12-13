@@ -52,6 +52,8 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "skipped_overlaps": emitted.skipped,
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": emitted.raw_branches,
+        "raw_jumps": emitted.raw_jumps,
+        "raw_table_words": emitted.raw_table_words,
         "waiting_hints": waiting,
         "unused_hints": [h for h in cm.unused_hints if h not in waiting],
         "auto_tables": sorted((_auto_table(t) for t in cm.auto_tables), key=lambda t: t["at"]),
@@ -74,6 +76,8 @@ def render_markdown(r):
     lines.append(f"| Skipped overlapping instructions | {r['skipped_overlaps']} |")
     lines.append(f"| Unplaced symbols | {r['unplaced_symbols']} |")
     lines.append(f"| Raw branch operands | {r['raw_branches']} |")
+    lines.append(f"| Raw jumps | {r['raw_jumps']} |")
+    lines.append(f"| Raw table words | {r['raw_table_words']} |")
     lines.append(f"| Unused hints | {len(r['unused_hints'])} |")
     lines.append(f"| Waiting for callers | {len(r['waiting_hints'])} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")
