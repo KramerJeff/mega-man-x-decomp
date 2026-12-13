@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from tools.check_build import ROOT, run_asar
 from tools.emit import emit
+from tools.extract_assets import extract, load_assets
 from tools.rom import load_rom, rom_path
 from tools.symbols import Symbols, load_symbols
 from tools.trace import trace_project
@@ -45,7 +46,9 @@ def _shift(rom, root, at, work):
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
     symbols = Symbols({**base.rom, at: MARK}, base.ram, base.sizes)
-    emit(rom, codemap, symbols, work)
+    assets = load_assets(os.path.join(root, "config", "assets.yaml"))
+    extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
+    emit(rom, codemap, symbols, work, assets)
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
@@ -62,7 +65,8 @@ def _shift(rom, root, at, work):
 
 
 def shift_build(rom, root, at, out):
-    work = tempfile.mkdtemp(prefix="mmx_shift_")
+    parent = tempfile.mkdtemp(prefix="mmx_shift_")
+    work = os.path.join(parent, "asm")
     try:
         failed = _shift(rom, str(root), at, work)
         if failed:
@@ -81,7 +85,7 @@ def shift_build(rom, root, at, out):
             f.write(data)
         return ShiftResult(True, "")
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(parent, ignore_errors=True)
 
 
 def parse_address(text):

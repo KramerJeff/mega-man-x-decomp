@@ -240,12 +240,13 @@ def _select_tables(rom, cm, placed):
     return tables
 
 
-def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None):
+def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None):
     data_names = data_names or {}
+    asset_at = asset_at or {}
 
     def data_lines(start_addr, end_addr):
         cursor = start_addr
-        points = sorted(a for a in set(table_lines) | set(data_names) if start_addr <= a < end_addr)
+        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) if start_addr <= a < end_addr)
         for at in points:
             if at > cursor:
                 pc = snes_to_pc(cursor)
@@ -256,6 +257,9 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
             if at in table_lines:
                 yield table_lines[at][1]
                 cursor = at + table_lines[at][0]
+            if at in asset_at:
+                yield f'incbin "../assets/{asset_at[at].name}.bin"'
+                cursor = asset_at[at].end
         if cursor < end_addr:
             pc = snes_to_pc(cursor)
             yield from _db_lines(rom[pc:pc + end_addr - cursor])
@@ -276,7 +280,22 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
     return lines
 
 
-def emit(rom, cm, symbols, out_dir):
+def _check_assets(assets, placed, names, data_names, table_lines):
+    label_addrs = sorted(set(names) | set(data_names))
+    spans = [(at, at + size) for at, (size, _) in table_lines.items()]
+    for asset in assets:
+        for b in range(asset.start, asset.end):
+            if b in placed.covered:
+                raise ValueError(f"asset {asset.name}: instruction at ${placed.covered[b]:06X} overlaps it")
+        for a in label_addrs:
+            if asset.start <= a < asset.end:
+                raise ValueError(f"asset {asset.name}: label at ${a:06X} inside it")
+        for lo, hi in spans:
+            if lo < asset.end and asset.start < hi:
+                raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
+
+
+def emit(rom, cm, symbols, out_dir, assets=()):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
@@ -327,6 +346,8 @@ def emit(rom, cm, symbols, out_dir):
             table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
     data_names = data_label_names(symbols, data_targets, indirect_only)
     written.data_labels = len(data_names)
+    _check_assets(assets, placed, names, data_names, table_lines)
+    asset_at = {a.start: a for a in assets}
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
         if offset_from is None:
@@ -335,7 +356,7 @@ def emit(rom, cm, symbols, out_dir):
             text = f"{names[offset_from]}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
     for bank in range(banks):
-        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs)
+        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")

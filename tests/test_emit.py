@@ -1,6 +1,9 @@
+import pytest
+
 from tests.helpers import assemble, make_rom
 from tools.decode import decode
 from tools.emit import emit
+from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
@@ -608,3 +611,50 @@ def test_jump_table_also_data_target_keeps_data_name(tmp_path):
     text = (tmp_path / "bank_00.asm").read_text()
     assert "data_008010:" in text and "jtbl_008010" not in text
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def _asset_rom():
+    return make_rom({0x8000: b"\xEA\x60", 0x018010: bytes(range(1, 33)), 0x018040: b"\xEA\x60"})
+
+
+def test_asset_written_as_incbin(tmp_path):
+    rom = _asset_rom()
+    assets = [Asset("font", 0x018010, 32, "graphics")]
+    out = tmp_path / "asm"
+    extract(rom, assets, str(tmp_path / "assets"))
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x018040, True, True)], Hints())
+    emit(rom, cm, Symbols(), out, assets)
+    text = (out / "bank_01.asm").read_text()
+    assert 'incbin "../assets/font.bin"' in text
+    assert "$01,$02" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_asset_over_code_refused(tmp_path):
+    rom = _asset_rom()
+    cm = trace(rom, [Entry(0x018018, True, True)], Hints())
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x018010, 32, "graphics")])
+
+
+def test_asset_over_label_refused(tmp_path):
+    rom = _asset_rom()
+    cm = trace(rom, [Entry(0x018040, True, True)], Hints())
+    symbols = Symbols({0x018040: "tail_code"}, {}, {})
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, symbols, tmp_path, [Asset("font", 0x018030, 0x20, "graphics")])
+
+
+def test_asset_starting_on_label_refused(tmp_path):
+    rom = _asset_rom()
+    cm = trace(rom, [Entry(0x018010, True, True)], Hints())
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x018010, 4, "graphics")])
+
+
+def test_asset_over_table_entry_refused(tmp_path):
+    rom = make_rom({0x8000: b"\x7C\x20\x80", 0x8020: b"\x30\x80", 0x8030: b"\x60"})
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8020, count=1, bank=0x00)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x8020, 2, "graphics")])

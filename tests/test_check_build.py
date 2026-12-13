@@ -31,3 +31,14 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     out = capsys.readouterr().out
     assert "raw data refs:" in out and "raw jumps:" in out and "raw table words:" in out and "tables skipped:" in out
     assert out.index("raw table words:") < out.index("MATCH")
+
+
+def test_check_build_extracts_missing_assets(tmp_path):
+    import shutil
+
+    from tools.check_build import ROOT
+
+    shutil.copytree(f"{ROOT}/config", tmp_path / "config")
+    shutil.copytree(f"{ROOT}/symbols", tmp_path / "symbols")
+    assert check(root=str(tmp_path)) == 0
+    assert any((tmp_path / "assets").iterdir())
