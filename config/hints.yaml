@@ -71,3 +71,6 @@ code_pointers:
   - {at: "$00:B380", bank: "$00", m8: true, x8: true}
   - {at: "$00:B426", bank: "$00", m8: true, x8: true}
   - {at: "$00:E9FC", bank: "$00", m8: true, x8: true}
+data_tables:
+  - {table: "$04:B8B9", count: 96, bank: "$04"}
+  - {table: "$04:C890", count: 35, bank: "$04"}

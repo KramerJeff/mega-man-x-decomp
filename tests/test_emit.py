@@ -7,7 +7,7 @@ from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, JumpTable
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -1174,3 +1174,59 @@ def test_code_pointer_halves_follow_the_target_across_a_page(tmp_path):
     path.write_text("\n".join(lines) + "\n")
     built = assemble(tmp_path / "main.asm")
     assert built[1] == 0x81 and built[4] == 0x00
+
+
+DT_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x20\x80\x22\x80\x20\x80",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def _data_table_emit(tmp_path, chunks=None, symbols=None, table=None):
+    rom = make_rom(chunks or DT_CHUNKS)
+    hints = Hints(data_tables=[table or DataTable(0x8010, 3, 0x00)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, symbols or Symbols(), tmp_path)
+    return rom, result
+
+
+def test_data_table_words_become_labels(tmp_path):
+    rom, result = _data_table_emit(tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert text.count("dw data_008020") == 2
+    assert "dw data_008022" in text
+    assert text.count("data_008020:") == 1
+    assert "data_008010:" in text
+    assert result.data_table_words == 3
+    assert result.raw_table_words == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_table_target_reuses_symbol_name(tmp_path):
+    rom, _ = _data_table_emit(tmp_path, symbols=Symbols({0x8022: "my_data", 0x8010: "my_table"}))
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw my_data" in text and "my_table:" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_table_words_follow_a_shifted_target(tmp_path):
+    rom, _ = _data_table_emit(tmp_path)
+    path = tmp_path / "bank_00.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_008020:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(tmp_path / "main.asm")
+    assert built[0x10:0x16] == b"\x21\x80\x23\x80\x21\x80"
+
+
+def test_data_table_with_a_code_target_stays_numeric(tmp_path):
+    chunks = {**DT_CHUNKS, 0x8010: b"\x20\x80\x00\x80\x20\x80"}
+    rom, result = _data_table_emit(tmp_path, chunks)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw data_" not in text
+    assert result.data_table_words == 0
+    assert result.raw_table_words == 3 and result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom

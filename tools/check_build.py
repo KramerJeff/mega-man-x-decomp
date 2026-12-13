@@ -90,6 +90,7 @@ def check(no_emit=False, result=None, root=None):
         print(f"raw indirect: {result.emitted.raw_indirect}")
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")
+        print(f"data table words: {result.emitted.data_table_words}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")
         print(f"spc raw branches: {result.emitted.spc_raw_branches}")

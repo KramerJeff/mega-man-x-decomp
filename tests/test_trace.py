@@ -7,6 +7,7 @@ from tools.trace import (
     CodePointerHalves,
     CodeTable,
     Conflict,
+    DataTable,
     Entry,
     Hints,
     JumpTable,
@@ -1188,3 +1189,20 @@ def test_code_pointer_halves_unused_when_never_reached():
 def test_code_pointer_halves_to_non_rom_is_a_stop():
     cm = run({0x8000: HALVES_AT_PAGE}, _halves(bank=0x7E))
     assert any(s.reason == "non_rom_target" for s in cm.stops)
+
+
+def test_data_table_bytes_are_not_decoded_as_code():
+    hints = Hints(data_tables=[DataTable(0x8001, 2, 0)])
+    cm = run({0x8000: b"\xEA\xA9\x01\x60"}, hints)
+    assert 0x8001 not in cm.instrs
+    assert any(s.addr == 0x8001 and s.reason == "overlap" for s in cm.stops)
+    assert cm.data_tables == [DataTable(0x8001, 2, 0)]
+    assert cm.unused_hints == []
+
+
+def test_data_table_outside_the_rom_is_a_bad_hint():
+    hints = Hints(data_tables=[DataTable(0x8100, 100000, 0)])
+    cm = run({0x8000: b"\x60"}, hints)
+    assert Stop(0x8100, "bad_hint") in cm.stops
+    assert cm.data_tables == []
+    assert cm.unused_hints == [("data_table", "$00:8100")]

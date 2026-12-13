@@ -11,7 +11,7 @@ from tools.emit_data import (
     split_mirror,
 )
 from tools.extract_assets import payload_parts
-from tools.rom import canonical, pc_to_snes, snes_to_pc
+from tools.rom import canonical, pc_or_none, pc_to_snes, snes_to_pc
 from tools.spc_trace import (
     UPLOAD_BANK_BIAS,
     read_upload_table,
@@ -84,6 +84,7 @@ class Emitted(list):
     table_entries_labelled = 0
     code_pointers_labelled = 0
     code_pointer_halves_labelled = 0
+    data_table_words = 0
     raw_data_refs = 0
     raw_indirect = 0
     indirect_labelled = 0
@@ -202,6 +203,7 @@ class Tables:
     written: int = 0
     skipped: int = 0
     skipped_entries: int = 0
+    data_words: int = 0
 
 
 def _place(rom, cm, symbols):
@@ -262,6 +264,50 @@ def _select_tables(rom, cm, placed):
             covered.update((b, (at, sz)) for b in range(at, at + sz))
             tables.items[at] = (use, sz, target, mirror)
     return tables
+
+
+@dataclass
+class DataUse:
+    table: int
+    count: int
+    bank: int
+    long: bool = False
+    stride: int = 2
+    data: bool = True
+
+
+def _select_data_tables(rom, cm, placed, tables):
+    targets = set()
+    starts = set()
+    covered = {b: at for at, (_, sz, _, _) in tables.items.items() for b in range(at, at + sz)}
+    for dt in cm.data_tables:
+        table = canonical(dt.table)
+        tpc = snes_to_pc(table)
+        span = range(table, table + 2 * dt.count)
+        words = [int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little") for i in range(dt.count)]
+        found = [canonical((dt.bank << 16) | w) for w in words]
+        bad = (
+            tpc + 2 * dt.count > len(rom)
+            or (table & 0xFFFF) < 0x8000
+            or (table & 0xFFFF) + 2 * dt.count > 0x10000
+            or any(b in placed.covered or b in covered for b in span)
+            or any(w < 0x8000 or pc_or_none(rom, t) is None for w, t in zip(words, found))
+            or any(t in placed.covered or t in covered or t in span for t in found)
+        )
+        if bad:
+            tables.skipped += 1
+            tables.skipped_entries += dt.count
+            continue
+        tables.written += 1
+        use = DataUse(table, dt.count, dt.bank)
+        starts.add(table)
+        for i, target in enumerate(found):
+            at = table + 2 * i
+            covered.update((b, at) for b in (at, at + 1))
+            tables.items[at] = (use, 2, target, 0)
+            targets.add(target)
+            tables.data_words += 1
+    return targets, starts
 
 
 def _select_vectors(rom, placed, tables):
@@ -516,6 +562,8 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
                 else:
                     written.raw_jumps += 1
     tables = _select_tables(rom, cm, placed)
+    data_table_targets, data_table_starts = _select_data_tables(rom, cm, placed, tables)
+    written.data_table_words = tables.data_words
     written.tables_written = tables.written
     written.tables_skipped = tables.skipped
     written.raw_table_words += tables.skipped_entries
@@ -540,6 +588,8 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     names = {a: _label(symbols, a) for a in wanted}
     table_lines = {}
     for at, (use, sz, target, mirror) in tables.items.items():
+        if getattr(use, "data", False):
+            continue
         if target in names:
             written.table_entries_labelled += 1
             table_lines[at] = (sz, _entry_line(use.long, names[target], target, mirror, use.table >> 16))
@@ -551,7 +601,11 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     for at, target in vectors.items():
         table_lines[at] = (2, f"dw {names[target]}")
     written.vectors_labelled = len(vectors)
-    data_names = data_label_names(symbols, data_targets, indirect_only)
+    data_targets = data_targets | data_table_targets | data_table_starts
+    data_names = data_label_names(symbols, data_targets, indirect_only - data_table_targets - data_table_starts)
+    for at, (use, sz, target, mirror) in tables.items.items():
+        if getattr(use, "data", False):
+            table_lines[at] = (sz, _entry_line(False, data_names[target], target, 0, use.table >> 16))
     if len(rom) >= 0x8000 and HEADER_AT not in placed.covered and HEADER_AT not in tables.items:
         data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)

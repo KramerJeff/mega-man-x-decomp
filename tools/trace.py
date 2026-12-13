@@ -2,7 +2,7 @@ import heapq
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
@@ -42,6 +42,7 @@ class CodeMap:
     tables: dict = field(default_factory=dict)
     code_pointer_sites: dict = field(default_factory=dict)
     code_pointer_half_sites: dict = field(default_factory=dict)
+    data_tables: list = field(default_factory=list)
     data_bank: dict = field(default_factory=dict)
     indirect_targets: dict = field(default_factory=dict)
     seeds: set = field(default_factory=set)
@@ -152,6 +153,15 @@ def trace(rom, entries, hints, auto_tables=True):
         jpc = pc_or_none(rom, jt.table)
         if jt.count >= 1 and jpc is not None and jpc + 2 * jt.count <= len(rom):
             table_bytes.update(range(canonical(jt.table), canonical(jt.table) + 2 * jt.count))
+
+    for dt in hints.data_tables:
+        dpc = pc_or_none(rom, dt.table)
+        if dpc is None or dpc + 2 * dt.count > len(rom):
+            cm.stops.append(Stop(canonical(dt.table), "bad_hint"))
+            continue
+        used.add(("data_table", canonical(dt.table)))
+        cm.data_tables.append(dt)
+        table_bytes.update(range(canonical(dt.table), canonical(dt.table) + 2 * dt.count))
 
     for ct in hints.code_tables:
         size = 3 if ct.long else 2
@@ -678,6 +688,7 @@ def _unused_hints(hints, used, cm):
     declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
     declared |= {("code_pointer_halves", canonical(h.hi)) for h in hints.code_pointer_halves}
+    declared |= {("data_table", canonical(t.table)) for t in hints.data_tables}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
     for a in hints.data_banks:

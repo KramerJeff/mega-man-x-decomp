@@ -284,3 +284,38 @@ def test_code_pointer_halves_clash_between_files(tmp_path):
     (tmp_path / "config" / "hints_generated.yaml").write_text(HALVES)
     with pytest.raises(ValueError, match=r"code_pointer_halves \$00:8000.*hints\.yaml.*hints_generated\.yaml"):
         hints_module.load_project_hints(str(tmp_path))
+
+
+DATA_TABLE = "data_tables:\n- {table: $04:B8B9, count: 96, bank: $04}\n"
+
+
+def test_load_hints_reads_data_tables(tmp_path):
+    h = load_hints(write(tmp_path, DATA_TABLE))
+    assert h.data_tables == [hints_module.DataTable(0x04B8B9, 96, 4)]
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("data_tables:\n- {table: 1, bank: 0}\n", r"data_tables\[0\]: missing count"),
+        ("data_tables:\n- {table: 1, count: 1, bank: 0, stride: 2}\n", r"data_tables\[0\].*stride"),
+        ("data_tables:\n- {table: 1, count: 0, bank: 0}\n", r"data_tables\[0\].*count.*positive"),
+        ("data_tables:\n- {table: 'zz', count: 1, bank: 0}\n", r"data_tables\[0\].*zz.*table"),
+    ],
+)
+def test_data_tables_errors(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, text))
+
+
+def test_data_tables_duplicate_table_errors(tmp_path):
+    with pytest.raises(ValueError, match=r"data_tables \$04:B8B9"):
+        load_hints(write(tmp_path, DATA_TABLE + "- {table: $04:B8B9, count: 2, bank: $04}\n"))
+
+
+def test_data_tables_clash_between_files(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(DATA_TABLE)
+    (tmp_path / "config" / "hints_generated.yaml").write_text(DATA_TABLE)
+    with pytest.raises(ValueError, match=r"data_tables \$04:B8B9.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))
