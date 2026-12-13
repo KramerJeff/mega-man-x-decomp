@@ -1,7 +1,7 @@
 import os
 from dataclasses import dataclass, field
 
-from tools.rom import canonical, snes_to_pc
+from tools.rom import canonical, pc_or_none, snes_to_pc
 
 SUFFIX = {
     "direct": ".b",
@@ -58,10 +58,42 @@ class Emitted(list):
     tables_skipped = 0
     table_entries_labelled = 0
     code_pointers_labelled = 0
+    raw_data_refs = 0
+    data_refs_absolute = 0
+    data_refs_long = 0
+    data_labels = 0
+    data_refs_code_offset = 0
+    raw_data_ref_sites = ()
 
 
 ABSOLUTE_JUMPS = (0x20, 0x4C)
 LONG_JUMPS = (0x22, 0x5C)
+PUSH_ABSOLUTE = 0xF4
+ABSOLUTE_DATA_MODES = ("absolute", "absolute_x", "absolute_y")
+LONG_DATA_MODES = ("long", "long_x")
+WRAM_BANKS = (0x7E, 0x7F)
+INDEX = {"absolute_x": ",x", "absolute_y": ",y", "long_x": ",x"}
+
+
+def data_target(rom, instr, db):
+    if instr.opcode in ABSOLUTE_JUMPS or instr.opcode in LONG_JUMPS:
+        return None
+    if instr.mode in ABSOLUTE_DATA_MODES and instr.opcode != PUSH_ABSOLUTE:
+        if instr.operand < 0x8000:
+            return None
+        if db is None:
+            return "raw"
+        bank = db & 0x7F
+        if bank in WRAM_BANKS:
+            return None
+        target = (bank << 16) | instr.operand
+        return (target, 0) if pc_or_none(rom, target) is not None else "raw"
+    if instr.mode in LONG_DATA_MODES:
+        target = canonical(instr.operand)
+        if (target >> 16) in WRAM_BANKS or (target & 0xFFFF) < 0x8000:
+            return None
+        return (target, instr.operand & 0x800000) if pc_or_none(rom, target) is not None else "raw"
+    return None
 
 
 def jump_target(instr):
@@ -72,7 +104,7 @@ def jump_target(instr):
     return None
 
 
-def format_instr(instr, names=None, pointers=None, covered=None):
+def format_instr(instr, names=None, pointers=None, covered=None, data_refs=None):
     mn = instr.mnemonic.lower()
     mode = instr.mode
     op = instr.operand
@@ -98,6 +130,12 @@ def format_instr(instr, names=None, pointers=None, covered=None):
         width = 0xFF if mode == "relative" else 0xFFFF
         raw = (op - (instr.addr + instr.size)) & width
         return f"{mn} ${raw:0{2 if mode == 'relative' else 4}X}"
+    ref = data_refs.get(instr.addr) if data_refs else None
+    if ref:
+        target, text, mirror = ref
+        mask = "&$FFFF" if mode in ABSOLUTE_DATA_MODES and target >> 16 != instr.addr >> 16 else ""
+        suffix = "|$800000" if mirror else ""
+        return f"{mn}{SUFFIX[mode]} {text}{mask}{suffix}{INDEX.get(mode, '')}"
     target = jump_target(instr)
     if target and names and target[0] in names:
         suffix = "|$800000" if target[1] else ""
@@ -217,15 +255,22 @@ def _select_tables(rom, cm, placed):
     return tables
 
 
-def _render_bank(rom, bank, placed, names, pointer_sites, table_lines):
+def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None):
+    data_names = data_names or {}
+
     def data_lines(start_addr, end_addr):
         cursor = start_addr
-        for at in sorted(a for a in table_lines if start_addr <= a < end_addr):
+        points = sorted(a for a in set(table_lines) | set(data_names) if start_addr <= a < end_addr)
+        for at in points:
             if at > cursor:
                 pc = snes_to_pc(cursor)
                 yield from _db_lines(rom[pc:pc + at - cursor])
-            yield table_lines[at][1]
-            cursor = at + table_lines[at][0]
+                cursor = at
+            if at in data_names:
+                yield data_names[at] + ":"
+            if at in table_lines:
+                yield table_lines[at][1]
+                cursor = at + table_lines[at][0]
         if cursor < end_addr:
             pc = snes_to_pc(cursor)
             yield from _db_lines(rom[pc:pc + end_addr - cursor])
@@ -239,11 +284,50 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines):
             lines.extend(data_lines(pos, addr))
         if addr in names:
             lines.append(names[addr] + ":")
-        lines.append(format_instr(instr, names, pointer_sites, placed.covered))
+        lines.append(format_instr(instr, names, pointer_sites, placed.covered, data_refs))
         pos = addr + instr.size
     if pos < end:
         lines.extend(data_lines(pos, end))
     return lines
+
+
+def _plan_data(rom, cm, placed, tables, wanted, written):
+    table_cover = {}
+    for at, (use, sz, _, _) in tables.items.items():
+        for b in range(at, at + sz):
+            table_cover[b] = at
+    plan = {}
+    targets = set()
+    raw_sites = []
+    for instr in (i for group in placed.by_bank.values() for i in group):
+        found = data_target(rom, instr, cm.data_bank.get(instr.addr))
+        if found is None:
+            continue
+        if found == "raw":
+            raw_sites.append(instr.addr)
+            continue
+        target, mirror = found
+        if target in placed.starts:
+            wanted.add(target)
+            plan[instr.addr] = (target, None, mirror)
+        elif target in placed.covered:
+            start = placed.covered[target]
+            wanted.add(start)
+            plan[instr.addr] = (target, start, mirror)
+            written.data_refs_code_offset += 1
+        elif table_cover.get(target, target) != target:
+            raw_sites.append(instr.addr)
+            continue
+        else:
+            targets.add(target)
+            plan[instr.addr] = (target, None, mirror)
+        if instr.mode in LONG_DATA_MODES:
+            written.data_refs_long += 1
+        else:
+            written.data_refs_absolute += 1
+    written.raw_data_refs = len(raw_sites)
+    written.raw_data_ref_sites = tuple(sorted(raw_sites))
+    return plan, targets
 
 
 def emit(rom, cm, symbols, out_dir):
@@ -283,6 +367,7 @@ def emit(rom, cm, symbols, out_dir):
     }
     wanted.update(pointer_sites.values())
     written.code_pointers_labelled = len(pointer_sites)
+    data_plan, data_targets = _plan_data(rom, cm, placed, tables, wanted, written)
     names = {a: _label(symbols, a) for a in wanted}
     table_lines = {}
     for at, (use, sz, target, mirror) in tables.items.items():
@@ -294,8 +379,17 @@ def emit(rom, cm, symbols, out_dir):
             pc = snes_to_pc(at)
             raw = int.from_bytes(rom[pc:pc + sz], "little")
             table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
+    data_names = {t: symbols.name_for(t) or f"data_{t:06X}" for t in data_targets}
+    written.data_labels = len(data_names)
+    data_refs = {}
+    for addr, (target, offset_from, mirror) in data_plan.items():
+        if offset_from is None:
+            text = names[target] if target in names else data_names[target]
+        else:
+            text = f"{names[offset_from]}+{target - offset_from}"
+        data_refs[addr] = (target, text, mirror)
     for bank in range(banks):
-        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines)
+        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")

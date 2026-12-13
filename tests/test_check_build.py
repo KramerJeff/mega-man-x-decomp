@@ -29,5 +29,5 @@ def test_check_build_on_real_rom(real_check):
 def test_check_build_prints_raw_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "raw jumps:" in out and "raw table words:" in out and "tables skipped:" in out
+    assert "raw data refs:" in out and "raw jumps:" in out and "raw table words:" in out and "tables skipped:" in out
     assert out.index("raw table words:") < out.index("MATCH")

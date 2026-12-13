@@ -386,3 +386,95 @@ def test_eight_bit_code_pointer_immediate_stays_numeric(tmp_path):
     assert result.code_pointers_labelled == 0
     assert "lda.b #$2C" in (tmp_path / "bank_00.asm").read_text()
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def _data_build(tmp_path, chunks, db, entries=(0x8000,), bank_file="bank_00.asm", hints=None):
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(e, True, True) for e in entries], hints or Hints())
+    cm.data_bank = {a: db for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result, (tmp_path / bank_file).read_text()
+
+
+def test_lda_abs_x_into_rom_data_labelled(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path, {0x018000: b"\xBD\x00\xA0\x60", 0x01A000: b"\x11\x22\x33"}, 0x01, (0x018000,), "bank_01.asm"
+    )
+    assert "lda.w data_01A000,x" in text and "data_01A000:" in text
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_read_mirror_bank(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path, {0x018000: b"\xAF\x00\xA0\x81\x60", 0x01A000: b"\x11\x22"}, 0x01, (0x018000,), "bank_01.asm"
+    )
+    assert "lda.l data_01A000|$800000" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_label_splits_db_line(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path,
+        {0x018000: b"\xBD\x03\xA0\x60", 0x01A000: b"\x01\x02\x03\x04\x05\x06"},
+        0x01,
+        (0x018000,),
+        "bank_01.asm",
+    )
+    assert "data_01A003:" in text
+    lines = text.splitlines()
+    at = lines.index("data_01A003:")
+    assert lines[at - 1].endswith(",$01,$02,$03") and lines[at + 1].startswith("db $04,$05,$06")
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_ref_inside_instruction_uses_code_offset(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path,
+        {0x018000: b"\xAD\x11\x80\x60", 0x018010: b"\xA9\x55\x60"},
+        0x01,
+        (0x018000, 0x018010),
+        "bank_01.asm",
+    )
+    assert "code_018010+1" in text and "data_018011" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unknown_db_stays_number(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xBD\x00\xA0\x60"}, None)
+    assert "lda.w $A000,x" in text and result.raw_data_refs == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_wram_operand_untouched(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xAD\x80\x1F\x60"}, 0x00)
+    assert "lda.w $1F80" in text
+    assert result.raw_data_refs == 0
+    rom2, result2, text2 = _data_build(tmp_path / "w", {0x8000: b"\xAD\x00\x90\x60"}, 0x7E)
+    assert "lda.w $9000" in text2 and result2.raw_data_refs == 0
+
+
+def test_cross_bank_word_reference_masked(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path, {0x8000: b"\xAD\x00\x80\x60", 0x018000: b"\x11\x22"}, 0x01
+    )
+    assert "lda.w data_018000&$FFFF" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_target_inside_table_entry_stays_number(tmp_path):
+    chunks = {
+        0x8000: b"\x7C\x10\x80\xAD\x11\x80\x60",
+        0x8010: b"\x20\x80\x30\x80",
+        0x8020: b"\x60",
+        0x8030: b"\x60",
+    }
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _data_build(tmp_path, chunks, 0x00, (0x8000, 0x8003), hints=hints)
+    assert "lda.w $8011" in text and result.raw_data_refs == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsr_and_pea_are_not_data_refs(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xF4\x00\xA0\x60"}, 0x00)
+    assert "pea.w $A000" in text and result.raw_data_refs == 0
