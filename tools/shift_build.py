@@ -17,6 +17,7 @@ from tools.trace import trace_project
 MARK = "shift_here"
 MIN_PADDING = 16
 TAIL_LINES = 64
+UNPROVEN_BANKS = (0x05, 0x06)
 BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 
 
@@ -68,13 +69,22 @@ def _trim_end_padding(lines):
     return _drop_last_byte(lines, len(lines) - 1)
 
 
-def _shift(rom, root, at, work):
+def _refusal(bank, why):
+    return ShiftResult(False, f"bank ${bank:02X} {why}; use --force to build it anyway")
+
+
+def _shift(rom, root, at, work, force=False):
+    bank = at >> 16
+    if bank in UNPROVEN_BANKS and not force:
+        return _refusal(bank, "is read through raw data references with an unknown data bank and through yield-dependent references")
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
     symbols = Symbols({**base.rom, at: MARK}, base.ram, base.sizes)
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
-    emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
+    emitted = emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
+    if bank in emitted.yield_dependent_ref_banks and not force:
+        return _refusal(bank, "holds data read after a task yield, which only follows the bank if the data bank survives the yield")
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
@@ -90,11 +100,11 @@ def _shift(rom, root, at, work):
     return None
 
 
-def shift_build(rom, root, at, out):
+def shift_build(rom, root, at, out, force=False):
     parent = tempfile.mkdtemp(prefix="mmx_shift_")
     work = os.path.join(parent, "asm")
     try:
-        failed = _shift(rom, str(root), at, work)
+        failed = _shift(rom, str(root), at, work, force)
         if failed:
             return failed
         built = os.path.join(work, "shifted.sfc")
@@ -122,9 +132,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--at", required=True)
     parser.add_argument("--out", default=os.path.join(ROOT, "build", "shifted.sfc"))
+    parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     rom = load_rom(rom_path())
-    result = shift_build(rom, ROOT, parse_address(args.at), args.out)
+    result = shift_build(rom, ROOT, parse_address(args.at), args.out, args.force)
     if not result.ok:
         print(f"FAILED {result.reason}")
         return 1

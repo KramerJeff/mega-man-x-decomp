@@ -216,3 +216,58 @@ def test_parse_address_canonicalises_mirror_banks():
     assert parse_address("$81:8000") == 0x018000
     with pytest.raises(ValueError):
         parse_address("01:8000")
+
+
+def _bank_five_root(tmp_path):
+    config = tmp_path / "root" / "config"
+    config.mkdir(parents=True)
+    (config / "hints.yaml").write_text('entries:\n  - {addr: "$05:8000", m8: true, x8: true}\n')
+    return str(tmp_path / "root")
+
+
+def _bank_five_rom():
+    return make_rom({0x058000: b"\xEA\x60", 0x058010: b"\xFF" * 0x7FF0, 0xFFFC: b"\x00\x80"})
+
+
+@pytest.mark.parametrize("bank", [5, 6])
+def test_banks_five_and_six_are_refused_without_force(tmp_path, bank):
+    out = tmp_path / "out.sfc"
+    result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), bank << 16 | 0x8000, str(out))
+    assert not result.ok and f"bank ${bank:02X}" in result.reason and "--force" in result.reason
+    assert not out.exists()
+
+
+def test_force_builds_a_refused_bank(tmp_path):
+    out = tmp_path / "out.sfc"
+    result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x058000, str(out), force=True)
+    assert result.ok, result.reason
+    assert out.read_bytes()[0x28000] == 0xEA
+
+
+def test_bank_with_yield_dependent_refs_is_refused(tmp_path, monkeypatch):
+    from tools.emit import emit as real_emit
+
+    def emit_with_yield_refs(*args, **kwargs):
+        written = real_emit(*args, **kwargs)
+        written.yield_dependent_ref_banks = {1: 3}
+        return written
+
+    monkeypatch.setattr("tools.shift_build.emit", emit_with_yield_refs)
+    rom, result, out = _run(tmp_path)
+    assert not result.ok and "bank $01" in result.reason and "yield" in result.reason
+    assert shift_build(rom, str(tmp_path / "root"), AT, str(out), force=True).ok
+
+
+def test_main_passes_force(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    seen = {}
+
+    def fake(rom, root, at, out, force=False):
+        seen["force"] = force
+        return module.ShiftResult(True, "")
+
+    monkeypatch.setattr(module, "shift_build", fake)
+    monkeypatch.setattr(module, "load_rom", lambda path: b"")
+    assert module.main(["--at", "$05:8000", "--out", str(tmp_path / "x.sfc"), "--force"]) == 0
+    assert seen["force"] is True
