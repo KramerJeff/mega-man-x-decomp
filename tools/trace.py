@@ -284,6 +284,7 @@ def trace(rom, entries, hints, auto_tables=True):
 
 
 KEEPS = "keeps"
+NEVER_RETURNS = "never_returns"
 ENTRY_DB = "entry"
 DB_SET_CAP = 8
 STACK_CAP = 16
@@ -429,7 +430,9 @@ def _one_db(values):
 
 def _classify(exits):
     exits = _merge_mirrors(exits)
-    if not exits or exits == {ENTRY_DB}:
+    if not exits:
+        return NEVER_RETURNS
+    if exits == {ENTRY_DB}:
         return KEEPS
     if len(exits) == 1:
         return next(iter(exits))

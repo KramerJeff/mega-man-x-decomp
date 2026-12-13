@@ -46,7 +46,7 @@ Why the strict rule cannot be used without a gate on it: an unknown bank after o
 
 Assumption for task yields: a path ending in `TCS` or `TXS` (the task switchers at $00:8100 and $00:810C, and the third yield path at $00:8127, which jumps to $00:8099 and reaches `TXS` at $00:809E) counts as exiting with the bank it had at that instruction, so yielding keeps the caller's bank. This is not proven. The scheduler never sets the data bank, $00:B58C yields with the stage bank (a `PLB` at $00:B830 from $1FAF), 13 yield sites have an unknown bank, and about 272 data reads of $8000 and above depend on the bank after a yield. Phase 2e must verify the bank after a yield before trusting it.
 
-On the real ROM 2,610 routines are called. Of those, 2,504 keep the bank, 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged.
+On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 never returns ($01:FEBB, marked `NEVER_RETURNS`; its callers keep their bank), 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged.
 
 ## Long pointer tables checked
 

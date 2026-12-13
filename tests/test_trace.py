@@ -964,6 +964,20 @@ def test_banks_above_3f_do_not_merge_with_their_mirror():
     assert run(chunks).data_bank[0x8007] is None
 
 
-def test_call_to_undecoded_target_is_non_returning():
-    chunks = {0x8000: SET_DB_86 + b"\x20\x00\x90\xEA\x60"}
+def test_call_into_middle_of_instruction_is_non_returning():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x01\x80\xEA\x60"}
     assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_plb_on_empty_stack_path_is_dropped_not_unknown():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\xF0\x01\x60\xAB\x60"}
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_routine_with_no_exit_is_marked_never_returns():
+    from tools.trace import NEVER_RETURNS
+
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\x80\xFE"}
+    cm = run(chunks)
+    assert cm.callee_db_exit[0x8020] == NEVER_RETURNS
+    assert cm.data_bank[0x8007] == 0x86
