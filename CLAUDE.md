@@ -44,7 +44,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 `docs/COVERAGE.md` is generated; never edit it by hand. Hand-written lists go in `docs/systems/`.
 
 ## Hint keys
-`jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `code_pointers` (at, bank, m8, x8; immediate operands only), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `reject` (instruction addresses). Unknown keys are errors.
+`jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `code_pointers` (at, bank, m8, x8; immediate operands only), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `data_banks` (instruction: DB byte; bit 7 is kept, mask it before use), `reject` (instruction addresses). Unknown keys are errors.
 
 ## Layout
 - `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables)

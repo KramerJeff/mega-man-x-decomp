@@ -91,3 +91,9 @@ Note: the TASVideos list named $A8, $AA and $AC as pad 2. They are the high byte
 ## Unreached
 
 $83C8-$83D8 writes $0100 to M7A and M7B and returns. Nothing traced calls it yet.
+
+## Data bank
+
+Reset sets DB to $86 with `LDA #$86`, `PHA`, `PLB` at $00:801B. NMI and IRQ set DB to $80 with `PHK`, `PLB` and restore the old value on exit. The scheduler never changes DB, so task code runs with DB $86.
+
+The tracer records DB per instruction with bit 7 kept, so $86 means ROM bank $06. Consumers must mask it with `& 0x7F`.

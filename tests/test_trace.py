@@ -817,7 +817,56 @@ def test_data_banks_hint_sets_value():
     assert cm.data_bank[0x8002] == 0x05
 
 
-def test_data_bank_leaves_trace_results_unchanged():
+def test_data_bank_tracking_does_not_change_trace_results(monkeypatch):
+    import tools.trace as tr
+
     chunks = {0x8000: b"\xA9\x01\x48\xAB\x20\x20\x80\x60", 0x8020: b"\xEA\x60"}
-    cm = run(chunks)
-    assert set(cm.data_bank) == set(cm.instrs)
+    with_tracking = run(chunks)
+    monkeypatch.setattr(tr, "track_data_bank", lambda cm, hints: {})
+    without = run(chunks)
+    assert set(with_tracking.data_bank) == set(with_tracking.instrs)
+    for name in ("instrs", "flags", "labels", "stops", "conflicts"):
+        assert getattr(with_tracking, name) == getattr(without, name)
+
+
+def test_code_pointer_target_inherits_db_at_site():
+    chunks = {0x8000: b"\xA9\x86\x48\xAB\xC2\x20\xA9\x20\x80\x60", 0x8020: b"\xEA\x60"}
+    hints = Hints(code_pointers=[CodePointer(at=0x8006, bank=0, m8=True, x8=True)])
+    cm = run(chunks, hints)
+    assert cm.data_bank[0x8020] == 0x86
+
+
+def test_code_table_target_inherits_db_from_user_instruction():
+    chunks = {
+        0x8000: b"\xA9\x86\x48\xAB\xBD\x30\x80\x60",
+        0x068030: b"\x40\x80",
+        0x068040: b"\xEA\x60",
+    }
+    hints = Hints(code_tables=[CodeTable(table=0x068030, count=1, bank=6, m8=True, x8=True)])
+    cm = run(chunks, hints)
+    assert cm.data_bank[0x068040] == 0x86
+
+
+def test_code_table_target_without_user_is_unknown():
+    chunks = {0x8000: b"\x60", 0x8030: b"\x40\x80", 0x8040: b"\xEA\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8030, count=1, bank=0, m8=True, x8=True)])
+    assert run(chunks, hints).data_bank[0x8040] is None
+
+
+def test_phx_phy_after_8bit_immediate_push_it():
+    cm = run({0x8000: b"\xA2\x05\xDA\xAB\xA0\x06\x5A\xAB\xEA\x60"})
+    assert cm.data_bank[0x8004] == 0x05 and cm.data_bank[0x8008] == 0x06
+
+
+@pytest.mark.parametrize("load,push", [(0xA9, 0x48), (0xA2, 0xDA), (0xA0, 0x5A)])
+def test_16bit_immediate_push_is_high_then_low(load, push):
+    code = bytes([0xC2, 0x30, load, 0x34, 0x12, push, 0xAB, 0xAB, 0xEA, 0x60])
+    cm = run({0x8000: code})
+    assert cm.data_bank[0x8007] == 0x34 and cm.data_bank[0x8008] == 0x12
+
+
+def test_data_banks_hint_marked_used_only_at_instruction_start():
+    hints = Hints(data_banks={0x8001: 0x05, 0x9000: 0x05})
+    cm = run({0x8000: b"\xEA\xEA\x60"}, hints)
+    assert ("data_bank", "$00:9000") in cm.unused_hints
+    assert ("data_bank", "$00:8001") not in cm.unused_hints
