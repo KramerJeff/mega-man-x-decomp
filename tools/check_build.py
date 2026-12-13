@@ -43,6 +43,7 @@ def check(no_emit=False):
         print(f"unplaced symbols: {result.unplaced}")
         print(f"raw jumps: {result.raw_jumps}")
         print(f"raw table words: {result.raw_table_words}")
+        print(f"tables skipped: {result.tables_skipped}")
     out = os.path.join(ROOT, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):

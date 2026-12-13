@@ -69,6 +69,7 @@ def test_real_rom_matches_check(rom, capsys):
     assert r["raw_table_words"] == emitted.raw_table_words
     assert "| Raw jumps |" in render_markdown(r)
     assert "| Raw table words |" in render_markdown(r)
+    assert "| Tables skipped |" in render_markdown(r)
 
 
 def test_report_lists_candidates_and_auto_tables():

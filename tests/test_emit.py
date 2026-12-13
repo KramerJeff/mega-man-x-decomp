@@ -199,15 +199,70 @@ def test_jml_to_placed_start_uses_label(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
-def test_jsr_into_mid_instruction_stays_number(tmp_path):
+def _mid_rom():
     rom = make_rom({0x8000: b"\x20\x11\x80\x60", 0x8010: b"\xA9\x00\x10\x60"})
     cm = CodeMap.empty()
     for addr in (0x8000, 0x8010):
         cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, False)
         cm.flags[addr] = (True, False)
+    return rom, cm
+
+
+def test_jsr_into_mid_instruction_uses_label_offset(tmp_path):
+    rom, cm = _mid_rom()
     result = emit(rom, cm, Symbols(), tmp_path)
-    assert "jsr.w $8011" in (tmp_path / "bank_00.asm").read_text()
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsr.w code_008010+1" in text and "code_008010:" in text
+    assert result.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsl_into_mid_instruction_in_mirror_uses_label_offset(tmp_path):
+    rom = make_rom({0x8000: b"\x22\x11\x80\x80\x60", 0x8010: b"\xA9\x00\x10\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8010):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, False)
+        cm.flags[addr] = (True, False)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "code_008010+1|$800000" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jump_outside_any_instruction_stays_raw(tmp_path):
+    rom = make_rom({0x8000: b"\x20\x00\x90\x60"})
+    cm = CodeMap.empty()
+    cm.instrs[0x8000] = decode(rom, snes_to_pc(0x8000), 0x8000, True, False)
+    cm.flags[0x8000] = (True, False)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jsr.w $9000" in (tmp_path / "bank_00.asm").read_text()
     assert result.raw_jumps == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_skipped_table_entries_count_as_raw(tmp_path):
+    rom = make_rom({0x8000: b"\x60\x60\x60\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8001):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, True)
+        cm.flags[addr] = (True, True)
+    cm.tables[0x8000] = TableUse(0x8000, 2, 2, False, 0, "code")
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_skipped == 1
+    assert result.raw_table_words == 2
+
+
+def test_split_stages_agree_with_emit(tmp_path):
+    from tools.emit import _place, _select_tables
+
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x21\x80", 0x8020: b"\xA9\x00\x10\x60"}
+    rom = make_rom(chunks)
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    placed = _place(rom, cm, Symbols())
+    tables = _select_tables(rom, cm, placed)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_written == 1 and len(tables.items) == 2
     assert assemble(tmp_path / "main.asm") == rom
 
 

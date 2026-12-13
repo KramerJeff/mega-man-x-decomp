@@ -736,3 +736,13 @@ def test_unapplied_hints_not_recorded():
 def test_empty_has_no_tables():
     cm = CodeMap.empty()
     assert cm.tables == {} and cm.code_pointer_sites == {}
+
+
+def test_shared_table_keeps_larger_count():
+    chunks = {0x8000: b"\x60", 0x8020: b"\x00\x90\x00\x90\x00\x90\x00\x90", 0x9000: b"\x60"}
+    rom = make_rom(chunks)
+    small = CodeTable(table=0x8020, count=2, bank=0x00, m8=True, x8=True)
+    large = CodeTable(table=0x8020, count=4, bank=0x00, m8=True, x8=True)
+    for order in ([small, large], [large, small]):
+        cm = trace(rom, [Entry(0x8000, True, True)], Hints(code_tables=order))
+        assert cm.tables[0x8020].count == 4

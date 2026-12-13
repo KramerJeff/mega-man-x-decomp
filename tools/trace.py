@@ -42,6 +42,11 @@ class CodeMap:
     tables: dict = field(default_factory=dict)
     code_pointer_sites: dict = field(default_factory=dict)
 
+    def add_table(self, use):
+        known = self.tables.get(use.table)
+        if known is None or use.count > known.count:
+            self.tables[use.table] = use
+
     @classmethod
     def empty(cls):
         return cls()
@@ -139,7 +144,7 @@ def trace(rom, entries, hints, auto_tables=True):
             cm.stops.append(Stop(canonical(ct.table), "bad_hint"))
             continue
         used.add(("code_table", canonical(ct.table)))
-        cm.tables[canonical(ct.table)] = TableUse(canonical(ct.table), ct.count, ct.stride, ct.long, ct.bank, "code")
+        cm.add_table(TableUse(canonical(ct.table), ct.count, ct.stride, ct.long, ct.bank, "code"))
         table_bytes.update(range(canonical(ct.table), canonical(ct.table) + last))
         for i in range(ct.count):
             raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
@@ -220,9 +225,9 @@ def trace(rom, entries, hints, auto_tables=True):
                     else:
                         if not table.auto:
                             used.add(("jump_table", addr))
-                        cm.tables[canonical(table.table)] = TableUse(
+                        cm.add_table(TableUse(
                             canonical(table.table), table.count, 2, False, table.bank, "auto" if table.auto else "jump"
-                        )
+                        ))
                         for i in range(table.count):
                             ptr = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
                             target(canonical((table.bank << 16) | ptr), addr, m8, x8, stack if mn in ("JMP", "JML") else ())
