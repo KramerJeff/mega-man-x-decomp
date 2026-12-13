@@ -152,18 +152,47 @@ The bigger trace showed routines whose exit widths differ from their entry, whic
 
 The block at $02:E96B does `REP #$20` at $02:E96F, then calls `object_update_visibility` ($02:80B4) and $02:EA5C, which both leave A 8-bit, then `JSL $04:9C0E` at $02:E999. Its three sister blocks ($02:E7F6, $02:E883, $02:E903) encode an 8-bit `AND #$04` then `STA $2C`. The block at $02:E9A2 encodes a 16-bit `AND #$0004`, probably a slip in the original source, whose assembler still thought A was 16-bit after the `REP`. The CPU reads it as 8-bit `AND #$04` followed by a `BRK` at $02:E9A4. Reaching it needs $04:9C0E to return carry set (a hit). The trace shows the CPU's reading. Treat it as a latent crash path in the C port. To check in Mesen2: break at $02:E99F while item type 9 is on screen.
 
+## Handler state tables
+
+Almost every type handler picks its current step with `LDX $01` (state) or `LDX $02` / `LDX $03` (sub-states), then `JSR (table,X)` or `JMP (table,X)`. The table usually sits right after the `RTL` or `RTS` that follows the jump, and ends where its lowest target starts. Wave 4 (2026-12-13) added 278 `jump_tables` hints. Most are these handler tables; the 278 also include the bank $00 scene tables and the bank $04 tile tables below. The counts come from the table ending at its lowest target, or at the first word that is not a code pointer. For every target, the first instructions (up to six, or to the first path end) were checked to decode with the widths of the jump.
+
+Special cases:
+
+- Split tables. Some handlers use one run of words as two tables on the same index: $02:F1DD uses $02:F245 and $02:F1E8 uses $02:F249; $07:B5C8 uses $07:B5D0 and $07:B5CD uses $07:B5D6; $01:F967 uses $01:F986 and $01:F976 uses $01:F99E; $03:FDBC uses $03:FDED and $03:FDCF uses $03:FDF9. Each half gets its own count.
+- $07:A5E8: the table ($07:A5E0) sits before the jump.
+- $02:B8A2: the table is followed by a short `STZ $01` / `RTL` that is not one of its targets.
+- $00:E060 reuses the 9-entry table at $00:DF08 with the index in $03.
+- $01:AA80 indexes by a quadrant number (0, 2, 4, 6) built from two compares; $08:994F by bits of $33/$34; $03:D0F2 and $03:E95D by the X a helper returns.
+- $04:932C, $04:9490, $04:9600: 64-entry tables indexed by a tile byte `AND #$3F` times two, so the count is exact. Most entries point at $04:977A (`LDA #$00` / `RTS`). They are called from the routines around $04:9315 after $04:90B3, which reads the byte under an object's probe point. This looks like terrain collision by tile type.
+- $04:9E50: a 2-entry table reached when a byte read from $EF37,Y has bit 7 set; the low bits pick the entry. It sits in the routine at $04:9E15, reached by the `JSL` at $04:9E01 (after a player shot finds a free slot) and by the `JMP` at $04:9B6A in the shot-hit loop. The routine compares $27 (with bit 7 as a flag) against the same byte. The $EF37 index data is not in bank $04: read with bank $04 as the data bank, those bytes are credits text. The table end, not the data, fixes the count at 2.
+
+## Width fixes found in wave 4
+
+The returns check (simulate each callee's exits, compare with the widths used after the call) found five more routines that end with other widths than they start with:
+
+- `$02:8358` (`enemy_shot_table_find_free`) and `$02:82B9` (`item_table_find_free`) end with 8-bit A and 16-bit X, like their siblings. Without the first, a caller at $01:D201 decoded a `BRK` at $01:D20E.
+- `$02:BC29` ends with 8-bit A and 16-bit X (it calls `enemy_table_find_free` and never restores X).
+- `$03:DF35` ends with `SEP #$20` / `RTS`. Without it, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM.
+- `$04:A1D5` always ends with 8-bit A and X.
+
+`$02:82AC` (`object_find_free_indexed`) jumps through a 4-entry table to the item, $1928, $1D08 and enemy find-free routines by X.
+
+## Broken calls in $1D08 type $0A
+
+The handler for $1D08-list type $0A ($01:FE96, stub $00:F612) has a step at $01:FEBB that calls $01:9F8A, $01:A18C, $01:A274 and $01:A290, and a step at $01:FEF6 that calls $01:9FB2. $01:A274 and $01:A290 land inside other instructions (the first on the operand of `LDA #$FA00` in the state routine at $01:A269), and $01:9F8A lands in the middle of a 16-bit routine, where 8-bit widths would read `LDA #$0030` with the wrong length. These look like stale addresses, so either the type is never spawned or it crashes. They are the two raw jumps check_build reports, and the trace stops at both targets. The conflict at $01:9F8A is the only one that changes an instruction's length; the 16-bit reading is the one kept.
+
+## Copy check at $04:A418
+
+`LDA $00:804E` then `CMP $40:804E`, and if they differ `STZ $1F9B`. On a real cartridge bank $40 mirrors bank $00, so the values match. This looks like a check against copiers or wrong mappers. $1F9B is the flag `game_modes.md` lists as non-zero once the intro stage is done.
+
 ## Still unreached
 
-210 indirect stops (plus the expected `PLP` at $00:80F4). 196 of them are the handlers' own state jumps described above: `LDX $01` or `LDX $02`, then `JSR (table,X)` or `JMP (table,X)`, often with the table close behind. They are the next step and will open most of the remaining object code.
+One indirect stop is left, plus the expected `PLP` at $00:80F4:
 
-The others:
+- $00:80E6: the scheduler's `JMP ($32,X)`. The index is a task slot set at run time; it cannot be resolved statically. Leave it.
 
-- $00:80E6: the scheduler's `JMP ($32,X)`. Leave it.
-- $00:A715, $00:ACC2, $00:E060: the scene and $DF08 tables listed in `game_modes.md`.
-- $01:8007: the state table of the scene object at $0E68 (opening and weapon get scenes).
-- $03:80E3: the ride armor's sub-state table (on +$02).
-- $00:A96F: a sub-state table inside a $1928-list handler that lives in bank $00 ($00:A94B).
-- $04:932C, $04:9490, $04:9600, $04:9E50: byte-indexed tables in bank $04.
-- $07:B5CD, $07:F224, $07:F8A9: tables indexed by +$03 or other values inside bank $07 handlers.
+Other stops:
 
-Not yet looked at: what each type is, the objects at $1E48 and $1E88, `player_update` and the sprite queue behind `object_update_visibility`.
+- $01:A274, $01:A290: targets of the broken calls above.
+
+Code bytes are 192,568 of 1,572,864. Not yet looked at: what each type is, the objects at $1E48 and $1E88, `player_update`, the sprite queue behind `object_update_visibility`, and code only reached through pointers in data (for example level scripts).

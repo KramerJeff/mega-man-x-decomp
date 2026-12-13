@@ -138,3 +138,5 @@ object_find_free_found = $02:833B
 object_delete = $02:8387
 object_delete_clear_2c = $02:83A3
 object_delete_mark_record = $02:8372
+item_table_find_free = $02:82B9
+object_find_free_indexed = $02:82AC
