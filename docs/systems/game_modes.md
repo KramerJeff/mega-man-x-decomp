@@ -150,7 +150,7 @@ The trace stops at these indirect jumps (see `COVERAGE.md`):
 - $00:A715: `opening_scene_run` state 2's 14-entry table at $A72F.
 - $00:ACC2: a table inside `weapon_get_scene`.
 - $00:E060: a second use of the 9-entry table at $DF08.
-- $00:D2CD, $D342, $D359, $D380, $D3AB, $D3CC, $D437, $D48A, $D4E7, $D544: object-type dispatch for the object lists at $1928 and up. Each table entry points at a 5-byte `JSL` + `RTS` stub into banks $81-$83. They will open most of the object code.
+- Object-type dispatch ($00:D2CD and the nine like it): resolved on 2026-12-13, see `objects.md`.
 - $01:8007, $03:80E3: object state tables in banks $01 and $03.
 - $04:932C, $04:9490, $04:9600: large byte-indexed tables with 16-bit X in bank $04. Many entries point at one default handler, $977A.
 

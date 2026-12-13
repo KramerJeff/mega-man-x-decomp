@@ -18,15 +18,31 @@ jump_tables:
   - {at: "$00:EE8F", table: "$00:EEBE", count: 4, bank: "$00"}
   - {at: "$00:E3B4", table: "$00:E3BB", count: 3, bank: "$00"}
   - {at: "$00:A641", table: "$00:A652", count: 3, bank: "$00"}
+  - {at: "$00:D2CD", table: "$00:F593", count: 1, bank: "$00"}
+  - {at: "$00:D342", table: "$00:F320", count: 23, bank: "$00"}
+  - {at: "$00:D359", table: "$00:F3B9", count: 70, bank: "$00"}
+  - {at: "$00:D380", table: "$00:F3B9", count: 70, bank: "$00"}
+  - {at: "$00:D3AB", table: "$00:F59A", count: 35, bank: "$00"}
+  - {at: "$00:D3CC", table: "$00:F59A", count: 35, bank: "$00"}
+  - {at: "$00:D437", table: "$00:F68F", count: 30, bank: "$00"}
+  - {at: "$00:D48A", table: "$00:F761", count: 4, bank: "$00"}
+  - {at: "$00:D4E7", table: "$00:F77D", count: 51, bank: "$00"}
+  - {at: "$00:D544", table: "$00:F8DD", count: 108, bank: "$00"}
 returns:
   "$00:88EC": [true, true]
+  "$00:8A87": [true, true]
   "$00:CD78": [true, true]
   "$00:BB54": [false, false]
+  "$02:80B4": [true, true]
   "$02:82D3": [true, false]
   "$02:82ED": [true, false]
   "$02:8307": [true, false]
   "$02:8321": [true, false]
   "$02:833E": [true, false]
+  "$02:EA5C": [true, true]
+  "$04:9B43": [true, true]
+  "$04:9C0E": [true, false]
+  "$04:B483": [false, false]
 entries:
   - {addr: "$00:80F5", m8: true, x8: true}
   - {addr: "$00:89BD", m8: true, x8: true}
@@ -36,6 +52,7 @@ entries:
   - {addr: "$00:B370", m8: true, x8: true}
   - {addr: "$00:B416", m8: true, x8: true}
   - {addr: "$00:E9D8", m8: true, x8: true}
+  - {addr: "$02:8372", m8: true, x8: true}
 code_pointers:
   - {at: "$00:807F", bank: "$00", m8: true, x8: true}
   - {at: "$00:B248", bank: "$00", m8: true, x8: true}
