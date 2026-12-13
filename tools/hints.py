@@ -150,6 +150,11 @@ def _check_mapping_keys(text):
     root = yaml.compose(text)
     if not isinstance(root, yaml.MappingNode):
         return
+    names = set()
+    for key_node, _ in root.value:
+        if key_node.value in names:
+            raise ValueError(f"section {key_node.value} is listed twice")
+        names.add(key_node.value)
     for key_node, value_node in root.value:
         section = key_node.value
         if section not in MAPPING_SECTIONS or not isinstance(value_node, yaml.MappingNode):

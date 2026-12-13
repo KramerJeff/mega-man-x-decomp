@@ -227,3 +227,15 @@ def test_data_banks_duplicate_across_files_errors(tmp_path):
 def test_duplicate_key_in_one_file_errors(tmp_path, text, section):
     with pytest.raises(ValueError, match=rf"{section}.*\$00:8010"):
         load_hints(write(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    "text,section",
+    [
+        ("returns:\n  $00:8010: [true, true]\nreturns:\n  $00:8020: [true, true]\n", "returns"),
+        ("reject:\n- $00:8010\nreject:\n- $00:8020\n", "reject"),
+    ],
+)
+def test_duplicate_section_errors(tmp_path, text, section):
+    with pytest.raises(ValueError, match=rf"{section}.*twice"):
+        load_hints(write(tmp_path, text))
