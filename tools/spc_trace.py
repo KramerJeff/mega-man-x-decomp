@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import fmt_addr, parse_aram_addr, parse_snes_addr
+from tools.rom import fmt_addr, parse_aram_addr, parse_snes_addr, snes_to_pc
 from tools.spc_decode import format_spc, spc_decode
 
 _TOKEN = re.compile(r"\{([a-z])\}")
@@ -240,8 +240,8 @@ def load_spc_blocks(path):
         if block.name in names:
             raise ValueError(f"duplicate spc block name {block.name}")
         names.add(block.name)
-    ordered = sorted(blocks, key=lambda b: b.start)
+    ordered = sorted(blocks, key=lambda b: snes_to_pc(b.start))
     for a, b in zip(ordered, ordered[1:]):
-        if b.start < a.end:
+        if snes_to_pc(b.start) < snes_to_pc(a.start) + a.length:
             raise ValueError(f"spc blocks {a.name} and {b.name} overlap")
     return blocks

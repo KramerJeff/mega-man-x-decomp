@@ -202,3 +202,14 @@ def test_real_spc_config_loads():
     blocks = load_spc_blocks(os.path.join(root, "config", "spc.yaml"))
     assert len(blocks) > 50
     assert blocks[1].name == "spc_driver" and blocks[1].kind == "driver"
+
+
+def test_spc_overlap_across_bank_boundary_errors(tmp_path):
+    text = _block(name="big", rom='"$01:FFF0"', length=64) + _block(name="inside", rom='"$02:8010"')
+    with pytest.raises(ValueError, match="big.*inside"):
+        _load(tmp_path, text)
+
+
+def test_spc_adjacent_across_bank_boundary_is_fine(tmp_path):
+    text = _block(name="big", rom='"$01:FFF0"', length=16) + _block(name="next", rom='"$02:8000"')
+    assert len(_load(tmp_path, text)) == 2

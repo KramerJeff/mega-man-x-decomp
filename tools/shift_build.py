@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from tools.check_build import ROOT, run_asar
 from tools.emit import emit
 from tools.extract_assets import extract, load_assets
-from tools.rom import load_rom, rom_path
+from tools.rom import load_rom, parse_snes_addr, rom_path
 from tools.spc_trace import load_spc_blocks
 from tools.symbols import Symbols, load_symbols
 from tools.trace import trace_project
@@ -90,8 +90,7 @@ def shift_build(rom, root, at, out):
 
 
 def parse_address(text):
-    bank, offset = text.lstrip("$").split(":")
-    return (int(bank, 16) << 16) | int(offset, 16)
+    return parse_snes_addr(text)
 
 
 def main(argv=None):

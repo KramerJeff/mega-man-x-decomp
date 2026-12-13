@@ -1056,15 +1056,8 @@ def test_callee_summary_worklist_same_result_never_returns():
     _same_as_round_robin({0x8000: b"\x20\x20\x80\x60", 0x8020: b"\x20\x40\x80\x60", 0x8040: b"\x80\xFE"})
 
 
-def test_callee_summary_worklist_same_result_real_rom(rom):
-    import os
-
-    from tools.hints import load_project_hints
-    from tools.trace import summarize_callee_db, trace_project
-
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    cm = trace_project(rom, root)
-    hints = load_project_hints(root)
-    reference = _round_robin_summaries(cm, hints)
+def test_callee_summary_worklist_same_result_real_rom(real_check):
+    cm = real_check.codemap
+    reference = _round_robin_summaries(cm, real_check.hints)
     assert cm.callee_db_exits == reference
-    assert summarize_callee_db(cm, hints) == cm.callee_db_exit
+    assert cm.callee_db_exit == {c: _classify_for_test(v) for c, v in reference.items()}

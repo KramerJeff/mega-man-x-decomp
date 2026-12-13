@@ -1,3 +1,5 @@
+import pytest
+
 from tests.helpers import make_rom
 from tools.rom import snes_to_pc
 from tools.shift_build import ShiftResult, shift_build
@@ -175,3 +177,12 @@ def test_shift_keeps_assets_intact(tmp_path):
     result = shift_build(rom, root, AT, str(out))
     assert result.ok, result.reason
     assert out.read_bytes()[0x10000:] == rom[0x10000:]
+
+
+def test_parse_address_canonicalises_mirror_banks():
+    from tools.shift_build import parse_address
+
+    assert parse_address("$01:8000") == 0x018000
+    assert parse_address("$81:8000") == 0x018000
+    with pytest.raises(ValueError):
+        parse_address("01:8000")
