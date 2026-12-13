@@ -52,7 +52,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 ## Layout
 - `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, check_build, symbols, rename_symbols, import_cdl, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, check_build, symbols, rename_symbols, import_cdl, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git)
