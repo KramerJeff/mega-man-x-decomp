@@ -119,6 +119,8 @@ def _data_table_problems(rom, hints, placed, inside):
             continue
         if any(b in placed or b in inside for b in range(at, at + 2 * table.count)):
             problems.append(Problem("table_in_code", at, "table bytes are placed code"))
+        if any(cover.get(b, at) != at for b in range(at, at + 2 * table.count)):
+            problems.append(Problem("table_overlap", at, "table bytes overlap another table"))
         for i in range(table.count):
             word = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
             target = canonical((table.bank << 16) | word)
@@ -126,6 +128,8 @@ def _data_table_problems(rom, hints, placed, inside):
                 problems.append(Problem("bad_target", at, f"target {fmt_addr(target)} is not in the bank"))
             elif target in placed or target in inside:
                 problems.append(Problem("target_in_code", at, f"target {fmt_addr(target)} is placed code"))
+            elif at <= target < at + 2 * table.count:
+                problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside its own table"))
             elif cover.get(target, at) != at:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside another table"))
     return problems

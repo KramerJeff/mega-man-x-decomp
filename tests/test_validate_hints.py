@@ -257,3 +257,14 @@ def test_data_table_over_code_flagged():
 
 def test_data_table_outside_the_rom_flagged():
     assert _data_case(DATA_CHUNKS, DataTable(0x8010, 100000, 0))[0].kind == "bad_table"
+
+
+def test_data_table_target_inside_its_own_table_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x11\x80"}
+    assert any(p.kind == "target_in_table" for p in _data_case(chunks))
+
+
+def test_data_table_overlapping_another_table_flagged():
+    hints = Hints(data_tables=[DataTable(0x8010, 2, 0), DataTable(0x8012, 2, 0)])
+    chunks = {**DATA_CHUNKS, 0x8014: b"\x20\x80\x20\x80"}
+    assert any(p.kind == "table_overlap" for p in _data_case(chunks, hints=hints))

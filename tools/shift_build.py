@@ -47,13 +47,28 @@ def _trim_tail_padding(lines):
                 break
             run += len(values)
             k -= 1
-        if run >= MIN_PADDING:
+        if run >= MIN_PADDING and not _run_after(lines, j + 1):
             return _drop_last_byte(lines, j)
     return None
 
 
+def _run_after(lines, start):
+    run = 0
+    for line in lines[start:]:
+        if not line.startswith("db "):
+            run = 0
+            continue
+        for value in BYTE.findall(line):
+            run = run + 1 if value == "FF" else 0
+            if run >= MIN_PADDING:
+                return True
+    return False
+
+
 def _trim_padding(lines):
-    return _trim_end_padding(lines) or _trim_tail_padding(lines)
+    if lines[-1].startswith("db "):
+        return _trim_end_padding(lines)
+    return _trim_tail_padding(lines)
 
 
 def _trim_end_padding(lines):
@@ -94,7 +109,7 @@ def _shift(rom, root, at, work, force=False):
     lines.insert(label, "nop")
     trimmed = _trim_padding(lines)
     if trimmed is None:
-        return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove")
+        return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(trimmed) + "\n")
     return None
