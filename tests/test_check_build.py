@@ -32,6 +32,8 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert out.index("raw table words:") < out.index("MATCH")
     assert "spc code bytes: 2518" in out and "spc raw branches: 0" in out
     assert f"yield-dependent refs: {real_check.emitted.yield_dependent_refs}" in out
+    assert "yield-dependent refs by bank: $06 767" in out
+    assert real_check.emitted.raw_data_refs == 22 and real_check.emitted.unplaced == 0
 
 
 def test_check_build_extracts_missing_assets(tmp_path, monkeypatch):

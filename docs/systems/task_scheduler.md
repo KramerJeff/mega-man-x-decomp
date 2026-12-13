@@ -78,4 +78,4 @@ The saved P, Y and X are pushed with the task's own register widths, and `task_s
 
 ## Data bank across a switch
 
-The yield routines save X, Y and P, and the scheduler never sets the data bank, so a task resumes with the bank of the task that yielded before it. `$00:B58C` yields with the stage bank ($92-$99, from $1FAF) and several other tasks yield with a bank the tracer cannot know, so the tracer treats the bank after any yield as unknown (`CodeMap.yield_db` is `None`). Details and counts are in `data_tables.md`, "Data bank after a yield".
+The yield routines save X, Y and P, and the scheduler never sets the data bank, so a task resumes with the bank of the task that yielded before it. `$00:B58C` yields with the stage bank ($92-$99, from $1FAF) and several other tasks yield with a bank the tracer cannot know, so the strict view treats the bank after any yield as unknown (`CodeMap.yield_db` is `None`). Data labels still come from the keep view, which assumes the bank survives a yield, until a Mesen trace of DB at `task_scheduler_resume_task` ($80E9) verifies it. Details and counts are in `data_tables.md`, "Data bank after a yield".

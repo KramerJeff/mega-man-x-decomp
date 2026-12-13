@@ -81,6 +81,7 @@ class Emitted(list):
     data_refs_code_offset = 0
     raw_data_ref_sites = ()
     yield_dependent_refs = 0
+    yield_dependent_ref_banks = {}
     spc_code_bytes = 0
     spc_raw_branches = 0
     vectors_labelled = 0

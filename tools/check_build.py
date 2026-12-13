@@ -28,6 +28,10 @@ def compare(built, original):
     return f"DIFF first=${pc_to_snes(diffs[0]) >> 16:02X}:{pc_to_snes(diffs[0]) & 0xFFFF:04X} count={len(diffs)}"
 
 
+def format_banks(banks):
+    return " ".join(f"${b:02X} {n}" for b, n in sorted(banks.items())) or "none"
+
+
 class BuildResult:
     def __init__(self, rom, codemap, emitted, message, sha1):
         self.rom = rom
@@ -82,6 +86,7 @@ def check(no_emit=False, result=None, root=None):
         print(f"unplaced symbols: {result.emitted.unplaced}")
         print(f"raw data refs: {result.emitted.raw_data_refs}")
         print(f"yield-dependent refs: {result.emitted.yield_dependent_refs}")
+        print(f"yield-dependent refs by bank: {format_banks(result.emitted.yield_dependent_ref_banks)}")
         print(f"raw indirect: {result.emitted.raw_indirect}")
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")

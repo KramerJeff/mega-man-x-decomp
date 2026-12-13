@@ -57,16 +57,16 @@ def plan_data(rom, cm, placed, tables, wanted, written):
     direct_targets = set()
     raw_sites = []
     raw_indirect = []
-    yield_refs = 0
+    yield_banks = {}
     for instr in (i for group in placed.by_bank.values() for i in group):
-        if instr.addr in cm.yield_dependent and instr.mode != "absolute_x_indirect":
-            kept = data_target(rom, instr, cm.keep_data_bank.get(instr.addr))
-            yield_refs += isinstance(kept, tuple)
         indirect = instr.mode == "absolute_x_indirect"
         if indirect:
             found = indirect_target(rom, instr, cm.tables)
         else:
-            found = data_target(rom, instr, cm.data_bank.get(instr.addr))
+            found = data_target(rom, instr, cm.keep_data_bank.get(instr.addr, cm.data_bank.get(instr.addr)))
+            if instr.addr in cm.yield_dependent and instr.mode in ABSOLUTE_DATA_MODES and isinstance(found, tuple):
+                bank = found[0] >> 16
+                yield_banks[bank] = yield_banks.get(bank, 0) + 1
         if found is None:
             continue
         sites = raw_indirect if indirect else raw_sites
@@ -97,7 +97,8 @@ def plan_data(rom, cm, placed, tables, wanted, written):
         else:
             written.data_refs_absolute += 1
     written.raw_data_refs = len(raw_sites)
-    written.yield_dependent_refs = yield_refs
+    written.yield_dependent_refs = sum(yield_banks.values())
+    written.yield_dependent_ref_banks = dict(sorted(yield_banks.items()))
     written.raw_indirect = len(raw_indirect)
     written.raw_data_ref_sites = tuple(sorted(raw_sites))
     return plan, targets, targets - direct_targets

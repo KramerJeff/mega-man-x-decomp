@@ -1,6 +1,7 @@
 import os
 import tempfile
 
+from tools.check_build import format_banks
 from tools.rom import fmt_addr
 from tools.suggest import suggest
 
@@ -57,6 +58,7 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "raw_table_words": emitted.raw_table_words,
         "raw_data_refs": emitted.raw_data_refs,
         "yield_dependent_refs": emitted.yield_dependent_refs,
+        "yield_dependent_ref_banks": dict(emitted.yield_dependent_ref_banks),
         "spc_code_bytes": emitted.spc_code_bytes,
         "spc_raw_branches": emitted.spc_raw_branches,
         "tables_skipped": emitted.tables_skipped,
@@ -87,6 +89,7 @@ def render_markdown(r):
     lines.append(f"| Raw table words | {r['raw_table_words']} |")
     lines.append(f"| Raw data refs | {r['raw_data_refs']} |")
     lines.append(f"| Yield-dependent refs | {r['yield_dependent_refs']} |")
+    lines.append(f"| Yield-dependent refs by bank | {format_banks(r['yield_dependent_ref_banks'])} |")
     lines.append(f"| Tables skipped | {r['tables_skipped']} |")
     lines.append(f"| SPC code bytes | {r['spc_code_bytes']} |")
     lines.append(f"| SPC raw branches | {r['spc_raw_branches']} |")

@@ -927,7 +927,7 @@ def test_long_table_entry_mirror_c0_renders_suffix(tmp_path):
 SET_DB_80 = b"\xA9\x80\x48\xAB"
 
 
-def test_yield_dependent_refs_counts_reads_that_lost_their_label(tmp_path):
+def test_yield_dependent_read_labelled_from_keep_view_and_counted(tmp_path):
     chunks = {
         0x8000: SET_DB_80 + b"\x20\x20\x80" + SET_DB_80 + b"\x20\x40\x80\xAD\x00\xA0\xAD\x00\x10\x60",
         0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",
@@ -936,9 +936,12 @@ def test_yield_dependent_refs_counts_reads_that_lost_their_label(tmp_path):
     }
     rom = make_rom(chunks)
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.data_bank[0x8011] is None
     result = emit(rom, cm, Symbols(), tmp_path)
-    assert result.raw_data_refs == 1
+    assert "lda.w data_00A000" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
     assert result.yield_dependent_refs == 1
+    assert result.yield_dependent_ref_banks == {0x00: 1}
     assert assemble(tmp_path / "main.asm") == rom
 
 
@@ -946,4 +949,4 @@ def test_yield_dependent_refs_zero_without_yield(tmp_path):
     chunks = {0x8000: SET_DB_80 + b"\xAD\x00\xA0\x60", 0xA000: b"\x11"}
     rom = make_rom(chunks)
     result = emit(rom, trace(rom, [Entry(0x8000, True, True)], Hints()), Symbols(), tmp_path)
-    assert result.yield_dependent_refs == 0
+    assert result.yield_dependent_refs == 0 and result.yield_dependent_ref_banks == {}
