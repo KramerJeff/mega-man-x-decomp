@@ -20,13 +20,14 @@ def test_compare_size_mismatch():
     assert "size" in msg
 
 
-def test_check_build_on_real_rom(rom):
-    assert check() == 0
+def test_check_build_on_real_rom(real_check):
+    assert real_check.build.message is None
+    assert real_check.build.sha1 == "c65216760ba99178100a10d98457cf11496c2097"
     assert check(no_emit=True) == 0
 
 
-def test_check_build_prints_raw_counts(rom, capsys):
-    check()
+def test_check_build_prints_raw_counts(real_check, capsys):
+    assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "raw jumps:" in out and "raw table words:" in out
+    assert "raw data refs:" in out and "raw jumps:" in out and "raw table words:" in out and "tables skipped:" in out
     assert out.index("raw table words:") < out.index("MATCH")

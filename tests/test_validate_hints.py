@@ -1,0 +1,93 @@
+import os
+
+import pytest
+
+from tests.helpers import make_rom
+from tools.hints import Entry, Hints, JumpTable
+from tools.trace import trace
+from tools.validate_hints import Problem, validate
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def traced(chunks, count, check_count=None):
+    rom = make_rom(chunks)
+    table = JumpTable(0x8000, 0x8010, count, 0)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[table]))
+    check = JumpTable(0x8000, 0x8010, check_count or count, 0)
+    return rom, Hints(jump_tables=[check]), cm
+
+
+GOOD = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x14\x80\x14\x80", 0x8014: b"\x60", 0x8060: b"\x60"}
+
+
+def test_clean_table_has_no_problems():
+    rom, hints, cm = traced(GOOD, 2)
+    assert validate(rom, hints, cm) == []
+
+
+def test_shorter_hand_set_count_is_fine():
+    rom, hints, cm = traced(GOOD, 1)
+    assert validate(rom, hints, cm) == []
+
+
+def test_table_running_past_lowest_target_flagged():
+    chunks = dict(GOOD)
+    chunks[0x8014] = b"\x60\x80"
+    rom, hints, cm = traced(chunks, 2, 3)
+    problems = validate(rom, hints, cm)
+    assert [p.kind for p in problems] == ["table_too_long"]
+    assert problems[0].at == 0x8000
+
+
+def test_operand_mismatch_flagged():
+    chunks = dict(GOOD)
+    chunks[0x8000] = b"\x7C\x20\x80"
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)])
+    assert "operand_mismatch" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_target_decoding_to_brk_flagged():
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x14\x80", 0x8014: b"\x00\x00"}
+    rom, hints, cm = traced(chunks, 1)
+    assert validate(rom, hints, cm)[0].kind == "bad_target"
+
+
+def test_target_inside_instruction_flagged():
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x15\x80", 0x8014: b"\xA9\x01\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8014, True, True)], Hints())
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8010, 1, 0)])
+    assert "target_mid_instruction" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_table_in_other_bank_is_operand_mismatch():
+    rom = make_rom(GOOD)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x018010, 2, 0)])
+    assert "operand_mismatch" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_non_indirect_instruction_is_operand_mismatch():
+    chunks = {0x8000: b"\x4C\x10\x80", 0x8010: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8010, 1, 0)])
+    assert "operand_mismatch" in [p.kind for p in validate(rom, hints, cm)]
+
+
+def test_untraced_site_flagged():
+    rom = make_rom(GOOD)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    hints = Hints(jump_tables=[JumpTable(0x9000, 0x9010, 2, 0)])
+    assert [p.kind for p in validate(rom, hints, cm)] == ["at_not_traced"]
+
+
+def test_problem_fields():
+    assert Problem("bad_target", 0x8000, "x").kind == "bad_target"
+
+
+def test_real_hints_validate_clean(real_check):
+    assert validate(real_check.rom, real_check.hints, real_check.codemap) == []

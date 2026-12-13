@@ -53,7 +53,10 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": emitted.raw_branches,
         "raw_jumps": emitted.raw_jumps,
+        "raw_indirect": emitted.raw_indirect,
         "raw_table_words": emitted.raw_table_words,
+        "raw_data_refs": emitted.raw_data_refs,
+        "tables_skipped": emitted.tables_skipped,
         "waiting_hints": waiting,
         "unused_hints": [h for h in cm.unused_hints if h not in waiting],
         "auto_tables": sorted((_auto_table(t) for t in cm.auto_tables), key=lambda t: t["at"]),
@@ -77,7 +80,10 @@ def render_markdown(r):
     lines.append(f"| Unplaced symbols | {r['unplaced_symbols']} |")
     lines.append(f"| Raw branch operands | {r['raw_branches']} |")
     lines.append(f"| Raw jumps | {r['raw_jumps']} |")
+    lines.append(f"| Raw indirect jumps | {r['raw_indirect']} |")
     lines.append(f"| Raw table words | {r['raw_table_words']} |")
+    lines.append(f"| Raw data refs | {r['raw_data_refs']} |")
+    lines.append(f"| Tables skipped | {r['tables_skipped']} |")
     lines.append(f"| Unused hints | {len(r['unused_hints'])} |")
     lines.append(f"| Waiting for callers | {len(r['waiting_hints'])} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")

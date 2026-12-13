@@ -140,3 +140,6 @@ object_delete_clear_2c = $02:83A3
 object_delete_mark_record = $02:8372
 item_table_find_free = $02:82B9
 object_find_free_indexed = $02:82AC
+object_apply_speed = $02:820A
+object_apply_speed_x = $02:823E
+object_test_hitbox_overlap = $04:9C0E

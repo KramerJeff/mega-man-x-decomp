@@ -6,10 +6,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def run_asar(main_asm, out):
+def run_asar(main_asm, out, fix_checksum=False):
     asar = os.path.join(ROOT, "tools", "bin", "asar.exe")
     result = subprocess.run(
-        [asar, "--fix-checksum=off", str(main_asm), str(out)],
+        [asar, f"--fix-checksum={'on' if fix_checksum else 'off'}", str(main_asm), str(out)],
         capture_output=True,
         text=True,
     )
@@ -28,21 +28,30 @@ def compare(built, original):
     return f"DIFF first=${pc_to_snes(diffs[0]) >> 16:02X}:{pc_to_snes(diffs[0]) & 0xFFFF:04X} count={len(diffs)}"
 
 
-def check(no_emit=False):
+class BuildResult:
+    def __init__(self, rom, codemap, emitted, message, sha1):
+        self.rom = rom
+        self.codemap = codemap
+        self.emitted = emitted
+        self.message = message
+        self.sha1 = sha1
+
+
+def build(no_emit=False, rom=None):
     from tools.emit import emit
     from tools.rom import load_rom, rom_path, verify_rom
     from tools.symbols import load_symbols
     from tools.trace import trace_project
 
-    rom = load_rom(rom_path())
+    if rom is None:
+        rom = load_rom(rom_path())
     verify_rom(rom)
     asm_dir = os.path.join(ROOT, "asm")
+    codemap = None
+    emitted = None
     if not no_emit:
-        result = emit(rom, trace_project(rom, ROOT), load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
-        print(f"skipped overlapping instructions: {result.skipped}")
-        print(f"unplaced symbols: {result.unplaced}")
-        print(f"raw jumps: {result.raw_jumps}")
-        print(f"raw table words: {result.raw_table_words}")
+        codemap = trace_project(rom, ROOT)
+        emitted = emit(rom, codemap, load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
     out = os.path.join(ROOT, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):
@@ -50,11 +59,24 @@ def check(no_emit=False):
     run_asar(os.path.join(asm_dir, "main.asm"), out)
     with open(out, "rb") as f:
         built = f.read()
-    message = compare(built, rom)
-    if message is None:
-        print(f"MATCH {hashlib.sha1(built).hexdigest()}")
+    return BuildResult(rom, codemap, emitted, compare(built, rom), hashlib.sha1(built).hexdigest())
+
+
+def check(no_emit=False, result=None):
+    if result is None:
+        result = build(no_emit)
+    if result.emitted is not None:
+        print(f"skipped overlapping instructions: {result.emitted.skipped}")
+        print(f"unplaced symbols: {result.emitted.unplaced}")
+        print(f"raw data refs: {result.emitted.raw_data_refs}")
+        print(f"raw indirect: {result.emitted.raw_indirect}")
+        print(f"raw jumps: {result.emitted.raw_jumps}")
+        print(f"raw table words: {result.emitted.raw_table_words}")
+        print(f"tables skipped: {result.emitted.tables_skipped}")
+    if result.message is None:
+        print(f"MATCH {result.sha1}")
         return 0
-    print(message)
+    print(result.message)
     return 1
 
 

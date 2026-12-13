@@ -32,7 +32,7 @@ def test_code_is_text_not_db(tmp_path):
 
 
 def test_main_and_bank_files(tmp_path):
-    rom = make_rom({})
+    rom = make_rom({}, size=0x180000)
     emit(rom, CodeMap.empty(), Symbols(), tmp_path)
     main = (tmp_path / "main.asm").read_text().splitlines()
     assert main[0] == "lorom"
@@ -199,15 +199,70 @@ def test_jml_to_placed_start_uses_label(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
-def test_jsr_into_mid_instruction_stays_number(tmp_path):
+def _mid_rom():
     rom = make_rom({0x8000: b"\x20\x11\x80\x60", 0x8010: b"\xA9\x00\x10\x60"})
     cm = CodeMap.empty()
     for addr in (0x8000, 0x8010):
         cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, False)
         cm.flags[addr] = (True, False)
+    return rom, cm
+
+
+def test_jsr_into_mid_instruction_uses_label_offset(tmp_path):
+    rom, cm = _mid_rom()
     result = emit(rom, cm, Symbols(), tmp_path)
-    assert "jsr.w $8011" in (tmp_path / "bank_00.asm").read_text()
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsr.w code_008010+1" in text and "code_008010:" in text
+    assert result.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsl_into_mid_instruction_in_mirror_uses_label_offset(tmp_path):
+    rom = make_rom({0x8000: b"\x22\x11\x80\x80\x60", 0x8010: b"\xA9\x00\x10\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8010):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, False)
+        cm.flags[addr] = (True, False)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "code_008010+1|$800000" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jump_outside_any_instruction_stays_raw(tmp_path):
+    rom = make_rom({0x8000: b"\x20\x00\x90\x60"})
+    cm = CodeMap.empty()
+    cm.instrs[0x8000] = decode(rom, snes_to_pc(0x8000), 0x8000, True, False)
+    cm.flags[0x8000] = (True, False)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jsr.w $9000" in (tmp_path / "bank_00.asm").read_text()
     assert result.raw_jumps == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_skipped_table_entries_count_as_raw(tmp_path):
+    rom = make_rom({0x8000: b"\x60\x60\x60\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8001):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, True)
+        cm.flags[addr] = (True, True)
+    cm.tables[0x8000] = TableUse(0x8000, 2, 2, False, 0, "code")
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_skipped == 1
+    assert result.raw_table_words == 2
+
+
+def test_split_stages_agree_with_emit(tmp_path):
+    from tools.emit import _place, _select_tables
+
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x21\x80", 0x8020: b"\xA9\x00\x10\x60"}
+    rom = make_rom(chunks)
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    placed = _place(rom, cm, Symbols())
+    tables = _select_tables(rom, cm, placed)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_written == 1 and len(tables.items) == 2
     assert assemble(tmp_path / "main.asm") == rom
 
 
@@ -284,9 +339,9 @@ def test_code_pointer_immediate_uses_label(tmp_path):
 
 
 def test_table_in_low_half_or_crossing_bank_is_skipped(tmp_path):
-    rom = make_rom({0x8000: b"\x60", 0xFFFE: b"\x00\x80"})
+    rom = make_rom({0x8000: b"\x60", 0xFFFF: b"\x00\x80"}, size=0x10000)
     cm = CodeMap.empty()
-    cm.tables[0xFFFE] = TableUse(0xFFFE, 2, 2, False, 0, "code")
+    cm.tables[0xFFFF] = TableUse(0xFFFF, 1, 2, False, 0, "code")
     result = emit(rom, cm, Symbols(), tmp_path)
     assert result.tables_written == 0 and result.tables_skipped == 1
     assert assemble(tmp_path / "main.asm") == rom
@@ -330,4 +385,202 @@ def test_eight_bit_code_pointer_immediate_stays_numeric(tmp_path):
     result = emit(rom, cm, Symbols(), tmp_path)
     assert result.code_pointers_labelled == 0
     assert "lda.b #$2C" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _data_build(tmp_path, chunks, db, entries=(0x8000,), bank_file="bank_00.asm", hints=None):
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(e, True, True) for e in entries], hints or Hints())
+    cm.data_bank = {a: db for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result, (tmp_path / bank_file).read_text()
+
+
+def test_lda_abs_x_into_rom_data_labelled(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path, {0x018000: b"\xBD\x00\xA0\x60", 0x01A000: b"\x11\x22\x33"}, 0x01, (0x018000,), "bank_01.asm"
+    )
+    assert "lda.w data_01A000,x" in text and "data_01A000:" in text
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_read_mirror_bank(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path, {0x018000: b"\xAF\x00\xA0\x81\x60", 0x01A000: b"\x11\x22"}, 0x01, (0x018000,), "bank_01.asm"
+    )
+    assert "lda.l data_01A000|$800000" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_label_splits_db_line(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path,
+        {0x018000: b"\xBD\x03\xA0\x60", 0x01A000: b"\x01\x02\x03\x04\x05\x06"},
+        0x01,
+        (0x018000,),
+        "bank_01.asm",
+    )
+    assert "data_01A003:" in text
+    lines = text.splitlines()
+    at = lines.index("data_01A003:")
+    assert lines[at - 1].endswith(",$01,$02,$03") and lines[at + 1].startswith("db $04,$05,$06")
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_ref_inside_instruction_uses_code_offset(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path,
+        {0x018000: b"\xAD\x11\x80\x60", 0x018010: b"\xA9\x55\x60"},
+        0x01,
+        (0x018000, 0x018010),
+        "bank_01.asm",
+    )
+    assert "code_018010+1" in text and "data_018011" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unknown_db_stays_number(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xBD\x00\xA0\x60"}, None)
+    assert "lda.w $A000,x" in text and result.raw_data_refs == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_wram_operand_untouched(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xAD\x80\x1F\x60"}, 0x00)
+    assert "lda.w $1F80" in text
+    assert result.raw_data_refs == 0
+    rom2, result2, text2 = _data_build(tmp_path / "w", {0x8000: b"\xAD\x00\x90\x60"}, 0x7E)
+    assert "lda.w $9000" in text2 and result2.raw_data_refs == 0
+
+
+def test_cross_bank_word_reference_masked(tmp_path):
+    rom, result, text = _data_build(
+        tmp_path, {0x8000: b"\xAD\x00\x80\x60", 0x018000: b"\x11\x22"}, 0x01
+    )
+    assert "lda.w data_018000&$FFFF" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_target_inside_table_entry_stays_number(tmp_path):
+    chunks = {
+        0x8000: b"\x7C\x10\x80\xAD\x11\x80\x60",
+        0x8010: b"\x20\x80\x30\x80",
+        0x8020: b"\x60",
+        0x8030: b"\x60",
+    }
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _data_build(tmp_path, chunks, 0x00, (0x8000, 0x8003), hints=hints)
+    assert "lda.w $8011" in text and result.raw_data_refs == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsr_and_pea_are_not_data_refs(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xF4\x00\xA0\x60"}, 0x00)
+    assert "pea.w $A000" in text and result.raw_data_refs == 0
+
+
+def _indirect_rom(chunks, entries=(0x8000,), tables=()):
+    rom = make_rom(chunks)
+    cm = CodeMap.empty()
+    for addr in entries:
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, True)
+        cm.flags[addr] = (True, True)
+    for use in tables:
+        cm.tables[use.table] = use
+    return rom, cm
+
+
+def test_indirect_jump_operand_labelled(tmp_path):
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "jmp.w (data_008010,x)" in text
+    assert text.index("data_008010:") < text.index("dw code_008020")
+    assert result.raw_indirect == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_indirect_jsr_in_bank_one_labelled(tmp_path):
+    rom, cm = _indirect_rom(
+        {0x018000: b"\xFC\x10\x80", 0x018010: b"\x20\x80\x30\x80", 0x018020: b"\x60", 0x018030: b"\x60"},
+        (0x018000, 0x018020, 0x018030),
+        [TableUse(0x018010, 2, 2, False, 0x01, "jump")],
+    )
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_01.asm").read_text()
+    assert "jsr.w (data_018010,x)" in text
+    assert result.raw_indirect == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_indirect_jump_uses_existing_symbol_name(tmp_path):
+    class Named(Symbols):
+        def name_for(self, addr):
+            return "my_table" if addr == 0x8010 else None
+
+    rom, cm = _indirect_rom(
+        {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80", 0x8020: b"\x60"},
+        (0x8000, 0x8020),
+        [TableUse(0x8010, 1, 2, False, 0, "jump")],
+    )
+    emit(rom, cm, Named(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jmp.w (my_table,x)" in text and "data_008010" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_indirect_jump_table_inside_code_uses_offset(tmp_path):
+    rom, cm = _indirect_rom(
+        {0x8000: b"\x7C\x11\x80", 0x8010: b"\xA9\x00\x90\x60", 0x9000: b"\x60"},
+        (0x8000, 0x8010),
+        [TableUse(0x8011, 1, 2, False, 0, "jump")],
+    )
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jmp.w (code_008010+1,x)" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_indirect == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unrecorded_direct_page_indirect_stays_number(tmp_path):
+    rom, cm = _indirect_rom({0x8000: b"\x7C\x32\x00\x60"})
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jmp.w ($0032,x)" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_indirect == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unrecorded_rom_range_indirect_counts_raw(tmp_path):
+    rom, cm = _indirect_rom({0x8000: b"\x7C\x00\x90\x60"})
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jmp.w ($9000,x)" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_indirect == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_check_build_prints_raw_indirect(real_check, capsys):
+    from tools.check_build import check
+
+    check(result=real_check.build)
+    assert "raw indirect:" in capsys.readouterr().out
+
+
+def test_data_bank_fe_is_rom_not_wram(tmp_path):
+    rom, result, text = _data_build(tmp_path, {0x8000: b"\xAD\x00\x90\x60"}, 0xFE)
+    assert "lda.w $9000" in text and result.raw_data_refs == 1
+    rom2, result2, text2 = _data_build(tmp_path / "f", {0x8000: b"\xAD\x00\x90\x60"}, 0x7F)
+    assert result2.raw_data_refs == 0
+
+
+def test_data_target_with_symbol_name_uses_it(tmp_path):
+    class Named(Symbols):
+        def name_for(self, addr):
+            return "my_data" if addr == 0x01A000 else None
+
+    rom = make_rom({0x018000: b"\xBD\x00\xA0\x60", 0x01A000: b"\x11\x22"})
+    cm = trace(rom, [Entry(0x018000, True, True)], Hints())
+    cm.data_bank = {a: 0x01 for a in cm.instrs}
+    emit(rom, cm, Named(), tmp_path)
+    text = (tmp_path / "bank_01.asm").read_text()
+    assert "lda.w my_data,x" in text and "my_data:" in text and "data_01A000" not in text
     assert assemble(tmp_path / "main.asm") == rom

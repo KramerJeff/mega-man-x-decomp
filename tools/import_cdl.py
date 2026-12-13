@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import yaml
 
 from tools.rom import canonical, fmt_addr, load_rom, pc_to_snes, rom_path
-from tools.hints import Entry, parse_addr
+from tools.hints import Entry, load_hints, parse_addr
 
 CODE = 0x01
 DATA = 0x02
@@ -85,6 +85,9 @@ def merge_into_hints(hints_path, entries):
         raw = yaml.safe_load(f) or {}
     existing = raw.get("entries") or []
     known = {canonical(parse_addr(e["addr"])) for e in existing}
+    generated = os.path.join(os.path.dirname(hints_path), "hints_generated.yaml")
+    if os.path.exists(generated):
+        known |= {canonical(e.addr) for e in load_hints(generated).entries}
     added = 0
     for e in entries:
         key = canonical(e.addr)

@@ -40,6 +40,22 @@ Fields the dispatcher and the shared helpers use:
 | +$12 | Sprite list selector for `object_update_visibility`. |
 | +$22, +$24 | X and Y from the last frame. Saved before the handler runs in the enemy, shot and item lists. |
 
+## Field pointers and speeds (+$1A, +$1C, +$20, +$27, +$31)
+
+Wave 5 (2026-12-13) checked which slot fields hold 16-bit values that look like ROM addresses, and which bank they are read from. The game keeps the data bank at $86 everywhere (see `data_tables.md`), so a 16-bit pointer read with `LDA $0000,X` or `LDA ($nn)` lands in bank $06. None of these fields holds a code address, and none points into bank $01.
+
+| Field | What it is | Read by | Bank |
+| --- | --- | --- | --- |
+| +$1A | X speed, signed 8.8 (sub-pixels per frame). Not a pointer. | `object_apply_speed` ($02:820A) and `object_apply_speed_x` ($02:823E) add it to +$04/+$05 and carry the sign into +$06 | none |
+| +$1C | Y speed, signed 8.8, positive means up. Not a pointer. | `object_apply_speed` subtracts it from +$07/+$08. $02:81E8 and $02:81FB first change it by the byte at +$1E (gravity), then fall into `object_apply_speed` | none |
+| +$20 | Hitbox pointer. Handlers store an immediate such as `#$C0D6` here when they change shape. | `object_test_hitbox_overlap` ($04:9C0E) loads +$20 of both objects into X and Y and reads the box bytes with `LDA $0002,X` style addresses, DB $86 | $06 |
+| +$27 | Pointer into a per-handler table, set as an immediate plus an offset (for example $01:E84B, $01:EDCE) | `LDA ($27)` in the same handlers ($01:E850-$01:EE1B), DB $86 | $06 |
+| +$31 | Animation set pointer, set by handlers (`#$A597`, `#$AAF3`, ...) | $04:8FCA: `LDA ($31),Y` with DB $85 (set by `PEA $8685` / `PLB`) | $05 |
+
++$38 is also set to an immediate (`#$C8E9`, at $01:D866 and $01:D9FB) but no reader was found. Even if one exists it reads with DB $86, so it cannot point into bank $01.
+
+The sprite animation start routine $04:8F07 picks the animation script from a 3-byte pointer table at $AF:A000, indexed by +$16. All 176 entries point into bank $AF.
+
 ## Dispatch
 
 Every list has the same loop:
@@ -85,6 +101,8 @@ It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_de
 | `object_test_out_of_range` | $02:806E | Carry set if the object is more than $40 pixels outside the screen. Handlers use it to delete themselves. |
 | `object_update_visibility_wide` | $02:808F | As below with wider margins. Used for held enemies. |
 | `object_update_visibility` | $02:80B4 | Compares the position with `wram_obj_camera_x`/`_y` ($1E4D/$1E50). Off screen: clears +$0E. On screen: sets +$0E to $81 and queues the sprite through the table at $02:80EA, picked by +$12. |
+| `object_apply_speed` | $02:820A | Adds the X speed (+$1A) to the X position and subtracts the Y speed (+$1C) from the Y position. |
+| `object_apply_speed_x` | $02:823E | Adds the X speed only. |
 | `obj_list_1928_find_free` | $02:82D3 | Finds a free slot in the $1928 list. |
 | `obj_list_0c98_find_free` | $02:82ED | Same for the $0C98 list. |
 | `obj_list_1d08_find_free` | $02:8307 | Same for the $1D08 list. |

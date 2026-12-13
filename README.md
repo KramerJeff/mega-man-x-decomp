@@ -34,3 +34,10 @@ Static tracing stops at pointer tables. Playing the game with Mesen2's code/data
 4. Save the log as `build/mmx.cdl`.
 5. Run `python -m tools.import_cdl build/mmx.cdl`. It adds new entry points to `config/hints.yaml` and prints how many.
 6. Run `python tools/check_build.py` and confirm it prints MATCH.
+
+## Relocation check
+This checks that nothing in the game depends on a fixed address inside bank $01. The build puts one extra `nop` at $01:8000, so all of bank $01 sits one byte later, and drops one `$FF` padding byte from the end of the bank so the ROM keeps its size. Every jump, table and reference to bank $01 is rewritten by the assembler. If the port is faithful, the game plays the same.
+1. Run `python -m tools.shift_build --at '$01:8000'`. It writes `build/shifted.sfc` and prints `WROTE`. It does not touch `asm/`.
+2. Open `build/shifted.sfc` in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). A checksum warning is normal; the header checksum is left unchanged.
+3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway.
+4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.

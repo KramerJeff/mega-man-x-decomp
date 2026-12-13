@@ -138,3 +138,61 @@ def test_returns_and_inline_args_keys_are_canonicalised():
     cm = trace(make_rom(chunks), [Entry(0x8000, True, True)], hints)
     assert cm.instrs[0x8005].size == 3
     assert cm.unused_hints == []
+
+
+def write_project(tmp_path, main, generated=None):
+    (tmp_path / "config").mkdir(exist_ok=True)
+    (tmp_path / "config" / "hints.yaml").write_text(main, encoding="utf-8")
+    if generated is not None:
+        (tmp_path / "config" / "hints_generated.yaml").write_text(generated, encoding="utf-8")
+
+
+def test_merge_two_files(tmp_path):
+    write_project(
+        tmp_path,
+        'jump_tables:\n- {at: "$00:8000", table: "$00:8010", count: 2, bank: "$00"}\n',
+        'jump_tables:\n- {at: "$00:9000", table: "$00:9010", count: 2, bank: "$00"}\n',
+    )
+    assert len(hints_module.load_project_hints(str(tmp_path)).jump_tables) == 2
+
+
+def test_missing_generated_file_is_fine(tmp_path):
+    write_project(tmp_path, 'jump_tables:\n- {at: "$00:8000", table: "$00:8010", count: 2, bank: "$00"}\n')
+    assert len(hints_module.load_project_hints(str(tmp_path)).jump_tables) == 1
+
+
+def test_same_address_in_both_files_errors(tmp_path):
+    line = 'jump_tables:\n- {at: "$00:8010", table: "$00:8020", count: 2, bank: "$00"}\n'
+    write_project(tmp_path, line, line)
+    with pytest.raises(ValueError, match=r"\$00:8010.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
+def test_trace_project_reads_generated_file(tmp_path):
+    import tools.trace as tr
+
+    write_project(
+        tmp_path,
+        "",
+        "entries:\n- {addr: 0x9000, m8: true, x8: true}\n",
+    )
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60", 0x9000: b"\x60"})
+    assert 0x9000 in tr.trace_project(rom, str(tmp_path)).labels
+
+
+def test_data_banks_hint_loads(tmp_path):
+    hints = load_hints(write(tmp_path, 'data_banks:\n  "$01:8005": "$86"\n'))
+    assert hints.data_banks == {0x018005: 0x86}
+
+
+@pytest.mark.parametrize("text", ['data_banks:\n  "$01:8005": "$186"\n', 'data_banks:\n  zz: "$86"\n', 'data_banks:\n  "$01:8005": true\n', "data_banks: 5\n"])
+def test_data_banks_hint_rejects_bad_values(tmp_path, text):
+    with pytest.raises(ValueError):
+        load_hints(write(tmp_path, text))
+
+
+def test_data_banks_duplicate_across_files_errors(tmp_path):
+    line = 'data_banks:\n  "$00:8010": "$05"\n'
+    write_project(tmp_path, line, line)
+    with pytest.raises(ValueError, match=r"\$00:8010.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))

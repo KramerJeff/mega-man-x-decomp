@@ -3,8 +3,8 @@ import re
 
 from tests.helpers import make_rom
 from tools.report import render_markdown, report
-from tools.symbols import Symbols, load_symbols
-from tools.trace import Entry, Hints, trace, trace_project
+from tools.symbols import Symbols
+from tools.trace import Entry, Hints, trace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -48,27 +48,25 @@ def test_markdown_has_row_per_stop_reason():
     assert "$00:8004" in text
 
 
-def test_real_rom_matches_check(rom, capsys):
-    import tempfile
-
+def test_real_rom_matches_check(real_check, capsys):
     from tools.check_build import check
-    from tools.emit import emit
 
-    check()
+    check(result=real_check.build)
     out = capsys.readouterr().out
     skipped = int(re.search(r"skipped overlapping instructions: (\d+)", out).group(1))
     unplaced = int(re.search(r"unplaced symbols: (\d+)", out).group(1))
-    cm = trace_project(rom, ROOT)
-    symbols = load_symbols(os.path.join(ROOT, "symbols"))
-    with tempfile.TemporaryDirectory() as d:
-        emitted = emit(rom, cm, symbols, d)
-    r = report(rom, cm, symbols, emitted, with_suggest=False)
+    emitted = real_check.emitted
+    r = report(real_check.rom, real_check.codemap, real_check.symbols, emitted, with_suggest=False)
     assert r["skipped_overlaps"] == skipped
     assert r["unplaced_symbols"] == unplaced
     assert r["raw_jumps"] == emitted.raw_jumps
+    assert r["raw_indirect"] == emitted.raw_indirect == 0
     assert r["raw_table_words"] == emitted.raw_table_words
+    assert r["raw_data_refs"] == emitted.raw_data_refs
+    assert "| Raw data refs |" in render_markdown(r)
     assert "| Raw jumps |" in render_markdown(r)
     assert "| Raw table words |" in render_markdown(r)
+    assert "| Tables skipped |" in render_markdown(r)
 
 
 def test_report_lists_candidates_and_auto_tables():
