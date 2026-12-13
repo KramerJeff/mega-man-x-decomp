@@ -597,3 +597,46 @@ def test_unused_hints_sorted_by_kind_then_address():
         ("returns", "$00:9000"),
         ("returns", "$00:9100"),
     ]
+
+
+def test_backward_target_does_not_end_auto_table():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x80\x00\x90\x00\x00", 0x9000: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].count == 2
+    assert 0x9000 in cm.instrs
+
+
+def test_forward_target_still_ends_auto_table():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x90\x07\x80\x00\x90\x60"})
+    assert trace(rom, [Entry(0x8000, True, True)], Hints()).auto_tables[0].count == 2
+
+
+def test_fall_through_after_jsr_indexed_table_overlaps():
+    rom = make_rom({0x8000: b"\xFC\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert 0x8003 not in cm.instrs
+    assert Stop(0x8003, "overlap") in cm.stops
+
+
+def test_path_into_hinted_jump_table_overlaps():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8003, 1, 0)])
+    rom = make_rom({0x8000: b"\xFC\x03\x80\xEA\xEA\x60", 0x80EA: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert 0x8003 not in cm.instrs
+    assert Stop(0x8003, "overlap") in cm.stops
+
+
+def test_entry_into_code_table_overlaps():
+    hints = Hints(code_tables=[CodeTable(0x8100, 1, 0, True, True)])
+    rom = make_rom({0x8000: b"\x60", 0x8100: b"\xEA\x90", 0x90EA: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8100, True, True)], hints)
+    assert 0x8100 not in cm.instrs
+    assert Stop(0x8100, "overlap") in cm.stops
+
+
+def test_instruction_straddling_table_overlaps():
+    hints = Hints(code_tables=[CodeTable(0x8002, 1, 0, True, True)])
+    rom = make_rom({0x8000: b"\xAD\x03\x90", 0x8002: b"\x00\x90", 0x9000: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert 0x8000 not in cm.instrs
+    assert Stop(0x8000, "overlap") in cm.stops

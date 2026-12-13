@@ -68,7 +68,8 @@ def _guess_table(rom, instr):
         word = int.from_bytes(rom[tpc:tpc + 2], "little")
         if word < 0x8000:
             break
-        lowest = min(lowest, word)
+        if word >= base:
+            lowest = min(lowest, word)
         count += 1
     if count == 0:
         return None
@@ -85,6 +86,7 @@ def trace(rom, entries, hints, auto_tables=True):
     seen_overlaps = set()
     work = []
     used = set()
+    table_bytes = set()
 
     for entry in list(entries) + list(hints.entries):
         addr = canonical(entry.addr)
@@ -99,6 +101,11 @@ def trace(rom, entries, hints, auto_tables=True):
         work.append((addr, m8, x8, keep))
         return True
 
+    for jt in hints.jump_tables:
+        jpc = pc_or_none(rom, jt.table)
+        if jt.count >= 1 and jpc is not None and jpc + 2 * jt.count <= len(rom):
+            table_bytes.update(range(canonical(jt.table), canonical(jt.table) + 2 * jt.count))
+
     for ct in hints.code_tables:
         size = 3 if ct.long else 2
         tpc = pc_or_none(rom, ct.table)
@@ -107,6 +114,7 @@ def trace(rom, entries, hints, auto_tables=True):
             cm.stops.append(Stop(canonical(ct.table), "bad_hint"))
             continue
         used.add(("code_table", canonical(ct.table)))
+        table_bytes.update(range(canonical(ct.table), canonical(ct.table) + last))
         for i in range(ct.count):
             raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
             dest = raw if ct.long else (ct.bank << 16) | raw
@@ -127,12 +135,12 @@ def trace(rom, entries, hints, auto_tables=True):
                         seen_conflicts.add(key)
                         cm.conflicts.append(Conflict(addr, cm.flags[addr], (m8, x8)))
                 break
-            if addr in owner:
+            size = instr_size(rom[pc], m8, x8)
+            if addr in owner or any(addr + b in table_bytes for b in range(size)):
                 if addr not in seen_overlaps:
                     seen_overlaps.add(addr)
                     cm.stops.append(Stop(addr, "overlap"))
                 break
-            size = instr_size(rom[pc], m8, x8)
             if (addr & 0xFFFF) + size > 0x10000:
                 cm.stops.append(Stop(addr, "bank_cross"))
                 break
@@ -175,6 +183,7 @@ def trace(rom, entries, hints, auto_tables=True):
                     table = _guess_table(rom, instr)
                     if table is not None:
                         cm.auto_tables.append(table)
+                        table_bytes.update(range(table.table, table.table + 2 * table.count))
                 if table is None:
                     cm.stops.append(Stop(addr, "indirect"))
                 else:
