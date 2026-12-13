@@ -75,3 +75,7 @@ The saved P, Y and X are pushed with the task's own register widths, and `task_s
 - Create: put the slot offset in X and the start address in A, call `task_create`. The task starts on the scheduler's next pass.
 - Switch: the task calls `task_yield` or `task_sleep`. Its registers go on its own stack, S goes into the slot, and the scheduler moves on. Later the scheduler puts S back, pulls the registers and returns into the task.
 - Finish: `JMP task_exit`, or another task calls `task_kill` or `task_kill_mask`.
+
+## Data bank across a switch
+
+The yield routines save X, Y and P, and the scheduler never sets the data bank, so a task resumes with the bank of the task that yielded before it. `$00:B58C` yields with the stage bank ($92-$99, from $1FAF) and several other tasks yield with a bank the tracer cannot know, so the tracer treats the bank after any yield as unknown (`CodeMap.yield_db` is `None`). Details and counts are in `data_tables.md`, "Data bank after a yield".

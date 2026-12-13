@@ -56,6 +56,7 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "raw_indirect": emitted.raw_indirect,
         "raw_table_words": emitted.raw_table_words,
         "raw_data_refs": emitted.raw_data_refs,
+        "yield_dependent_refs": emitted.yield_dependent_refs,
         "spc_code_bytes": emitted.spc_code_bytes,
         "spc_raw_branches": emitted.spc_raw_branches,
         "tables_skipped": emitted.tables_skipped,
@@ -85,6 +86,7 @@ def render_markdown(r):
     lines.append(f"| Raw indirect jumps | {r['raw_indirect']} |")
     lines.append(f"| Raw table words | {r['raw_table_words']} |")
     lines.append(f"| Raw data refs | {r['raw_data_refs']} |")
+    lines.append(f"| Yield-dependent refs | {r['yield_dependent_refs']} |")
     lines.append(f"| Tables skipped | {r['tables_skipped']} |")
     lines.append(f"| SPC code bytes | {r['spc_code_bytes']} |")
     lines.append(f"| SPC raw branches | {r['spc_raw_branches']} |")

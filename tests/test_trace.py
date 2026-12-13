@@ -1061,3 +1061,63 @@ def test_callee_summary_worklist_same_result_real_rom(real_check):
     reference = _round_robin_summaries(cm, real_check.hints)
     assert cm.callee_db_exits == reference
     assert cm.callee_db_exit == {c: _classify_for_test(v) for c, v in reference.items()}
+
+
+YIELD_CHUNKS = {
+    0x8000: SET_DB_86 + b"\x20\x20\x80" + SET_DB_86 + b"\xEA\xEA\x20\x40\x80\xEA\x60",
+    0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",
+    0x8040: b"\x9A\x60",
+}
+
+
+def test_yield_db_is_join_of_yield_sites():
+    cm = run(YIELD_CHUNKS)
+    assert cm.yield_db is None
+
+
+def test_after_yield_caller_takes_yield_db():
+    cm = run(YIELD_CHUNKS)
+    assert cm.data_bank[0x008010] is None
+    assert cm.data_bank[0x008007] is None
+
+
+def test_yield_dependent_counted():
+    cm = run(YIELD_CHUNKS)
+    assert 0x008010 in cm.yield_dependent
+    assert 0x008004 not in cm.yield_dependent
+
+
+def test_data_banks_hint_restores_after_yield():
+    cm = run(YIELD_CHUNKS, Hints(data_banks={0x008010: 0x86}))
+    assert cm.data_bank[0x008010] == 0x86
+    assert 0x008010 not in cm.yield_dependent
+
+
+def test_single_yield_site_gives_its_db():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x40\x80\xEA\x60", 0x8040: b"\x9A\x60"}
+    cm = run(chunks)
+    assert cm.yield_db == 0x86
+    assert cm.data_bank[0x8007] == 0x86
+
+
+def test_yield_site_db_resolves_through_nested_call():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\x20\x40\x80\x60",
+        0x8040: b"\x9A\x60",
+    }
+    cm = run(chunks)
+    assert cm.yield_db == 0x86
+
+
+def test_no_yield_leaves_yield_db_none_and_nothing_dependent():
+    cm = run({0x8000: SET_DB_86 + b"\xEA\x60"})
+    assert cm.yield_db is None and cm.yield_dependent == set()
+
+
+def test_keep_rule_summaries_reuse_matches_full_run(real_check):
+    from tools.trace import _summaries
+
+    cm = real_check.codemap
+    full = _summaries(cm, real_check.hints, False)
+    assert _summaries(cm, real_check.hints, False, cm.callee_db_exits) == full

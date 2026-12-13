@@ -64,6 +64,8 @@ def test_real_rom_matches_check(real_check, capsys):
     assert r["raw_table_words"] == emitted.raw_table_words
     assert r["raw_data_refs"] == emitted.raw_data_refs
     assert "| Raw data refs |" in render_markdown(r)
+    assert r["yield_dependent_refs"] == emitted.yield_dependent_refs
+    assert f"| Yield-dependent refs | {emitted.yield_dependent_refs} |" in render_markdown(r)
     assert "| Raw jumps |" in render_markdown(r)
     assert "| Raw table words |" in render_markdown(r)
     assert "| Tables skipped |" in render_markdown(r)

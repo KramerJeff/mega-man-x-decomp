@@ -47,6 +47,9 @@ class CodeMap:
     code_table_spans: list = field(default_factory=list)
     callee_db_exit: dict = field(default_factory=dict)
     callee_db_exits: dict = field(default_factory=dict)
+    yield_db: int | None = None
+    yield_dependent: set = field(default_factory=set)
+    keep_data_bank: dict = field(default_factory=dict)
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -280,12 +283,19 @@ def trace(rom, entries, hints, auto_tables=True):
     cm.unused_hints = _unused_hints(hints, used, cm)
     cm.callee_db_exit = summarize_callee_db(cm, hints)
     cm.data_bank = track_data_bank(cm, hints)
+    keep = _keep_rule_data_bank(cm, hints)
+    cm.keep_data_bank = {
+        a: db for a, db in keep.items() if db is not None and cm.data_bank.get(a, db) is None
+    }
+    cm.yield_dependent = set(cm.keep_data_bank)
     return cm
 
 
 KEEPS = "keeps"
 NEVER_RETURNS = "never_returns"
 ENTRY_DB = "entry"
+YIELD_DB = "yield"
+SITE = "site"
 DB_SET_CAP = 8
 STACK_CAP = 16
 MIRROR_BIT = 0x80
@@ -411,6 +421,10 @@ def _merge_mirrors(values):
     return values - drop
 
 
+def _is_site(value):
+    return isinstance(value, tuple)
+
+
 def _apply_summary(summaries, callees, dbs):
     if not callees:
         return {None}
@@ -419,9 +433,16 @@ def _apply_summary(summaries, callees, dbs):
         for value in summaries.get(callee, ()):
             if value == ENTRY_DB:
                 out |= dbs
+            elif _is_site(value) and value[1] == ENTRY_DB:
+                out |= {(SITE, d) for d in dbs}
             else:
                 out.add(value)
     return _merge_mirrors(out)
+
+
+def _split_sites(values):
+    sites = {v[1] for v in values if _is_site(v)}
+    return sites, {v for v in values if not _is_site(v)}
 
 
 def _one_db(values):
@@ -429,7 +450,7 @@ def _one_db(values):
 
 
 def _classify(exits):
-    exits = _merge_mirrors(exits)
+    exits = _merge_mirrors(_split_sites(exits)[1])
     if not exits:
         return NEVER_RETURNS
     if exits == {ENTRY_DB}:
@@ -453,7 +474,7 @@ def _meet_sets(old, new):
     return dbs, _meet_stack(old[1], new[1]), imm
 
 
-def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None):
+def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True):
     states = {}
     work = []
     exits = set()
@@ -478,7 +499,11 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None):
             exits |= dbs
             continue
         if mn in ("TCS", "TXS"):
-            exits |= dbs
+            if yields:
+                exits |= {(SITE, d) for d in dbs}
+                exits.add(YIELD_DB)
+            else:
+                exits |= dbs
             continue
         if mn == "PLB" and not stack:
             continue
@@ -491,7 +516,8 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None):
             callees = _call_targets(cm, instr)
             if reads is not None:
                 reads.update(callees)
-            values = _apply_summary(summaries, callees, dbs)
+            sites, values = _split_sites(_apply_summary(summaries, callees, dbs))
+            exits |= {(SITE, d) for d in sites}
             if values:
                 join(after, (frozenset(values), stack, None))
         elif mn in ("JMP", "JML"):
@@ -513,32 +539,72 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None):
 
 
 def summarize_callee_db(cm, hints):
+    summaries = _summaries(cm, hints, True)
+    cm.callee_db_exits = summaries
+    return {c: _classify(v) for c, v in summaries.items()}
+
+
+def _yields(exits):
+    return YIELD_DB in exits or any(_is_site(v) for v in exits)
+
+
+def _summaries(cm, hints, yields, start=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     callee_set = set()
     for addr, instr in cm.instrs.items():
         if instr.mnemonic in ("JSR", "JSL"):
             callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
     summaries = {c: set() for c in callee_set}
-    readers = {}
     pending = set(callee_set)
+    if start is not None:
+        pending = {c for c in callee_set if _yields(start.get(c, ()))}
+        summaries.update({c: set(start[c]) for c in callee_set - pending if c in start})
+    readers = {}
     while pending:
         callee = min(pending)
         pending.discard(callee)
         reads = set()
-        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads)
+        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields)
         for read in reads:
             readers.setdefault(read, set()).add(callee)
         if new != summaries[callee]:
             summaries[callee] = new
             pending |= readers.get(callee, set())
-    cm.callee_db_exits = summaries
-    return {c: _classify(v) for c, v in summaries.items()}
+    return summaries
 
 
 def track_data_bank(cm, hints):
+    result, cm.yield_db = _track(cm, hints, cm.callee_db_exits)
+    return result
+
+
+def _keep_rule_data_bank(cm, hints):
+    return _track(cm, hints, _summaries(cm, hints, False, cm.callee_db_exits))[0]
+
+
+def _track(cm, hints, summaries):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     states = {}
     work = []
+    site_values = set()
+    yield_returns = set()
+    yield_db = [YIELD_DB]
+
+    def resolve(values):
+        out = {yield_db[0] if v == YIELD_DB else v for v in values}
+        out.discard(YIELD_DB)
+        return _merge_mirrors(out)
+
+    def add_sites(sites):
+        sites = {v for v in sites if v != YIELD_DB}
+        if sites <= site_values:
+            return
+        site_values.update(sites)
+        new = _one_db(_merge_mirrors(set(site_values)))
+        if new != yield_db[0]:
+            yield_db[0] = new
+            for dest, stack in yield_returns:
+                join(dest, (new, stack, None))
 
     def join(addr, state):
         if addr not in cm.instrs:
@@ -564,8 +630,15 @@ def track_data_bank(cm, hints):
             if is_call:
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                values = _apply_summary(cm.callee_db_exits, _call_targets(cm, instr), {db})
-                join(dest, (_one_db(values) if values else db, stack, None))
+                sites, values = _split_sites(_apply_summary(summaries, _call_targets(cm, instr), {db}))
+                add_sites(sites)
+                if YIELD_DB in values:
+                    yield_returns.add((dest, stack))
+                    resolved = resolve(values)
+                    if resolved:
+                        join(dest, (_one_db(resolved), stack, None))
+                else:
+                    join(dest, (_one_db(values) if values else db, stack, None))
             else:
                 join(dest, (out_db, out_stack, out_imm))
     result = {}
@@ -573,7 +646,7 @@ def track_data_bank(cm, hints):
         state = states.get(addr)
         db = forced.get(addr, state[0] if state else None)
         result[addr] = db
-    return result
+    return result, None if yield_db[0] == YIELD_DB else yield_db[0]
 
 
 def _unused_hints(hints, used, cm):

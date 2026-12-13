@@ -9,12 +9,13 @@
 | Stops | 4 |
 | Conflicts | 560 |
 | Skipped overlapping instructions | 0 |
-| Unplaced symbols | 0 |
+| Unplaced symbols | 3 |
 | Raw branch operands | 0 |
 | Raw jumps | 0 |
 | Raw indirect jumps | 0 |
 | Raw table words | 0 |
-| Raw data refs | 22 |
+| Raw data refs | 789 |
+| Yield-dependent refs | 797 |
 | Tables skipped | 0 |
 | SPC code bytes | 2518 |
 | SPC raw branches | 0 |
