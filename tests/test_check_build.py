@@ -23,7 +23,6 @@ def test_compare_size_mismatch():
 def test_check_build_on_real_rom(real_check):
     assert real_check.build.message is None
     assert real_check.build.sha1 == "c65216760ba99178100a10d98457cf11496c2097"
-    assert check(no_emit=True) == 0
 
 
 def test_check_build_prints_raw_counts(real_check, capsys):
@@ -34,12 +33,31 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert "spc code bytes: 2518" in out and "spc raw branches: 0" in out
 
 
-def test_check_build_extracts_missing_assets(tmp_path):
-    import shutil
+def test_check_build_extracts_missing_assets(tmp_path, monkeypatch):
+    from tests.helpers import make_rom
+    from tools.check_build import build
 
-    from tools.check_build import ROOT
+    monkeypatch.setattr("tools.rom.verify_rom", lambda data: None)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "symbols").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text("{}\n")
+    (tmp_path / "config" / "assets.yaml").write_text('- {name: blob, start: "$01:8010", length: 16, kind: data}\n')
+    rom = make_rom({0x8000: b"\xEA\x60", 0xFFFC: b"\x00\x80", 0x018010: bytes(range(1, 17))})
+    result = build(rom=rom, root=str(tmp_path))
+    assert result.message is None
+    assert (tmp_path / "assets" / "blob.bin").read_bytes() == bytes(range(1, 17))
+    assert 'incbin "../assets/blob.bin"' in (tmp_path / "asm" / "bank_01.asm").read_text()
 
-    shutil.copytree(f"{ROOT}/config", tmp_path / "config")
-    shutil.copytree(f"{ROOT}/symbols", tmp_path / "symbols")
-    assert check(root=str(tmp_path)) == 0
-    assert any((tmp_path / "assets").iterdir())
+
+def test_check_build_no_emit_reassembles_existing_asm(tmp_path, monkeypatch):
+    from tests.helpers import make_rom
+    from tools.check_build import build
+
+    monkeypatch.setattr("tools.rom.verify_rom", lambda data: None)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "symbols").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text("{}\n")
+    rom = make_rom({0x8000: b"\xEA\x60", 0xFFFC: b"\x00\x80"})
+    assert build(rom=rom, root=str(tmp_path)).message is None
+    again = build(no_emit=True, rom=rom, root=str(tmp_path))
+    assert again.message is None and again.emitted is None

@@ -14,7 +14,7 @@
 | Raw jumps | 0 |
 | Raw indirect jumps | 0 |
 | Raw table words | 0 |
-| Raw data refs | 25 |
+| Raw data refs | 22 |
 | Tables skipped | 0 |
 | SPC code bytes | 2518 |
 | SPC raw branches | 0 |

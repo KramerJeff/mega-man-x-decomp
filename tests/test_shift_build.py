@@ -135,8 +135,10 @@ def test_shifted_rom_checksum_is_consistent(tmp_path):
     assert checksum == (body + 0x1FE) & 0xFFFF
 
 
-def test_real_rom_differences_are_all_explained(tmp_path, rom):
+def test_real_rom_differences_are_all_explained(tmp_path, rom, real_check, monkeypatch):
     from tools.check_build import ROOT
+
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
 
     out = tmp_path / "real.sfc"
     result = shift_build(rom, ROOT, 0x018000, str(out))

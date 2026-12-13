@@ -11,6 +11,8 @@ All addresses are canonical (bank $00). The CPU actually runs these routines fro
 | IRQ | `irq_vector_stub` $00:FFA8 | `irq_handler` $80:84A1 |
 | COP, BRK | `brk_cop_vector_stub` $00:FFAC | $80:8097, a `BRA` to itself (hang) |
 
+The vector table at $00:FFE4-$00:FFFF is written as `dw` labels; the two unused slots ($FFF0 and $FFF2, both $FFFF) stay `db`. The internal header at $00:FFC0 sits under `rom_header:`.
+
 $8097 is not the idle loop. It is the crash trap for BRK and COP. Normal code jumps over it.
 
 ## Reset
