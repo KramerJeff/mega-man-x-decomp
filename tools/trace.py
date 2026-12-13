@@ -45,6 +45,8 @@ class CodeMap:
     indirect_targets: dict = field(default_factory=dict)
     seeds: set = field(default_factory=set)
     code_table_spans: list = field(default_factory=list)
+    callee_db_exit: dict = field(default_factory=dict)
+    callee_db_exits: dict = field(default_factory=dict)
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -276,10 +278,15 @@ def trace(rom, entries, hints, auto_tables=True):
                 next_addr += inline_count
             addr = next_addr
     cm.unused_hints = _unused_hints(hints, used, cm)
+    cm.callee_db_exit = summarize_callee_db(cm, hints)
     cm.data_bank = track_data_bank(cm, hints)
     return cm
 
 
+KEEPS = "keeps"
+NEVER_RETURNS = "never_returns"
+ENTRY_DB = "entry"
+DB_SET_CAP = 8
 STACK_CAP = 16
 MIRROR_BIT = 0x80
 CONDITIONAL = {"BCC", "BCS", "BEQ", "BNE", "BMI", "BPL", "BVC", "BVS"}
@@ -391,6 +398,134 @@ def _edge_targets(cm, instr, db):
     return dests
 
 
+def _call_targets(cm, instr):
+    callees = cm.indirect_targets.get(instr.addr)
+    if callees is None:
+        callees = [] if instr.mode in INDIRECT_MODES else [_jump_target(instr)]
+    return callees
+
+
+def _merge_mirrors(values):
+    ints = {v for v in values if isinstance(v, int)}
+    drop = {v for v in ints if v < 0x40 and (v | MIRROR_BIT) in ints}
+    return values - drop
+
+
+def _apply_summary(summaries, callees, dbs):
+    if not callees:
+        return {None}
+    out = set()
+    for callee in callees:
+        for value in summaries.get(callee, ()):
+            if value == ENTRY_DB:
+                out |= dbs
+            else:
+                out.add(value)
+    return _merge_mirrors(out)
+
+
+def _one_db(values):
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def _classify(exits):
+    exits = _merge_mirrors(exits)
+    if not exits:
+        return NEVER_RETURNS
+    if exits == {ENTRY_DB}:
+        return KEEPS
+    if len(exits) == 1:
+        return next(iter(exits))
+    return None
+
+
+def _wrap(db):
+    return db if isinstance(db, frozenset) else frozenset({db})
+
+
+def _meet_sets(old, new):
+    if old is None:
+        return new
+    dbs = old[0] | new[0]
+    if len(dbs) > DB_SET_CAP:
+        dbs = frozenset({None})
+    imm = old[2] if old[2] == new[2] else None
+    return dbs, _meet_stack(old[1], new[1]), imm
+
+
+def _routine_exit(cm, entry, forced, summaries, callee_set):
+    states = {}
+    work = []
+    exits = set()
+
+    def join(addr, state):
+        if addr not in cm.instrs:
+            return
+        merged = _meet_sets(states.get(addr), state)
+        if merged != states.get(addr):
+            states[addr] = merged
+            work.append(addr)
+
+    join(entry, (frozenset({ENTRY_DB}), (), None))
+    while work:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        dbs, stack, imm = states[addr]
+        if addr in forced:
+            dbs = frozenset({forced[addr]})
+        mn = instr.mnemonic
+        if mn in ("RTS", "RTL"):
+            exits |= dbs
+            continue
+        if mn in ("TCS", "TXS"):
+            exits |= dbs
+            continue
+        if mn == "PLB" and not stack:
+            continue
+        m8, x8 = cm.flags[addr]
+        out_db, out_stack, out_imm = _step(instr, m8, x8, dbs, stack, imm)
+        out_db = _wrap(out_db)
+        after = instr.addr + instr.size
+        after += cm.inline_data.get(after, 0)
+        if mn in ("JSR", "JSL"):
+            values = _apply_summary(summaries, _call_targets(cm, instr), dbs)
+            if values:
+                join(after, (frozenset(values), stack, None))
+        elif mn in ("JMP", "JML"):
+            if instr.mode in INDIRECT_MODES:
+                targets = cm.indirect_targets.get(instr.addr, [])
+            else:
+                targets = [_jump_target(instr)]
+            for dest in targets:
+                if dest in callee_set:
+                    exits |= _apply_summary(summaries, [dest], dbs)
+                else:
+                    join(dest, (out_db, out_stack, out_imm))
+        else:
+            for dest, _ in _successors(cm, instr):
+                join(dest, (out_db, out_stack, out_imm))
+    return exits
+
+
+def summarize_callee_db(cm, hints):
+    forced = {canonical(a): b for a, b in hints.data_banks.items()}
+    callee_set = set()
+    for addr, instr in cm.instrs.items():
+        if instr.mnemonic in ("JSR", "JSL"):
+            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    summaries = {c: set() for c in callee_set}
+    changed = True
+    while changed:
+        changed = False
+        for callee in sorted(callee_set):
+            new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set)
+            if new != summaries[callee]:
+                summaries[callee] = new
+                changed = True
+    cm.callee_db_exits = summaries
+    return {c: _classify(v) for c, v in summaries.items()}
+
+
 def track_data_bank(cm, hints):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     states = {}
@@ -420,7 +555,8 @@ def track_data_bank(cm, hints):
             if is_call:
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                join(dest, (db, stack, None))
+                values = _apply_summary(cm.callee_db_exits, _call_targets(cm, instr), {db})
+                join(dest, (_one_db(values) if values else db, stack, None))
             else:
                 join(dest, (out_db, out_stack, out_imm))
     result = {}

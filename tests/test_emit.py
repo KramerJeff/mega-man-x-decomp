@@ -1,6 +1,9 @@
+import pytest
+
 from tests.helpers import assemble, make_rom
 from tools.decode import decode
 from tools.emit import emit
+from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
@@ -495,8 +498,8 @@ def test_indirect_jump_operand_labelled(tmp_path):
     chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
     hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
     rom, result, text = _table_text(tmp_path, chunks, hints)
-    assert "jmp.w (data_008010,x)" in text
-    assert text.index("data_008010:") < text.index("dw code_008020")
+    assert "jmp.w (jtbl_008010,x)" in text
+    assert text.index("jtbl_008010:") < text.index("dw code_008020")
     assert result.raw_indirect == 0
     assert assemble(tmp_path / "main.asm") == rom
 
@@ -509,7 +512,7 @@ def test_indirect_jsr_in_bank_one_labelled(tmp_path):
     )
     result = emit(rom, cm, Symbols(), tmp_path)
     text = (tmp_path / "bank_01.asm").read_text()
-    assert "jsr.w (data_018010,x)" in text
+    assert "jsr.w (jtbl_018010,x)" in text
     assert result.raw_indirect == 0
     assert assemble(tmp_path / "main.asm") == rom
 
@@ -584,3 +587,279 @@ def test_data_target_with_symbol_name_uses_it(tmp_path):
     text = (tmp_path / "bank_01.asm").read_text()
     assert "lda.w my_data,x" in text and "my_data:" in text and "data_01A000" not in text
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jump_table_label_named_jtbl(tmp_path):
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "jmp.w (jtbl_008010,x)" in text and "jtbl_008010:" in text and "data_008010" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jump_table_also_data_target_keeps_data_name(tmp_path):
+    chunks = {
+        0x8000: b"\xFC\x10\x80\xBD\x10\x80\x60",
+        0x8010: b"\x20\x80\x30\x80",
+        0x8020: b"\x60",
+        0x8030: b"\x60",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    cm.data_bank = {a: 0x00 for a in cm.instrs}
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "data_008010:" in text and "jtbl_008010" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _asset_rom():
+    return make_rom({0x8000: b"\xEA\x60", 0x018010: bytes(range(1, 33)), 0x018040: b"\xEA\x60"})
+
+
+def test_asset_written_as_incbin(tmp_path):
+    rom = _asset_rom()
+    assets = [Asset("font", 0x018010, 32, "graphics")]
+    out = tmp_path / "asm"
+    extract(rom, assets, str(tmp_path / "assets"))
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x018040, True, True)], Hints())
+    emit(rom, cm, Symbols(), out, assets)
+    text = (out / "bank_01.asm").read_text()
+    assert 'incbin "../assets/font.bin"' in text
+    assert "$01,$02" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_asset_over_code_refused(tmp_path):
+    rom = _asset_rom()
+    cm = trace(rom, [Entry(0x018018, True, True)], Hints())
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x018010, 32, "graphics")])
+
+
+def test_asset_over_label_refused(tmp_path):
+    rom = _asset_rom()
+    cm = trace(rom, [Entry(0x018040, True, True)], Hints())
+    symbols = Symbols({0x018040: "tail_code"}, {}, {})
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, symbols, tmp_path, [Asset("font", 0x018030, 0x20, "graphics")])
+
+
+def test_asset_starting_on_label_refused(tmp_path):
+    rom = _asset_rom()
+    cm = trace(rom, [Entry(0x018010, True, True)], Hints())
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x018010, 4, "graphics")])
+
+
+def test_asset_over_table_entry_refused(tmp_path):
+    rom = make_rom({0x8000: b"\x7C\x20\x80", 0x8020: b"\x30\x80", 0x8030: b"\x60"})
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8020, count=1, bank=0x00)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    with pytest.raises(ValueError, match="font"):
+        emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x8020, 2, "graphics")])
+
+
+DRIVER_PAYLOAD = (
+    b"\xE8\x05"
+    b"\xD0\x0C"
+    b"\x3F\x10\x04"
+    b"\x6F"
+    b"\xAA\xBB\xCC\xDD\xEE\xFF\x11\x22"
+    b"\x00\x6F"
+)
+
+
+def _driver_rom(payload=DRIVER_PAYLOAD, extra=None):
+    chunks = {0x018008: b"\x00\x00\x00\x00", 0x01800C: b"\x10\x00\x00\x04", 0x018010: payload}
+    chunks.update(extra or {})
+    return make_rom(chunks)
+
+
+def _driver(length=None, **fields):
+    from tools.spc_trace import SpcBlock
+
+    base = dict(name="driver", rom=0x018010, aram=0x0400, length=len(DRIVER_PAYLOAD), kind="driver", entry=0x0400)
+    base.update(fields)
+    if length is not None:
+        base["length"] = length
+    return SpcBlock(**base)
+
+
+def _emit_spc(rom, tmp_path, blocks, cm=None, symbols=None, assets=()):
+    cm = cm or CodeMap.empty()
+    emitted = emit(rom, cm, symbols or Symbols(), tmp_path, assets, blocks)
+    return emitted, (tmp_path / "bank_01.asm").read_text()
+
+
+def test_driver_block_written_as_spc700(tmp_path):
+    rom = _driver_rom()
+    emitted, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "arch spc700" in text and "base $0400" in text and "base off" in text
+    assert text.index("arch spc700") < text.index("base $0400") < text.index("base off") < text.rindex("arch 65816")
+    assert "mov a,#$05" in text
+    assert emitted.spc_code_bytes == 10
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_spc_branch_inside_block_uses_label(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "bne spc_0410" in text and "spc_0410:" in text and "call spc_0410" in text
+    assert "spc_0400:" in text
+
+
+def test_spc_branch_outside_block_stays_raw(tmp_path):
+    payload = b"\xD0\x7E\x6F"
+    rom = _driver_rom(payload)
+    emitted, text = _emit_spc(rom, tmp_path, [_driver(length=3)])
+    assert emitted.spc_raw_branches == 1
+    assert "bne $0480" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_block_header_bytes_stay_db(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "$10,$00,$00,$04\narch spc700" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_after_driver_block_assembles_in_place(tmp_path):
+    rom = _driver_rom(extra={0x018040: b"\xEA\x60"})
+    cm = trace(rom, [Entry(0x018040, True, True)], Hints())
+    _, text = _emit_spc(rom, tmp_path, [_driver()], cm)
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_bytes_stay_db_inside_block(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "db $AA,$BB,$CC,$DD,$EE,$FF,$11,$22" in text
+
+
+def test_data_address_gets_label(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver(data=(0x0408,))])
+    assert "spc_0408:" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_table_written_as_dw_labels(tmp_path):
+    payload = b"\x6F\x05\x04\x06\x04\x6F\x6F"
+    rom = _driver_rom(payload)
+    emitted, text = _emit_spc(rom, tmp_path, [_driver(length=7, code_tables=((0x0401, 2),))])
+    assert "spc_0401:" in text
+    assert "dw spc_0405" in text and "dw spc_0406" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_non_driver_block_stays_db(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver(kind="data")])
+    assert "arch spc700" not in text
+
+
+def test_instruction_inside_driver_block_refused(tmp_path):
+    rom = _driver_rom()
+    cm = trace(rom, [Entry(0x018014, True, True)], Hints())
+    with pytest.raises(ValueError, match="driver"):
+        _emit_spc(rom, tmp_path, [_driver()], cm)
+
+
+def test_asset_overlapping_driver_refused(tmp_path):
+    rom = _driver_rom()
+    with pytest.raises(ValueError, match="driver"):
+        _emit_spc(rom, tmp_path, [_driver()], assets=[Asset("font", 0x018018, 4, "graphics")])
+
+
+def test_two_drivers_with_same_labels_refused(tmp_path):
+    rom = _driver_rom(extra={0x018040: DRIVER_PAYLOAD})
+    other = _driver(name="driver_two", rom=0x018040)
+    with pytest.raises(ValueError, match="spc_0400"):
+        _emit_spc(rom, tmp_path, [_driver(), other])
+
+
+def test_driver_crossing_bank_refused(tmp_path):
+    rom = _driver_rom()
+    with pytest.raises(ValueError, match="bank"):
+        _emit_spc(rom, tmp_path, [_driver(rom=0x01FFFE, length=8)])
+
+
+def _vector_rom():
+    return make_rom({0x8000: b"\xEA\x60", 0xFFFC: b"\x00\x80", 0xFFFE: b"\xFF\xFF", 0xFFC0: b"HEADER"})
+
+
+def test_reset_vector_written_as_label(tmp_path):
+    rom = _vector_rom()
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    emit(rom, cm, Symbols({0x8000: "reset"}, {}, {}), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw reset" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unused_vector_stays_number(tmp_path):
+    rom = _vector_rom()
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    emit(rom, cm, Symbols({0x8000: "reset"}, {}, {}), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "db $FF,$FF" in text and "dw $FFFF" not in text
+    assert "rom_header:" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_vector_not_pointing_at_code_stays_number(tmp_path):
+    rom = _vector_rom()
+    emit(rom, CodeMap.empty(), Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw code_" not in text and "dw reset" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_mirror_40_long_read_labelled(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\x60", 0x018000: b"\xDF\x00\x80\x40\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x018000, True, True)], Hints())
+    written = emit(rom, cm, Symbols({0x8000: "reset"}, {}, {}), tmp_path)
+    text = (tmp_path / "bank_01.asm").read_text()
+    assert "cmp.l reset|$400000,x" in text and written.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_mirror_40_long_read_into_data_gets_data_label(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\x60\x11\x22", 0x018000: b"\xCF\x02\x80\x40\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x018000, True, True)], Hints())
+    written = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_01.asm").read_text()
+    assert "data_008002|$400000" in text and written.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_asset_over_unplaced_symbol_refused(tmp_path):
+    rom = _asset_rom()
+    symbols = Symbols({0x018020: "lost_name"}, {}, {})
+    with pytest.raises(ValueError, match="lost_name"):
+        emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("font", 0x018010, 32, "graphics")])
+
+
+def test_driver_over_unplaced_symbol_refused(tmp_path):
+    rom = _driver_rom()
+    symbols = Symbols({0x018014: "lost_name"}, {}, {})
+    with pytest.raises(ValueError, match="lost_name"):
+        _emit_spc(rom, tmp_path, [_driver()], symbols=symbols)
+
+
+def test_data_address_outside_block_refused(tmp_path):
+    with pytest.raises(ValueError, match="0900"):
+        _emit_spc(_driver_rom(), tmp_path, [_driver(data=(0x0900,))])
+
+
+def test_data_address_inside_instruction_refused(tmp_path):
+    with pytest.raises(ValueError, match="0405"):
+        _emit_spc(_driver_rom(), tmp_path, [_driver(data=(0x0405,))])
+
+
+def test_data_address_inside_code_table_refused(tmp_path):
+    payload = b"\x6F\x05\x04\x06\x04\x6F\x6F"
+    with pytest.raises(ValueError, match="0402"):
+        _emit_spc(_driver_rom(payload), tmp_path, [_driver(length=7, code_tables=((0x0401, 2),), data=(0x0402,))])

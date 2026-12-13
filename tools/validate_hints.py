@@ -30,6 +30,18 @@ def _read_targets(rom, table):
     ]
 
 
+def _read_code_table(rom, table):
+    size = 3 if table.long else 2
+    tpc = pc_or_none(rom, table.table)
+    if tpc is None or tpc + (table.count - 1) * table.stride + size > len(rom):
+        return None
+    targets = []
+    for i in range(table.count):
+        raw = int.from_bytes(rom[tpc + i * table.stride:tpc + i * table.stride + size], "little")
+        targets.append(canonical(raw if table.long else (table.bank << 16) | raw))
+    return targets
+
+
 def _target_problem(rom, target, m8, x8):
     addr = target
     for _ in range(LOOKAHEAD):
@@ -55,6 +67,29 @@ def _target_problem(rom, target, m8, x8):
             x8 = x8 or bool(instr.operand & 0x10)
         addr += size
     return None
+
+
+def _table_problems(rom, at, start, stride, count, targets, inside, m8, x8):
+    problems = []
+    beyond = [t for t in targets if t > start]
+    if beyond:
+        room = (min(beyond) - start) // stride
+        if count > room:
+            problems.append(
+                Problem(
+                    "table_too_long",
+                    at,
+                    f"count {count} but only {room} entries before {fmt_addr(min(beyond))}",
+                )
+            )
+    for target in sorted(set(targets)):
+        if target in inside:
+            problems.append(Problem("target_mid_instruction", at, f"target {fmt_addr(target)}"))
+            continue
+        reason = _target_problem(rom, target, m8, x8)
+        if reason:
+            problems.append(Problem("bad_target", at, f"target {fmt_addr(target)} {reason}"))
+    return problems
 
 
 def validate(rom, hints, cm):
@@ -84,26 +119,35 @@ def validate(rom, hints, cm):
         targets = _read_targets(rom, table)
         if targets is None:
             continue
-        start = canonical(table.table)
-        beyond = [t for t in targets if t > start]
-        if beyond:
-            room = (min(beyond) - start) // 2
-            if table.count > room:
-                problems.append(
-                    Problem(
-                        "table_too_long",
-                        at,
-                        f"count {table.count} but only {room} words before {fmt_addr(min(beyond))}",
-                    )
-                )
         m8, x8 = cm.flags.get(at, (True, True))
-        for target in sorted(set(targets)):
-            if target in inside:
-                problems.append(Problem("target_mid_instruction", at, f"target {fmt_addr(target)}"))
-                continue
-            reason = _target_problem(rom, target, m8, x8)
-            if reason:
-                problems.append(Problem("bad_target", at, f"target {fmt_addr(target)} {reason}"))
+        problems.extend(_table_problems(rom, at, canonical(table.table), 2, table.count, targets, inside, m8, x8))
+    for table in hints.code_tables:
+        at = canonical(table.table)
+        targets = _read_code_table(rom, table)
+        if targets is None:
+            continue
+        problems.extend(
+            _table_problems(rom, at, at, table.stride, table.count, targets, inside, table.m8, table.x8)
+        )
+    for pointer in hints.code_pointers:
+        at = canonical(pointer.at)
+        instr = cm.instrs.get(at)
+        if instr is None:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            continue
+        target = canonical((pointer.bank << 16) | instr.operand)
+        if instr.mode not in ("immediate_m", "immediate_x") or instr.size != 3:
+            problems.append(
+                Problem("code_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not a 16-bit immediate load")
+            )
+        elif target not in placed:
+            problems.append(
+                Problem("code_pointer_mismatch", at, f"target {fmt_addr(target)} is not a placed instruction start")
+            )
+    for site in hints.data_banks:
+        at = canonical(site)
+        if at not in cm.instrs:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
     return problems
 
 

@@ -870,3 +870,114 @@ def test_data_banks_hint_marked_used_only_at_instruction_start():
     cm = run({0x8000: b"\xEA\xEA\x60"}, hints)
     assert ("data_bank", "$00:9000") in cm.unused_hints
     assert ("data_bank", "$00:8001") not in cm.unused_hints
+
+
+SET_DB_86 = b"\xA9\x86\x48\xAB"
+
+
+def test_callee_sets_db_caller_takes_it():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\xA9\x7E\x48\xAB\x60"}
+    assert run(chunks).data_bank[0x8007] == 0x7E
+
+
+def test_callee_restores_db_caller_keeps():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\x8B\xA9\x7E\x48\xAB\xAB\x60"}
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_callee_exits_disagree_caller_unknown():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\xF0\x05\xA9\x7E\x48\xAB\x60\x60",
+    }
+    assert run(chunks).data_bank[0x8007] is None
+
+
+def test_callee_without_exit_is_non_returning_caller_keeps():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\x80\xFE"}
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_callee_exit_after_plb_of_unknown_value_is_unknown():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\x48\xAB\x60"}
+    assert run(chunks).data_bank[0x8007] is None
+
+
+def test_callee_nested_call_summary_applies():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\x20\x40\x80\x60",
+        0x8040: b"\xA9\x7E\x48\xAB\x60",
+    }
+    assert run(chunks).data_bank[0x8007] == 0x7E
+
+
+def test_recursive_callee_terminates_and_keeps():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\xF0\x03\x20\x20\x80\x60"}
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_recursive_callee_that_sets_db():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\xA9\x7E\x48\xAB\xF0\x03\x20\x20\x80\x60",
+    }
+    assert run(chunks).data_bank[0x8007] == 0x7E
+
+
+def test_mutually_recursive_callees_terminate():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\xF0\x03\x20\x40\x80\x60",
+        0x8040: b"\xA9\x7E\x48\xAB\x20\x20\x80\x60",
+    }
+    assert run(chunks).data_bank[0x8007] is None
+
+
+def test_callee_db_exit_map_exposed():
+    chunks = {0x8000: b"\x20\x20\x80\x60", 0x8020: b"\xA9\x7E\x48\xAB\x60"}
+    cm = run(chunks)
+    assert cm.callee_db_exit[0x8020] == 0x7E
+
+
+def test_stack_switch_routine_keeps_caller_db():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+        0x8020: b"\x9A\xA9\x7E\x48\xAB\x60",
+    }
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_mirror_banks_do_not_disagree():
+    chunks = {
+        0x8000: b"\x4B\xAB\x20\x20\x80\xEA\x60",
+        0x8020: b"\xF0\x05\xA9\x00\x48\xAB\x60\x60",
+    }
+    assert run(chunks).data_bank[0x8005] == 0x80
+
+
+def test_banks_above_3f_do_not_merge_with_their_mirror():
+    chunks = {
+        0x8000: b"\xA9\xFE\x48\xAB\x20\x20\x80\xEA\x60",
+        0x8020: b"\xF0\x05\xA9\x7E\x48\xAB\x60\x60",
+    }
+    assert run(chunks).data_bank[0x8007] is None
+
+
+def test_call_into_middle_of_instruction_is_non_returning():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x01\x80\xEA\x60"}
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_plb_on_empty_stack_path_is_dropped_not_unknown():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\xF0\x01\x60\xAB\x60"}
+    assert run(chunks).data_bank[0x8007] == 0x86
+
+
+def test_routine_with_no_exit_is_marked_never_returns():
+    from tools.trace import NEVER_RETURNS
+
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: b"\x80\xFE"}
+    cm = run(chunks)
+    assert cm.callee_db_exit[0x8020] == NEVER_RETURNS
+    assert cm.data_bank[0x8007] == 0x86

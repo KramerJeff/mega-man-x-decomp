@@ -32,6 +32,22 @@ The data bank is $86 almost everywhere (set in `reset_init`). Every `PLB` in tra
 
 No `MVN`/`MVP` has bank $01 or $81 as its source (sources are $86, $7F, $8C and $00).
 
+### Data bank after a call
+
+The tracer gives every called routine a data bank exit summary. It walks the routine from its entry with a symbolic entry bank and collects the bank at each `RTS` and `RTL`. A call or `JMP` into another routine uses that routine's summary, and the summaries are iterated until they stop changing (a recursive routine starts with no exits and grows). The caller's bank after a call is then:
+
+- its own bank, when every exit still holds the entry bank ("keeps");
+- the callee's bank, when every exit agrees on one value set inside the callee. Banks below $40 and their $80 mirror count as the same value ($7E and $FE do not);
+- unknown, when the exits disagree for this caller (for example one exit sets $7E and another keeps the caller's $86), or when an exit takes its bank from a `PLB` of an unknown value.
+
+A path that does not return is dropped, not made unknown: a `PLB` on an empty tracked stack (the routine pops a byte its caller pushed, as the early abort at $00:D765 does through $00:D5DC), a call to an address that is not decoded code, and a routine with no reachable exit. A caller keeps its own bank after a call that never returns. The summaries are in `CodeMap.callee_db_exit`; `CodeMap.callee_db_exits` holds the full exit sets.
+
+Why the strict rule cannot be used without a gate on it: an unknown bank after one call flows into every routine that shares a helper with the caller, because each routine has one merged entry bank. The first version collapsed known banks from 83,718 to about 2,500 and raised raw data refs from 25 to 791. The root was the dead handler at $01:FEBB chained to the main loop.
+
+Assumption for task yields: a path ending in `TCS` or `TXS` (the task switchers at $00:8100 and $00:810C, and the third yield path at $00:8127, which jumps to $00:8099 and reaches `TXS` at $00:809E) counts as exiting with the bank it had at that instruction, so yielding keeps the caller's bank. This is not proven. The scheduler never sets the data bank, $00:B58C yields with the stage bank (a `PLB` at $00:B830 from $1FAF), 13 yield sites have an unknown bank, and about 272 data reads of $8000 and above depend on the bank after a yield. Phase 2e must verify the bank after a yield before trusting it.
+
+On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 never returns ($01:FEBB, marked `NEVER_RETURNS`; its callers keep their bank), 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged.
+
 ## Long pointer tables checked
 
 These tables hold 24-bit pointers read with `[dp]` addressing. None of them points into bank $01, so none needs typing for the shift. They stay `db` until assets are extracted (Phase 2d).

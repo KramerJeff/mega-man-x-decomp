@@ -37,22 +37,34 @@ class BuildResult:
         self.sha1 = sha1
 
 
-def build(no_emit=False, rom=None):
+def build(no_emit=False, rom=None, root=None):
     from tools.emit import emit
     from tools.rom import load_rom, rom_path, verify_rom
     from tools.symbols import load_symbols
     from tools.trace import trace_project
+    from tools.extract_assets import extract, load_assets
+    from tools.spc_trace import load_spc_blocks
 
+    root = root or ROOT
     if rom is None:
         rom = load_rom(rom_path())
     verify_rom(rom)
-    asm_dir = os.path.join(ROOT, "asm")
+    asm_dir = os.path.join(root, "asm")
+    assets = load_assets(os.path.join(root, "config", "assets.yaml"))
+    extract(rom, assets, os.path.join(root, "assets"))
     codemap = None
     emitted = None
     if not no_emit:
-        codemap = trace_project(rom, ROOT)
-        emitted = emit(rom, codemap, load_symbols(os.path.join(ROOT, "symbols")), asm_dir)
-    out = os.path.join(ROOT, "build", "mmx.sfc")
+        codemap = trace_project(rom, root)
+        emitted = emit(
+            rom,
+            codemap,
+            load_symbols(os.path.join(root, "symbols")),
+            asm_dir,
+            assets,
+            load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
+        )
+    out = os.path.join(root, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):
         os.remove(out)
@@ -62,9 +74,9 @@ def build(no_emit=False, rom=None):
     return BuildResult(rom, codemap, emitted, compare(built, rom), hashlib.sha1(built).hexdigest())
 
 
-def check(no_emit=False, result=None):
+def check(no_emit=False, result=None, root=None):
     if result is None:
-        result = build(no_emit)
+        result = build(no_emit, root=root)
     if result.emitted is not None:
         print(f"skipped overlapping instructions: {result.emitted.skipped}")
         print(f"unplaced symbols: {result.emitted.unplaced}")
@@ -73,6 +85,8 @@ def check(no_emit=False, result=None):
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
+        print(f"spc code bytes: {result.emitted.spc_code_bytes}")
+        print(f"spc raw branches: {result.emitted.spc_raw_branches}")
     if result.message is None:
         print(f"MATCH {result.sha1}")
         return 0

@@ -196,3 +196,46 @@ def test_data_banks_duplicate_across_files_errors(tmp_path):
     write_project(tmp_path, line, line)
     with pytest.raises(ValueError, match=r"\$00:8010.*hints\.yaml.*hints_generated\.yaml"):
         hints_module.load_project_hints(str(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "text,section",
+    [
+        ("returns:\n  $00:8010: [true, true]\n  $00:8010: [false, true]\n", "returns"),
+        ("inline_args:\n  $00:8010: 1\n  $00:8010: 2\n", "inline_args"),
+        ("data_banks:\n  $00:8010: 1\n  $00:8010: 2\n", "data_banks"),
+        ("returns:\n  $00:8010: [true, true]\n  $80:8010: [false, true]\n", "returns"),
+        (
+            "jump_tables:\n- {at: $00:8010, table: $00:9000, count: 1, bank: 0}\n"
+            "- {at: $00:8010, table: $00:9100, count: 1, bank: 0}\n",
+            "jump_tables",
+        ),
+        ("entries:\n- {addr: $00:8010, m8: true, x8: true}\n- {addr: $80:8010, m8: true, x8: true}\n", "entries"),
+        (
+            "code_pointers:\n- {at: $00:8010, bank: 0, m8: true, x8: true}\n"
+            "- {at: $00:8010, bank: 0, m8: true, x8: true}\n",
+            "code_pointers",
+        ),
+        (
+            "code_tables:\n- {table: $00:8010, count: 1, bank: 0, m8: true, x8: true}\n"
+            "- {table: $00:8010, count: 2, bank: 0, m8: true, x8: true}\n",
+            "code_tables",
+        ),
+        ("reject:\n- $00:8010\n- $00:8010\n", "reject"),
+    ],
+)
+def test_duplicate_key_in_one_file_errors(tmp_path, text, section):
+    with pytest.raises(ValueError, match=rf"{section}.*\$00:8010"):
+        load_hints(write(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    "text,section",
+    [
+        ("returns:\n  $00:8010: [true, true]\nreturns:\n  $00:8020: [true, true]\n", "returns"),
+        ("reject:\n- $00:8010\nreject:\n- $00:8020\n", "reject"),
+    ],
+)
+def test_duplicate_section_errors(tmp_path, text, section):
+    with pytest.raises(ValueError, match=rf"{section}.*twice"):
+        load_hints(write(tmp_path, text))

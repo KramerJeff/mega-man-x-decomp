@@ -121,4 +121,6 @@ wram_upgrade_flags = $7E:1F99 ; 0x1
 wram_max_health = $7E:1F9A ; 0x1
 wram_heart_tank_flags = $7E:1F9C ; 0x1
 wram_vram_wram_queue = $7E:F000 ; 0x800
+wram_apu_loaded_song = $7E:FFFD ; 0x1
 wram_apu_handshake = $7E:FFFE ; 0x1
+wram_sound_driver_loaded = $7E:FFFF ; 0x1

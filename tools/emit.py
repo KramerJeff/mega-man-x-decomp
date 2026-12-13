@@ -1,7 +1,20 @@
 import os
 from dataclasses import dataclass, field
 
-from tools.rom import canonical, pc_or_none, snes_to_pc
+from tools.emit_data import (
+    ABSOLUTE_DATA_MODES,
+    ABSOLUTE_JUMPS,
+    LONG_DATA_MODES,
+    LONG_JUMPS,
+    data_label_names,
+    plan_data,
+)
+from tools.rom import canonical, snes_to_pc
+from tools.spc_trace import spc_lines, spc_trace
+
+VECTORS_START = 0xFFE4
+VECTORS_END = 0x10000
+HEADER_AT = 0xFFC0
 
 SUFFIX = {
     "direct": ".b",
@@ -66,44 +79,12 @@ class Emitted(list):
     data_labels = 0
     data_refs_code_offset = 0
     raw_data_ref_sites = ()
+    spc_code_bytes = 0
+    spc_raw_branches = 0
+    vectors_labelled = 0
 
 
-ABSOLUTE_JUMPS = (0x20, 0x4C)
-LONG_JUMPS = (0x22, 0x5C)
-PUSH_ABSOLUTE = 0xF4
-ABSOLUTE_DATA_MODES = ("absolute", "absolute_x", "absolute_y")
-LONG_DATA_MODES = ("long", "long_x")
-WRAM_BANKS = (0x7E, 0x7F)
 INDEX = {"absolute_x": ",x", "absolute_y": ",y", "long_x": ",x"}
-
-
-def data_target(rom, instr, db):
-    if instr.opcode in ABSOLUTE_JUMPS or instr.opcode in LONG_JUMPS:
-        return None
-    if instr.mode in ABSOLUTE_DATA_MODES and instr.opcode != PUSH_ABSOLUTE:
-        if instr.operand < 0x8000:
-            return None
-        if db is None:
-            return "raw"
-        if db in WRAM_BANKS:
-            return None
-        target = ((db & 0x7F) << 16) | instr.operand
-        return (target, 0) if pc_or_none(rom, target) is not None else "raw"
-    if instr.mode in LONG_DATA_MODES:
-        target = canonical(instr.operand)
-        if (target >> 16) in WRAM_BANKS or (target & 0xFFFF) < 0x8000:
-            return None
-        return (target, instr.operand & 0x800000) if pc_or_none(rom, target) is not None else "raw"
-    return None
-
-
-def indirect_target(rom, instr, tables):
-    if instr.operand < 0x8000:
-        return None
-    target = (instr.addr & 0xFF0000) | instr.operand
-    if target in tables and pc_or_none(rom, target) is not None:
-        return (target, 0)
-    return "raw"
 
 
 def jump_target(instr):
@@ -146,7 +127,7 @@ def format_instr(instr, names=None, pointers=None, covered=None, data_refs=None)
     if ref:
         target, text, mirror = ref
         mask = "&$FFFF" if mode in ABSOLUTE_DATA_MODES and target >> 16 != instr.addr >> 16 else ""
-        suffix = "|$800000" if mirror else ""
+        suffix = f"|${mirror:06X}" if mirror else ""
         return f"{mn}{SUFFIX[mode]} {text}{mask}{suffix}{INDEX.get(mode, '')}"
     target = jump_target(instr)
     if target and names and target[0] in names:
@@ -267,12 +248,32 @@ def _select_tables(rom, cm, placed):
     return tables
 
 
-def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None):
+def _select_vectors(rom, placed, tables):
+    if len(rom) < 0x8000:
+        return {}
+    table_cover = {b for at, (_, sz, _, _) in tables.items.items() for b in range(at, at + sz)}
+    found = {}
+    for at in range(VECTORS_START, VECTORS_END, 2):
+        target = int.from_bytes(rom[snes_to_pc(at):snes_to_pc(at) + 2], "little")
+        if (
+            target in placed.starts
+            and at not in placed.covered
+            and at + 1 not in placed.covered
+            and at not in table_cover
+            and at + 1 not in table_cover
+        ):
+            found[at] = target
+    return found
+
+
+def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None, spc_at=None):
     data_names = data_names or {}
+    asset_at = asset_at or {}
+    spc_at = spc_at or {}
 
     def data_lines(start_addr, end_addr):
         cursor = start_addr
-        points = sorted(a for a in set(table_lines) | set(data_names) if start_addr <= a < end_addr)
+        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) if start_addr <= a < end_addr)
         for at in points:
             if at > cursor:
                 pc = snes_to_pc(cursor)
@@ -283,6 +284,12 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
             if at in table_lines:
                 yield table_lines[at][1]
                 cursor = at + table_lines[at][0]
+            if at in asset_at:
+                yield f'incbin "../assets/{asset_at[at].name}.bin"'
+                cursor = asset_at[at].end
+            if at in spc_at:
+                yield from spc_at[at][0]
+                cursor = spc_at[at][1]
         if cursor < end_addr:
             pc = snes_to_pc(cursor)
             yield from _db_lines(rom[pc:pc + end_addr - cursor])
@@ -303,55 +310,54 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
     return lines
 
 
-def _plan_data(rom, cm, placed, tables, wanted, written):
-    table_cover = {}
-    for at, (use, sz, _, _) in tables.items.items():
-        for b in range(at, at + sz):
-            table_cover[b] = at
-    plan = {}
-    targets = set()
-    raw_sites = []
-    raw_indirect = []
-    for instr in (i for group in placed.by_bank.values() for i in group):
-        indirect = instr.mode == "absolute_x_indirect"
-        if indirect:
-            found = indirect_target(rom, instr, cm.tables)
-        else:
-            found = data_target(rom, instr, cm.data_bank.get(instr.addr))
-        if found is None:
-            continue
-        sites = raw_indirect if indirect else raw_sites
-        if found == "raw":
-            sites.append(instr.addr)
-            continue
-        target, mirror = found
-        if target in placed.starts:
-            wanted.add(target)
-            plan[instr.addr] = (target, None, mirror)
-        elif target in placed.covered:
-            start = placed.covered[target]
-            wanted.add(start)
-            plan[instr.addr] = (target, start, mirror)
-            written.data_refs_code_offset += 1
-        elif table_cover.get(target, target) != target:
-            sites.append(instr.addr)
-            continue
-        else:
-            targets.add(target)
-            plan[instr.addr] = (target, None, mirror)
-        if indirect:
-            written.indirect_labelled += 1
-        elif instr.mode in LONG_DATA_MODES:
-            written.data_refs_long += 1
-        else:
-            written.data_refs_absolute += 1
-    written.raw_data_refs = len(raw_sites)
-    written.raw_indirect = len(raw_indirect)
-    written.raw_data_ref_sites = tuple(sorted(raw_sites))
-    return plan, targets
+def _check_assets(assets, placed, names, data_names, table_lines, symbols):
+    label_addrs = sorted(set(names) | set(data_names) | set(symbols.rom))
+    spans = [(at, at + size) for at, (size, _) in table_lines.items()]
+    for asset in assets:
+        for b in range(asset.start, asset.end):
+            if b in placed.covered:
+                raise ValueError(f"asset {asset.name}: instruction at ${placed.covered[b]:06X} overlaps it")
+        for a in label_addrs:
+            if asset.start <= a < asset.end:
+                raise ValueError(f"asset {asset.name}: label {symbols.rom.get(a) or names.get(a) or data_names.get(a)} at ${a:06X} inside it")
+        for lo, hi in spans:
+            if lo < asset.end and asset.start < hi:
+                raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
 
 
-def emit(rom, cm, symbols, out_dir):
+def _plan_spc(rom, spc_blocks, assets, names, data_names, written):
+    spc_at = {}
+    seen = {}
+    drivers = [b for b in spc_blocks if b.kind == "driver"]
+    for block in drivers:
+        if (block.start & 0xFFFF) + block.length > 0x10000:
+            raise ValueError(f"driver {block.name}: crosses a bank boundary")
+        pc = snes_to_pc(block.start)
+        if pc + block.length > len(rom):
+            raise ValueError(f"driver {block.name}: runs past the end of the ROM")
+        for asset in assets:
+            if asset.start < block.end and block.start < asset.end:
+                raise ValueError(f"driver {block.name}: asset {asset.name} overlaps it")
+        for other in drivers:
+            if other is not block and other.start < block.end and block.start < other.end:
+                raise ValueError(f"driver {block.name}: driver {other.name} overlaps it")
+        data = rom[pc:pc + block.length]
+        entries = ([block.entry] if block.entry is not None else []) + list(block.entries)
+        spc = spc_trace(data, block.aram, entries, block.code_tables)
+        lines, labels = spc_lines(data, block.aram, spc, block.data)
+        for addr, label in labels.items():
+            if label in seen:
+                raise ValueError(f"driver {block.name}: label {label} already used by driver {seen[label]}")
+            seen[label] = block.name
+            if label in names.values() or label in data_names.values():
+                raise ValueError(f"driver {block.name}: label {label} collides with a 65816 label")
+        written.spc_code_bytes += spc.code_bytes
+        written.spc_raw_branches += spc.raw_branches
+        spc_at[block.start] = (lines, block.end)
+    return drivers, spc_at
+
+
+def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
@@ -388,7 +394,9 @@ def emit(rom, cm, symbols, out_dir):
     }
     wanted.update(pointer_sites.values())
     written.code_pointers_labelled = len(pointer_sites)
-    data_plan, data_targets = _plan_data(rom, cm, placed, tables, wanted, written)
+    vectors = _select_vectors(rom, placed, tables)
+    wanted.update(vectors.values())
+    data_plan, data_targets, indirect_only = plan_data(rom, cm, placed, tables, wanted, written)
     names = {a: _label(symbols, a) for a in wanted}
     table_lines = {}
     for at, (use, sz, target, mirror) in tables.items.items():
@@ -400,8 +408,16 @@ def emit(rom, cm, symbols, out_dir):
             pc = snes_to_pc(at)
             raw = int.from_bytes(rom[pc:pc + sz], "little")
             table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
-    data_names = {t: symbols.name_for(t) or f"data_{t:06X}" for t in data_targets}
+    for at, target in vectors.items():
+        table_lines[at] = (2, f"dw {names[target]}")
+    written.vectors_labelled = len(vectors)
+    data_names = data_label_names(symbols, data_targets, indirect_only)
+    if len(rom) >= 0x8000 and HEADER_AT not in placed.covered and HEADER_AT not in tables.items:
+        data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)
+    drivers, spc_at = _plan_spc(rom, spc_blocks, assets, names, data_names, written)
+    _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
+    asset_at = {a.start: a for a in assets}
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
         if offset_from is None:
@@ -410,7 +426,7 @@ def emit(rom, cm, symbols, out_dir):
             text = f"{names[offset_from]}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
     for bank in range(banks):
-        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs)
+        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")

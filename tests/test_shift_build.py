@@ -135,8 +135,10 @@ def test_shifted_rom_checksum_is_consistent(tmp_path):
     assert checksum == (body + 0x1FE) & 0xFFFF
 
 
-def test_real_rom_differences_are_all_explained(tmp_path, rom):
+def test_real_rom_differences_are_all_explained(tmp_path, rom, real_check, monkeypatch):
     from tools.check_build import ROOT
+
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
 
     out = tmp_path / "real.sfc"
     result = shift_build(rom, ROOT, 0x018000, str(out))
@@ -161,3 +163,15 @@ def test_real_rom_differences_are_all_explained(tmp_path, rom):
         consumed.update((p, p + 1))
         if not 0x8000 <= p < 0x10000:
             assert old[p - 1] in (0x22, 0x5C) and old[p + 2] & 0x7F == 1, hex(p)
+
+
+def test_shift_keeps_assets_intact(tmp_path):
+    root = _root(tmp_path)
+    (tmp_path / "root" / "config" / "assets.yaml").write_text(
+        '- {name: blob, start: "$02:8000", length: 64, kind: data}\n'
+    )
+    rom = make_rom({**_chunks(), 0x028000: bytes(range(1, 65))})
+    out = tmp_path / "out.sfc"
+    result = shift_build(rom, root, AT, str(out))
+    assert result.ok, result.reason
+    assert out.read_bytes()[0x10000:] == rom[0x10000:]
