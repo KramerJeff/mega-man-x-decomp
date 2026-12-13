@@ -11,7 +11,7 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 - ROM: the `.sfc` in the repo root, or the path in env `MMX_ROM`.
 
 ## Gate
-Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
 - `python -m pytest` (full suite takes about 16 seconds)
@@ -23,6 +23,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.rename_symbols old=new [--dry-run]` (the only way to rename a symbol)
 - `python -m tools.progress`
 - `python -m tools.report` (regenerates `docs/COVERAGE.md`)
+- `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted in bank $01; see README "Relocation check")
 - `python -m tools.import_cdl file.cdl`
 
 ## Rules
