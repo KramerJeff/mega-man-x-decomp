@@ -53,6 +53,7 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": emitted.raw_branches,
         "raw_jumps": emitted.raw_jumps,
+        "raw_indirect": emitted.raw_indirect,
         "raw_table_words": emitted.raw_table_words,
         "raw_data_refs": emitted.raw_data_refs,
         "tables_skipped": emitted.tables_skipped,
@@ -79,6 +80,7 @@ def render_markdown(r):
     lines.append(f"| Unplaced symbols | {r['unplaced_symbols']} |")
     lines.append(f"| Raw branch operands | {r['raw_branches']} |")
     lines.append(f"| Raw jumps | {r['raw_jumps']} |")
+    lines.append(f"| Raw indirect jumps | {r['raw_indirect']} |")
     lines.append(f"| Raw table words | {r['raw_table_words']} |")
     lines.append(f"| Raw data refs | {r['raw_data_refs']} |")
     lines.append(f"| Tables skipped | {r['tables_skipped']} |")

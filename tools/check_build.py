@@ -69,6 +69,7 @@ def check(no_emit=False, result=None):
         print(f"skipped overlapping instructions: {result.emitted.skipped}")
         print(f"unplaced symbols: {result.emitted.unplaced}")
         print(f"raw data refs: {result.emitted.raw_data_refs}")
+        print(f"raw indirect: {result.emitted.raw_indirect}")
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")
         print(f"tables skipped: {result.emitted.tables_skipped}")

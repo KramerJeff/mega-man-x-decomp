@@ -60,6 +60,7 @@ def test_real_rom_matches_check(real_check, capsys):
     assert r["skipped_overlaps"] == skipped
     assert r["unplaced_symbols"] == unplaced
     assert r["raw_jumps"] == emitted.raw_jumps
+    assert r["raw_indirect"] == emitted.raw_indirect == 0
     assert r["raw_table_words"] == emitted.raw_table_words
     assert r["raw_data_refs"] == emitted.raw_data_refs
     assert "| Raw data refs |" in render_markdown(r)

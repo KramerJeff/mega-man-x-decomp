@@ -59,6 +59,8 @@ class Emitted(list):
     table_entries_labelled = 0
     code_pointers_labelled = 0
     raw_data_refs = 0
+    raw_indirect = 0
+    indirect_labelled = 0
     data_refs_absolute = 0
     data_refs_long = 0
     data_labels = 0
@@ -83,10 +85,9 @@ def data_target(rom, instr, db):
             return None
         if db is None:
             return "raw"
-        bank = db & 0x7F
-        if bank in WRAM_BANKS:
+        if db in WRAM_BANKS:
             return None
-        target = (bank << 16) | instr.operand
+        target = ((db & 0x7F) << 16) | instr.operand
         return (target, 0) if pc_or_none(rom, target) is not None else "raw"
     if instr.mode in LONG_DATA_MODES:
         target = canonical(instr.operand)
@@ -94,6 +95,15 @@ def data_target(rom, instr, db):
             return None
         return (target, instr.operand & 0x800000) if pc_or_none(rom, target) is not None else "raw"
     return None
+
+
+def indirect_target(rom, instr, tables):
+    if instr.operand < 0x8000:
+        return None
+    target = (instr.addr & 0xFF0000) | instr.operand
+    if target in tables and pc_or_none(rom, target) is not None:
+        return (target, 0)
+    return "raw"
 
 
 def jump_target(instr):
@@ -131,6 +141,8 @@ def format_instr(instr, names=None, pointers=None, covered=None, data_refs=None)
         raw = (op - (instr.addr + instr.size)) & width
         return f"{mn} ${raw:0{2 if mode == 'relative' else 4}X}"
     ref = data_refs.get(instr.addr) if data_refs else None
+    if ref and mode == "absolute_x_indirect":
+        return f"{mn}.w ({ref[1]},x)"
     if ref:
         target, text, mirror = ref
         mask = "&$FFFF" if mode in ABSOLUTE_DATA_MODES and target >> 16 != instr.addr >> 16 else ""
@@ -299,12 +311,18 @@ def _plan_data(rom, cm, placed, tables, wanted, written):
     plan = {}
     targets = set()
     raw_sites = []
+    raw_indirect = []
     for instr in (i for group in placed.by_bank.values() for i in group):
-        found = data_target(rom, instr, cm.data_bank.get(instr.addr))
+        indirect = instr.mode == "absolute_x_indirect"
+        if indirect:
+            found = indirect_target(rom, instr, cm.tables)
+        else:
+            found = data_target(rom, instr, cm.data_bank.get(instr.addr))
         if found is None:
             continue
+        sites = raw_indirect if indirect else raw_sites
         if found == "raw":
-            raw_sites.append(instr.addr)
+            sites.append(instr.addr)
             continue
         target, mirror = found
         if target in placed.starts:
@@ -316,16 +334,19 @@ def _plan_data(rom, cm, placed, tables, wanted, written):
             plan[instr.addr] = (target, start, mirror)
             written.data_refs_code_offset += 1
         elif table_cover.get(target, target) != target:
-            raw_sites.append(instr.addr)
+            sites.append(instr.addr)
             continue
         else:
             targets.add(target)
             plan[instr.addr] = (target, None, mirror)
-        if instr.mode in LONG_DATA_MODES:
+        if indirect:
+            written.indirect_labelled += 1
+        elif instr.mode in LONG_DATA_MODES:
             written.data_refs_long += 1
         else:
             written.data_refs_absolute += 1
     written.raw_data_refs = len(raw_sites)
+    written.raw_indirect = len(raw_indirect)
     written.raw_data_ref_sites = tuple(sorted(raw_sites))
     return plan, targets
 
