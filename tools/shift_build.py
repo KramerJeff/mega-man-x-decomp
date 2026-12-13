@@ -10,6 +10,7 @@ from tools.check_build import ROOT, run_asar
 from tools.emit import emit
 from tools.extract_assets import extract, load_assets
 from tools.rom import load_rom, rom_path
+from tools.spc_trace import load_spc_blocks
 from tools.symbols import Symbols, load_symbols
 from tools.trace import trace_project
 
@@ -48,7 +49,7 @@ def _shift(rom, root, at, work):
     symbols = Symbols({**base.rom, at: MARK}, base.ram, base.sizes)
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
-    emit(rom, codemap, symbols, work, assets)
+    emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()

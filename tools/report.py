@@ -56,6 +56,8 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "raw_indirect": emitted.raw_indirect,
         "raw_table_words": emitted.raw_table_words,
         "raw_data_refs": emitted.raw_data_refs,
+        "spc_code_bytes": emitted.spc_code_bytes,
+        "spc_raw_branches": emitted.spc_raw_branches,
         "tables_skipped": emitted.tables_skipped,
         "waiting_hints": waiting,
         "unused_hints": [h for h in cm.unused_hints if h not in waiting],
@@ -84,6 +86,8 @@ def render_markdown(r):
     lines.append(f"| Raw table words | {r['raw_table_words']} |")
     lines.append(f"| Raw data refs | {r['raw_data_refs']} |")
     lines.append(f"| Tables skipped | {r['tables_skipped']} |")
+    lines.append(f"| SPC code bytes | {r['spc_code_bytes']} |")
+    lines.append(f"| SPC raw branches | {r['spc_raw_branches']} |")
     lines.append(f"| Unused hints | {len(r['unused_hints'])} |")
     lines.append(f"| Waiting for callers | {len(r['waiting_hints'])} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")
@@ -122,6 +126,7 @@ def render_markdown(r):
 def main():
     from tools.emit import emit
     from tools.rom import load_rom, rom_path
+    from tools.spc_trace import load_spc_blocks
     from tools.symbols import load_symbols
     from tools.trace import trace_project
 
@@ -130,7 +135,7 @@ def main():
     cm = trace_project(rom, root)
     symbols = load_symbols(os.path.join(root, "symbols"))
     with tempfile.TemporaryDirectory() as tmp:
-        emitted = emit(rom, cm, symbols, tmp)
+        emitted = emit(rom, cm, symbols, tmp, (), load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
     text = render_markdown(report(rom, cm, symbols, emitted))
     print(text)
     path = os.path.join(root, "docs", "COVERAGE.md")

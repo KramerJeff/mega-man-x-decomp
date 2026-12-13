@@ -9,12 +9,15 @@
 | Stops | 4 |
 | Conflicts | 560 |
 | Skipped overlapping instructions | 0 |
-| Unplaced symbols | 0 |
+| Unplaced symbols | 5 |
 | Raw branch operands | 0 |
 | Raw jumps | 0 |
+| Raw indirect jumps | 0 |
 | Raw table words | 0 |
 | Raw data refs | 25 |
 | Tables skipped | 0 |
+| SPC code bytes | 2518 |
+| SPC raw branches | 0 |
 | Unused hints | 0 |
 | Waiting for callers | 0 |
 | Auto jump tables | 365 |

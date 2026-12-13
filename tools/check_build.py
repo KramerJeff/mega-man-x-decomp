@@ -43,6 +43,7 @@ def build(no_emit=False, rom=None, root=None):
     from tools.symbols import load_symbols
     from tools.trace import trace_project
     from tools.extract_assets import extract, load_assets
+    from tools.spc_trace import load_spc_blocks
 
     root = root or ROOT
     if rom is None:
@@ -55,7 +56,14 @@ def build(no_emit=False, rom=None, root=None):
     emitted = None
     if not no_emit:
         codemap = trace_project(rom, root)
-        emitted = emit(rom, codemap, load_symbols(os.path.join(root, "symbols")), asm_dir, assets)
+        emitted = emit(
+            rom,
+            codemap,
+            load_symbols(os.path.join(root, "symbols")),
+            asm_dir,
+            assets,
+            load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
+        )
     out = os.path.join(root, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):
@@ -77,6 +85,8 @@ def check(no_emit=False, result=None, root=None):
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
+        print(f"spc code bytes: {result.emitted.spc_code_bytes}")
+        print(f"spc raw branches: {result.emitted.spc_raw_branches}")
     if result.message is None:
         print(f"MATCH {result.sha1}")
         return 0

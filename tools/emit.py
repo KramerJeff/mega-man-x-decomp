@@ -10,6 +10,7 @@ from tools.emit_data import (
     plan_data,
 )
 from tools.rom import canonical, snes_to_pc
+from tools.spc_trace import spc_label, spc_lines, spc_trace
 
 SUFFIX = {
     "direct": ".b",
@@ -74,6 +75,8 @@ class Emitted(list):
     data_labels = 0
     data_refs_code_offset = 0
     raw_data_ref_sites = ()
+    spc_code_bytes = 0
+    spc_raw_branches = 0
 
 
 INDEX = {"absolute_x": ",x", "absolute_y": ",y", "long_x": ",x"}
@@ -240,13 +243,14 @@ def _select_tables(rom, cm, placed):
     return tables
 
 
-def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None):
+def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None, spc_at=None):
     data_names = data_names or {}
     asset_at = asset_at or {}
+    spc_at = spc_at or {}
 
     def data_lines(start_addr, end_addr):
         cursor = start_addr
-        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) if start_addr <= a < end_addr)
+        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) if start_addr <= a < end_addr)
         for at in points:
             if at > cursor:
                 pc = snes_to_pc(cursor)
@@ -260,6 +264,9 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
             if at in asset_at:
                 yield f'incbin "../assets/{asset_at[at].name}.bin"'
                 cursor = asset_at[at].end
+            if at in spc_at:
+                yield from spc_at[at][0]
+                cursor = spc_at[at][1]
         if cursor < end_addr:
             pc = snes_to_pc(cursor)
             yield from _db_lines(rom[pc:pc + end_addr - cursor])
@@ -295,7 +302,39 @@ def _check_assets(assets, placed, names, data_names, table_lines):
                 raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
 
 
-def emit(rom, cm, symbols, out_dir, assets=()):
+def _plan_spc(rom, spc_blocks, assets, names, data_names, written):
+    spc_at = {}
+    seen = {}
+    drivers = [b for b in spc_blocks if b.kind == "driver"]
+    for block in drivers:
+        if (block.start & 0xFFFF) + block.length > 0x10000:
+            raise ValueError(f"driver {block.name}: crosses a bank boundary")
+        pc = snes_to_pc(block.start)
+        if pc + block.length > len(rom):
+            raise ValueError(f"driver {block.name}: runs past the end of the ROM")
+        for asset in assets:
+            if asset.start < block.end and block.start < asset.end:
+                raise ValueError(f"driver {block.name}: asset {asset.name} overlaps it")
+        for other in drivers:
+            if other is not block and other.start < block.end and block.start < other.end:
+                raise ValueError(f"driver {block.name}: driver {other.name} overlaps it")
+        data = rom[pc:pc + block.length]
+        entries = ([block.entry] if block.entry is not None else []) + list(block.entries)
+        spc = spc_trace(data, block.aram, entries, block.code_tables)
+        lines, labels = spc_lines(data, block.aram, spc, block.data)
+        for addr, label in labels.items():
+            if label in seen:
+                raise ValueError(f"driver {block.name}: label {label} already used by driver {seen[label]}")
+            seen[label] = block.name
+            if label in names.values() or label in data_names.values():
+                raise ValueError(f"driver {block.name}: label {label} collides with a 65816 label")
+        written.spc_code_bytes += spc.code_bytes
+        written.spc_raw_branches += spc.raw_branches
+        spc_at[block.start] = (lines, block.end)
+    return drivers, spc_at
+
+
+def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
@@ -346,7 +385,8 @@ def emit(rom, cm, symbols, out_dir, assets=()):
             table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
     data_names = data_label_names(symbols, data_targets, indirect_only)
     written.data_labels = len(data_names)
-    _check_assets(assets, placed, names, data_names, table_lines)
+    drivers, spc_at = _plan_spc(rom, spc_blocks, assets, names, data_names, written)
+    _check_assets(list(assets) + drivers, placed, names, data_names, table_lines)
     asset_at = {a.start: a for a in assets}
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
@@ -356,7 +396,7 @@ def emit(rom, cm, symbols, out_dir, assets=()):
             text = f"{names[offset_from]}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
     for bank in range(banks):
-        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at)
+        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")

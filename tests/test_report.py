@@ -67,6 +67,10 @@ def test_real_rom_matches_check(real_check, capsys):
     assert "| Raw jumps |" in render_markdown(r)
     assert "| Raw table words |" in render_markdown(r)
     assert "| Tables skipped |" in render_markdown(r)
+    assert r["spc_code_bytes"] == emitted.spc_code_bytes == 2518
+    assert r["spc_raw_branches"] == emitted.spc_raw_branches == 0
+    assert "| SPC code bytes | 2518 |" in render_markdown(r)
+    assert "| SPC raw branches | 0 |" in render_markdown(r)
 
 
 def test_report_lists_candidates_and_auto_tables():

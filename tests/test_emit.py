@@ -658,3 +658,129 @@ def test_asset_over_table_entry_refused(tmp_path):
     cm = trace(rom, [Entry(0x8000, True, True)], hints)
     with pytest.raises(ValueError, match="font"):
         emit(rom, cm, Symbols(), tmp_path, [Asset("font", 0x8020, 2, "graphics")])
+
+
+DRIVER_PAYLOAD = (
+    b"\xE8\x05"
+    b"\xD0\x0C"
+    b"\x3F\x10\x04"
+    b"\x6F"
+    b"\xAA\xBB\xCC\xDD\xEE\xFF\x11\x22"
+    b"\x00\x6F"
+)
+
+
+def _driver_rom(payload=DRIVER_PAYLOAD, extra=None):
+    chunks = {0x018008: b"\x00\x00\x00\x00", 0x01800C: b"\x10\x00\x00\x04", 0x018010: payload}
+    chunks.update(extra or {})
+    return make_rom(chunks)
+
+
+def _driver(length=None, **fields):
+    from tools.spc_trace import SpcBlock
+
+    base = dict(name="driver", rom=0x018010, aram=0x0400, length=len(DRIVER_PAYLOAD), kind="driver", entry=0x0400)
+    base.update(fields)
+    if length is not None:
+        base["length"] = length
+    return SpcBlock(**base)
+
+
+def _emit_spc(rom, tmp_path, blocks, cm=None, symbols=None, assets=()):
+    cm = cm or CodeMap.empty()
+    emitted = emit(rom, cm, symbols or Symbols(), tmp_path, assets, blocks)
+    return emitted, (tmp_path / "bank_01.asm").read_text()
+
+
+def test_driver_block_written_as_spc700(tmp_path):
+    rom = _driver_rom()
+    emitted, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "arch spc700" in text and "base $0400" in text and "base off" in text
+    assert text.index("arch spc700") < text.index("base $0400") < text.index("base off") < text.rindex("arch 65816")
+    assert "mov a,#$05" in text
+    assert emitted.spc_code_bytes == 10
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_spc_branch_inside_block_uses_label(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "bne spc_0410" in text and "spc_0410:" in text and "call spc_0410" in text
+    assert "spc_0400:" in text
+
+
+def test_spc_branch_outside_block_stays_raw(tmp_path):
+    payload = b"\xD0\x7E\x6F"
+    rom = _driver_rom(payload)
+    emitted, text = _emit_spc(rom, tmp_path, [_driver(length=3)])
+    assert emitted.spc_raw_branches == 1
+    assert "bne $0480" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_block_header_bytes_stay_db(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "$10,$00,$00,$04\narch spc700" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_after_driver_block_assembles_in_place(tmp_path):
+    rom = _driver_rom(extra={0x018040: b"\xEA\x60"})
+    cm = trace(rom, [Entry(0x018040, True, True)], Hints())
+    _, text = _emit_spc(rom, tmp_path, [_driver()], cm)
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_data_bytes_stay_db_inside_block(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver()])
+    assert "db $AA,$BB,$CC,$DD,$EE,$FF,$11,$22" in text
+
+
+def test_data_address_gets_label(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver(data=(0x0408, 0x0900))])
+    assert "spc_0408:" in text and "spc_0900:" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_table_written_as_dw_labels(tmp_path):
+    payload = b"\x6F\x05\x04\x06\x04\x6F\x6F"
+    rom = _driver_rom(payload)
+    emitted, text = _emit_spc(rom, tmp_path, [_driver(length=7, code_tables=((0x0401, 2),))])
+    assert "spc_0401:" in text
+    assert "dw spc_0405" in text and "dw spc_0406" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_non_driver_block_stays_db(tmp_path):
+    rom = _driver_rom()
+    _, text = _emit_spc(rom, tmp_path, [_driver(kind="data")])
+    assert "arch spc700" not in text
+
+
+def test_instruction_inside_driver_block_refused(tmp_path):
+    rom = _driver_rom()
+    cm = trace(rom, [Entry(0x018014, True, True)], Hints())
+    with pytest.raises(ValueError, match="driver"):
+        _emit_spc(rom, tmp_path, [_driver()], cm)
+
+
+def test_asset_overlapping_driver_refused(tmp_path):
+    rom = _driver_rom()
+    with pytest.raises(ValueError, match="driver"):
+        _emit_spc(rom, tmp_path, [_driver()], assets=[Asset("font", 0x018018, 4, "graphics")])
+
+
+def test_two_drivers_with_same_labels_refused(tmp_path):
+    rom = _driver_rom(extra={0x018040: DRIVER_PAYLOAD})
+    other = _driver(name="driver_two", rom=0x018040)
+    with pytest.raises(ValueError, match="spc_0400"):
+        _emit_spc(rom, tmp_path, [_driver(), other])
+
+
+def test_driver_crossing_bank_refused(tmp_path):
+    rom = _driver_rom()
+    with pytest.raises(ValueError, match="bank"):
+        _emit_spc(rom, tmp_path, [_driver(rom=0x01FFFE, length=8)])
