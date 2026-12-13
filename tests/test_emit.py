@@ -953,6 +953,7 @@ def test_yield_dependent_refs_zero_without_yield(tmp_path):
 
 
 UPLOAD_TABLE = b"\x09\x00\x00" + b"\x00\x00\x00" + b"\x16\x00\x00"
+BIAS_CODE = b"\xE2\x20\xBF\x02\x80\x89\x18\x69\x89\x60"
 
 
 def _upload_blocks():
@@ -966,6 +967,7 @@ def _upload_blocks():
 
 def _upload_rom(extra=None):
     chunks = {
+        0x8000: BIAS_CODE,
         0x098000: UPLOAD_TABLE,
         0x098009: b"\x04\x00\x00\x04\x01\x02\x03\x04\x00\x00\xC0\x02\x7D",
         0x098016: b"\x02\x00\x00\x05\xAA\xBB\x00\x00\x00\x00",
@@ -979,7 +981,8 @@ def _upload_symbols():
 
 
 def _emit_upload(rom, tmp_path, blocks, assets=(), cm=None):
-    emitted = emit(rom, cm or CodeMap.empty(), _upload_symbols(), tmp_path, assets, blocks)
+    cm = cm or trace(rom, [Entry(0x8000, False, False)], Hints())
+    emitted = emit(rom, cm, _upload_symbols(), tmp_path, assets, blocks)
     return emitted, (tmp_path / "bank_09.asm").read_text()
 
 
@@ -1022,6 +1025,7 @@ def test_bank_crossing_block_length_is_expression(tmp_path):
     from tools.spc_trace import SpcBlock
 
     rom = make_rom({
+        0x8000: BIAS_CODE,
         0x098000: b"\x09\x00\x00\x00\x00\x00\xF4\x7F\x00",
         0x098009: b"\x00\x00\xC0\x02",
         0x09FFF4: b"\x0C\x00\x00\x04" + bytes(range(1, 13)) + b"\x00\x00\x00\x00",
@@ -1032,9 +1036,9 @@ def test_bank_crossing_block_length_is_expression(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
-def test_upload_inside_asset_stays_numeric(tmp_path):
+def test_upload_headers_inside_asset_stay_numeric(tmp_path):
     rom = _upload_rom()
-    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("blob", 0x098009, 12, "data")])
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("blob", 0x098009, 4, "data")])
     assert "spc_upload_00" not in text and "spc_block_drv" not in text
     assert "dw spc_upload_02&$7FFF" in text
     assert emitted.spc_upload_entries_typed == 1
@@ -1048,10 +1052,58 @@ def test_upload_with_unknown_block_stays_numeric(tmp_path):
 
 
 def test_apu_upload_bank_bias_uses_define(tmp_path):
-    code = b"\xE2\x20\xBF\x02\x80\x89\x18\x69\x89\x60"
-    rom = _upload_rom({0x8000: code})
-    cm = trace(rom, [Entry(0x8000, False, False)], Hints())
-    _, _ = _emit_upload(rom, tmp_path, _upload_blocks(), cm=cm)
+    rom = _upload_rom()
+    _emit_upload(rom, tmp_path, _upload_blocks())
     text = (tmp_path / "bank_00.asm").read_text()
     assert "adc.b #!SPC_UPLOAD_BANK_BIAS" in text
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_missing_bias_pattern_refused(tmp_path):
+    rom = _upload_rom({0x8000: b"\x60"})
+    with pytest.raises(ValueError, match="bias"):
+        _emit_upload(rom, tmp_path, _upload_blocks())
+
+
+def _payload_assets():
+    return [Asset("drv", 0x09800D, 4, "data"), Asset("pad", 0x09801A, 2, "data")]
+
+
+def test_payload_asset_lines_up(tmp_path):
+    rom = _upload_rom()
+    assets = _payload_assets()
+    extract(rom, assets, str(tmp_path / "assets"))
+    emitted, text = _emit_upload(rom, tmp_path / "asm", _upload_blocks(), assets)
+    assert 'incbin "../assets/drv.bin"' in text and 'incbin "../assets/pad.bin"' in text
+    assert text.index("spc_block_drv:") < text.index('incbin "../assets/drv.bin"') < text.index("spc_block_drv_end:")
+    assert "dw spc_block_drv_end-spc_block_drv, $0400" in text
+    assert emitted.spc_upload_entries_typed == 2
+    assert emitted.spc_headers_typed == 4
+    assert assemble(tmp_path / "asm" / "main.asm") == rom
+
+
+def test_bank_crossing_payload_assets_split(tmp_path):
+    from tools.spc_trace import SpcBlock
+
+    rom = make_rom({
+        0x8000: BIAS_CODE,
+        0x098000: b"\x09\x00\x00\x00\x00\x00\xF4\x7F\x00",
+        0x098009: b"\x00\x00\xC0\x02",
+        0x09FFF4: b"\x0C\x00\x00\x04" + bytes(range(1, 13)) + b"\x00\x00\x00\x00",
+    })
+    blocks = [SpcBlock("wide", 0x09FFF8, 0x0400, 12, "data")]
+    assets = [Asset("wide_a", 0x09FFF8, 8, "data"), Asset("wide_b", 0x0A8000, 4, "data")]
+    extract(rom, assets, str(tmp_path / "assets"))
+    emitted, text = _emit_upload(rom, tmp_path / "asm", blocks, assets)
+    assert 'incbin "../assets/wide_a.bin"' in text
+    assert "dw spc_block_wide_end-spc_block_wide-$8000*((spc_block_wide_end>>16)-(spc_block_wide>>16)), $0400" in text
+    assert emitted.spc_upload_entries_typed == 2
+    assert assemble(tmp_path / "asm" / "main.asm") == rom
+
+
+def test_misaligned_payload_asset_refused(tmp_path):
+    rom = _upload_rom()
+    with pytest.raises(ValueError, match="drv"):
+        _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("early", 0x09800E, 3, "data")])
+    with pytest.raises(ValueError, match="early"):
+        _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("early", 0x09800E, 3, "data")])

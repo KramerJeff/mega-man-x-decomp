@@ -10,6 +10,7 @@ from tools.emit_data import (
     plan_data,
     split_mirror,
 )
+from tools.extract_assets import payload_parts
 from tools.rom import canonical, pc_to_snes, snes_to_pc
 from tools.spc_trace import (
     UPLOAD_BANK_BIAS,
@@ -299,12 +300,12 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
             if at in table_lines:
                 yield table_lines[at][1]
                 cursor = at + table_lines[at][0]
-            if at in asset_at:
-                yield f'incbin "../assets/{asset_at[at].name}.bin"'
-                cursor = asset_at[at].end
             if at in spc_at:
                 yield from spc_at[at][0]
                 cursor = spc_at[at][1]
+            if at in asset_at:
+                yield f'incbin "../assets/{asset_at[at].name}.bin"'
+                cursor = asset_at[at].end
         if cursor < end_addr:
             pc = snes_to_pc(cursor)
             yield from _db_lines(rom[pc:pc + end_addr - cursor])
@@ -333,7 +334,7 @@ def _check_assets(assets, placed, names, data_names, table_lines, symbols):
             if b in placed.covered:
                 raise ValueError(f"asset {asset.name}: instruction at ${placed.covered[b]:06X} overlaps it")
         for a in label_addrs:
-            if asset.start <= a < asset.end:
+            if asset.start < a < asset.end:
                 raise ValueError(f"asset {asset.name}: label {symbols.rom.get(a) or names.get(a) or data_names.get(a)} at ${a:06X} inside it")
         for lo, hi in spans:
             if lo < asset.end and asset.start < hi:
@@ -383,12 +384,10 @@ def _plan_uploads(rom, spc_blocks, assets, placed, symbols, written, spc_at):
         label = first_label.get(entry.header)
         if label is None:
             headers = [h for h, _ in chain.headers] + [chain.end_header]
-            lo = snes_to_pc(entry.header)
-            hi = snes_to_pc(chain.end_header) + 4
             edges = list(headers) + [h + 4 for h, _ in chain.headers]
             edges += [pc_to_snes(snes_to_pc(h) + 4 + b.length) for h, b in chain.headers]
             if (
-                any(lo < a_hi and a_lo < hi for a_lo, a_hi in asset_spans)
+                any(snes_to_pc(h) < a_hi and a_lo < snes_to_pc(h) + 4 for h in headers for a_lo, a_hi in asset_spans)
                 or any(b in placed.covered for h in headers for b in range(h, h + 4))
                 or any(e in placed.covered for e in edges)
                 or any(h in claimed for h in headers)
@@ -444,6 +443,20 @@ def _bias_overrides(placed, data_plan, table):
         ):
             overrides[adc.addr] = f"adc.b #{BIAS_NAME}"
     return overrides
+
+
+def _check_payload_alignment(assets, spc_blocks):
+    for block in spc_blocks:
+        if block.kind == "driver":
+            continue
+        lo = snes_to_pc(block.start)
+        hi = lo + block.length
+        parts = {(snes_to_pc(s), snes_to_pc(s) + n) for s, n in payload_parts(block)}
+        for asset in assets:
+            a_lo = snes_to_pc(asset.start)
+            a_hi = a_lo + asset.length
+            if a_lo < hi and lo < a_hi and (a_lo, a_hi) not in parts:
+                raise ValueError(f"asset {asset.name}: does not line up with upload block {block.name}")
 
 
 def _plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at):
@@ -542,6 +555,9 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     for label in sorted(upload_labels & taken):
         raise ValueError(f"upload label {label} collides with another label")
     overrides = _bias_overrides(placed, data_plan, upload_table) if upload_table is not None else {}
+    if upload_table is not None and not overrides:
+        raise ValueError("upload table is typed but the bias add in apu_upload was not found")
+    _check_payload_alignment(assets, spc_blocks)
     drivers = _plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from tools.rom import fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc, verify_rom
+from tools.rom import fmt_addr, load_rom, parse_snes_addr, pc_to_snes, rom_path, snes_to_pc, verify_rom
 
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -78,8 +78,63 @@ def extract(rom, assets, out_dir):
             f.write(rom[pc:pc + asset.length])
 
 
+BANK_BYTES = 0x8000
+
+
+def payload_parts(block):
+    lo = snes_to_pc(block.start)
+    hi = lo + block.length
+    parts = []
+    while lo < hi:
+        cut = min(hi, (lo // BANK_BYTES + 1) * BANK_BYTES)
+        parts.append((pc_to_snes(lo), cut - lo))
+        lo = cut
+    return parts
+
+
+def spc_assets(blocks):
+    assets = []
+    for block in blocks:
+        if block.kind == "driver":
+            continue
+        name = block.name.lower()
+        parts = payload_parts(block)
+        if len(parts) > 26:
+            raise ValueError(f"spc block {block.name}: spans too many banks")
+        for i, (start, length) in enumerate(parts):
+            suffix = "" if len(parts) == 1 else "_" + chr(ord("a") + i)
+            assets.append(Asset(name + suffix, start, length, block.kind))
+    return sorted(assets, key=lambda a: snes_to_pc(a.start))
+
+
+def _overlaps_block(asset, blocks):
+    lo = snes_to_pc(asset.start)
+    hi = lo + asset.length
+    return any(snes_to_pc(b.start) < hi and lo < snes_to_pc(b.start) + b.length for b in blocks)
+
+
+def rewrite_from_spc(spc_path, assets_path):
+    from tools.spc_trace import load_spc_blocks
+
+    blocks = load_spc_blocks(spc_path)
+    kept = [a for a in load_assets(assets_path) if not _overlaps_block(a, blocks)]
+    assets = sorted(kept + spc_assets(blocks), key=lambda a: snes_to_pc(a.start))
+    lines = [
+        f'- {{name: {a.name}, start: "{fmt_addr(a.start)}", length: {a.length}, kind: {a.kind}}}'
+        for a in assets
+    ]
+    with open(assets_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return len(assets)
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if "--from-spc" in argv:
+        count = rewrite_from_spc(os.path.join(root, "config", "spc.yaml"), os.path.join(root, "config", "assets.yaml"))
+        print(f"wrote {count} assets")
+        return 0
     rom = load_rom(rom_path())
     verify_rom(rom)
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
