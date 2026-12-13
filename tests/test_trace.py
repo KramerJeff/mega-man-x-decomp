@@ -10,6 +10,7 @@ from tools.trace import (
     Hints,
     JumpTable,
     Stop,
+    TableUse,
     load_hints,
     trace,
 )
@@ -688,3 +689,50 @@ def test_tcs_clears_php_stack():
 def test_txs_clears_php_stack():
     cm = run({0x8000: b"\x08\x9A\x28\x60"})
     assert Stop(0x8002, "plp_unknown") in cm.stops
+
+
+def test_hinted_jump_table_recorded():
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    cm = run(chunks, hints)
+    assert cm.tables == {0x8010: TableUse(0x8010, 2, 2, False, 0x00, "jump")}
+
+
+def test_auto_table_recorded_as_auto():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x0A\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.tables == {0x8003: TableUse(0x8003, 2, 2, False, 0x00, "auto")}
+
+
+def test_code_table_recorded():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\x00\x91", 0x9000: b"\x60", 0x9100: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8100, count=2, bank=0x00, m8=True, x8=True)])
+    assert run(chunks, hints).tables == {0x8100: TableUse(0x8100, 2, 2, False, 0x00, "code")}
+
+
+def test_code_table_long_recorded_with_stride_3():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\x01\x00\x91\x02", 0x019000: b"\x60", 0x029100: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 2, 0x00, True, True, stride=3, long=True)])
+    use = run(chunks, hints).tables[0x8100]
+    assert use.stride == 3 and use.long and use.kind == "code"
+
+
+def test_code_pointer_site_recorded():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=True, x8=True)])
+    cm = run({0x8000: b"\xA9\x2C\x85\x60", 0x852C: b"\x60"}, hints, m8=False)
+    assert cm.code_pointer_sites == {0x8000: 0x852C}
+
+
+def test_unapplied_hints_not_recorded():
+    hints = Hints(
+        jump_tables=[JumpTable(0x9000, 0x9010, 1, 0)],
+        code_pointers=[CodePointer(0x9000, 0, True, True)],
+        code_tables=[CodeTable(0x8100, 0, 0, True, True)],
+    )
+    cm = run({0x8000: b"\x60"}, hints)
+    assert cm.tables == {} and cm.code_pointer_sites == {}
+
+
+def test_empty_has_no_tables():
+    cm = CodeMap.empty()
+    assert cm.tables == {} and cm.code_pointer_sites == {}
