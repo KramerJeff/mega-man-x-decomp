@@ -1,0 +1,96 @@
+from tools.rom import canonical, pc_or_none
+
+ABSOLUTE_JUMPS = (0x20, 0x4C)
+LONG_JUMPS = (0x22, 0x5C)
+PUSH_ABSOLUTE = 0xF4
+ABSOLUTE_DATA_MODES = ("absolute", "absolute_x", "absolute_y")
+LONG_DATA_MODES = ("long", "long_x")
+WRAM_BANKS = (0x7E, 0x7F)
+
+
+def data_target(rom, instr, db):
+    if instr.opcode in ABSOLUTE_JUMPS or instr.opcode in LONG_JUMPS:
+        return None
+    if instr.mode in ABSOLUTE_DATA_MODES and instr.opcode != PUSH_ABSOLUTE:
+        if instr.operand < 0x8000:
+            return None
+        if db is None:
+            return "raw"
+        if db in WRAM_BANKS:
+            return None
+        target = ((db & 0x7F) << 16) | instr.operand
+        return (target, 0) if pc_or_none(rom, target) is not None else "raw"
+    if instr.mode in LONG_DATA_MODES:
+        target = canonical(instr.operand)
+        if (target >> 16) in WRAM_BANKS or (target & 0xFFFF) < 0x8000:
+            return None
+        return (target, instr.operand & 0x800000) if pc_or_none(rom, target) is not None else "raw"
+    return None
+
+
+def indirect_target(rom, instr, tables):
+    if instr.operand < 0x8000:
+        return None
+    target = (instr.addr & 0xFF0000) | instr.operand
+    if target in tables and pc_or_none(rom, target) is not None:
+        return (target, 0)
+    return "raw"
+
+
+def plan_data(rom, cm, placed, tables, wanted, written):
+    table_cover = {}
+    for at, (use, sz, _, _) in tables.items.items():
+        for b in range(at, at + sz):
+            table_cover[b] = at
+    plan = {}
+    targets = set()
+    direct_targets = set()
+    raw_sites = []
+    raw_indirect = []
+    for instr in (i for group in placed.by_bank.values() for i in group):
+        indirect = instr.mode == "absolute_x_indirect"
+        if indirect:
+            found = indirect_target(rom, instr, cm.tables)
+        else:
+            found = data_target(rom, instr, cm.data_bank.get(instr.addr))
+        if found is None:
+            continue
+        sites = raw_indirect if indirect else raw_sites
+        if found == "raw":
+            sites.append(instr.addr)
+            continue
+        target, mirror = found
+        if target in placed.starts:
+            wanted.add(target)
+            plan[instr.addr] = (target, None, mirror)
+        elif target in placed.covered:
+            start = placed.covered[target]
+            wanted.add(start)
+            plan[instr.addr] = (target, start, mirror)
+            written.data_refs_code_offset += 1
+        elif table_cover.get(target, target) != target:
+            sites.append(instr.addr)
+            continue
+        else:
+            targets.add(target)
+            if not indirect:
+                direct_targets.add(target)
+            plan[instr.addr] = (target, None, mirror)
+        if indirect:
+            written.indirect_labelled += 1
+        elif instr.mode in LONG_DATA_MODES:
+            written.data_refs_long += 1
+        else:
+            written.data_refs_absolute += 1
+    written.raw_data_refs = len(raw_sites)
+    written.raw_indirect = len(raw_indirect)
+    written.raw_data_ref_sites = tuple(sorted(raw_sites))
+    return plan, targets, targets - direct_targets
+
+
+def data_label_names(symbols, targets, indirect_only):
+    names = {}
+    for t in targets:
+        prefix = "jtbl" if t in indirect_only else "data"
+        names[t] = symbols.name_for(t) or f"{prefix}_{t:06X}"
+    return names

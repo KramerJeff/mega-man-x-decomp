@@ -143,9 +143,42 @@ def _mapping(raw, section):
     return value
 
 
+MAPPING_SECTIONS = ("returns", "inline_args", "data_banks")
+
+
+def _check_mapping_keys(text):
+    root = yaml.compose(text)
+    if not isinstance(root, yaml.MappingNode):
+        return
+    for key_node, value_node in root.value:
+        section = key_node.value
+        if section not in MAPPING_SECTIONS or not isinstance(value_node, yaml.MappingNode):
+            continue
+        seen = set()
+        for inner, _ in value_node.value:
+            try:
+                addr = canonical(parse_addr(inner.value))
+            except (ValueError, TypeError):
+                continue
+            if addr in seen:
+                raise ValueError(f"{section} {fmt_addr(addr)} is listed twice")
+            seen.add(addr)
+
+
+def _check_unique(section, addresses):
+    seen = set()
+    for addr in addresses:
+        addr = canonical(addr)
+        if addr in seen:
+            raise ValueError(f"{section} {fmt_addr(addr)} is listed twice")
+        seen.add(addr)
+
+
 def load_hints(path):
     with open(path, "r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
+        text = f.read()
+    _check_mapping_keys(text)
+    raw = yaml.safe_load(text) or {}
     if not isinstance(raw, dict):
         raise ValueError("hints file must be a mapping of sections")
     for key in raw:
@@ -212,6 +245,11 @@ def load_hints(path):
         if bank < 0 or bank > 0xFF:
             raise ValueError(f"data_banks {fmt_addr(site)}: bank {value!r} is not a byte")
         data_banks[site] = bank
+    _check_unique("jump_tables", (t.at for t in tables))
+    _check_unique("entries", (e.addr for e in entries))
+    _check_unique("reject", reject)
+    _check_unique("code_pointers", (p.at for p in pointers))
+    _check_unique("code_tables", (t.table for t in code_tables))
     return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks)
 
 

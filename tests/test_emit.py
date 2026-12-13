@@ -495,8 +495,8 @@ def test_indirect_jump_operand_labelled(tmp_path):
     chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
     hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
     rom, result, text = _table_text(tmp_path, chunks, hints)
-    assert "jmp.w (data_008010,x)" in text
-    assert text.index("data_008010:") < text.index("dw code_008020")
+    assert "jmp.w (jtbl_008010,x)" in text
+    assert text.index("jtbl_008010:") < text.index("dw code_008020")
     assert result.raw_indirect == 0
     assert assemble(tmp_path / "main.asm") == rom
 
@@ -509,7 +509,7 @@ def test_indirect_jsr_in_bank_one_labelled(tmp_path):
     )
     result = emit(rom, cm, Symbols(), tmp_path)
     text = (tmp_path / "bank_01.asm").read_text()
-    assert "jsr.w (data_018010,x)" in text
+    assert "jsr.w (jtbl_018010,x)" in text
     assert result.raw_indirect == 0
     assert assemble(tmp_path / "main.asm") == rom
 
@@ -583,4 +583,28 @@ def test_data_target_with_symbol_name_uses_it(tmp_path):
     emit(rom, cm, Named(), tmp_path)
     text = (tmp_path / "bank_01.asm").read_text()
     assert "lda.w my_data,x" in text and "my_data:" in text and "data_01A000" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jump_table_label_named_jtbl(tmp_path):
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "jmp.w (jtbl_008010,x)" in text and "jtbl_008010:" in text and "data_008010" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jump_table_also_data_target_keeps_data_name(tmp_path):
+    chunks = {
+        0x8000: b"\xFC\x10\x80\xBD\x10\x80\x60",
+        0x8010: b"\x20\x80\x30\x80",
+        0x8020: b"\x60",
+        0x8030: b"\x60",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)]))
+    cm.data_bank = {a: 0x00 for a in cm.instrs}
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "data_008010:" in text and "jtbl_008010" not in text
     assert assemble(tmp_path / "main.asm") == rom
