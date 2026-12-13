@@ -4,7 +4,7 @@ Research wave 6 (2026-12-13). The game talks to the sound CPU (SPC700) through t
 
 ## Upload table
 
-`spc_upload_table` holds 3-byte entries: a 16-bit address and a bank offset. The routine masks bit 15 off the address, uses it as an offset from $8000, and adds $89 to the bank offset, so entry 0's stream starts at $09:80DB. The first word of the table ($00DB) is also entry 0's address, which gives the table size: 73 entries ($00-$48). The bank byte is read through the label `spc_upload_table_bank` ($09:8002).
+`spc_upload_table` holds 3-byte entries: a 16-bit address and a bank offset. The routine masks bit 15 off the address, uses it as an offset from $8000, and adds $89 to the bank offset, so entry 0's stream starts at $09:80DB. The first word of the table ($00DB) is also entry 0's address, which gives the table size: 73 entries ($00-$48). The bank byte is read through the label `spc_upload_table_bank` ($09:8002). In the generated asm each entry whose upload is not inside an asset is an expression: `dw spc_upload_NN&$7FFF` and `db ((spc_upload_NN|$800000)>>16)-!SPC_UPLOAD_BANK_BIAS`, where `spc_upload_NN` is a label on the upload's first header and `!SPC_UPLOAD_BANK_BIAS` ($89) is defined once in `main.asm` and also used by the `adc` in `apu_upload`. Entries $03-$0F (zero) and uploads inside the whole-bank $0A asset ($02 and $10-$1A) stay numeric until the assets are split per payload.
 
 Entries $03-$0F are all zero and are never used. The streams sit back to back from $09:80DB to $0C:8B4C, with a single spare byte after some of them.
 
@@ -12,7 +12,7 @@ Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_
 
 ## Stream format
 
-Each upload is a chain of blocks. Every block starts with a 4-byte header: length (16-bit) then sound-RAM address (16-bit), followed by `length` bytes of payload. A header with length 0 ends the chain; its address word is the entry point. The reader crosses banks on its own: when the offset reaches $8000 it wraps to 0 and moves to the next bank ($00:871B-$00:877F). `config/spc.yaml` records each payload (its `rom` is the first payload byte, so the header is the 4 bytes before it).
+Each upload is a chain of blocks. Every block starts with a 4-byte header: length (16-bit) then sound-RAM address (16-bit), followed by `length` bytes of payload. A header with length 0 ends the chain; its address word is the entry point. The reader crosses banks on its own: when the offset reaches $8000 it wraps to 0 and moves to the next bank ($00:871B-$00:877F). `config/spc.yaml` records each payload (its `rom` is the first payload byte, so the header is the 4 bytes before it). The generated asm writes each header as `dw spc_block_NAME_end-spc_block_NAME, $AAAA` and each end header as `dw 0, $AAAA`; labels `spc_block_NAME` and `spc_block_NAME_end` mark the payload edges. For a payload that crosses a bank the length expression subtracts $8000 per bank crossed, because a label difference across banks counts $10000 per bank but the ROM only holds $8000.
 
 ## Protocol on the CPU side
 

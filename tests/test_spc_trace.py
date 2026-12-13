@@ -213,3 +213,36 @@ def test_spc_overlap_across_bank_boundary_errors(tmp_path):
 def test_spc_adjacent_across_bank_boundary_is_fine(tmp_path):
     text = _block(name="big", rom='"$01:FFF0"', length=16) + _block(name="next", rom='"$02:8000"')
     assert len(_load(tmp_path, text)) == 2
+
+
+def _upload_rom():
+    from tests.helpers import make_rom
+
+    return make_rom({
+        0x098000: b"\x09\x00\x00\x00\x00\x00\x00\x00\x00",
+        0x098009: b"\x00\x00\xC0\x02",
+    })
+
+
+def test_upload_table_size_comes_from_entry_zero():
+    from tools.spc_trace import read_upload_table
+
+    entries = read_upload_table(_upload_rom(), 0x098000)
+    assert [e.index for e in entries] == [0, 1, 2]
+    assert [e.used for e in entries] == [True, False, False]
+    assert entries[0].header == 0x098009 and entries[0].mirror == 0x80
+
+
+def test_upload_walk_ends_at_zero_length_header():
+    from tools.spc_trace import walk_upload
+
+    chain = walk_upload(_upload_rom(), [], 0x098009)
+    assert chain.headers == () and chain.end_header == 0x098009 and chain.entry == 0x02C0
+
+
+def test_upload_walk_refuses_unknown_payload():
+    from tests.helpers import make_rom
+    from tools.spc_trace import walk_upload
+
+    rom = make_rom({0x098000: b"\x01\x00\x00\x04\xAA\x00\x00\x00\x00"})
+    assert walk_upload(rom, [], 0x098000) is None

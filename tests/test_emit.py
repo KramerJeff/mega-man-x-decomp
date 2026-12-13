@@ -950,3 +950,108 @@ def test_yield_dependent_refs_zero_without_yield(tmp_path):
     rom = make_rom(chunks)
     result = emit(rom, trace(rom, [Entry(0x8000, True, True)], Hints()), Symbols(), tmp_path)
     assert result.yield_dependent_refs == 0 and result.yield_dependent_ref_banks == {}
+
+
+UPLOAD_TABLE = b"\x09\x00\x00" + b"\x00\x00\x00" + b"\x16\x00\x00"
+
+
+def _upload_blocks():
+    from tools.spc_trace import SpcBlock
+
+    return [
+        SpcBlock("drv", 0x09800D, 0x0400, 4, "data"),
+        SpcBlock("pad", 0x09801A, 0x0500, 2, "data"),
+    ]
+
+
+def _upload_rom(extra=None):
+    chunks = {
+        0x098000: UPLOAD_TABLE,
+        0x098009: b"\x04\x00\x00\x04\x01\x02\x03\x04\x00\x00\xC0\x02\x7D",
+        0x098016: b"\x02\x00\x00\x05\xAA\xBB\x00\x00\x00\x00",
+    }
+    chunks.update(extra or {})
+    return make_rom(chunks)
+
+
+def _upload_symbols():
+    return Symbols({0x098000: "spc_upload_table", 0x098002: "spc_upload_table_bank"}, {}, {})
+
+
+def _emit_upload(rom, tmp_path, blocks, assets=(), cm=None):
+    emitted = emit(rom, cm or CodeMap.empty(), _upload_symbols(), tmp_path, assets, blocks)
+    return emitted, (tmp_path / "bank_09.asm").read_text()
+
+
+def test_upload_table_entry_is_label_expression(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks())
+    assert "dw spc_upload_00&$7FFF" in text and "spc_upload_00:" in text
+    assert "db ((spc_upload_00|$800000)>>16)-!SPC_UPLOAD_BANK_BIAS" in text
+    assert "dw spc_upload_02&$7FFF" in text
+    assert "!SPC_UPLOAD_BANK_BIAS = $89" in (tmp_path / "main.asm").read_text()
+    assert emitted.spc_upload_entries_typed == 2
+    assert emitted.spc_upload_entries_numeric == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_block_header_length_is_expression(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks())
+    assert "dw spc_block_drv_end-spc_block_drv, $0400" in text
+    assert "dw spc_block_pad_end-spc_block_pad, $0500" in text
+    assert "dw 0, $02C0" in text and "dw 0, $0000" in text
+    assert "spc_block_drv:" in text and "spc_block_drv_end:" in text
+    assert emitted.spc_headers_typed == 4
+
+
+def test_moving_a_block_updates_its_table_entry(tmp_path):
+    rom = _upload_rom()
+    _emit_upload(rom, tmp_path, _upload_blocks())
+    path = tmp_path / "bank_09.asm"
+    text = path.read_text()
+    assert "db $7D\n" in text
+    path.write_text(text.replace("db $7D\n", ""))
+    shifted = assemble(tmp_path / "main.asm")
+    base = snes_to_pc(0x098000)
+    assert shifted[base + 6:base + 8] == b"\x15\x00"
+    assert shifted[base + 0x15:base + 0x19] == b"\x02\x00\x00\x05"
+
+
+def test_bank_crossing_block_length_is_expression(tmp_path):
+    from tools.spc_trace import SpcBlock
+
+    rom = make_rom({
+        0x098000: b"\x09\x00\x00\x00\x00\x00\xF4\x7F\x00",
+        0x098009: b"\x00\x00\xC0\x02",
+        0x09FFF4: b"\x0C\x00\x00\x04" + bytes(range(1, 13)) + b"\x00\x00\x00\x00",
+    })
+    blocks = [SpcBlock("wide", 0x09FFF8, 0x0400, 12, "data")]
+    _, text = _emit_upload(rom, tmp_path, blocks)
+    assert "dw spc_block_wide_end-spc_block_wide-$8000*((spc_block_wide_end>>16)-(spc_block_wide>>16)), $0400" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_upload_inside_asset_stays_numeric(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("blob", 0x098009, 12, "data")])
+    assert "spc_upload_00" not in text and "spc_block_drv" not in text
+    assert "dw spc_upload_02&$7FFF" in text
+    assert emitted.spc_upload_entries_typed == 1
+
+
+def test_upload_with_unknown_block_stays_numeric(tmp_path):
+    rom = _upload_rom()
+    emitted, text = _emit_upload(rom, tmp_path, _upload_blocks()[:1])
+    assert "spc_upload_02" not in text and "dw spc_upload_00&$7FFF" in text
+    assert emitted.spc_upload_entries_typed == 1
+
+
+def test_apu_upload_bank_bias_uses_define(tmp_path):
+    code = b"\xE2\x20\xBF\x02\x80\x89\x18\x69\x89\x60"
+    rom = _upload_rom({0x8000: code})
+    cm = trace(rom, [Entry(0x8000, False, False)], Hints())
+    _, _ = _emit_upload(rom, tmp_path, _upload_blocks(), cm=cm)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "adc.b #!SPC_UPLOAD_BANK_BIAS" in text
+    assert assemble(tmp_path / "main.asm") == rom

@@ -31,6 +31,7 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert "raw data refs:" in out and "raw jumps:" in out and "raw table words:" in out and "tables skipped:" in out
     assert out.index("raw table words:") < out.index("MATCH")
     assert "spc code bytes: 2518" in out and "spc raw branches: 0" in out
+    assert "spc upload entries typed: 48, numeric: 25" in out and "spc headers typed: 115" in out
     assert f"yield-dependent refs: {real_check.emitted.yield_dependent_refs}" in out
     assert "yield-dependent refs by bank: $06 767" in out
     assert real_check.emitted.raw_data_refs == 22 and real_check.emitted.unplaced == 0

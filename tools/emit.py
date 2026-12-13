@@ -10,8 +10,18 @@ from tools.emit_data import (
     plan_data,
     split_mirror,
 )
-from tools.rom import canonical, snes_to_pc
-from tools.spc_trace import spc_lines, spc_trace
+from tools.rom import canonical, pc_to_snes, snes_to_pc
+from tools.spc_trace import (
+    UPLOAD_BANK_BIAS,
+    read_upload_table,
+    spc_lines,
+    spc_trace,
+    walk_upload,
+)
+
+BIAS_DEFINE = f"!SPC_UPLOAD_BANK_BIAS = ${UPLOAD_BANK_BIAS:02X}"
+BIAS_NAME = "!SPC_UPLOAD_BANK_BIAS"
+TABLE_SYMBOL = "spc_upload_table"
 
 VECTORS_START = 0xFFE4
 VECTORS_END = 0x10000
@@ -84,6 +94,9 @@ class Emitted(list):
     yield_dependent_ref_banks = {}
     spc_code_bytes = 0
     spc_raw_branches = 0
+    spc_upload_entries_typed = 0
+    spc_upload_entries_numeric = 0
+    spc_headers_typed = 0
     vectors_labelled = 0
 
 
@@ -267,7 +280,8 @@ def _select_vectors(rom, placed, tables):
     return found
 
 
-def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None, spc_at=None):
+def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None, spc_at=None, overrides=None):
+    overrides = overrides or {}
     data_names = data_names or {}
     asset_at = asset_at or {}
     spc_at = spc_at or {}
@@ -304,7 +318,7 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
             lines.extend(data_lines(pos, addr))
         if addr in names:
             lines.append(names[addr] + ":")
-        lines.append(format_instr(instr, names, pointer_sites, placed.covered, data_refs))
+        lines.append(overrides.get(addr) or format_instr(instr, names, pointer_sites, placed.covered, data_refs))
         pos = addr + instr.size
     if pos < end:
         lines.extend(data_lines(pos, end))
@@ -326,8 +340,113 @@ def _check_assets(assets, placed, names, data_names, table_lines, symbols):
                 raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
 
 
-def _plan_spc(rom, spc_blocks, assets, names, data_names, written):
-    spc_at = {}
+def _point(spc_at, at, lines, end=None):
+    end = at if end is None else end
+    if at in spc_at:
+        old_lines, old_end = spc_at[at]
+        spc_at[at] = (old_lines + lines, max(old_end, end))
+    else:
+        spc_at[at] = (lines, end)
+
+
+def _bank_byte_expression(label, bank):
+    base = f"({label}|$800000)" if bank & 0x80 else label
+    text = f"({base}>>16)-{BIAS_NAME}"
+    return f"({text})&$FF" if bank < UPLOAD_BANK_BIAS else text
+
+
+def _length_expression(start_label, end_label, crossing):
+    text = f"{end_label}-{start_label}"
+    if crossing:
+        text += f"-$8000*(({end_label}>>16)-({start_label}>>16))"
+    return text
+
+
+def _plan_uploads(rom, spc_blocks, assets, placed, symbols, written, spc_at):
+    table = next((a for a, n in symbols.rom.items() if n == TABLE_SYMBOL), None)
+    if table is None or not spc_blocks:
+        return set(), None
+    entries = read_upload_table(rom, table)
+    asset_spans = [(snes_to_pc(a.start), snes_to_pc(a.start) + a.length) for a in assets]
+    labels = []
+    first_label = {}
+    claimed = set()
+    typed = 0
+    for entry in entries:
+        if not entry.used:
+            continue
+        chain = walk_upload(rom, list(spc_blocks), entry.header)
+        if chain is None:
+            continue
+        if any(b in placed.covered for b in range(entry.at, entry.at + 3)):
+            continue
+        label = first_label.get(entry.header)
+        if label is None:
+            headers = [h for h, _ in chain.headers] + [chain.end_header]
+            lo = snes_to_pc(entry.header)
+            hi = snes_to_pc(chain.end_header) + 4
+            edges = list(headers) + [h + 4 for h, _ in chain.headers]
+            edges += [pc_to_snes(snes_to_pc(h) + 4 + b.length) for h, b in chain.headers]
+            if (
+                any(lo < a_hi and a_lo < hi for a_lo, a_hi in asset_spans)
+                or any(b in placed.covered for h in headers for b in range(h, h + 4))
+                or any(e in placed.covered for e in edges)
+                or any(h in claimed for h in headers)
+            ):
+                continue
+            claimed.update(headers)
+            label = f"spc_upload_{entry.index:02x}"
+            first_label[entry.header] = label
+            labels.append(label)
+            for n, (hdr, block) in enumerate(chain.headers):
+                start = hdr + 4
+                end = pc_to_snes(snes_to_pc(start) + block.length)
+                start_label = f"spc_block_{block.name}"
+                end_label = f"{start_label}_end"
+                labels += [start_label, end_label]
+                length = _length_expression(start_label, end_label, end >> 16 != start >> 16)
+                lines = ([f"{label}:"] if n == 0 else []) + [f"dw {length}, ${block.aram:04X}"]
+                _point(spc_at, hdr, lines, hdr + 4)
+                _point(spc_at, start, [f"{start_label}:"])
+                _point(spc_at, end, [f"{end_label}:"])
+            lines = ([f"{label}:"] if not chain.headers else []) + [f"dw 0, ${chain.entry:04X}"]
+            _point(spc_at, chain.end_header, lines, chain.end_header + 4)
+            written.spc_headers_typed += len(chain.headers) + 1
+        word = f"{label}&$7FFF"
+        if entry.word & 0x8000:
+            word = f"({word})|$8000"
+        _point(spc_at, entry.at, [f"dw {word}"], entry.at + 2)
+        _point(spc_at, entry.at + 2, [f"db {_bank_byte_expression(label, entry.bank)}"], entry.at + 3)
+        typed += 1
+    written.spc_upload_entries_typed = typed
+    written.spc_upload_entries_numeric = len(entries) - typed
+    if len(set(labels)) != len(labels):
+        raise ValueError("upload labels are not unique")
+    return set(labels), (table if typed else None)
+
+
+def _bias_overrides(placed, data_plan, table):
+    overrides = {}
+    for addr, (target, _, _) in data_plan.items():
+        if target != table + 2:
+            continue
+        group = placed.by_bank.get(addr >> 16, [])
+        index = next((i for i, x in enumerate(group) if x.addr == addr), None)
+        if index is None or index + 2 >= len(group):
+            continue
+        clc, adc = group[index + 1], group[index + 2]
+        if (
+            clc.mnemonic.lower() == "clc"
+            and adc.mnemonic.lower() == "adc"
+            and adc.mode == "immediate_m"
+            and adc.size == 2
+            and adc.operand == UPLOAD_BANK_BIAS
+        ):
+            overrides[adc.addr] = f"adc.b #{BIAS_NAME}"
+    return overrides
+
+
+def _plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at):
     seen = {}
     drivers = [b for b in spc_blocks if b.kind == "driver"]
     for block in drivers:
@@ -354,8 +473,8 @@ def _plan_spc(rom, spc_blocks, assets, names, data_names, written):
                 raise ValueError(f"driver {block.name}: label {label} collides with a 65816 label")
         written.spc_code_bytes += spc.code_bytes
         written.spc_raw_branches += spc.raw_branches
-        spc_at[block.start] = (lines, block.end)
-    return drivers, spc_at
+        _point(spc_at, block.start, lines, block.end)
+    return drivers
 
 
 def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
@@ -417,7 +536,13 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     written.data_labels = len(data_names)
     emitted_names = set(names.values()) | set(data_names.values())
     written.unplaced = sum(1 for name in set(symbols.rom.values()) if name not in emitted_names)
-    drivers, spc_at = _plan_spc(rom, spc_blocks, assets, names, data_names, written)
+    spc_at = {}
+    upload_labels, upload_table = _plan_uploads(rom, spc_blocks, assets, placed, symbols, written, spc_at)
+    taken = set(names.values()) | set(data_names.values()) | set(symbols.rom.values())
+    for label in sorted(upload_labels & taken):
+        raise ValueError(f"upload label {label} collides with another label")
+    overrides = _bias_overrides(placed, data_plan, upload_table) if upload_table is not None else {}
+    drivers = _plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}
     data_refs = {}
@@ -428,12 +553,12 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
             text = f"{names[offset_from]}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
     for bank in range(banks):
-        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at)
+        lines = _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at, overrides)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
         written.append(path)
-    main = ["lorom"] + [f'incsrc "bank_{b:02X}.asm"' for b in range(banks)]
+    main = ["lorom"] + ([BIAS_DEFINE] if upload_table is not None else []) + [f'incsrc "bank_{b:02X}.asm"' for b in range(banks)]
     main_path = os.path.join(out_dir, "main.asm")
     with open(main_path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(main) + "\n")

@@ -4,13 +4,15 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import fmt_addr, parse_aram_addr, parse_snes_addr, snes_to_pc
+from tools.rom import canonical, fmt_addr, parse_aram_addr, parse_snes_addr, pc_or_none, pc_to_snes, snes_to_pc
 from tools.spc_decode import format_spc, spc_decode
 
 _TOKEN = re.compile(r"\{([a-z])\}")
 _STOPS = {"bra", "jmp", "ret", "reti", "brk", "stop", "sleep"}
 _KEYS = {"name", "rom", "aram", "length", "kind", "entry", "entries", "code_tables", "data"}
 _KINDS = ("driver", "music", "samples", "data")
+UPLOAD_BANK_BIAS = 0x89
+MAX_CHAIN = 64
 
 
 @dataclass
@@ -245,3 +247,72 @@ def load_spc_blocks(path):
         if snes_to_pc(b.start) < snes_to_pc(a.start) + a.length:
             raise ValueError(f"spc blocks {a.name} and {b.name} overlap")
     return blocks
+
+
+@dataclass(frozen=True)
+class UploadEntry:
+    index: int
+    at: int
+    word: int
+    bank_byte: int
+
+    @property
+    def used(self):
+        return self.word != 0 or self.bank_byte != 0
+
+    @property
+    def bank(self):
+        return (self.bank_byte + UPLOAD_BANK_BIAS) & 0xFF
+
+    @property
+    def header(self):
+        return canonical((self.bank << 16) | (self.word & 0x7FFF) | 0x8000)
+
+    @property
+    def mirror(self):
+        return self.bank & 0x80
+
+
+@dataclass(frozen=True)
+class UploadChain:
+    headers: tuple
+    end_header: int
+    entry: int
+
+
+def read_upload_table(rom, table):
+    pc = pc_or_none(rom, table)
+    if pc is None or pc + 3 > len(rom):
+        return []
+    first = UploadEntry(0, table, int.from_bytes(rom[pc:pc + 2], "little"), rom[pc + 2])
+    first_pc = pc_or_none(rom, first.header)
+    if not first.used or first_pc is None or first_pc <= pc or (first_pc - pc) % 3:
+        return []
+    count = (first_pc - pc) // 3
+    entries = []
+    for i in range(count):
+        at = pc + 3 * i
+        entries.append(UploadEntry(i, table + 3 * i, int.from_bytes(rom[at:at + 2], "little"), rom[at + 2]))
+    return entries
+
+
+def walk_upload(rom, blocks, header):
+    by_rom = {b.rom: b for b in blocks}
+    headers = []
+    at = header
+    while len(headers) <= MAX_CHAIN:
+        if (at & 0xFFFF) + 4 > 0x10000:
+            return None
+        pc = pc_or_none(rom, at)
+        if pc is None or pc + 4 > len(rom):
+            return None
+        length = int.from_bytes(rom[pc:pc + 2], "little")
+        aram = int.from_bytes(rom[pc + 2:pc + 4], "little")
+        if length == 0:
+            return UploadChain(tuple(headers), at, aram)
+        block = by_rom.get(pc_to_snes(pc + 4))
+        if block is None or block.length != length or block.aram != aram:
+            return None
+        headers.append((at, block))
+        at = pc_to_snes(pc + 4 + length)
+    return None

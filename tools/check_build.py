@@ -93,6 +93,8 @@ def check(no_emit=False, result=None, root=None):
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")
         print(f"spc raw branches: {result.emitted.spc_raw_branches}")
+        print(f"spc upload entries typed: {result.emitted.spc_upload_entries_typed}, numeric: {result.emitted.spc_upload_entries_numeric}")
+        print(f"spc headers typed: {result.emitted.spc_headers_typed}")
     if result.message is None:
         print(f"MATCH {result.sha1}")
         return 0
