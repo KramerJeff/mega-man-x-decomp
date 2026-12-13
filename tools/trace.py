@@ -2,7 +2,7 @@ import heapq
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable, load_hints, parse_addr
+from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
@@ -301,9 +301,7 @@ def vector_entries(rom):
 
 
 def trace_project(rom, root):
-    import os
-
-    hints = load_hints(os.path.join(root, "config", "hints.yaml"))
+    hints = load_project_hints(root)
     entries, _ = vector_entries(rom)
     return trace(rom, entries, hints)
 

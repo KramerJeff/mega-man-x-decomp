@@ -16,6 +16,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 ## Commands
 - `python -m pytest` (full suite takes about a minute)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
+- `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`
 - `python -m tools.trace`
 - `python -m tools.symbols export`
@@ -36,8 +37,8 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 
 ## Research loop
 1. `python -m tools.report` and `python -m tools.suggest` list stops, candidates and unused hints.
-2. Trace a system by hand, then add hints to `config/hints.yaml`.
-3. Re-run the gate; coverage must not drop. Investigate unused hints and remove one only if it is wrong; returns hints whose callers are not traced yet are listed as waiting for callers.
+2. Trace a system by hand, then add hints to `config/hints.yaml`. Script-generated jump tables live in `config/hints_generated.yaml`; an address may not appear in both files.
+3. Run `python -m tools.validate_hints`, then re-run the gate; coverage must not drop. Investigate unused hints and remove one only if it is wrong; returns hints whose callers are not traced yet are listed as waiting for callers.
 4. Write findings to `docs/systems/<name>.md`.
 
 `docs/COVERAGE.md` is generated; never edit it by hand. Hand-written lists go in `docs/systems/`.
@@ -46,9 +47,9 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 `jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `code_pointers` (at, bank, m8, x8; immediate operands only), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `reject` (instruction addresses). Unknown keys are errors.
 
 ## Layout
-- `config/`: `hints.yaml` (entry points, jump tables, returns)
+- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, report, emit, check_build, symbols, rename_symbols, import_cdl, progress
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, check_build, symbols, rename_symbols, import_cdl, progress
 - `tests/`: pytest, one file per tool
 - `asm/`: generated asm (ignored by git)
 - `docs/`: HISTORY, plans, generated COVERAGE.md

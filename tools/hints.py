@@ -203,3 +203,48 @@ def load_hints(path):
             raise ValueError(f"inline_args {fmt_addr(callee)} needs a positive byte count")
         inline_args[callee] = count
     return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args)
+
+
+def _keyed(hints):
+    keyed = {}
+    for t in hints.jump_tables:
+        keyed[("jump_tables", canonical(t.at))] = t
+    for e in hints.entries:
+        keyed[("entries", canonical(e.addr))] = e
+    for p in hints.code_pointers:
+        keyed[("code_pointers", canonical(p.at))] = p
+    for t in hints.code_tables:
+        keyed[("code_tables", canonical(t.table))] = t
+    for a, v in hints.returns.items():
+        keyed[("returns", canonical(a))] = v
+    for a, v in hints.inline_args.items():
+        keyed[("inline_args", canonical(a))] = v
+    for a in hints.reject:
+        keyed[("reject", canonical(a))] = a
+    return keyed
+
+
+def merge_hints(first, second, first_name="hints.yaml", second_name="hints_generated.yaml"):
+    clash = sorted(set(_keyed(first)) & set(_keyed(second)))
+    if clash:
+        section, addr = clash[0]
+        raise ValueError(f"{section} {fmt_addr(addr)} is in both {first_name} and {second_name}")
+    return Hints(
+        first.jump_tables + second.jump_tables,
+        {**first.returns, **second.returns},
+        first.entries + second.entries,
+        first.reject + second.reject,
+        first.code_pointers + second.code_pointers,
+        first.code_tables + second.code_tables,
+        {**first.inline_args, **second.inline_args},
+    )
+
+
+def load_project_hints(root):
+    import os
+
+    main = load_hints(os.path.join(root, "config", "hints.yaml"))
+    generated = os.path.join(root, "config", "hints_generated.yaml")
+    if not os.path.exists(generated):
+        return main
+    return merge_hints(main, load_hints(generated))
