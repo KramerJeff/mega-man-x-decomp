@@ -32,7 +32,7 @@ def test_code_is_text_not_db(tmp_path):
 
 
 def test_main_and_bank_files(tmp_path):
-    rom = make_rom({})
+    rom = make_rom({}, size=0x180000)
     emit(rom, CodeMap.empty(), Symbols(), tmp_path)
     main = (tmp_path / "main.asm").read_text().splitlines()
     assert main[0] == "lorom"
