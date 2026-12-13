@@ -50,6 +50,7 @@ class CodeMap:
     yield_db: int | None = None
     yield_dependent: set = field(default_factory=set)
     keep_data_bank: dict = field(default_factory=dict)
+    reset_path: set = field(default_factory=set)
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -281,13 +282,14 @@ def trace(rom, entries, hints, auto_tables=True):
                 next_addr += inline_count
             addr = next_addr
     cm.unused_hints = _unused_hints(hints, used, cm)
+    cm.reset_path = _reset_path(rom, cm)
     cm.callee_db_exit = summarize_callee_db(cm, hints)
     cm.data_bank = track_data_bank(cm, hints)
     keep = _keep_rule_data_bank(cm, hints)
     cm.keep_data_bank = {
-        a: db for a, db in keep.items() if db is not None and cm.data_bank.get(a, db) is None
+        a: db for a, db in keep.items() if db is not None and cm.data_bank.get(a, db) != db
     }
-    cm.yield_dependent = set(cm.keep_data_bank)
+    cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     return cm
 
 
@@ -526,6 +528,8 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             else:
                 targets = [_jump_target(instr)]
             for dest in targets:
+                if dest in cm.reset_path:
+                    continue
                 if dest in callee_set:
                     if reads is not None:
                         reads.add(dest)
@@ -675,6 +679,28 @@ VECTORS = (
     ("COP", 0xFFE4),
     ("BRK", 0xFFE6),
 )
+
+
+RESET_VECTOR = 0xFFFC
+
+
+def _reset_path(rom, cm):
+    pc = snes_to_pc(RESET_VECTOR)
+    if pc + 2 > len(rom):
+        return set()
+    start = int.from_bytes(rom[pc:pc + 2], "little")
+    seen = set()
+    work = [start]
+    while work:
+        addr = work.pop()
+        if addr in seen or addr not in cm.instrs:
+            continue
+        seen.add(addr)
+        instr = cm.instrs[addr]
+        if instr.mnemonic in ("TCS", "TXS"):
+            continue
+        work.extend(dest for dest, is_call in _successors(cm, instr) if not is_call)
+    return seen
 
 
 def vector_entries(rom):

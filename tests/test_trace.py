@@ -1121,3 +1121,33 @@ def test_keep_rule_summaries_reuse_matches_full_run(real_check):
     cm = real_check.codemap
     full = _summaries(cm, real_check.hints, False)
     assert _summaries(cm, real_check.hints, False, cm.callee_db_exits) == full
+
+
+def test_jump_into_reset_path_never_returns():
+    from tools.trace import NEVER_RETURNS
+
+    chunks = {
+        0x8000: b"\xEA\xEA\x9A\x60",
+        0x9000: SET_DB_86 + b"\x20\x20\x90\xEA\x60",
+        0x9020: b"\x4C\x01\x80",
+        0xFFFC: b"\x00\x80",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x9000, True, True)], Hints())
+    assert 0x8001 in cm.reset_path
+    assert cm.callee_db_exit[0x9020] == NEVER_RETURNS
+    assert cm.yield_db is None
+    assert cm.data_bank[0x9007] == 0x86
+
+
+def test_keep_bank_stored_where_it_differs_from_known_strict_bank():
+    chunks = {
+        0x8000: SET_DB_86 + b"\x20\x40\x80\xA9\x06\x48\xAB\x20\x40\x80\xEA\x60",
+        0x8040: b"\x9A\x60",
+    }
+    cm = run(chunks)
+    assert cm.yield_db == 0x86
+    assert cm.data_bank[0x800E] == 0x86
+    assert cm.keep_data_bank[0x800E] == 0x06
+    assert 0x800E not in cm.yield_dependent
+    assert 0x8007 not in cm.keep_data_bank
