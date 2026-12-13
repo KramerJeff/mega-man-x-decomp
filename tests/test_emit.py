@@ -339,9 +339,9 @@ def test_code_pointer_immediate_uses_label(tmp_path):
 
 
 def test_table_in_low_half_or_crossing_bank_is_skipped(tmp_path):
-    rom = make_rom({0x8000: b"\x60", 0xFFFE: b"\x00\x80"})
+    rom = make_rom({0x8000: b"\x60", 0xFFFF: b"\x00\x80"}, size=0x10000)
     cm = CodeMap.empty()
-    cm.tables[0xFFFE] = TableUse(0xFFFE, 2, 2, False, 0, "code")
+    cm.tables[0xFFFF] = TableUse(0xFFFF, 1, 2, False, 0, "code")
     result = emit(rom, cm, Symbols(), tmp_path)
     assert result.tables_written == 0 and result.tables_skipped == 1
     assert assemble(tmp_path / "main.asm") == rom

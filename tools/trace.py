@@ -41,6 +41,9 @@ class CodeMap:
     unused_hints: list = field(default_factory=list)
     tables: dict = field(default_factory=dict)
     code_pointer_sites: dict = field(default_factory=dict)
+    data_bank: dict = field(default_factory=dict)
+    indirect_targets: dict = field(default_factory=dict)
+    seeds: set = field(default_factory=set)
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -121,6 +124,7 @@ def trace(rom, entries, hints, auto_tables=True):
     for entry in list(entries) + list(hints.entries):
         addr = canonical(entry.addr)
         cm.labels.add(addr)
+        cm.seeds.add(addr)
         heapq.heappush(work, (addr, entry.m8, entry.x8, ()))
 
     def target(addr, instr_addr, m8, x8, keep=()):
@@ -149,7 +153,8 @@ def trace(rom, entries, hints, auto_tables=True):
         for i in range(ct.count):
             raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
             dest = raw if ct.long else (ct.bank << 16) | raw
-            target(canonical(dest), canonical(ct.table), ct.m8, ct.x8)
+            if target(canonical(dest), canonical(ct.table), ct.m8, ct.x8):
+                cm.seeds.add(canonical(dest))
 
     while work:
         addr, m8, x8, stack = heapq.heappop(work)
@@ -230,7 +235,9 @@ def trace(rom, entries, hints, auto_tables=True):
                         ))
                         for i in range(table.count):
                             ptr = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
-                            target(canonical((table.bank << 16) | ptr), addr, m8, x8, stack if mn in ("JMP", "JML") else ())
+                            dest = canonical((table.bank << 16) | ptr)
+                            if target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ()):
+                                cm.indirect_targets.setdefault(addr, []).append(dest)
             elif mn in ("JSR", "JSL", "JMP", "JML"):
                 dest = _jump_target(instr)
                 ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
@@ -249,7 +256,8 @@ def trace(rom, entries, hints, auto_tables=True):
                 used.add(("code_pointer", addr))
                 dest = canonical((pointer.bank << 16) | instr.operand)
                 cm.code_pointer_sites[addr] = dest
-                target(dest, addr, pointer.m8, pointer.x8)
+                if target(dest, addr, pointer.m8, pointer.x8):
+                    cm.seeds.add(dest)
 
             if ends:
                 break
@@ -266,7 +274,138 @@ def trace(rom, entries, hints, auto_tables=True):
                 next_addr += inline_count
             addr = next_addr
     cm.unused_hints = _unused_hints(hints, used, cm)
+    cm.data_bank = track_data_bank(cm, hints)
     return cm
+
+
+STACK_CAP = 16
+MIRROR_BIT = 0x80
+CONDITIONAL = {"BCC", "BCS", "BEQ", "BNE", "BMI", "BPL", "BVC", "BVS"}
+
+
+def _meet_stack(a, b):
+    n = min(len(a), len(b))
+    if n == 0:
+        return ()
+    return tuple(x if x == y else None for x, y in zip(a[-n:], b[-n:]))
+
+
+def _meet(old, new):
+    if old is None:
+        return new
+    db = old[0] if old[0] == new[0] else None
+    imm = old[2] if old[2] == new[2] else None
+    return db, _meet_stack(old[1], new[1]), imm
+
+
+def _push(stack, items):
+    return (stack + tuple(items))[-STACK_CAP:]
+
+
+def _pop(stack, count):
+    return stack[:-count] if count <= len(stack) else ()
+
+
+def _step(instr, m8, x8, db, stack, imm):
+    mn = instr.mnemonic
+    new_imm = None
+    if mn == "PHK":
+        stack = _push(stack, [MIRROR_BIT | (instr.addr >> 16)])
+    elif mn == "PHB":
+        stack = _push(stack, [db])
+    elif mn == "PEA":
+        stack = _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF])
+    elif mn == "PHA":
+        if m8:
+            stack = _push(stack, [imm])
+        else:
+            stack = _push(stack, [None, None])
+    elif mn == "PLB":
+        db = stack[-1] if stack else None
+        stack = _pop(stack, 1)
+    elif mn == "PHP":
+        stack = _push(stack, [None])
+    elif mn == "PLP":
+        stack = _pop(stack, 1)
+    elif mn == "PLA":
+        stack = _pop(stack, 1 if m8 else 2)
+    elif mn in ("PHX", "PHY"):
+        stack = _push(stack, [None] * (1 if x8 else 2))
+    elif mn in ("PLX", "PLY"):
+        stack = _pop(stack, 1 if x8 else 2)
+    elif mn in ("PHD", "PEI", "PER"):
+        stack = _push(stack, [None, None])
+    elif mn == "PLD":
+        stack = _pop(stack, 2)
+    elif mn in ("TCS", "TXS"):
+        stack = ()
+    elif mn in ("MVN", "MVP"):
+        db = instr.operand & 0xFF
+    elif mn == "LDA" and instr.mode == "immediate_m" and m8:
+        new_imm = instr.operand
+    return db, stack, new_imm
+
+
+def _successors(cm, instr):
+    mn = instr.mnemonic
+    after = instr.addr + instr.size
+    after += cm.inline_data.get(after, 0)
+    out = []
+    if mn in ("JSR", "JSL"):
+        callees = cm.indirect_targets.get(instr.addr)
+        if callees is None:
+            callees = [] if instr.mode in INDIRECT_MODES else [_jump_target(instr)]
+        return [(c, True) for c in callees] + [(after, False)]
+    if mn in ("JMP", "JML"):
+        if instr.mode in INDIRECT_MODES:
+            return [(c, False) for c in cm.indirect_targets.get(instr.addr, [])]
+        return [(_jump_target(instr), False)]
+    if mn in ("BRA", "BRL"):
+        return [(canonical(instr.operand), False)]
+    if mn in ENDS_PATH:
+        return []
+    if instr.mode in ("relative", "relative_long"):
+        out.append((canonical(instr.operand), False))
+    out.append((after, False))
+    return out
+
+
+def track_data_bank(cm, hints):
+    forced = {canonical(a): b for a, b in hints.data_banks.items()}
+    states = {}
+    work = []
+
+    def join(addr, state):
+        if addr not in cm.instrs:
+            return
+        merged = _meet(states.get(addr), state)
+        if merged != states.get(addr):
+            states[addr] = merged
+            work.append(addr)
+
+    for addr in cm.seeds:
+        join(addr, (None, (), None))
+    while work:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        db, stack, imm = states[addr]
+        if addr in forced:
+            db = forced[addr]
+        m8, x8 = cm.flags[addr]
+        out_db, out_stack, out_imm = _step(instr, m8, x8, db, stack, imm)
+        for dest, is_call in _successors(cm, instr):
+            if is_call:
+                join(dest, (db, (), None))
+            elif instr.mnemonic in ("JSR", "JSL"):
+                join(dest, (db, stack, None))
+            else:
+                join(dest, (out_db, out_stack, out_imm))
+    result = {}
+    for addr in cm.instrs:
+        state = states.get(addr)
+        db = forced.get(addr, state[0] if state else None)
+        result[addr] = db
+    return result
 
 
 def _unused_hints(hints, used, cm):

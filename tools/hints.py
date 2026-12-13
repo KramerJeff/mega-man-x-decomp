@@ -54,6 +54,7 @@ class Hints:
     code_pointers: list = field(default_factory=list)
     code_tables: list = field(default_factory=list)
     inline_args: dict = field(default_factory=dict)
+    data_banks: dict = field(default_factory=dict)
 
 
 def parse_addr(value):
@@ -73,6 +74,7 @@ SECTIONS = {
     "code_pointers",
     "code_tables",
     "inline_args",
+    "data_banks",
 }
 
 ITEM_KEYS = {
@@ -203,7 +205,14 @@ def load_hints(path):
         if not isinstance(count, int) or isinstance(count, bool) or count < 1:
             raise ValueError(f"inline_args {fmt_addr(callee)} needs a positive byte count")
         inline_args[callee] = count
-    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args)
+    data_banks = {}
+    for key, value in _mapping(raw, "data_banks").items():
+        site = canonical(_addr("data_banks", "address", key))
+        bank = _addr("data_banks", "bank", value)
+        if bank < 0 or bank > 0xFF:
+            raise ValueError(f"data_banks {fmt_addr(site)}: bank {value!r} is not a byte")
+        data_banks[site] = bank
+    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks)
 
 
 def _keyed(hints):
@@ -220,6 +229,8 @@ def _keyed(hints):
         keyed[("returns", canonical(a))] = v
     for a, v in hints.inline_args.items():
         keyed[("inline_args", canonical(a))] = v
+    for a, v in hints.data_banks.items():
+        keyed[("data_banks", canonical(a))] = v
     for a in hints.reject:
         keyed[("reject", canonical(a))] = a
     return keyed
@@ -238,6 +249,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.code_pointers + second.code_pointers,
         first.code_tables + second.code_tables,
         {**first.inline_args, **second.inline_args},
+        {**first.data_banks, **second.data_banks},
     )
 
 

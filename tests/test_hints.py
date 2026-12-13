@@ -178,3 +178,21 @@ def test_trace_project_reads_generated_file(tmp_path):
     )
     rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60", 0x9000: b"\x60"})
     assert 0x9000 in tr.trace_project(rom, str(tmp_path)).labels
+
+
+def test_data_banks_hint_loads(tmp_path):
+    hints = load_hints(write(tmp_path, 'data_banks:\n  "$01:8005": "$86"\n'))
+    assert hints.data_banks == {0x018005: 0x86}
+
+
+@pytest.mark.parametrize("text", ['data_banks:\n  "$01:8005": "$186"\n', 'data_banks:\n  zz: "$86"\n', 'data_banks:\n  "$01:8005": true\n', "data_banks: 5\n"])
+def test_data_banks_hint_rejects_bad_values(tmp_path, text):
+    with pytest.raises(ValueError):
+        load_hints(write(tmp_path, text))
+
+
+def test_data_banks_duplicate_across_files_errors(tmp_path):
+    line = 'data_banks:\n  "$00:8010": "$05"\n'
+    write_project(tmp_path, line, line)
+    with pytest.raises(ValueError, match=r"\$00:8010.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))

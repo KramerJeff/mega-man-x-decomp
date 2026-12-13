@@ -22,7 +22,7 @@ def test_compare_size_mismatch():
 
 def test_check_build_on_real_rom(real_check):
     assert real_check.build.message is None
-    assert len(real_check.build.sha1) == 40
+    assert real_check.build.sha1 == "c65216760ba99178100a10d98457cf11496c2097"
     assert check(no_emit=True) == 0
 
 
