@@ -52,3 +52,15 @@ def is_rom_address(addr: int) -> bool:
 def pc_to_snes(offset: int, fast: bool = False) -> int:
     addr = ((offset >> 15) << 16) | (offset & 0x7FFF) | 0x8000
     return addr | 0x800000 if fast else addr
+
+
+def pc_or_none(rom, addr):
+    try:
+        pc = snes_to_pc(addr)
+    except ValueError:
+        return None
+    return pc if pc < len(rom) else None
+
+
+def fmt_addr(addr: int) -> str:
+    return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"

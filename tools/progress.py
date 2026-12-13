@@ -23,7 +23,7 @@ def progress(rom, cm, symbols, docs_dir):
     port = read_all(os.path.join(port_dir, "**", "*.c")) if os.path.isdir(port_dir) else ""
     return {
         "rom_bytes": len(rom),
-        "code_bytes": sum(i.size for i in cm.instrs.values()),
+        "code_bytes": sum(i.size for i in cm.placed_instrs().values()),
         "labels": len(cm.labels),
         "named_labels": len(named),
         "documented": sum(1 for n in named if has_word(docs, n)),

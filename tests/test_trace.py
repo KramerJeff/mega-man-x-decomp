@@ -3,6 +3,8 @@ import pytest
 from tests.helpers import make_rom
 from tools.trace import (
     CodeMap,
+    CodePointer,
+    CodeTable,
     Conflict,
     Entry,
     Hints,
@@ -114,10 +116,10 @@ def test_php_plp_restores_state():
     assert cm.flags[0x8004] == (True, True)
 
 
-def test_plp_with_empty_stack_is_stop_and_continues():
+def test_plp_with_empty_stack_is_stop_and_ends_path():
     cm = run({0x8000: b"\x28\xA9\x01\x60"})
     assert cm.stops == [Stop(0x8000, "plp_unknown")]
-    assert 0x8001 in cm.instrs
+    assert 0x8001 not in cm.instrs
 
 
 def test_xce_ignored():
@@ -255,3 +257,434 @@ def test_trace_project_uses_vectors_and_hints_once(tmp_path, monkeypatch):
     cm = tr.trace_project(rom, str(tmp_path))
     assert seen == [[0x8000]]
     assert {0x8000, 0x9000} <= cm.labels
+
+
+def test_entry_inside_instruction_is_one_overlap_stop():
+    cm = run({0x8000: b"\x20\x02\x80\x60"})
+    overlaps = [s for s in cm.stops if s.reason == "overlap"]
+    assert overlaps == [Stop(0x8002, "overlap")]
+    assert sorted(cm.instrs) == [0x8000, 0x8003]
+    assert sum(i.size for i in cm.instrs.values()) == 4
+
+
+def test_overlap_stop_deduped_per_address():
+    cm = run({0x8000: b"\x20\x02\x80\x20\x02\x80\x60"})
+    assert [s.addr for s in cm.stops if s.reason == "overlap"] == [0x8002]
+
+
+def test_inline_table_stops_at_lowest_target():
+    rom = make_rom({0x8000: b"\x7C\x03\x80" + b"\x09\x80\x0A\x80" + b"\x00" + b"\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert [t.count for t in cm.auto_tables] == [2] and {0x8009, 0x800A} <= cm.labels
+
+
+def test_rejected_guess_is_a_stop():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x0A\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(reject=[0x8000]))
+    assert cm.auto_tables == [] and cm.stops[0].reason == "indirect"
+
+
+def test_hint_beats_guess():
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8003, count=1, bank=0)])
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x0A\x80\x00\x60\x60"})
+    assert trace(rom, [Entry(0x8000, True, True)], hints).auto_tables == []
+
+
+def test_auto_table_is_marked_auto():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].auto is True
+
+
+def test_auto_tables_can_be_turned_off():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(), auto_tables=False)
+    assert cm.auto_tables == [] and cm.stops[0].reason == "indirect"
+
+
+def test_no_valid_word_means_no_table():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x00"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables == [] and cm.stops[0].reason == "indirect"
+
+
+def test_jsr_indirect_x_guess():
+    rom = make_rom({0x8000: b"\xFC\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert [t.count for t in cm.auto_tables] == [1]
+
+
+def test_table_not_adjacent_is_not_guessed():
+    rom = make_rom({0x8000: b"\x7C\x10\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables == []
+
+
+def test_table_capped_at_128_entries():
+    words = b"".join((0xA000 + 2 * i).to_bytes(2, "little") for i in range(200))
+    rom = make_rom({0x8000: b"\x7C\x03\x80" + words})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].count == 128
+
+
+def test_table_stops_at_bank_end():
+    rom = make_rom({0xFFF8: b"\x7C\xFB\xFF" + b"\xFF\xFF\xFF\xFF\xFF\xFF"})
+    cm = trace(rom, [Entry(0xFFF8, True, True)], Hints())
+    assert cm.auto_tables[0].count == 2
+
+
+def test_load_hints_reads_reject(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text('reject:\n  - "$00:8000"\n  - 0x9000\n', encoding="utf-8")
+    assert load_hints(str(path)).reject == [0x8000, 0x9000]
+
+
+IMM16 = b"\xA9\x00\x90\x60"
+
+
+def test_code_pointer_makes_target_entry_and_label():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=True, x8=True)])
+    cm = run({0x8000: IMM16, 0x9000: b"\xEA\x60"}, hints, m8=False)
+    assert 0x9000 in cm.labels
+    assert 0x9000 in cm.instrs
+
+
+def test_immediate_without_hint_adds_nothing():
+    cm = run({0x8000: IMM16, 0x9000: b"\xEA\x60"}, m8=False)
+    assert 0x9000 not in cm.labels
+    assert 0x9000 not in cm.instrs
+
+
+def test_code_pointer_uses_hint_widths():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=False, x8=True)])
+    cm = run({0x8000: IMM16, 0x9000: b"\xA9\x01\x00\x60"}, hints, m8=False)
+    assert cm.instrs[0x9000].size == 3
+    assert cm.flags[0x9000] == (False, True)
+
+
+def test_code_pointer_uses_hint_bank():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x01, m8=True, x8=True)])
+    cm = run({0x8000: IMM16, 0x019000: b"\x60"}, hints, m8=False)
+    assert 0x019000 in cm.instrs
+
+
+def test_code_pointer_to_non_rom_is_a_stop():
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x7E, m8=True, x8=True)])
+    cm = run({0x8000: IMM16}, hints, m8=False)
+    assert [(s.addr, s.reason) for s in cm.stops] == [(0x8000, "non_rom_target")]
+
+
+def test_code_table_adds_entries():
+    words = b"\x00\x90\x00\x91\x00\x92"
+    chunks = {0x8000: b"\x60", 0x8100: words, 0x9000: b"\x60", 0x9100: b"\x60", 0x9200: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8100, count=3, bank=0x00, m8=True, x8=True)])
+    cm = run(chunks, hints)
+    assert {0x9000, 0x9100, 0x9200} <= cm.labels
+    assert {0x9000, 0x9100, 0x9200} <= set(cm.instrs)
+
+
+def test_code_table_widths_and_stride():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\xFF\xFF\x00\x91", 0x9000: b"\xA9\x01\x00\x60", 0x9100: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 2, 0x00, False, True, stride=4)])
+    cm = run(chunks, hints)
+    assert cm.flags[0x9000] == (False, True)
+    assert 0x9100 in cm.instrs
+
+
+def test_code_table_long_reads_three_byte_entries():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\x01\x00\x91\x02", 0x019000: b"\x60", 0x029100: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 2, 0x00, True, True, stride=3, long=True)])
+    cm = run(chunks, hints)
+    assert {0x019000, 0x029100} <= set(cm.instrs)
+
+
+def test_code_table_non_rom_entry_is_a_stop():
+    chunks = {0x8000: b"\x60", 0x8100: b"\x00\x90\x7E"}
+    hints = Hints(code_tables=[CodeTable(0x8100, 1, 0x00, True, True, long=True, stride=3)])
+    cm = run(chunks, hints)
+    assert any(s.reason == "non_rom_target" for s in cm.stops)
+
+
+def test_load_hints_reads_code_pointers_and_tables(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text(
+        "code_pointers:\n  - {at: '$00:807F', bank: '$00', m8: true, x8: false}\n"
+        "code_tables:\n  - {table: '$00:8100', count: 3, bank: '$01', m8: true, x8: true}\n"
+        "  - {table: '$00:8200', count: 2, bank: '$00', m8: true, x8: true, long: true}\n"
+        "  - {table: '$00:8300', count: 2, bank: '$00', m8: true, x8: true, stride: 4}\n",
+        encoding="utf-8",
+    )
+    h = load_hints(str(path))
+    assert h.code_pointers == [CodePointer(0x807F, 0, True, False)]
+    assert h.code_tables[0] == CodeTable(0x8100, 3, 1, True, True)
+    assert h.code_tables[1].long is True and h.code_tables[1].stride == 3
+    assert h.code_tables[2].stride == 4
+
+
+def test_load_hints_defaults_empty(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text("entries: []\n", encoding="utf-8")
+    h = load_hints(str(path))
+    assert h.code_pointers == [] and h.code_tables == []
+
+
+def test_load_hints_code_pointer_missing_key(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text("code_pointers:\n  - {at: '$00:807F', bank: '$00', m8: true}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"code_pointers\[0\].*x8"):
+        load_hints(str(path))
+
+
+def test_load_hints_code_table_missing_key(tmp_path):
+    path = tmp_path / "hints.yaml"
+    path.write_text(
+        "code_tables:\n  - {table: '$00:8100', count: 3, bank: '$00', m8: true, x8: true}\n  - {table: '$00:8100', bank: '$00', m8: true, x8: true}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=r"code_tables\[1\].*count"):
+        load_hints(str(path))
+
+
+def test_auto_table_bound_by_lowest_target_alone():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x90\x07\x80\x00\x90\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].count == 2
+
+
+INLINE_CHUNKS = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60"}
+
+
+def test_inline_args_resume_after_bytes():
+    cm = run(INLINE_CHUNKS, Hints(inline_args={0x8010: 2}))
+    assert 0x8003 not in cm.instrs
+    assert cm.instrs[0x8005].mnemonic == "RTS"
+    assert cm.inline_data == {0x8003: 2}
+
+
+def test_inline_args_long_call():
+    chunks = {0x8000: b"\x22\x10\x80\x00\x34\x12\x60", 0x8010: b"\x6B"}
+    cm = run(chunks, Hints(inline_args={0x8010: 2}))
+    assert cm.instrs[0x8006].mnemonic == "RTS"
+    assert cm.inline_data == {0x8004: 2}
+
+
+def test_no_inline_hint_decodes_bytes_as_code():
+    cm = run(INLINE_CHUNKS)
+    assert 0x8003 in cm.instrs
+    assert cm.inline_data == {}
+
+
+def test_inline_args_crossing_bank_end_stops():
+    chunks = {0xFFFC: b"\x20\x10\x80", 0x8010: b"\x60"}
+    cm = run(chunks, Hints(inline_args={0x8010: 4}), addr=0xFFFC)
+    assert Stop(0xFFFC, "bank_cross") in cm.stops
+
+
+def test_inline_args_with_returns_hint_applies_to_resumed_path():
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\xA9\x01\x00\x60", 0x8010: b"\x60"}
+    hints = Hints(inline_args={0x8010: 2}, returns={0x8010: (False, True)})
+    cm = run(chunks, hints)
+    assert cm.instrs[0x8005].size == 3
+
+
+def test_path_landing_in_inline_bytes_overlaps():
+    chunks = {0x8000: b"\x20\x10\x80\xEA\xEA\x60", 0x8010: b"\x60"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8004, True, True), Entry(0x8000, True, True)], hints)
+    assert 0x8004 not in cm.instrs
+    assert Stop(0x8004, "overlap") in cm.stops
+
+
+def test_load_hints_inline_args(tmp_path):
+    p = tmp_path / "h.yaml"
+    p.write_text('inline_args:\n  "$80:8010": 2\n  0x9000: 1\n')
+    assert load_hints(str(p)).inline_args == {0x8010: 2, 0x9000: 1}
+
+
+def test_load_hints_inline_args_rejects_non_positive(tmp_path):
+    p = tmp_path / "h.yaml"
+    p.write_text('inline_args:\n  "$80:8010": 0\n')
+    with pytest.raises(ValueError, match="8010"):
+        load_hints(str(p))
+
+
+def unused(chunks, hints, entries=None, **kw):
+    rom = make_rom(chunks)
+    return trace(rom, entries or [Entry(0x8000, True, True)], hints, **kw).unused_hints
+
+
+def test_unused_hints_empty_by_default():
+    assert CodeMap.empty().unused_hints == []
+    assert run({0x8000: b"\x60"}).unused_hints == []
+
+
+def test_unused_jump_table_hint():
+    hints = Hints(jump_tables=[JumpTable(0x9000, 0x9010, 1, 0), JumpTable(0x8000, 0x8003, 1, 0)])
+    chunks = {0x8000: b"\x7C\x03\x80\x10\x80", 0x8010: b"\x60"}
+    assert unused(chunks, hints) == [("jump_table", "$00:9000")]
+
+
+def test_unused_code_pointer_hint_for_eight_bit_immediate():
+    hints = Hints(code_pointers=[CodePointer(0x8000, 0, True, True)])
+    chunks = {0x8000: b"\xA9\x00\x60", 0x9000: b"\x60"}
+    assert unused(chunks, hints) == [("code_pointer", "$00:8000")]
+
+
+def test_used_code_pointer_hint_for_sixteen_bit_immediate():
+    chunks = {0x8000: b"\xC2\x20\xA9\x00\x90\x60", 0x9000: b"\x60"}
+    hints = Hints(code_pointers=[CodePointer(0x8002, 0, True, True)])
+    assert unused(chunks, hints) == []
+
+
+def test_code_pointer_ignores_absolute_operand():
+    hints = Hints(code_pointers=[CodePointer(0x8000, 0, True, True)])
+    chunks = {0x8000: b"\xAD\x00\x90\x60", 0x9000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert 0x9000 not in cm.instrs
+    assert cm.unused_hints == [("code_pointer", "$00:8000")]
+
+
+def test_unused_code_pointer_never_reached():
+    hints = Hints(code_pointers=[CodePointer(0x9000, 0, True, True)])
+    assert unused({0x8000: b"\x60"}, hints) == [("code_pointer", "$00:9000")]
+
+
+def test_unused_code_table_hint_when_bad():
+    hints = Hints(code_tables=[CodeTable(0x8100, 0, 0, True, True)])
+    assert unused({0x8000: b"\x60"}, hints) == [("code_table", "$00:8100")]
+
+
+def test_used_code_table_hint():
+    hints = Hints(code_tables=[CodeTable(0x8100, 1, 0, True, True)])
+    assert unused({0x8000: b"\x60", 0x8100: b"\x00\x90", 0x9000: b"\x60"}, hints) == []
+
+
+def test_unused_returns_hint_when_callee_not_called():
+    hints = Hints(returns={0x8010: (False, True), 0x8020: (True, True), 0x8030: (True, True)})
+    chunks = {0x8000: b"\x20\x10\x80\x22\x20\x80\x00\x4C\x30\x80", 0x8010: b"\x60", 0x8020: b"\x6B"}
+    assert unused(chunks, hints) == [("returns", "$00:8030")]
+
+
+def test_unused_inline_args_hint_when_callee_not_called():
+    hints = Hints(inline_args={0x8010: 2, 0x8020: 1})
+    chunks = {0x8000: b"\x20\x10\x80\x01\x02\x60", 0x8010: b"\x60"}
+    assert unused(chunks, hints) == [("inline_args", "$00:8020")]
+
+
+def test_unused_entry_hint_that_cannot_decode():
+    hints = Hints(entries=[Entry(0x9000, True, True), Entry(0x7E8000, True, True)])
+    chunks = {0x8000: b"\x20\x02\x80\x60", 0x9000: b"\x60"}
+    assert unused(chunks, hints) == [("entry", "$7E:8000")]
+
+
+def test_unused_hints_sorted_by_kind_then_address():
+    hints = Hints(
+        returns={0x9100: (True, True), 0x9000: (True, True)},
+        jump_tables=[JumpTable(0xA000, 0xA010, 1, 0)],
+    )
+    assert unused({0x8000: b"\x60"}, hints) == [
+        ("jump_table", "$00:A000"),
+        ("returns", "$00:9000"),
+        ("returns", "$00:9100"),
+    ]
+
+
+def test_backward_target_does_not_end_auto_table():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x80\x00\x90\x00\x00", 0x9000: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert cm.auto_tables[0].count == 2
+    assert 0x9000 in cm.instrs
+
+
+def test_forward_target_still_ends_auto_table():
+    rom = make_rom({0x8000: b"\x7C\x03\x80\x00\x90\x07\x80\x00\x90\x60"})
+    assert trace(rom, [Entry(0x8000, True, True)], Hints()).auto_tables[0].count == 2
+
+
+def test_fall_through_after_jsr_indexed_table_overlaps():
+    rom = make_rom({0x8000: b"\xFC\x03\x80\x09\x80\x00\x60\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert 0x8003 not in cm.instrs
+    assert Stop(0x8003, "overlap") in cm.stops
+
+
+def test_path_into_hinted_jump_table_overlaps():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8003, 1, 0)])
+    rom = make_rom({0x8000: b"\xFC\x03\x80\xEA\xEA\x60", 0x80EA: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert 0x8003 not in cm.instrs
+    assert Stop(0x8003, "overlap") in cm.stops
+
+
+def test_entry_into_code_table_overlaps():
+    hints = Hints(code_tables=[CodeTable(0x8100, 1, 0, True, True)])
+    rom = make_rom({0x8000: b"\x60", 0x8100: b"\xEA\x90", 0x90EA: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8100, True, True)], hints)
+    assert 0x8100 not in cm.instrs
+    assert Stop(0x8100, "overlap") in cm.stops
+
+
+def test_instruction_straddling_table_overlaps():
+    hints = Hints(code_tables=[CodeTable(0x8002, 1, 0, True, True)])
+    rom = make_rom({0x8000: b"\xAD\x03\x90", 0x8002: b"\x00\x90", 0x9000: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert 0x8000 not in cm.instrs
+    assert Stop(0x8000, "overlap") in cm.stops
+
+
+CONFLICT_CHUNKS = {
+    0x8000: b"\x4C\x00\xA0",
+    0x9000: b"\x4C\x00\xA0",
+    0xA000: b"\xA9\x01\x00\x60",
+    0xB000: b"\xC2\x20\x4C\x00\xA0",
+}
+
+
+def snapshot(cm):
+    return (cm.conflicts, cm.flags, cm.labels, sorted(cm.instrs))
+
+
+def test_entry_order_does_not_change_result():
+    rom = make_rom(CONFLICT_CHUNKS)
+    entries = [Entry(0x8000, True, True), Entry(0x9000, False, True), Entry(0xB000, True, True)]
+    forward = trace(rom, entries, Hints())
+    backward = trace(rom, list(reversed(entries)), Hints())
+    assert forward.conflicts
+    assert snapshot(forward) == snapshot(backward)
+
+
+def test_hint_entry_order_does_not_change_result():
+    rom = make_rom(CONFLICT_CHUNKS)
+    entries = [Entry(0x8000, True, True), Entry(0x9000, False, True), Entry(0xB000, True, True)]
+    forward = trace(rom, [], Hints(entries=entries))
+    backward = trace(rom, [], Hints(entries=list(reversed(entries))))
+    assert snapshot(forward) == snapshot(backward)
+
+
+def test_earlier_decoded_instruction_is_kept_but_inline_recorded():
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8003, True, True), Entry(0x9000, True, True)], hints)
+    assert 0x8003 in cm.instrs
+    assert cm.inline_data == {0x8003: 2}
+
+
+def test_summarize_excludes_instructions_inside_inline_bytes():
+    from tools.trace import summarize
+
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"}
+    hints = Hints(inline_args={0x8010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8003, True, True), Entry(0x9000, True, True)], hints)
+    assert summarize(cm)["code_bytes"] == 3 + 1 + 1 + 3
+
+
+def test_tcs_clears_php_stack():
+    cm = run({0x8000: b"\x08\xC2\x30\x1B\x28\xA9\x01\x60"})
+    assert Stop(0x8004, "plp_unknown") in cm.stops
+    assert 0x8005 not in cm.instrs
+
+
+def test_txs_clears_php_stack():
+    cm = run({0x8000: b"\x08\x9A\x28\x60"})
+    assert Stop(0x8002, "plp_unknown") in cm.stops

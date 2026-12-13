@@ -1,0 +1,205 @@
+from dataclasses import dataclass, field
+
+import yaml
+
+from tools.rom import canonical, fmt_addr
+
+
+@dataclass
+class Entry:
+    addr: int
+    m8: bool
+    x8: bool
+
+
+@dataclass
+class JumpTable:
+    at: int
+    table: int
+    count: int
+    bank: int
+    auto: bool = False
+
+
+@dataclass
+class CodePointer:
+    at: int
+    bank: int
+    m8: bool
+    x8: bool
+
+
+@dataclass
+class CodeTable:
+    table: int
+    count: int
+    bank: int
+    m8: bool
+    x8: bool
+    stride: int = None
+    long: bool = False
+
+    def __post_init__(self):
+        if self.stride is None:
+            self.stride = 3 if self.long else 2
+
+
+@dataclass
+class Hints:
+    jump_tables: list = field(default_factory=list)
+    returns: dict = field(default_factory=dict)
+    entries: list = field(default_factory=list)
+    reject: list = field(default_factory=list)
+    code_pointers: list = field(default_factory=list)
+    code_tables: list = field(default_factory=list)
+    inline_args: dict = field(default_factory=dict)
+
+
+def parse_addr(value):
+    if isinstance(value, int):
+        return value
+    text = str(value).strip().replace(":", "")
+    if text.startswith("$"):
+        return int(text[1:], 16)
+    return int(text, 0)
+
+
+SECTIONS = {
+    "jump_tables",
+    "returns",
+    "entries",
+    "reject",
+    "code_pointers",
+    "code_tables",
+    "inline_args",
+}
+
+ITEM_KEYS = {
+    "jump_tables": ("at", "table", "count", "bank"),
+    "entries": ("addr", "m8", "x8"),
+    "code_pointers": ("at", "bank", "m8", "x8"),
+    "code_tables": ("table", "count", "bank", "m8", "x8"),
+}
+OPTIONAL_KEYS = {"code_tables": ("stride", "long")}
+
+
+def _addr(where, key, value):
+    if isinstance(value, bool):
+        raise ValueError(f"{where}: bad address {value!r} for {key}")
+    try:
+        return parse_addr(value)
+    except (ValueError, TypeError):
+        raise ValueError(f"{where}: bad address {value!r} for {key}") from None
+
+
+def _flag(where, key, value):
+    if not isinstance(value, bool):
+        raise ValueError(f"{where}: {key} must be a boolean")
+    return value
+
+
+def _items(raw, section):
+    items = raw.get(section) or []
+    if not isinstance(items, list):
+        raise ValueError(f"{section}: expected a list")
+    required = ITEM_KEYS[section]
+    allowed = set(required) | set(OPTIONAL_KEYS.get(section, ()))
+    for index, item in enumerate(items):
+        where = f"{section}[{index}]"
+        if not isinstance(item, dict):
+            raise ValueError(f"{where}: expected a mapping")
+        for key in required:
+            if key not in item:
+                raise ValueError(f"{where}: missing {key}")
+        for key in item:
+            if key not in allowed:
+                raise ValueError(f"{where}: unknown key {key}")
+        yield index, where, item
+
+
+def _positive(where, item, key):
+    value = item[key]
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValueError(f"{where}: {key} must be a positive integer")
+    return value
+
+
+def _return_flags(key, value):
+    where = f"returns {fmt_addr(key)}"
+    if isinstance(value, dict) and set(value) == {"m8", "x8"}:
+        return _flag(where, "m8", value["m8"]), _flag(where, "x8", value["x8"])
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return _flag(where, "m8", value[0]), _flag(where, "x8", value[1])
+    raise ValueError(f"{where}: expected [m8, x8] or {{m8:, x8:}}")
+
+
+def _mapping(raw, section):
+    value = raw.get(section) or {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{section}: expected a mapping")
+    return value
+
+
+def load_hints(path):
+    with open(path, "r", encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    if not isinstance(raw, dict):
+        raise ValueError("hints file must be a mapping of sections")
+    for key in raw:
+        if key not in SECTIONS:
+            raise ValueError(f"unknown hint section {key}")
+    tables = [
+        JumpTable(
+            _addr(where, "at", t["at"]),
+            _addr(where, "table", t["table"]),
+            _positive(where, t, "count"),
+            _addr(where, "bank", t["bank"]),
+        )
+        for _, where, t in _items(raw, "jump_tables")
+    ]
+    returns = {}
+    for k, v in _mapping(raw, "returns").items():
+        callee = canonical(_addr("returns", "address", k))
+        returns[callee] = _return_flags(callee, v)
+    entries = [
+        Entry(
+            _addr(where, "addr", e["addr"]),
+            _flag(where, "m8", e["m8"]),
+            _flag(where, "x8", e["x8"]),
+        )
+        for _, where, e in _items(raw, "entries")
+    ]
+    rejects = raw.get("reject") or []
+    if not isinstance(rejects, list):
+        raise ValueError("reject: expected a list")
+    reject = [canonical(_addr(f"reject[{i}]", "address", a)) for i, a in enumerate(rejects)]
+    pointers = [
+        CodePointer(
+            _addr(where, "at", p["at"]),
+            _addr(where, "bank", p["bank"]),
+            _flag(where, "m8", p["m8"]),
+            _flag(where, "x8", p["x8"]),
+        )
+        for _, where, p in _items(raw, "code_pointers")
+    ]
+    code_tables = []
+    for _, where, t in _items(raw, "code_tables"):
+        stride = _positive(where, t, "stride") if "stride" in t else None
+        code_tables.append(
+            CodeTable(
+                _addr(where, "table", t["table"]),
+                _positive(where, t, "count"),
+                _addr(where, "bank", t["bank"]),
+                _flag(where, "m8", t["m8"]),
+                _flag(where, "x8", t["x8"]),
+                stride,
+                _flag(where, "long", t["long"]) if "long" in t else False,
+            )
+        )
+    inline_args = {}
+    for key, count in _mapping(raw, "inline_args").items():
+        callee = canonical(_addr("inline_args", "address", key))
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            raise ValueError(f"inline_args {fmt_addr(callee)} needs a positive byte count")
+        inline_args[callee] = count
+    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args)

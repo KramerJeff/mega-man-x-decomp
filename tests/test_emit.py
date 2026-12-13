@@ -127,3 +127,27 @@ def test_symbols_on_data_or_mid_instruction_are_unplaced(tmp_path):
     assert "start:" in text
     assert "mid:" not in text and "on_data:" not in text
     assert result.unplaced == 2
+
+
+def test_raw_branches_counts_branch_to_non_start(tmp_path):
+    rom = make_rom({0x8000: b"\xF0\x01\xA9\x01\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.raw_branches == 1
+
+
+def test_inline_args_emit_as_db_and_roundtrip(tmp_path):
+    rom = make_rom({0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(inline_args={0x8010: 2}))
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "db $34,$12" in (tmp_path / "bank_00.asm").read_text().lower()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_inline_range_overrides_decoded_instruction(tmp_path):
+    rom = make_rom({0x8000: b"\x20\x10\x80\x34\x12\x60", 0x8010: b"\x60", 0x9000: b"\x4C\x00\x80"})
+    cm = trace(rom, [Entry(0x8003, True, True), Entry(0x9000, True, True)], Hints(inline_args={0x8010: 2}))
+    out = emit(rom, cm, Symbols(), tmp_path)
+    assert out.skipped == 1
+    assert "db $34,$12" in (tmp_path / "bank_00.asm").read_text().lower()
+    assert assemble(tmp_path / "main.asm") == rom

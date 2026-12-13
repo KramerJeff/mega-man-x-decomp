@@ -14,12 +14,14 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 Run `python -m pytest`, then `python tools/check_build.py`. The second must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest`
+- `python -m pytest` (full suite takes about a minute)
+- `python -m tools.suggest [--bank $BB] [--limit N]`
 - `python tools/check_build.py [--no-emit]`
 - `python -m tools.trace`
 - `python -m tools.symbols export`
-- `python -m tools.rename_symbols old=new [--dry-run]`
+- `python -m tools.rename_symbols old=new [--dry-run]` (the only way to rename a symbol)
 - `python -m tools.progress`
+- `python -m tools.report` (regenerates `docs/COVERAGE.md`)
 - `python -m tools.import_cdl file.cdl`
 
 ## Rules
@@ -32,10 +34,22 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second must prin
 - Recomp code is PolyForm Noncommercial. Read it and compare against it, never copy its code into this repo.
 - Names are `snake_case` for routines and RAM (`player_dash_update`, `wram_player_x_pos`), `UPPER_SNAKE` for constants.
 
+## Research loop
+1. `python -m tools.report` and `python -m tools.suggest` list stops, candidates and unused hints.
+2. Trace a system by hand, then add hints to `config/hints.yaml`.
+3. Re-run the gate; coverage must not drop. Investigate unused hints and remove one only if it is wrong; returns hints whose callers are not traced yet are listed as waiting for callers.
+4. Write findings to `docs/systems/<name>.md`.
+
+`docs/COVERAGE.md` is generated; never edit it by hand. Hand-written lists go in `docs/systems/`.
+
+## Hint keys
+`jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `code_pointers` (at, bank, m8, x8; immediate operands only), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `reject` (instruction addresses). Unknown keys are errors.
+
 ## Layout
 - `config/`: `hints.yaml` (entry points, jump tables, returns)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, trace, emit, check_build, symbols, rename_symbols, import_cdl, progress
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, report, emit, check_build, symbols, rename_symbols, import_cdl, progress
 - `tests/`: pytest, one file per tool
 - `asm/`: generated asm (ignored by git)
-- `docs/`: HISTORY and plans
+- `docs/`: HISTORY, plans, generated COVERAGE.md
+- `docs/systems/`: hand-written notes per game system
