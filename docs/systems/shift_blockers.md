@@ -105,8 +105,14 @@ With the keep rule, all 767 point into bank $06. If a task resumed with another 
 
 ## Bank $09 (Phase 2f Task 2)
 
-`shift_build` now accepts a data address. `build/shifted_09.sfc` puts a `$00` byte at $09:80DB, the first upload header after `spc_upload_table`, so the whole sound region after it moves by one byte.
+`shift_build` now accepts a data address. `build/shifted_09.sfc` puts a `$00` byte at $09:8000, the start of `spc_upload_table`, so the table and upload chains 00 and 01 move one byte later.
 
-Bank $09 has no padding: the upload table, the driver and the sound effects are followed by the first part of the common samples, which fills the bank to $09:FFFF. The only free byte is the single `$FF` at $09:8BC0, between the end header of the first upload chain and the header of the second one at $09:8BC1, so the tool removes that byte and everything from the second upload on stays where it was. Nothing reads that filler: the upload table points at headers.
+Bank $09 has no padding: the first part of the common samples fills it to $09:FFFF, and banks $0A and $0B have none either. The only free byte is the `$FF` between the end header of an upload chain and the header of the next one. The tool removes the last such byte in the bank, at $09:B64D (before chain 02 at $09:B64E), so chain 02 and everything after it stay where they were. The bytes between the two removed/inserted positions ($09:8000-$09:B64C) move by one.
 
-Classifier result for bank $09: 1 word grew (the offset word of upload table entry 0, $80DB to $80DC), 0 unexplained bytes, 0 missed words, 0 bad words. The bank byte of entry 0 and the whole of entries 1 and 2 are unchanged, and no code word points into the moved span. The header length words and the ARAM words do not change because the insert sits before the first header, not inside a block. Status: shiftable (built, not played).
+Proved by `test_real_rom_shift_each_bank` for $09 (strict classifier): 4 words grew by exactly one (the 2 `apu_upload` long operands that read the table, and the offset words of upload table entries 0 and 1), 0 bad, 0 unexplained bytes, 0 missed words. Entry 2 and the bank bytes of all entries are unchanged. Header length words would be counted if they grew, but none does, because both ends of each block move together.
+
+Moved: the table, chain 00 (volume presets, SPC driver, end header) and chain 01 (sound effects, end header). Not moved: chain 02 and the samples in banks $09/$0A/$0B, because bank $0A has no padding to absorb a shift. A shift of those needs a cascade through the sound banks, which the tool does not do.
+
+Assumption: the byte after a length-0 header is never read (`apu_upload` returns after the four header bytes). The two `$FF` fillers are not referenced by the table.
+
+Status: shiftable (chains 00-01 and the table); built, not played.

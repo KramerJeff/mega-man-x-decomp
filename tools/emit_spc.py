@@ -66,6 +66,7 @@ def plan_uploads(rom, spc_blocks, assets, placed, symbols, written, spc_at):
             ):
                 continue
             claimed.update(headers)
+            written.upload_chains.append((snes_to_pc(headers[0]), snes_to_pc(chain.end_header) + 4, f"spc_upload_{entry.index:02x}"))
             label = f"spc_upload_{entry.index:02x}"
             first_label[entry.header] = label
             labels.append(label)

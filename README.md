@@ -48,12 +48,12 @@ This checks that nothing in the game depends on a fixed address inside a bank. E
 | `build/shifted_04.sfc` | `python -m tools.shift_build --at '$04:8000' --out build/shifted_04.sfc` | $04 |
 | `build/shifted_07.sfc` | `python -m tools.shift_build --at '$07:8000' --out build/shifted_07.sfc` | $07 |
 | `build/shifted_08.sfc` | `python -m tools.shift_build --at '$08:8000' --out build/shifted_08.sfc` | $08 |
-| `build/shifted_09.sfc` | `python -m tools.shift_build --at '$09:80DB' --out build/shifted_09.sfc` | $09 (a `$00` data byte before the first sound upload header) |
+| `build/shifted_09.sfc` | `python -m tools.shift_build --at '$09:8000' --out build/shifted_09.sfc` | $09 (a `$00` data byte before the upload table; chains 00 and 01 and the table move) |
 
-`--at` may also be the start of a data line, a data label, an asset or a sound upload header. The tool then inserts a `$00` byte there instead of a `nop`. It refuses an address strictly inside an instruction, a typed table, an asset, a sound upload header or the sound driver. If the bank has no padding to remove, it removes the `$FF` filler byte after the end header of the upload chain that follows the insert (bank $09 has no other free byte).
+`--at` may also be the start of a data line, a data label, an asset or the head header of a sound upload chain (the address the upload table points at). The tool then inserts a `$00` byte there instead of a `nop`. It refuses an address strictly inside an instruction, a typed table, an asset or the sound driver, and any address after a chain head up to the end of its end header (`inside spc upload chain`). If the bank has no padding to remove, it removes the last `$FF` filler byte that sits between an upload chain end header and the next chain header (bank $09 has no other free byte). Untyped bytes in code banks may be unreached code, so a data insert there is only as safe as the trace.
 
 Banks $05 and $06 are refused unless `--force` is given: raw data references with an unknown data bank and 767 yield-dependent references point into them, so a shift there is not proven safe.
 2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.
 3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway. For $00 also watch the fade in and fade out between screens, and for $04 the stage tile patches and the text boxes.
 4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.
-Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works. The other six files are untested.
+Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works. The other seven files, including `build/shifted_09.sfc`, are untested.

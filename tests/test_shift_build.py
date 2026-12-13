@@ -3,6 +3,7 @@ import os
 import pytest
 
 from tests.helpers import make_rom
+from tools.check_build import ROOT
 from tools.rom import snes_to_pc
 from tools.shift_build import ShiftResult, shift_build
 
@@ -233,7 +234,7 @@ def test_data_insert_before_asset_start_is_allowed(tmp_path):
 def test_data_insert_inside_spc_driver_refused(tmp_path):
     spc = '- {name: drv, rom: "$01:8060", aram: "$0200", length: 8, kind: driver, entry: "$0200"}\n'
     rom, result, out = _run_data(tmp_path, at=0x018063, spc=spc, extra={0x018060: b"\x00" * 7 + b"\x6F"})
-    assert not result.ok and "inside spc driver" in result.reason
+    assert not result.ok and "inside spc driver drv" in result.reason
 
 
 def test_free_space_only_inside_asset_refused(tmp_path):
@@ -397,10 +398,10 @@ def _site(real_check, first_placed, bank):
         at = first_placed[bank]
         return at, _run_end(real_check, bank), NOP
     entries = _upload_entries(real_check)
-    at = entries[0].header
-    end = snes_to_pc(entries[1].header)
+    table = next(a for a, n in real_check.symbols.rom.items() if n == "spc_upload_table")
+    end = snes_to_pc(entries[2].header)
     assert real_check.rom[end - 1] == 0xFF
-    return at, end, 0x00
+    return table, end, 0x00
 
 
 def _classify(real_check, rom, built, at, end=None, insert=NOP):
@@ -446,23 +447,42 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
         elif hit:
             missed.append(("halves", hi))
     if bank == 9:
+        from tools.spc_trace import load_spc_blocks, walk_upload
+
         for entry in _upload_entries(real_check):
             if not entry.used:
                 continue
             q = snes_to_pc(entry.at)
             old = int.from_bytes(rom[q:q + 2], "little")
-            new = int.from_bytes(built[q:q + 2], "little")
+            new = int.from_bytes(built[moved(q):moved(q) + 2], "little")
             hit = inside(entry.header >> 16 & 0x7F, entry.header & 0xFFFF)
             if new != old:
                 if new == old + 1 and hit:
-                    explained.update(range(q, q + 2))
+                    explained.update(range(moved(q), moved(q) + 2))
                     grown["upload_offset"] = grown.get("upload_offset", 0) + 1
                 else:
                     bad.append(("upload_offset", q))
             elif hit:
                 missed.append(("upload_offset", q))
-            if built[q + 2] != rom[q + 2]:
+            if built[moved(q) + 2] != rom[q + 2]:
                 bad.append(("upload_bank", q + 2))
+        blocks = load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml"))
+        for entry in _upload_entries(real_check):
+            chain = walk_upload(rom, blocks, entry.header) if entry.used else None
+            for header, block in (chain.headers if chain else ()):
+                q = snes_to_pc(header)
+                start = q + 4
+                old = int.from_bytes(rom[q:q + 2], "little")
+                new = int.from_bytes(built[moved(q):moved(q) + 2], "little")
+                spans = pc < start + block.length and start <= end - 1 and pc > start
+                if new != old:
+                    if new == old + 1 and spans:
+                        explained.update(range(moved(q), moved(q) + 2))
+                        grown["header_length"] = grown.get("header_length", 0) + 1
+                    else:
+                        bad.append(("header_length", q))
+                elif spans:
+                    missed.append(("header_length", q))
     unexplained = [
         p
         for p in range(len(built))
@@ -496,7 +516,7 @@ def shifted(real_check, tmp_path_factory):
         shutil.copytree(os.path.join(ROOT, "assets"), parent / "assets")
         path = parent / "asm" / f"bank_{bank:02X}.asm"
         lines = path.read_text(encoding="utf-8").splitlines()
-        index = lines.index("spc_upload_00:") if bank == 9 else 1
+        index = lines.index("spc_upload_table:") if bank == 9 else 1
         trimmed = shift_lines(lines, index, bank == 9)
         assert trimmed is not None
         path.write_text("\n".join(trimmed) + "\n", encoding="utf-8", newline="\n")
@@ -529,11 +549,10 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
     if bank == 4:
         assert grown["data_table"] == 131
     if bank == 9:
-        assert grown["upload_offset"] == 1
-        entries = _upload_entries(real_check)
-        for entry in entries[1:]:
-            q = snes_to_pc(entry.at)
-            assert built[q:q + 3] == rom[q:q + 3]
+        assert grown["upload_offset"] == 2
+        assert grown["operand"] >= 2
+        q = snes_to_pc(_upload_entries(real_check)[2].at) + 1
+        assert built[q:q + 3] == rom[q - 1:q + 2]
 
 
 @pytest.mark.parametrize("bank", [0, 9])
@@ -563,7 +582,7 @@ def test_classifier_flags_an_upload_entry_that_did_not_follow_the_insert(rom, re
     at, end, insert = _site(real_check, first_placed, 9)
     built = bytearray(shifted(9))
     q = snes_to_pc(_upload_entries(real_check)[0].at)
-    built[q:q + 2] = rom[q:q + 2]
+    built[q + 1:q + 3] = rom[q:q + 2]
     _, bad, _, missed = _classify(real_check, rom, bytes(built), at, end, insert)
     assert ("upload_offset", q) in missed and not bad
 
@@ -594,4 +613,15 @@ def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):
     rom = rom[:0x7FA8] + b"\xFF" * 20 + rom[0x7FA8 + 20:]
     rom, result, out = _run_bank_zero(tmp_path, rom)
     assert not result.ok and "free space" in result.reason and "tail" in result.reason
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("at", [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC])
+def test_real_rom_insert_inside_an_upload_chain_is_refused(tmp_path, rom, real_check, monkeypatch, at):
+    from tools.check_build import ROOT
+
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
+    out = tmp_path / "refused.sfc"
+    result = shift_build(rom, ROOT, at, str(out))
+    assert not result.ok and "inside spc upload chain spc_upload_00" in result.reason
     assert not out.exists()

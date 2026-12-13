@@ -85,7 +85,7 @@ def _trim_end_padding(lines):
 
 
 def _trim_chain_filler(lines, start):
-    for j in range(start + 1, len(lines) - 1):
+    for j in range(len(lines) - 2, start, -1):
         if lines[j] == "db $FF" and CHAIN_END.match(lines[j - 1]) and UPLOAD_LABEL.match(lines[j + 1]):
             return lines[:j] + lines[j + 1:]
     return None

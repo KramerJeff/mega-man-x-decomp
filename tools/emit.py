@@ -63,6 +63,10 @@ OPERAND = {
 
 
 class Emitted(list):
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.upload_chains = []
+
     skipped = 0
     unplaced = 0
     raw_branches = 0
@@ -405,14 +409,17 @@ def _address(addr):
     return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
 
 
-def _mark_error(at, placed, tables, names, data_names, table_lines, assets, drivers, spc_at):
+def _mark_error(at, upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at):
     if at in placed.starts:
         return None
     if at in placed.covered:
         return f"inside instruction at {_address(placed.covered[at])}"
+    for head, tail, label in upload_chains:
+        if head < snes_to_pc(at) < tail:
+            return f"inside spc upload chain {label}"
     for block in drivers:
         if block.start < at < block.end:
-            return "inside spc driver"
+            return f"inside spc driver {block.name}"
     for asset in assets:
         if asset.start < at < asset.end:
             return f"inside asset {asset.name}"
@@ -525,7 +532,7 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
     asset_at = {a.start: a for a in assets}
     mark_data = False
     if mark is not None:
-        written.mark_error = _mark_error(mark[0], placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
+        written.mark_error = _mark_error(mark[0], written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
         mark_data = written.mark_error is None and mark[0] not in placed.starts
         written.mark_data = mark_data
     data_refs = {}
