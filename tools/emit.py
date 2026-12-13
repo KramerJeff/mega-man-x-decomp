@@ -334,7 +334,7 @@ def _check_assets(assets, placed, names, data_names, table_lines, symbols):
             if b in placed.covered:
                 raise ValueError(f"asset {asset.name}: instruction at ${placed.covered[b]:06X} overlaps it")
         for a in label_addrs:
-            if asset.start < a < asset.end:
+            if asset.start < a < asset.end or (a == asset.start and a in symbols.rom and a not in names and a not in data_names):
                 raise ValueError(f"asset {asset.name}: label {symbols.rom.get(a) or names.get(a) or data_names.get(a)} at ${a:06X} inside it")
         for lo, hi in spans:
             if lo < asset.end and asset.start < hi:

@@ -1101,9 +1101,44 @@ def test_bank_crossing_payload_assets_split(tmp_path):
     assert assemble(tmp_path / "asm" / "main.asm") == rom
 
 
-def test_misaligned_payload_asset_refused(tmp_path):
+@pytest.mark.parametrize("asset", [
+    Asset("early", 0x09800E, 3, "data"),
+    Asset("early", 0x09800D, 3, "data"),
+    Asset("early", 0x09800D, 5, "data"),
+])
+def test_misaligned_payload_asset_refused(tmp_path, asset):
     rom = _upload_rom()
-    with pytest.raises(ValueError, match="drv"):
-        _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("early", 0x09800E, 3, "data")])
-    with pytest.raises(ValueError, match="early"):
-        _emit_upload(rom, tmp_path, _upload_blocks(), [Asset("early", 0x09800E, 3, "data")])
+    with pytest.raises(ValueError, match="early.*drv"):
+        _emit_upload(rom, tmp_path, _upload_blocks(), [asset])
+
+
+def _header_asset_rom():
+    return make_rom({0xFFC0: bytes(range(1, 17))})
+
+
+def test_asset_start_on_emitted_label_allowed(tmp_path):
+    rom = _header_asset_rom()
+    symbols = Symbols({0xFFC0: "header_name"}, {}, {})
+    emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert text.index("rom_header:") < text.index('incbin "../assets/hdr.bin"')
+
+
+def test_asset_end_on_symbol_allowed(tmp_path):
+    rom = _header_asset_rom()
+    symbols = Symbols({0xFFD0: "after_name"}, {}, {})
+    emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
+
+
+def test_asset_start_on_unplaced_symbol_refused(tmp_path):
+    rom = _asset_rom()
+    symbols = Symbols({0x018010: "lost_start"}, {}, {})
+    with pytest.raises(ValueError, match="lost_start"):
+        emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("font", 0x018010, 32, "graphics")])
+
+
+def test_asset_over_symbol_inside_refused(tmp_path):
+    rom = _header_asset_rom()
+    symbols = Symbols({0xFFC8: "inside_name"}, {}, {})
+    with pytest.raises(ValueError, match="inside_name"):
+        emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
