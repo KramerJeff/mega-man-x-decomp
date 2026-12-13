@@ -117,9 +117,39 @@ def test_non_ff_non_zero_padding_is_not_free_space(tmp_path):
     assert not result.ok and "free space" in result.reason
 
 
-def test_bank_zero_is_refused(tmp_path):
-    rom, result, out = _run(tmp_path, at=0x008000)
-    assert not result.ok and "bank $00" in result.reason
+def _bank_zero(padding=b"\xFF" * 0x7FA2):
+    return make_rom(
+        {
+            0x8000: b"\xEA\x60",
+            0x8002: padding,
+            0xFFA4: b"\x40",
+            0xFFEA: b"\xA4\xFF",
+            0xFFFC: b"\x00\x80",
+        }
+    )
+
+
+def _run_bank_zero(tmp_path, rom):
+    out = tmp_path / "zero.sfc"
+    return rom, shift_build(rom, _root(tmp_path), 0x008000, str(out)), out
+
+
+def test_bank_zero_trims_padding_before_the_vector_stubs(tmp_path):
+    rom, result, out = _run_bank_zero(tmp_path, _bank_zero())
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    assert len(built) == len(rom)
+    assert built[0x0000] == 0xEA and built[0x0001:0x0003] == rom[0x0000:0x0002]
+    assert built[0x7FA4] == 0x40
+    assert built[0x7FEA:0x7FEC] == b"\xA4\xFF"
+    assert built[0x7FA3] == 0xFF
+
+
+def test_bank_zero_without_padding_before_the_tail_is_refused(tmp_path):
+    padding = b"\xFF" * 8 + b"\x01" * 0x7F9A
+    rom, result, out = _run_bank_zero(tmp_path, _bank_zero(padding))
+    assert not result.ok and "free space" in result.reason and "$00" in result.reason
+    assert not out.exists()
 
 
 def test_address_in_unreached_data_reports_reason(tmp_path):

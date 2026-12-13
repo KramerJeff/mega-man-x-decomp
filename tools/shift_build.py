@@ -16,6 +16,7 @@ from tools.trace import trace_project
 
 MARK = "shift_here"
 MIN_PADDING = 16
+TAIL_LINES = 64
 BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 
 
@@ -25,7 +26,38 @@ class ShiftResult:
     reason: str = ""
 
 
+def _drop_last_byte(lines, index):
+    values = BYTE.findall(lines[index])
+    kept = lines[:index]
+    if len(values) > 1:
+        kept.append("db " + ",".join(f"${v}" for v in values[:-1]))
+    return kept + lines[index + 1:]
+
+
+def _trim_tail_padding(lines):
+    for j in range(len(lines) - 2, max(len(lines) - TAIL_LINES, 0), -1):
+        if not (lines[j].startswith("db ") and lines[j + 1].endswith(":")):
+            continue
+        run = 0
+        k = j
+        while k >= 0 and lines[k].startswith("db "):
+            values = BYTE.findall(lines[k])
+            if any(v != "FF" for v in values):
+                break
+            run += len(values)
+            k -= 1
+        if run >= MIN_PADDING:
+            return _drop_last_byte(lines, j)
+    return None
+
+
 def _trim_padding(lines):
+    return _trim_end_padding(lines) or _trim_tail_padding(lines)
+
+
+def _trim_end_padding(lines):
+    if not lines[-1].startswith("db "):
+        return None
     last = max(i for i, line in enumerate(lines) if not line.startswith("db "))
     tail = [b for line in lines[last + 1:] for b in BYTE.findall(line)]
     run = 0
@@ -33,17 +65,10 @@ def _trim_padding(lines):
         run += 1
     if run < MIN_PADDING or tail[-1] not in ("FF", "00"):
         return None
-    end = lines[-1]
-    values = BYTE.findall(end)
-    kept = lines[:-1]
-    if len(values) > 1:
-        kept.append("db " + ",".join(f"${v}" for v in values[:-1]))
-    return kept
+    return _drop_last_byte(lines, len(lines) - 1)
 
 
 def _shift(rom, root, at, work):
-    if at >> 16 == 0:
-        return ShiftResult(False, "bank $00 holds the header and vectors and has no free space to remove")
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
     symbols = Symbols({**base.rom, at: MARK}, base.ram, base.sizes)
