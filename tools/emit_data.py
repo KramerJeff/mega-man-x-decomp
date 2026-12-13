@@ -6,6 +6,7 @@ PUSH_ABSOLUTE = 0xF4
 ABSOLUTE_DATA_MODES = ("absolute", "absolute_x", "absolute_y")
 LONG_DATA_MODES = ("long", "long_x")
 WRAM_BANKS = (0x7E, 0x7F)
+MIRROR_BANKS = (0x40, 0x70)
 
 
 def data_target(rom, instr, db):
@@ -24,7 +25,11 @@ def data_target(rom, instr, db):
         target = canonical(instr.operand)
         if (target >> 16) in WRAM_BANKS or (target & 0xFFFF) < 0x8000:
             return None
-        return (target, instr.operand & 0x800000) if pc_or_none(rom, target) is not None else "raw"
+        mirror = instr.operand & 0x800000
+        if MIRROR_BANKS[0] <= target >> 16 < MIRROR_BANKS[1]:
+            target -= 0x400000
+            mirror |= 0x400000
+        return (target, mirror) if pc_or_none(rom, target) is not None else "raw"
     return None
 
 

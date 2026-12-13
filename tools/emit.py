@@ -10,7 +10,11 @@ from tools.emit_data import (
     plan_data,
 )
 from tools.rom import canonical, snes_to_pc
-from tools.spc_trace import spc_label, spc_lines, spc_trace
+from tools.spc_trace import spc_lines, spc_trace
+
+VECTORS_START = 0xFFE4
+VECTORS_END = 0x10000
+HEADER_AT = 0xFFC0
 
 SUFFIX = {
     "direct": ".b",
@@ -77,6 +81,7 @@ class Emitted(list):
     raw_data_ref_sites = ()
     spc_code_bytes = 0
     spc_raw_branches = 0
+    vectors_labelled = 0
 
 
 INDEX = {"absolute_x": ",x", "absolute_y": ",y", "long_x": ",x"}
@@ -122,7 +127,7 @@ def format_instr(instr, names=None, pointers=None, covered=None, data_refs=None)
     if ref:
         target, text, mirror = ref
         mask = "&$FFFF" if mode in ABSOLUTE_DATA_MODES and target >> 16 != instr.addr >> 16 else ""
-        suffix = "|$800000" if mirror else ""
+        suffix = f"|${mirror:06X}" if mirror else ""
         return f"{mn}{SUFFIX[mode]} {text}{mask}{suffix}{INDEX.get(mode, '')}"
     target = jump_target(instr)
     if target and names and target[0] in names:
@@ -241,6 +246,24 @@ def _select_tables(rom, cm, placed):
             covered.update((b, (at, sz)) for b in range(at, at + sz))
             tables.items[at] = (use, sz, target, mirror)
     return tables
+
+
+def _select_vectors(rom, placed, tables):
+    if len(rom) < 0x8000:
+        return {}
+    table_cover = {b for at, (_, sz, _, _) in tables.items.items() for b in range(at, at + sz)}
+    found = {}
+    for at in range(VECTORS_START, VECTORS_END, 2):
+        target = int.from_bytes(rom[snes_to_pc(at):snes_to_pc(at) + 2], "little")
+        if (
+            target in placed.starts
+            and at not in placed.covered
+            and at + 1 not in placed.covered
+            and at not in table_cover
+            and at + 1 not in table_cover
+        ):
+            found[at] = target
+    return found
 
 
 def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_names=None, data_refs=None, asset_at=None, spc_at=None):
@@ -371,6 +394,8 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     }
     wanted.update(pointer_sites.values())
     written.code_pointers_labelled = len(pointer_sites)
+    vectors = _select_vectors(rom, placed, tables)
+    wanted.update(vectors.values())
     data_plan, data_targets, indirect_only = plan_data(rom, cm, placed, tables, wanted, written)
     names = {a: _label(symbols, a) for a in wanted}
     table_lines = {}
@@ -383,7 +408,12 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
             pc = snes_to_pc(at)
             raw = int.from_bytes(rom[pc:pc + sz], "little")
             table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
+    for at, target in vectors.items():
+        table_lines[at] = (2, f"dw {names[target]}")
+    written.vectors_labelled = len(vectors)
     data_names = data_label_names(symbols, data_targets, indirect_only)
+    if len(rom) >= 0x8000 and HEADER_AT not in placed.covered and HEADER_AT not in tables.items:
+        data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)
     drivers, spc_at = _plan_spc(rom, spc_blocks, assets, names, data_names, written)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines)

@@ -784,3 +784,52 @@ def test_driver_crossing_bank_refused(tmp_path):
     rom = _driver_rom()
     with pytest.raises(ValueError, match="bank"):
         _emit_spc(rom, tmp_path, [_driver(rom=0x01FFFE, length=8)])
+
+
+def _vector_rom():
+    return make_rom({0x8000: b"\xEA\x60", 0xFFFC: b"\x00\x80", 0xFFFE: b"\xFF\xFF", 0xFFC0: b"HEADER"})
+
+
+def test_reset_vector_written_as_label(tmp_path):
+    rom = _vector_rom()
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    emit(rom, cm, Symbols({0x8000: "reset"}, {}, {}), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw reset" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unused_vector_stays_number(tmp_path):
+    rom = _vector_rom()
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    emit(rom, cm, Symbols({0x8000: "reset"}, {}, {}), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "db $FF,$FF" in text and "dw $FFFF" not in text
+    assert "rom_header:" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_vector_not_pointing_at_code_stays_number(tmp_path):
+    rom = _vector_rom()
+    emit(rom, CodeMap.empty(), Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw code_" not in text and "dw reset" not in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_mirror_40_long_read_labelled(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\x60", 0x018000: b"\xDF\x00\x80\x40\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x018000, True, True)], Hints())
+    written = emit(rom, cm, Symbols({0x8000: "reset"}, {}, {}), tmp_path)
+    text = (tmp_path / "bank_01.asm").read_text()
+    assert "cmp.l reset|$400000,x" in text and written.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_mirror_40_long_read_into_data_gets_data_label(tmp_path):
+    rom = make_rom({0x8000: b"\xEA\x60\x11\x22", 0x018000: b"\xCF\x02\x80\x40\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x018000, True, True)], Hints())
+    written = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_01.asm").read_text()
+    assert "data_008002|$400000" in text and written.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
