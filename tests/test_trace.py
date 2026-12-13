@@ -116,10 +116,10 @@ def test_php_plp_restores_state():
     assert cm.flags[0x8004] == (True, True)
 
 
-def test_plp_with_empty_stack_is_stop_and_continues():
+def test_plp_with_empty_stack_is_stop_and_ends_path():
     cm = run({0x8000: b"\x28\xA9\x01\x60"})
     assert cm.stops == [Stop(0x8000, "plp_unknown")]
-    assert 0x8001 in cm.instrs
+    assert 0x8001 not in cm.instrs
 
 
 def test_xce_ignored():
@@ -531,7 +531,6 @@ def test_unused_code_pointer_hint_for_eight_bit_immediate():
 
 
 def test_used_code_pointer_hint_for_sixteen_bit_immediate():
-    hints = Hints(code_pointers=[CodePointer(0x8000, 0, True, True)])
     chunks = {0x8000: b"\xC2\x20\xA9\x00\x90\x60", 0x9000: b"\x60"}
     hints = Hints(code_pointers=[CodePointer(0x8002, 0, True, True)])
     assert unused(chunks, hints) == []
@@ -678,3 +677,14 @@ def test_summarize_excludes_instructions_inside_inline_bytes():
     hints = Hints(inline_args={0x8010: 2})
     cm = trace(make_rom(chunks), [Entry(0x8003, True, True), Entry(0x9000, True, True)], hints)
     assert summarize(cm)["code_bytes"] == 3 + 1 + 1 + 3
+
+
+def test_tcs_clears_php_stack():
+    cm = run({0x8000: b"\x08\xC2\x30\x1B\x28\xA9\x01\x60"})
+    assert Stop(0x8004, "plp_unknown") in cm.stops
+    assert 0x8005 not in cm.instrs
+
+
+def test_txs_clears_php_stack():
+    cm = run({0x8000: b"\x08\x9A\x28\x60"})
+    assert Stop(0x8002, "plp_unknown") in cm.stops

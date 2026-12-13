@@ -92,6 +92,8 @@ def trace(rom, entries, hints, auto_tables=True):
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
     pointers = {canonical(p.at): p for p in hints.code_pointers}
+    returns = {canonical(k): v for k, v in hints.returns.items()}
+    inline_args = {canonical(k): v for k, v in hints.inline_args.items()}
     seen_conflicts = set()
     owner = {}
     seen_overlaps = set()
@@ -186,10 +188,11 @@ def trace(rom, entries, hints, auto_tables=True):
                     stack = stack[:-1]
                 else:
                     cm.stops.append(Stop(addr, "plp_unknown"))
+                    break
+            elif mn in ("TCS", "TXS"):
+                stack = ()
             elif mn in ("JSR", "JSL", "JMP", "JML") and instr.mode in INDIRECT_MODES:
                 table = tables.get(addr)
-                if table is not None:
-                    used.add(("jump_table", addr))
                 if table is None and auto_tables and addr not in rejected:
                     table = _guess_table(rom, instr)
                     if table is not None:
@@ -202,17 +205,19 @@ def trace(rom, entries, hints, auto_tables=True):
                     if table.count < 1 or tpc is None or tpc + 2 * table.count > len(rom):
                         cm.stops.append(Stop(addr, "bad_hint"))
                     else:
+                        if not table.auto:
+                            used.add(("jump_table", addr))
                         for i in range(table.count):
                             ptr = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
                             target(canonical((table.bank << 16) | ptr), addr, m8, x8, stack if mn in ("JMP", "JML") else ())
             elif mn in ("JSR", "JSL", "JMP", "JML"):
                 dest = _jump_target(instr)
                 ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
-                if mn in ("JSR", "JSL") and ok and dest in hints.returns:
-                    m8, x8 = hints.returns[dest]
+                if mn in ("JSR", "JSL") and ok and dest in returns:
+                    m8, x8 = returns[dest]
                     used.add(("returns", dest))
                 if mn in ("JSR", "JSL") and ok:
-                    inline_count = hints.inline_args.get(dest, 0)
+                    inline_count = inline_args.get(dest, 0)
                     if inline_count:
                         used.add(("inline_args", dest))
             elif instr.mode in ("relative", "relative_long"):
@@ -246,8 +251,8 @@ def _unused_hints(hints, used, cm):
     declared = {("jump_table", canonical(t.at)) for t in hints.jump_tables}
     declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
-    declared |= {("returns", a) for a in hints.returns}
-    declared |= {("inline_args", a) for a in hints.inline_args}
+    declared |= {("returns", canonical(a)) for a in hints.returns}
+    declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
     for entry in hints.entries:
         addr = canonical(entry.addr)
         declared.add(("entry", addr))

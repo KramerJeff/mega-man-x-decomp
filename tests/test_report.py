@@ -171,3 +171,17 @@ def test_report_code_bytes_exclude_inline_overlaps(tmp_path):
     r = report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path))
     assert r["code_bytes"] == 8
     assert r["code_bytes"] == sum(r["code_bytes_by_bank"].values())
+
+
+def test_report_separates_waiting_for_callers(tmp_path):
+    from tools.emit import emit
+
+    rom = make_rom({0x8000: b"\x60", 0x8100: b"\x60"}, size=0x20000)
+    hints = Hints(returns={0x8100: (True, True), 0x9000: (True, True)})
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8100, True, True)], hints)
+    r = report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path))
+    assert r["waiting_hints"] == [("returns", "$00:8100")]
+    assert r["unused_hints"] == [("returns", "$00:9000")]
+    text = render_markdown(r)
+    assert "## Waiting for callers" in text
+    assert "| returns | $00:8100 |" in text

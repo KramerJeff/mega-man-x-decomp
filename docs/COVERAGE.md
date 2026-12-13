@@ -12,6 +12,7 @@
 | Unplaced symbols | 0 |
 | Raw branch operands | 0 |
 | Unused hints | 0 |
+| Waiting for callers | 2 |
 | Auto jump tables | 55 |
 | Immediate candidates | 38 |
 | Table candidates | 2230 |
@@ -150,6 +151,13 @@
 
 | Kind | Address |
 | --- | --- |
+
+## Waiting for callers
+
+| Kind | Address |
+| --- | --- |
+| returns | $02:8307 |
+| returns | $02:8321 |
 
 ## Auto jump tables
 

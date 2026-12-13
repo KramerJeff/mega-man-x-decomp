@@ -19,6 +19,18 @@ def _candidate(c):
     return {"at": c.at, "target": c.target, "kind": c.kind, "score": c.score}
 
 
+def _parse(text):
+    return int(text[1:3] + text[4:], 16)
+
+
+def _waiting(cm):
+    return [
+        (kind, text)
+        for kind, text in cm.unused_hints
+        if kind in ("returns", "inline_args") and _parse(text) in cm.instrs
+    ]
+
+
 def report(rom, cm, symbols, emitted, with_suggest=True):
     by_bank = {}
     for addr, instr in cm.placed_instrs().items():
@@ -27,6 +39,7 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
     for stop in cm.stops:
         reasons[stop.reason] = reasons.get(stop.reason, 0) + 1
     candidates = suggest(rom, cm) if with_suggest else []
+    waiting = _waiting(cm)
     tables = [_candidate(c) for c in candidates if c.kind == "table"]
     return {
         "code_bytes": sum(by_bank.values()),
@@ -39,7 +52,8 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "skipped_overlaps": emitted.skipped,
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": emitted.raw_branches,
-        "unused_hints": list(cm.unused_hints),
+        "waiting_hints": waiting,
+        "unused_hints": [h for h in cm.unused_hints if h not in waiting],
         "auto_tables": sorted((_auto_table(t) for t in cm.auto_tables), key=lambda t: t["at"]),
         "immediate_candidates": [_candidate(c) for c in candidates if c.kind == "immediate"],
         "table_candidates": tables[:50],
@@ -61,6 +75,7 @@ def render_markdown(r):
     lines.append(f"| Unplaced symbols | {r['unplaced_symbols']} |")
     lines.append(f"| Raw branch operands | {r['raw_branches']} |")
     lines.append(f"| Unused hints | {len(r['unused_hints'])} |")
+    lines.append(f"| Waiting for callers | {len(r['waiting_hints'])} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")
     lines.append(f"| Immediate candidates | {len(r['immediate_candidates'])} |")
     lines.append(f"| Table candidates | {r['table_candidates_total']} |")
@@ -78,6 +93,9 @@ def render_markdown(r):
         lines.append(f"| {fmt_addr(addr)} | {_flags(first)} | {_flags(second)} |")
     lines += ["", "## Unused hints", "", "| Kind | Address |", "| --- | --- |"]
     for kind, address in r["unused_hints"]:
+        lines.append(f"| {kind} | {address} |")
+    lines += ["", "## Waiting for callers", "", "| Kind | Address |", "| --- | --- |"]
+    for kind, address in r["waiting_hints"]:
         lines.append(f"| {kind} | {address} |")
     lines += ["", "## Auto jump tables", "", "| Instruction | Table | Count |", "| --- | --- | --- |"]
     for t in r["auto_tables"]:

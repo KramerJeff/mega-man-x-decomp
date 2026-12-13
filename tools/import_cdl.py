@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from tools.rom import canonical, load_rom, pc_to_snes, rom_path
+from tools.rom import canonical, fmt_addr, load_rom, pc_to_snes, rom_path
 from tools.hints import Entry, parse_addr
 
 CODE = 0x01
@@ -59,10 +59,6 @@ def cdl_to_entries(cdl):
     return sorted(entries, key=lambda e: e.addr)
 
 
-def format_addr(addr):
-    return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
-
-
 def format_bank(bank):
     return f"${bank:02X}"
 
@@ -73,15 +69,15 @@ def _normalize(raw):
         raw["jump_tables"] = [
             {
                 **t,
-                "at": format_addr(parse_addr(t["at"])),
-                "table": format_addr(parse_addr(t["table"])),
+                "at": fmt_addr(parse_addr(t["at"])),
+                "table": fmt_addr(parse_addr(t["table"])),
                 "bank": format_bank(parse_addr(t["bank"])),
             }
             for t in tables
         ]
     returns = raw.get("returns")
     if returns:
-        raw["returns"] = {format_addr(parse_addr(k)): v for k, v in returns.items()}
+        raw["returns"] = {fmt_addr(parse_addr(k)): v for k, v in returns.items()}
 
 
 def merge_into_hints(hints_path, entries):
@@ -95,7 +91,7 @@ def merge_into_hints(hints_path, entries):
         if key in known:
             continue
         known.add(key)
-        existing.append({"addr": format_addr(e.addr), "m8": e.m8, "x8": e.x8})
+        existing.append({"addr": fmt_addr(e.addr), "m8": e.m8, "x8": e.x8})
         added += 1
     if added:
         raw["entries"] = existing

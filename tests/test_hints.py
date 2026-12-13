@@ -1,5 +1,12 @@
+import pytest
+
 import tools.hints as hints_module
+import tools.rom as rom_module
+import tools.suggest as suggest_module
 import tools.trace as trace_module
+from tests.helpers import make_rom
+from tools.hints import CodeTable, JumpTable, load_hints
+from tools.trace import Entry, Hints, Stop, trace
 
 
 def test_trace_reexports_hint_types():
@@ -8,18 +15,9 @@ def test_trace_reexports_hint_types():
 
 
 def test_trace_and_suggest_use_rom_helper():
-    import tools.rom as rom_module
-    import tools.suggest as suggest_module
-
     assert not hasattr(trace_module, "_pc_or_none")
     assert suggest_module.pc_or_none is rom_module.pc_or_none
 
-
-import pytest
-
-from tests.helpers import make_rom
-from tools.hints import CodeTable, JumpTable, load_hints
-from tools.trace import Entry, Hints, Stop, trace
 
 
 def write(tmp_path, text):
@@ -100,3 +98,43 @@ def test_zero_count_code_table_is_bad_hint():
     rom = make_rom({0x8000: b"\x60"})
     cm = trace(rom, [Entry(0x8000, True, True)], Hints(code_tables=[CodeTable(0x8100, 0, 0, True, True)]))
     assert Stop(0x8100, "bad_hint") in cm.stops
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("jump_tables:\n- {at: 1, table: 2, count: 2, bank: 0, strid: 3}\n", r"jump_tables\[0\].*strid"),
+        ("entries:\n- {addr: 0x8000, m8: true, x8: true, extra: 1}\n", r"entries\[0\].*extra"),
+        ("code_pointers:\n- {at: 1, bank: 0, m8: true, x8: true, nope: 1}\n", r"code_pointers\[0\].*nope"),
+        ("code_tables:\n- {table: 1, count: 1, bank: 0, m8: true, x8: true, strid: 3}\n", r"code_tables\[0\].*strid"),
+        ("returns:\n- 5\n", "returns.*mapping"),
+        ("reject: 5\n", "reject.*list"),
+        ("reject:\n- zzzz\n", r"reject\[0\].*zzzz"),
+        ("entries:\n- {addr: 'zz', m8: true, x8: true}\n", r"entries\[0\].*addr.*zz"),
+        ("returns:\n  zz: [true, true]\n", r"returns.*zz"),
+        ("inline_args:\n  zz: 2\n", r"inline_args.*zz"),
+        ("- 1\n", "mapping"),
+        ("entries:\n- {addr: 0x8000, m8: 1, x8: true}\n", r"entries\[0\].*m8.*boolean"),
+        ("code_pointers:\n- {at: 1, bank: 0, m8: true, x8: 'no'}\n", r"code_pointers\[0\].*x8.*boolean"),
+        ("returns:\n  0x8010: [1, true]\n", r"returns \$00:8010.*boolean"),
+        ("returns:\n  0x8010: {m8: true, x8: 2}\n", r"returns \$00:8010.*boolean"),
+    ],
+)
+def test_loader_gives_clear_errors(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, text))
+
+
+def test_malformed_jump_table_hint_is_not_used():
+    rom = make_rom({0x8000: b"\x7C\x10\x80"}, size=0x10000)
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=100000, bank=0)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert ("jump_table", "$00:8000") in cm.unused_hints
+
+
+def test_returns_and_inline_args_keys_are_canonicalised():
+    chunks = {0x8000: b"\x20\x10\x80\x34\x12\xA9\x01\x00\x60", 0x8010: b"\x60"}
+    hints = Hints(returns={0x808010: (False, True)}, inline_args={0x808010: 2})
+    cm = trace(make_rom(chunks), [Entry(0x8000, True, True)], hints)
+    assert cm.instrs[0x8005].size == 3
+    assert cm.unused_hints == []

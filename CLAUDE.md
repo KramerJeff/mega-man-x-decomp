@@ -37,7 +37,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second must prin
 ## Research loop
 1. `python -m tools.report` and `python -m tools.suggest` list stops, candidates and unused hints.
 2. Trace a system by hand, then add hints to `config/hints.yaml`.
-3. Re-run the gate; coverage must not drop and unused hints must be removed.
+3. Re-run the gate; coverage must not drop. Investigate unused hints and remove one only if it is wrong; returns hints whose callers are not traced yet are listed as waiting for callers.
 4. Write findings to `docs/systems/<name>.md`.
 
 `docs/COVERAGE.md` is generated; never edit it by hand. Hand-written lists go in `docs/systems/`.
