@@ -1,6 +1,6 @@
 import os
 
-from tools.rom import snes_to_pc
+from tools.rom import canonical, snes_to_pc
 
 SUFFIX = {
     "direct": ".b",
@@ -51,6 +51,19 @@ class Emitted(list):
     skipped = 0
     unplaced = 0
     raw_branches = 0
+    raw_jumps = 0
+
+
+ABSOLUTE_JUMPS = (0x20, 0x4C)
+LONG_JUMPS = (0x22, 0x5C)
+
+
+def jump_target(instr):
+    if instr.opcode in ABSOLUTE_JUMPS:
+        return (instr.addr & 0xFF0000) | instr.operand, 0
+    if instr.opcode in LONG_JUMPS:
+        return canonical(instr.operand), instr.operand & 0x800000
+    return None
 
 
 def format_instr(instr, names=None):
@@ -75,6 +88,10 @@ def format_instr(instr, names=None):
         width = 0xFF if mode == "relative" else 0xFFFF
         raw = (op - (instr.addr + instr.size)) & width
         return f"{mn} ${raw:0{2 if mode == 'relative' else 4}X}"
+    target = jump_target(instr)
+    if target and names and target[0] in names:
+        suffix = "|$800000" if target[1] else ""
+        return f"{mn}{SUFFIX[mode]} {names[target[0]]}{suffix}"
     return f"{mn}{SUFFIX[mode]} " + OPERAND[mode].format(op)
 
 
@@ -121,6 +138,13 @@ def emit(rom, cm, symbols, out_dir):
                 wanted.add(instr.operand)
             else:
                 written.raw_branches += 1
+        else:
+            target = jump_target(instr)
+            if target:
+                if target[0] in starts:
+                    wanted.add(target[0])
+                else:
+                    written.raw_jumps += 1
     names = {a: _label(symbols, a) for a in wanted}
     for bank in range(banks):
         lines = [f"org ${bank:02X}8000"]

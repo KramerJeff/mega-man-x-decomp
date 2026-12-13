@@ -151,3 +151,60 @@ def test_inline_range_overrides_decoded_instruction(tmp_path):
     assert out.skipped == 1
     assert "db $34,$12" in (tmp_path / "bank_00.asm").read_text().lower()
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def _jump_rom(chunks, entry=0x8000):
+    rom = make_rom(chunks)
+    return rom, trace(rom, [Entry(entry, True, True)], Hints())
+
+
+def test_jsr_to_placed_start_uses_label(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x20\x10\x80\x60", 0x8010: b"\x60"})
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsr.w code_008010" in text
+    assert "code_008010:" in text
+    assert result.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jmp_to_placed_start_uses_label(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x4C\x10\x80", 0x8010: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "jmp.w code_008010" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsl_mirror_bank_keeps_bit_23(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x22\x71\xB0\x80\x60", 0xB071: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsl.l code_00B071|$800000" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsl_to_low_bank_has_no_mirror_suffix(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x22\x00\xC0\x01\x60", 0x01C000: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsl.l code_01C000\n" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jml_to_placed_start_uses_label(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x5C\x00\xC0\x01", 0x01C000: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "jml.l code_01C000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsr_into_mid_instruction_stays_number(tmp_path):
+    rom = make_rom({0x8000: b"\x20\x11\x80\x60", 0x8010: b"\xA9\x00\x10\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8010):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, False)
+        cm.flags[addr] = (True, False)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jsr.w $8011" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_jumps == 1
+    assert assemble(tmp_path / "main.asm") == rom
