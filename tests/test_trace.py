@@ -4,6 +4,7 @@ from tests.helpers import make_rom
 from tools.trace import (
     CodeMap,
     CodePointer,
+    CodePointerHalves,
     CodeTable,
     Conflict,
     Entry,
@@ -1151,3 +1152,39 @@ def test_keep_bank_stored_where_it_differs_from_known_strict_bank():
     assert cm.keep_data_bank[0x800E] == 0x06
     assert 0x800E not in cm.yield_dependent
     assert 0x8007 not in cm.keep_data_bank
+
+
+HALVES_AT_PAGE = b"\xA9\x80\xEB\xA9\xFF\x60"
+
+
+def _halves(m8=True, x8=True, bank=0, lo=0x8003):
+    return Hints(code_pointer_halves=[CodePointerHalves(0x8000, lo, bank, m8, x8)])
+
+
+def test_code_pointer_halves_seed_the_target():
+    cm = run({0x8000: HALVES_AT_PAGE, 0x80FF: b"\x60"}, _halves())
+    assert 0x80FF in cm.instrs and 0x80FF in cm.labels
+    assert cm.code_pointer_half_sites == {0x8000: (0x80FF, "hi"), 0x8003: (0x80FF, "lo")}
+    assert cm.unused_hints == []
+
+
+def test_code_pointer_halves_use_hint_widths_and_bank():
+    chunks = {0x8000: HALVES_AT_PAGE, 0x0180FF: b"\xA9\x01\x00\x60"}
+    cm = run(chunks, _halves(m8=False, bank=1))
+    assert cm.instrs[0x0180FF].size == 3 and cm.flags[0x0180FF] == (False, True)
+
+
+def test_code_pointer_halves_unused_when_a_site_is_not_eight_bit_immediate():
+    cm = run({0x8000: b"\xAD\x80\x00\xA9\xFF\x60", 0x80FF: b"\x60"}, _halves())
+    assert cm.unused_hints == [("code_pointer_halves", "$00:8000")]
+    assert 0x80FF not in cm.instrs
+
+
+def test_code_pointer_halves_unused_when_never_reached():
+    cm = run({0x8000: b"\x60"}, _halves())
+    assert cm.unused_hints == [("code_pointer_halves", "$00:8000")]
+
+
+def test_code_pointer_halves_to_non_rom_is_a_stop():
+    cm = run({0x8000: HALVES_AT_PAGE}, _halves(bank=0x7E))
+    assert any(s.reason == "non_rom_target" for s in cm.stops)

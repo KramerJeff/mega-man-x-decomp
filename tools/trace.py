@@ -2,7 +2,7 @@ import heapq
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
@@ -41,6 +41,7 @@ class CodeMap:
     unused_hints: list = field(default_factory=list)
     tables: dict = field(default_factory=dict)
     code_pointer_sites: dict = field(default_factory=dict)
+    code_pointer_half_sites: dict = field(default_factory=dict)
     data_bank: dict = field(default_factory=dict)
     indirect_targets: dict = field(default_factory=dict)
     seeds: set = field(default_factory=set)
@@ -119,6 +120,11 @@ def trace(rom, entries, hints, auto_tables=True):
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
     pointers = {canonical(p.at): p for p in hints.code_pointers}
+    half_sites = {}
+    for h in hints.code_pointer_halves:
+        half_sites[canonical(h.hi)] = (h, "hi")
+        half_sites[canonical(h.lo)] = (h, "lo")
+    half_values = {}
     returns = {canonical(k): v for k, v in hints.returns.items()}
     inline_args = {canonical(k): v for k, v in hints.inline_args.items()}
     seen_conflicts = set()
@@ -266,6 +272,20 @@ def trace(rom, entries, hints, auto_tables=True):
                 dest = canonical((pointer.bank << 16) | instr.operand)
                 cm.code_pointer_sites[addr] = dest
                 target(dest, addr, pointer.m8, pointer.x8)
+
+            half = half_sites.get(addr)
+            if half is not None and size == 2 and instr.mode == "immediate_m":
+                hint, part = half
+                half_values[(canonical(hint.hi), part)] = (addr, instr.operand)
+                hi = half_values.get((canonical(hint.hi), "hi"))
+                lo = half_values.get((canonical(hint.hi), "lo"))
+                if hi is not None and lo is not None and (canonical(hint.hi), "done") not in half_values:
+                    half_values[(canonical(hint.hi), "done")] = True
+                    used.add(("code_pointer_halves", canonical(hint.hi)))
+                    dest = canonical((hint.bank << 16) | (hi[1] << 8) | lo[1])
+                    cm.code_pointer_half_sites[hi[0]] = (dest, "hi")
+                    cm.code_pointer_half_sites[lo[0]] = (dest, "lo")
+                    target(dest, lo[0], hint.m8, hint.x8)
 
             if ends:
                 break
@@ -657,6 +677,7 @@ def _unused_hints(hints, used, cm):
     declared = {("jump_table", canonical(t.at)) for t in hints.jump_tables}
     declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
+    declared |= {("code_pointer_halves", canonical(h.hi)) for h in hints.code_pointer_halves}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
     for a in hints.data_banks:

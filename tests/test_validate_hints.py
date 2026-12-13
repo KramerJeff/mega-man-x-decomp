@@ -3,7 +3,7 @@ import os
 import pytest
 
 from tests.helpers import make_rom
-from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, Entry, Hints, JumpTable
 from tools.trace import trace
 from tools.validate_hints import Problem, validate
 
@@ -176,3 +176,41 @@ def test_code_table_target_mid_instruction_flagged():
     table = CodeTable(0x8010, 1, 0, True, True)
     cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8020, True, True)], Hints())
     assert "target_mid_instruction" in [p.kind for p in validate(rom, Hints(code_tables=[table]), cm)]
+
+
+HALVES_ROM = {0x8000: b"\xA9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"}
+
+
+def _halves_case(chunks=HALVES_ROM, hi=0x8000, lo=0x8003, m8=True):
+    rom = make_rom(chunks)
+    halves = CodePointerHalves(hi, lo, 0, m8, True)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(code_pointer_halves=[halves]))
+    return validate(rom, Hints(code_pointer_halves=[halves]), cm)
+
+
+def test_good_code_pointer_halves_are_clean():
+    assert _halves_case() == []
+
+
+def test_code_pointer_halves_untraced_site_flagged():
+    assert _halves_case(lo=0x9000)[0].kind == "at_not_traced"
+
+
+def test_code_pointer_halves_site_not_eight_bit_load_flagged():
+    chunks = {0x8000: b"\xAD\x80\x00\xA9\xFF\x60", 0x80FF: b"\x60"}
+    assert _halves_case(chunks)[0].kind == "code_pointer_mismatch"
+
+
+def test_code_pointer_halves_wide_load_flagged():
+    chunks = {0x8000: b"\xC2\x20\xA9\x80\x00\xA9\xFF\x00\x60", 0x80FF: b"\x60"}
+    assert _halves_case(chunks, 0x8002, 0x8005)[0].kind == "code_pointer_mismatch"
+
+
+def test_code_pointer_halves_non_load_flagged():
+    chunks = {0x8000: b"\xC9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"}
+    assert _halves_case(chunks)[0].kind == "code_pointer_mismatch"
+
+
+def test_code_pointer_halves_target_not_a_start_flagged():
+    chunks = {0x8000: b"\xA9\x80\xEB\xA9\xFF\x20\xFE\x80\x60", 0x80FE: b"\xA9\x60\x60"}
+    assert _halves_case(chunks)[0].kind == "code_pointer_mismatch"

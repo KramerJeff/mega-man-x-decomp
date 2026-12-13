@@ -83,6 +83,7 @@ class Emitted(list):
     tables_skipped = 0
     table_entries_labelled = 0
     code_pointers_labelled = 0
+    code_pointer_halves_labelled = 0
     raw_data_refs = 0
     raw_indirect = 0
     indirect_labelled = 0
@@ -526,6 +527,13 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     }
     wanted.update(pointer_sites.values())
     written.code_pointers_labelled = len(pointer_sites)
+    half_sites = {
+        a: (d, part)
+        for a, (d, part) in cm.code_pointer_half_sites.items()
+        if a in starts and d in starts
+    }
+    wanted.update(d for d, _ in half_sites.values())
+    written.code_pointer_halves_labelled = len(half_sites)
     vectors = _select_vectors(rom, placed, tables)
     wanted.update(vectors.values())
     data_plan, data_targets, indirect_only = plan_data(rom, cm, placed, tables, wanted, written)
@@ -555,6 +563,10 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     for label in sorted(upload_labels & taken):
         raise ValueError(f"upload label {label} collides with another label")
     overrides = _bias_overrides(placed, data_plan, upload_table) if upload_table is not None else {}
+    for a, (dest, part) in half_sites.items():
+        mn = cm.instrs[a].mnemonic.lower()
+        expr = f"({names[dest]}>>8)&$FF" if part == "hi" else f"{names[dest]}&$FF"
+        overrides[a] = f"{mn}.b #{expr}"
     if upload_table is not None and not overrides:
         raise ValueError("upload table is typed but the bias add in apu_upload was not found")
     _check_payload_alignment(assets, spc_blocks)

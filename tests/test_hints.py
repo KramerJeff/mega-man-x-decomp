@@ -239,3 +239,48 @@ def test_duplicate_key_in_one_file_errors(tmp_path, text, section):
 def test_duplicate_section_errors(tmp_path, text, section):
     with pytest.raises(ValueError, match=rf"{section}.*twice"):
         load_hints(write(tmp_path, text))
+
+
+HALVES = "code_pointer_halves:\n- {hi: $00:8000, lo: $00:8003, bank: $00, m8: true, x8: true}\n"
+
+
+def test_load_hints_reads_code_pointer_halves(tmp_path):
+    h = load_hints(write(tmp_path, HALVES))
+    assert h.code_pointer_halves == [hints_module.CodePointerHalves(0x8000, 0x8003, 0, True, True)]
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("code_pointer_halves:\n- {hi: 1, bank: 0, m8: true, x8: true}\n", r"code_pointer_halves\[0\]: missing lo"),
+        ("code_pointer_halves:\n- {hi: 1, lo: 2, bank: 0, m8: true, x8: true, nope: 1}\n", r"code_pointer_halves\[0\].*nope"),
+        ("code_pointer_halves:\n- {hi: 1, lo: 2, bank: 0, m8: 1, x8: true}\n", r"code_pointer_halves\[0\].*m8.*boolean"),
+        ("code_pointer_halves:\n- {hi: 'zz', lo: 2, bank: 0, m8: true, x8: true}\n", r"code_pointer_halves\[0\].*zz.*hi"),
+    ],
+)
+def test_code_pointer_halves_errors(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        HALVES + "- {hi: $00:8000, lo: $00:8010, bank: 0, m8: true, x8: true}\n",
+        HALVES + "- {hi: $00:8010, lo: $00:8003, bank: 0, m8: true, x8: true}\n",
+        HALVES + "- {hi: $00:8010, lo: $00:8010, bank: 0, m8: true, x8: true}\n",
+        HALVES + "code_pointers:\n- {at: $00:8003, bank: 0, m8: true, x8: true}\n",
+        "code_pointers:\n- {at: $00:8000, bank: 0, m8: true, x8: true}\n" + HALVES,
+    ],
+)
+def test_code_pointer_halves_duplicate_sites_error(tmp_path, text):
+    with pytest.raises(ValueError, match=r"\$00:80"):
+        load_hints(write(tmp_path, text))
+
+
+def test_code_pointer_halves_clash_between_files(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(HALVES)
+    (tmp_path / "config" / "hints_generated.yaml").write_text(HALVES)
+    with pytest.raises(ValueError, match=r"code_pointer_halves \$00:8000.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))

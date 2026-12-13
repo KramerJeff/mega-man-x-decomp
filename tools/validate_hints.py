@@ -144,6 +144,30 @@ def validate(rom, hints, cm):
             problems.append(
                 Problem("code_pointer_mismatch", at, f"target {fmt_addr(target)} is not a placed instruction start")
             )
+    for halves in hints.code_pointer_halves:
+        sites = {}
+        for part, site in (("hi", halves.hi), ("lo", halves.lo)):
+            at = canonical(site)
+            instr = cm.instrs.get(at)
+            if instr is None:
+                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                continue
+            if instr.mnemonic != "LDA" or instr.mode != "immediate_m" or instr.size != 2:
+                problems.append(
+                    Problem("code_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not an 8-bit immediate load")
+                )
+                continue
+            sites[part] = instr.operand
+        if len(sites) == 2:
+            target = canonical((halves.bank << 16) | (sites["hi"] << 8) | sites["lo"])
+            if target not in placed:
+                problems.append(
+                    Problem(
+                        "code_pointer_mismatch",
+                        canonical(halves.hi),
+                        f"target {fmt_addr(target)} is not a placed instruction start",
+                    )
+                )
     for site in hints.data_banks:
         at = canonical(site)
         if at not in cm.instrs:

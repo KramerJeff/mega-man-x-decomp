@@ -7,7 +7,7 @@ from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodeTable, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, JumpTable
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -1142,3 +1142,35 @@ def test_asset_over_symbol_inside_refused(tmp_path):
     symbols = Symbols({0xFFC8: "inside_name"}, {}, {})
     with pytest.raises(ValueError, match="inside_name"):
         emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("hdr", 0xFFC0, 16, "data")])
+
+
+HALVES_CHUNKS = {0x8000: b"\xA9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"}
+
+
+def _halves_emit(tmp_path):
+    rom = make_rom(HALVES_CHUNKS)
+    hints = Hints(code_pointer_halves=[CodePointerHalves(0x8000, 0x8003, 0x00, True, True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result
+
+
+def test_code_pointer_halves_use_labels(tmp_path):
+    rom, result = _halves_emit(tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "lda.b #(code_0080FF>>8)&$FF" in text
+    assert "lda.b #code_0080FF&$FF" in text
+    assert result.code_pointer_halves_labelled == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_pointer_halves_follow_the_target_across_a_page(tmp_path):
+    rom, _ = _halves_emit(tmp_path)
+    path = tmp_path / "bank_00.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("code_0080FF:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(tmp_path / "main.asm")
+    assert built[1] == 0x81 and built[4] == 0x00
