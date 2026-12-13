@@ -23,3 +23,10 @@ def test_compare_size_mismatch():
 def test_check_build_on_real_rom(rom):
     assert check() == 0
     assert check(no_emit=True) == 0
+
+
+def test_check_build_prints_raw_counts(rom, capsys):
+    check()
+    out = capsys.readouterr().out
+    assert "raw jumps:" in out and "raw table words:" in out
+    assert out.index("raw table words:") < out.index("MATCH")

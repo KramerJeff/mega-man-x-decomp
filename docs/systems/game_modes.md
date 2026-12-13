@@ -144,14 +144,10 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 
 ## Still unreached
 
-The trace stops at these indirect jumps (see `COVERAGE.md`):
+The trace stops at one indirect jump (see `COVERAGE.md`):
 
-- $00:80E6: the scheduler's `JMP ($32,X)`. Leave it.
-- $00:A715: `opening_scene_run` state 2's 14-entry table at $A72F.
-- $00:ACC2: a table inside `weapon_get_scene`.
-- $00:E060: a second use of the 9-entry table at $DF08.
-- $00:D2CD, $D342, $D359, $D380, $D3AB, $D3CC, $D437, $D48A, $D4E7, $D544: object-type dispatch for the object lists at $1928 and up. Each table entry points at a 5-byte `JSL` + `RTS` stub into banks $81-$83. They will open most of the object code.
-- $01:8007, $03:80E3: object state tables in banks $01 and $03.
-- $04:932C, $04:9490, $04:9600: large byte-indexed tables with 16-bit X in bank $04. Many entries point at one default handler, $977A.
+- $00:80E6: the scheduler's `JMP ($32,X)`. Its index is set at run time, so it cannot be resolved statically. Leave it.
+
+Resolved on 2026-12-13 (wave 4, see `objects.md`): $00:A715 (`opening_scene_run` state 2, 14 entries at $A72F), $00:ACC2 (`weapon_get_scene`, 16 entries at $ACDC), $00:E060 (the 9-entry table at $DF08 again, indexed by $03), $01:8007 (2 entries at $801D), $03:80E3 (13 entries at $810F), and the bank $04 tile tables $04:932C, $04:9490, $04:9600 (64 entries each, index masked with `AND #$3F`).
 
 Not yet looked at: the boss intro steps 2-$14 ($9721-$9905), the stage select states, the pause menu, the password screens and the ending.

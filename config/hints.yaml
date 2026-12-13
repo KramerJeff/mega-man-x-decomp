@@ -18,15 +18,314 @@ jump_tables:
   - {at: "$00:EE8F", table: "$00:EEBE", count: 4, bank: "$00"}
   - {at: "$00:E3B4", table: "$00:E3BB", count: 3, bank: "$00"}
   - {at: "$00:A641", table: "$00:A652", count: 3, bank: "$00"}
+  - {at: "$00:D2CD", table: "$00:F593", count: 1, bank: "$00"}
+  - {at: "$00:D342", table: "$00:F320", count: 23, bank: "$00"}
+  - {at: "$00:D359", table: "$00:F3B9", count: 70, bank: "$00"}
+  - {at: "$00:D380", table: "$00:F3B9", count: 70, bank: "$00"}
+  - {at: "$00:D3AB", table: "$00:F59A", count: 35, bank: "$00"}
+  - {at: "$00:D3CC", table: "$00:F59A", count: 35, bank: "$00"}
+  - {at: "$00:D437", table: "$00:F68F", count: 30, bank: "$00"}
+  - {at: "$00:D48A", table: "$00:F761", count: 4, bank: "$00"}
+  - {at: "$00:D4E7", table: "$00:F77D", count: 51, bank: "$00"}
+  - {at: "$00:D544", table: "$00:F8DD", count: 108, bank: "$00"}
+  - {at: "$00:A715", table: "$00:A72F", count: 14, bank: "$00"}
+  - {at: "$00:A96F", table: "$00:A97A", count: 5, bank: "$00"}
+  - {at: "$00:ACC2", table: "$00:ACDC", count: 16, bank: "$00"}
+  - {at: "$00:E060", table: "$00:DF08", count: 9, bank: "$00"}
+  - {at: "$01:8007", table: "$01:801D", count: 2, bank: "$01"}
+  - {at: "$01:A22A", table: "$01:A22E", count: 5, bank: "$01"}
+  - {at: "$01:A2D4", table: "$01:A2DC", count: 5, bank: "$01"}
+  - {at: "$01:A414", table: "$01:A418", count: 5, bank: "$01"}
+  - {at: "$01:A4CE", table: "$01:A4D2", count: 5, bank: "$01"}
+  - {at: "$01:A5B8", table: "$01:A5C0", count: 5, bank: "$01"}
+  - {at: "$01:A7A5", table: "$01:A7A9", count: 3, bank: "$01"}
+  - {at: "$01:AB30", table: "$01:AB34", count: 3, bank: "$01"}
+  - {at: "$01:AC08", table: "$01:AC0C", count: 3, bank: "$01"}
+  - {at: "$01:AE30", table: "$01:AE82", count: 9, bank: "$01"}
+  - {at: "$01:B1AA", table: "$01:B1D1", count: 5, bank: "$01"}
+  - {at: "$01:B45A", table: "$01:B461", count: 2, bank: "$01"}
+  - {at: "$01:B583", table: "$01:B58A", count: 5, bank: "$01"}
+  - {at: "$01:B638", table: "$01:B6F3", count: 6, bank: "$01"}
+  - {at: "$01:BB8F", table: "$01:BBE6", count: 4, bank: "$01"}
+  - {at: "$01:C036", table: "$01:C03A", count: 3, bank: "$01"}
+  - {at: "$01:C24D", table: "$01:C259", count: 3, bank: "$01"}
+  - {at: "$01:C49A", table: "$01:C4A1", count: 4, bank: "$01"}
+  - {at: "$01:C540", table: "$01:C5E1", count: 6, bank: "$01"}
+  - {at: "$01:CC19", table: "$01:CC77", count: 6, bank: "$01"}
+  - {at: "$01:D039", table: "$01:D078", count: 4, bank: "$01"}
+  - {at: "$01:D2E5", table: "$01:D31F", count: 6, bank: "$01"}
+  - {at: "$01:D557", table: "$01:D5D1", count: 8, bank: "$01"}
+  - {at: "$01:DCE9", table: "$01:DD1D", count: 8, bank: "$01"}
+  - {at: "$01:DEB9", table: "$01:DEBD", count: 3, bank: "$01"}
+  - {at: "$01:E16D", table: "$01:E17E", count: 3, bank: "$01"}
+  - {at: "$01:E33C", table: "$01:E340", count: 3, bank: "$01"}
+  - {at: "$01:E4BD", table: "$01:E4C1", count: 3, bank: "$01"}
+  - {at: "$01:E6C7", table: "$01:E6D5", count: 5, bank: "$01"}
+  - {at: "$01:EBBA", table: "$01:EBC1", count: 5, bank: "$01"}
+  - {at: "$01:EC52", table: "$01:EC60", count: 5, bank: "$01"}
+  - {at: "$01:EE2D", table: "$01:EE31", count: 3, bank: "$01"}
+  - {at: "$01:EF1C", table: "$01:EF20", count: 3, bank: "$01"}
+  - {at: "$01:EF7D", table: "$01:EF81", count: 3, bank: "$01"}
+  - {at: "$01:F2D8", table: "$01:F2E8", count: 2, bank: "$01"}
+  - {at: "$01:F6AD", table: "$01:F6B4", count: 2, bank: "$01"}
+  - {at: "$01:F8A7", table: "$01:F8AB", count: 3, bank: "$01"}
+  - {at: "$01:F931", table: "$01:F940", count: 2, bank: "$01"}
+  - {at: "$01:FE98", table: "$01:FE9C", count: 5, bank: "$01"}
+  - {at: "$02:842B", table: "$02:8452", count: 2, bank: "$02"}
+  - {at: "$02:85A8", table: "$02:85AE", count: 3, bank: "$02"}
+  - {at: "$02:8BFC", table: "$02:8C10", count: 2, bank: "$02"}
+  - {at: "$02:8DA0", table: "$02:8DCC", count: 4, bank: "$02"}
+  - {at: "$02:9113", table: "$02:9151", count: 3, bank: "$02"}
+  - {at: "$02:9526", table: "$02:953B", count: 3, bank: "$02"}
+  - {at: "$02:968B", table: "$02:9697", count: 3, bank: "$02"}
+  - {at: "$02:99AC", table: "$02:99D7", count: 4, bank: "$02"}
+  - {at: "$02:9BD4", table: "$02:9C6A", count: 3, bank: "$02"}
+  - {at: "$02:9F54", table: "$02:9F81", count: 6, bank: "$02"}
+  - {at: "$02:A192", table: "$02:A1D4", count: 4, bank: "$02"}
+  - {at: "$02:A347", table: "$02:A3A8", count: 6, bank: "$02"}
+  - {at: "$02:A7E1", table: "$02:A805", count: 5, bank: "$02"}
+  - {at: "$02:A996", table: "$02:A9D0", count: 4, bank: "$02"}
+  - {at: "$02:AADD", table: "$02:AB0C", count: 5, bank: "$02"}
+  - {at: "$02:AFA0", table: "$02:AFDB", count: 5, bank: "$02"}
+  - {at: "$02:B8A2", table: "$02:B8D3", count: 8, bank: "$02"}
+  - {at: "$02:BE1C", table: "$02:BEA6", count: 5, bank: "$02"}
+  - {at: "$02:C40B", table: "$02:C430", count: 4, bank: "$02"}
+  - {at: "$02:C795", table: "$02:C7D1", count: 2, bank: "$02"}
+  - {at: "$02:C894", table: "$02:C89B", count: 3, bank: "$02"}
+  - {at: "$02:C915", table: "$02:C9AD", count: 7, bank: "$02"}
+  - {at: "$02:D03F", table: "$02:D04A", count: 2, bank: "$02"}
+  - {at: "$02:D1EB", table: "$02:D22A", count: 4, bank: "$02"}
+  - {at: "$02:D637", table: "$02:D646", count: 5, bank: "$02"}
+  - {at: "$02:D9F5", table: "$02:DA2C", count: 4, bank: "$02"}
+  - {at: "$02:DBF1", table: "$02:DBF5", count: 3, bank: "$02"}
+  - {at: "$02:DC6C", table: "$02:DCDF", count: 9, bank: "$02"}
+  - {at: "$02:E294", table: "$02:E2AB", count: 4, bank: "$02"}
+  - {at: "$02:E344", table: "$02:E348", count: 3, bank: "$02"}
+  - {at: "$02:EC00", table: "$02:EC04", count: 4, bank: "$02"}
+  - {at: "$02:F1DD", table: "$02:F245", count: 2, bank: "$02"}
+  - {at: "$02:F1E8", table: "$02:F249", count: 2, bank: "$02"}
+  - {at: "$02:F97C", table: "$02:F9AC", count: 2, bank: "$02"}
+  - {at: "$02:FA9A", table: "$02:FAA1", count: 2, bank: "$02"}
+  - {at: "$02:FB76", table: "$02:FB84", count: 4, bank: "$02"}
+  - {at: "$03:80E3", table: "$03:810F", count: 13, bank: "$03"}
+  - {at: "$03:8990", table: "$03:899C", count: 5, bank: "$03"}
+  - {at: "$03:8C40", table: "$03:8C44", count: 5, bank: "$03"}
+  - {at: "$03:8DB1", table: "$03:8DB5", count: 5, bank: "$03"}
+  - {at: "$03:91D4", table: "$03:91D8", count: 6, bank: "$03"}
+  - {at: "$03:92EE", table: "$03:92F5", count: 5, bank: "$03"}
+  - {at: "$03:943F", table: "$03:9443", count: 5, bank: "$03"}
+  - {at: "$03:9552", table: "$03:9559", count: 5, bank: "$03"}
+  - {at: "$03:965D", table: "$03:9661", count: 6, bank: "$03"}
+  - {at: "$03:9C55", table: "$03:9C5C", count: 5, bank: "$03"}
+  - {at: "$03:9DD6", table: "$03:9DDA", count: 5, bank: "$03"}
+  - {at: "$03:9FAC", table: "$03:9FB8", count: 5, bank: "$03"}
+  - {at: "$03:A0DC", table: "$03:A0E0", count: 6, bank: "$03"}
+  - {at: "$03:A2C3", table: "$03:A347", count: 3, bank: "$03"}
+  - {at: "$03:A42B", table: "$03:A446", count: 5, bank: "$03"}
+  - {at: "$03:A654", table: "$03:A658", count: 2, bank: "$03"}
+  - {at: "$03:A6B6", table: "$03:A6BA", count: 2, bank: "$03"}
+  - {at: "$03:A936", table: "$03:A975", count: 9, bank: "$03"}
+  - {at: "$03:AC6C", table: "$03:AC70", count: 3, bank: "$03"}
+  - {at: "$03:AD4D", table: "$03:AD82", count: 3, bank: "$03"}
+  - {at: "$03:AE83", table: "$03:AE8F", count: 3, bank: "$03"}
+  - {at: "$03:B1FE", table: "$03:B205", count: 5, bank: "$03"}
+  - {at: "$03:B2EA", table: "$03:B3DA", count: 5, bank: "$03"}
+  - {at: "$03:BF4C", table: "$03:BFCC", count: 5, bank: "$03"}
+  - {at: "$03:C38D", table: "$03:C3C7", count: 4, bank: "$03"}
+  - {at: "$03:C669", table: "$03:C6D0", count: 14, bank: "$03"}
+  - {at: "$03:CE05", table: "$03:CE65", count: 4, bank: "$03"}
+  - {at: "$03:CFB6", table: "$03:D03C", count: 20, bank: "$03"}
+  - {at: "$03:D862", table: "$03:D8B2", count: 8, bank: "$03"}
+  - {at: "$03:DC02", table: "$03:DC24", count: 3, bank: "$03"}
+  - {at: "$03:DCE2", table: "$03:DCEA", count: 3, bank: "$03"}
+  - {at: "$03:DD6D", table: "$03:DDA5", count: 7, bank: "$03"}
+  - {at: "$03:E1BE", table: "$03:E205", count: 5, bank: "$03"}
+  - {at: "$03:E406", table: "$03:E444", count: 6, bank: "$03"}
+  - {at: "$03:E868", table: "$03:E8C6", count: 14, bank: "$03"}
+  - {at: "$03:EF5E", table: "$03:EF69", count: 2, bank: "$03"}
+  - {at: "$03:F139", table: "$03:F19E", count: 6, bank: "$03"}
+  - {at: "$03:F27F", table: "$03:F286", count: 3, bank: "$03"}
+  - {at: "$03:FA6B", table: "$03:FA72", count: 5, bank: "$03"}
+  - {at: "$03:FD82", table: "$03:FD91", count: 2, bank: "$03"}
+  - {at: "$03:FEA2", table: "$03:FEA8", count: 2, bank: "$03"}
+  - {at: "$04:932C", table: "$04:935D", count: 64, bank: "$04"}
+  - {at: "$04:9490", table: "$04:94A9", count: 64, bank: "$04"}
+  - {at: "$04:9600", table: "$04:961C", count: 64, bank: "$04"}
+  - {at: "$04:9E50", table: "$04:9EEA", count: 2, bank: "$04"}
+  - {at: "$04:AF1E", table: "$04:AF5F", count: 6, bank: "$04"}
+  - {at: "$07:8332", table: "$07:8339", count: 3, bank: "$07"}
+  - {at: "$07:8591", table: "$07:85B9", count: 3, bank: "$07"}
+  - {at: "$07:88B7", table: "$07:88BB", count: 3, bank: "$07"}
+  - {at: "$07:896A", table: "$07:896E", count: 2, bank: "$07"}
+  - {at: "$07:8AD4", table: "$07:8ADB", count: 6, bank: "$07"}
+  - {at: "$07:8C20", table: "$07:8CF2", count: 5, bank: "$07"}
+  - {at: "$07:922B", table: "$07:9232", count: 5, bank: "$07"}
+  - {at: "$07:9309", table: "$07:9394", count: 4, bank: "$07"}
+  - {at: "$07:9796", table: "$07:97AA", count: 3, bank: "$07"}
+  - {at: "$07:9946", table: "$07:997F", count: 4, bank: "$07"}
+  - {at: "$07:9B72", table: "$07:9BDF", count: 6, bank: "$07"}
+  - {at: "$07:A081", table: "$07:A105", count: 4, bank: "$07"}
+  - {at: "$07:A461", table: "$07:A4CE", count: 2, bank: "$07"}
+  - {at: "$07:A5E8", table: "$07:A5E0", count: 3, bank: "$07"}
+  - {at: "$07:AA22", table: "$07:AA4E", count: 4, bank: "$07"}
+  - {at: "$07:AE0C", table: "$07:AE1B", count: 3, bank: "$07"}
+  - {at: "$07:AF5F", table: "$07:AFA5", count: 6, bank: "$07"}
+  - {at: "$07:B218", table: "$07:B279", count: 5, bank: "$07"}
+  - {at: "$07:B445", table: "$07:B45B", count: 3, bank: "$07"}
+  - {at: "$07:B5C8", table: "$07:B5D0", count: 3, bank: "$07"}
+  - {at: "$07:B5CD", table: "$07:B5D6", count: 3, bank: "$07"}
+  - {at: "$07:B80A", table: "$07:B81C", count: 4, bank: "$07"}
+  - {at: "$07:B91E", table: "$07:B930", count: 3, bank: "$07"}
+  - {at: "$07:BA74", table: "$07:BAA4", count: 4, bank: "$07"}
+  - {at: "$07:BBC0", table: "$07:BC0D", count: 3, bank: "$07"}
+  - {at: "$07:BD72", table: "$07:BDAB", count: 5, bank: "$07"}
+  - {at: "$07:C0B6", table: "$07:C0D0", count: 3, bank: "$07"}
+  - {at: "$07:C3D7", table: "$07:C404", count: 4, bank: "$07"}
+  - {at: "$07:C790", table: "$07:C79F", count: 5, bank: "$07"}
+  - {at: "$07:C996", table: "$07:C9AC", count: 4, bank: "$07"}
+  - {at: "$07:CB55", table: "$07:CB60", count: 5, bank: "$07"}
+  - {at: "$07:D11B", table: "$07:D173", count: 3, bank: "$07"}
+  - {at: "$07:D3B1", table: "$07:D3FF", count: 3, bank: "$07"}
+  - {at: "$07:D609", table: "$07:D649", count: 4, bank: "$07"}
+  - {at: "$07:D8C0", table: "$07:D8C7", count: 5, bank: "$07"}
+  - {at: "$07:D9A7", table: "$07:DA22", count: 4, bank: "$07"}
+  - {at: "$07:DE95", table: "$07:DEF9", count: 3, bank: "$07"}
+  - {at: "$07:E0E5", table: "$07:E11B", count: 2, bank: "$07"}
+  - {at: "$07:E356", table: "$07:E38D", count: 5, bank: "$07"}
+  - {at: "$07:E549", table: "$07:E58B", count: 3, bank: "$07"}
+  - {at: "$07:E7D6", table: "$07:E801", count: 9, bank: "$07"}
+  - {at: "$07:EB0B", table: "$07:EB33", count: 2, bank: "$07"}
+  - {at: "$07:EC04", table: "$07:EC32", count: 4, bank: "$07"}
+  - {at: "$07:EE84", table: "$07:EEAB", count: 3, bank: "$07"}
+  - {at: "$07:EF94", table: "$07:EF9B", count: 5, bank: "$07"}
+  - {at: "$07:F119", table: "$07:F140", count: 4, bank: "$07"}
+  - {at: "$07:F224", table: "$07:F228", count: 6, bank: "$07"}
+  - {at: "$07:F601", table: "$07:F610", count: 6, bank: "$07"}
+  - {at: "$07:F8A9", table: "$07:F8F0", count: 2, bank: "$07"}
+  - {at: "$07:FCE9", table: "$07:FCF8", count: 2, bank: "$07"}
+  - {at: "$08:8046", table: "$08:804D", count: 3, bank: "$08"}
+  - {at: "$08:810A", table: "$08:810E", count: 2, bank: "$08"}
+  - {at: "$08:8164", table: "$08:8195", count: 5, bank: "$08"}
+  - {at: "$08:83C0", table: "$08:83D4", count: 4, bank: "$08"}
+  - {at: "$08:84B2", table: "$08:851F", count: 2, bank: "$08"}
+  - {at: "$08:85F5", table: "$08:85FC", count: 8, bank: "$08"}
+  - {at: "$08:8710", table: "$08:87BD", count: 7, bank: "$08"}
+  - {at: "$08:8F2C", table: "$08:8F3C", count: 3, bank: "$08"}
+  - {at: "$08:9454", table: "$08:9499", count: 6, bank: "$08"}
+  - {at: "$08:981A", table: "$08:988B", count: 5, bank: "$08"}
+  - {at: "$08:9A15", table: "$08:9A23", count: 3, bank: "$08"}
+  - {at: "$08:9D78", table: "$08:9E2C", count: 6, bank: "$08"}
+  - {at: "$08:A384", table: "$08:A394", count: 4, bank: "$08"}
+  - {at: "$08:A7FA", table: "$08:A821", count: 4, bank: "$08"}
+  - {at: "$08:AA82", table: "$08:AA89", count: 3, bank: "$08"}
+  - {at: "$08:AE43", table: "$08:AE89", count: 5, bank: "$08"}
+  - {at: "$08:B24A", table: "$08:B294", count: 4, bank: "$08"}
+  - {at: "$08:B489", table: "$08:B496", count: 3, bank: "$08"}
+  - {at: "$08:B6DB", table: "$08:B71A", count: 9, bank: "$08"}
+  - {at: "$08:BDE2", table: "$08:BDF6", count: 8, bank: "$08"}
+  - {at: "$08:BFF7", table: "$08:C01F", count: 7, bank: "$08"}
+  - {at: "$08:C6C8", table: "$08:C73D", count: 8, bank: "$08"}
+  - {at: "$08:CAD3", table: "$08:CADA", count: 6, bank: "$08"}
+  - {at: "$08:CBCE", table: "$08:CC40", count: 4, bank: "$08"}
+  - {at: "$08:D1BA", table: "$08:D1CA", count: 3, bank: "$08"}
+  - {at: "$08:D8AB", table: "$08:D8BC", count: 2, bank: "$08"}
+  - {at: "$08:D944", table: "$08:D9B1", count: 5, bank: "$08"}
+  - {at: "$08:DB39", table: "$08:DB3D", count: 7, bank: "$08"}
+  - {at: "$08:DC97", table: "$08:DD0E", count: 4, bank: "$08"}
+  - {at: "$08:E36D", table: "$08:E384", count: 2, bank: "$08"}
+  - {at: "$08:E3E7", table: "$08:E401", count: 8, bank: "$08"}
+  - {at: "$08:E8A7", table: "$08:E8AE", count: 3, bank: "$08"}
+  - {at: "$08:EA6D", table: "$08:EAA0", count: 2, bank: "$08"}
+  - {at: "$08:EC1E", table: "$08:EC22", count: 3, bank: "$08"}
+  - {at: "$01:A330", table: "$01:A346", count: 2, bank: "$01"}
+  - {at: "$01:A397", table: "$01:A39F", count: 2, bank: "$01"}
+  - {at: "$01:A61A", table: "$01:A62E", count: 2, bank: "$01"}
+  - {at: "$01:A678", table: "$01:A680", count: 2, bank: "$01"}
+  - {at: "$01:A7DE", table: "$01:A80E", count: 4, bank: "$01"}
+  - {at: "$01:AB6E", table: "$01:ABBC", count: 2, bank: "$01"}
+  - {at: "$01:AC73", table: "$01:ACB5", count: 4, bank: "$01"}
+  - {at: "$01:B0C5", table: "$01:B0D5", count: 3, bank: "$01"}
+  - {at: "$01:C06F", table: "$01:C0D2", count: 4, bank: "$01"}
+  - {at: "$01:C29A", table: "$01:C2D3", count: 4, bank: "$01"}
+  - {at: "$01:D11B", table: "$01:D121", count: 3, bank: "$01"}
+  - {at: "$01:D3C1", table: "$01:D3CC", count: 3, bank: "$01"}
+  - {at: "$01:D6F3", table: "$01:D6FB", count: 4, bank: "$01"}
+  - {at: "$01:D817", table: "$01:D84A", count: 5, bank: "$01"}
+  - {at: "$01:D9A4", table: "$01:D9C1", count: 3, bank: "$01"}
+  - {at: "$01:E1B4", table: "$01:E1DA", count: 5, bank: "$01"}
+  - {at: "$01:F967", table: "$01:F986", count: 12, bank: "$01"}
+  - {at: "$01:F976", table: "$01:F99E", count: 12, bank: "$01"}
+  - {at: "$02:85E4", table: "$02:865A", count: 5, bank: "$02"}
+  - {at: "$02:91C4", table: "$02:91C8", count: 7, bank: "$02"}
+  - {at: "$02:972A", table: "$02:976B", count: 4, bank: "$02"}
+  - {at: "$02:9CD4", table: "$02:9CDC", count: 3, bank: "$02"}
+  - {at: "$02:A20F", table: "$02:A213", count: 2, bank: "$02"}
+  - {at: "$02:A25D", table: "$02:A261", count: 3, bank: "$02"}
+  - {at: "$02:B14F", table: "$02:B1AD", count: 7, bank: "$02"}
+  - {at: "$02:C9BD", table: "$02:C9C1", count: 8, bank: "$02"}
+  - {at: "$02:CB99", table: "$02:CB9D", count: 2, bank: "$02"}
+  - {at: "$02:CC7A", table: "$02:CC7E", count: 3, bank: "$02"}
+  - {at: "$02:CDDE", table: "$02:CDE2", count: 3, bank: "$02"}
+  - {at: "$02:CFD4", table: "$02:CFD8", count: 3, bank: "$02"}
+  - {at: "$03:8A26", table: "$03:8A2E", count: 2, bank: "$03"}
+  - {at: "$03:8AF6", table: "$03:8AFE", count: 2, bank: "$03"}
+  - {at: "$03:8C81", table: "$03:8C9D", count: 2, bank: "$03"}
+  - {at: "$03:8D36", table: "$03:8D42", count: 2, bank: "$03"}
+  - {at: "$03:8E0D", table: "$03:8E27", count: 1, bank: "$03"}
+  - {at: "$03:920E", table: "$03:921E", count: 2, bank: "$03"}
+  - {at: "$03:9349", table: "$03:9381", count: 3, bank: "$03"}
+  - {at: "$03:94B4", table: "$03:94CE", count: 2, bank: "$03"}
+  - {at: "$03:95C2", table: "$03:95E7", count: 3, bank: "$03"}
+  - {at: "$03:96BA", table: "$03:96CA", count: 3, bank: "$03"}
+  - {at: "$03:9CAA", table: "$03:9CFC", count: 2, bank: "$03"}
+  - {at: "$03:9D4C", table: "$03:9D5A", count: 2, bank: "$03"}
+  - {at: "$03:9E3A", table: "$03:9E62", count: 4, bank: "$03"}
+  - {at: "$03:A01F", table: "$03:A03B", count: 4, bank: "$03"}
+  - {at: "$03:A12B", table: "$03:A145", count: 2, bank: "$03"}
+  - {at: "$03:AED2", table: "$03:AEFA", count: 5, bank: "$03"}
+  - {at: "$03:C6EE", table: "$03:C6F4", count: 3, bank: "$03"}
+  - {at: "$03:D0F2", table: "$03:D0F8", count: 3, bank: "$03"}
+  - {at: "$03:E516", table: "$03:E51A", count: 3, bank: "$03"}
+  - {at: "$03:E95D", table: "$03:E963", count: 3, bank: "$03"}
+  - {at: "$03:FDBC", table: "$03:FDED", count: 6, bank: "$03"}
+  - {at: "$03:FDCF", table: "$03:FDF9", count: 6, bank: "$03"}
+  - {at: "$07:A1AF", table: "$07:A1B3", count: 2, bank: "$07"}
+  - {at: "$07:A2C0", table: "$07:A2C4", count: 3, bank: "$07"}
+  - {at: "$07:D1DB", table: "$07:D1DF", count: 5, bank: "$07"}
+  - {at: "$08:8F93", table: "$08:9011", count: 6, bank: "$08"}
+  - {at: "$08:955A", table: "$08:9572", count: 13, bank: "$08"}
+  - {at: "$08:994F", table: "$08:998A", count: 4, bank: "$08"}
+  - {at: "$08:A3EF", table: "$08:A3FB", count: 8, bank: "$08"}
+  - {at: "$08:D21D", table: "$08:D22F", count: 8, bank: "$08"}
+  - {at: "$08:DD18", table: "$08:DD1C", count: 7, bank: "$08"}
+  - {at: "$08:DEB6", table: "$08:DEBA", count: 4, bank: "$08"}
+  - {at: "$08:DF8C", table: "$08:DF90", count: 3, bank: "$08"}
+  - {at: "$01:AA80", table: "$01:AA94", count: 4, bank: "$01"}
+  - {at: "$01:E1E6", table: "$01:E224", count: 2, bank: "$01"}
+  - {at: "$01:E24C", table: "$01:E284", count: 2, bank: "$01"}
+  - {at: "$02:9D93", table: "$02:9D9B", count: 2, bank: "$02"}
+  - {at: "$03:AF72", table: "$03:AF7A", count: 2, bank: "$03"}
+  - {at: "$03:B020", table: "$03:B028", count: 2, bank: "$03"}
 returns:
   "$00:88EC": [true, true]
+  "$00:8A87": [true, true]
   "$00:CD78": [true, true]
   "$00:BB54": [false, false]
+  "$02:80B4": [true, true]
+  "$02:82B9": [true, false]
   "$02:82D3": [true, false]
   "$02:82ED": [true, false]
   "$02:8307": [true, false]
   "$02:8321": [true, false]
   "$02:833E": [true, false]
+  "$02:EA5C": [true, true]
+  "$02:8358": [true, false]
+  "$02:BC29": [true, false]
+  "$03:DF35": [true, true]
+  "$04:9B43": [true, true]
+  "$04:9C0E": [true, false]
+  "$04:A1D5": [true, true]
+  "$04:B483": [false, false]
 entries:
   - {addr: "$00:80F5", m8: true, x8: true}
   - {addr: "$00:89BD", m8: true, x8: true}
@@ -36,6 +335,7 @@ entries:
   - {addr: "$00:B370", m8: true, x8: true}
   - {addr: "$00:B416", m8: true, x8: true}
   - {addr: "$00:E9D8", m8: true, x8: true}
+  - {addr: "$02:8372", m8: true, x8: true}
 code_pointers:
   - {at: "$00:807F", bank: "$00", m8: true, x8: true}
   - {at: "$00:B248", bank: "$00", m8: true, x8: true}

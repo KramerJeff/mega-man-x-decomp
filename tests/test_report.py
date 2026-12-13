@@ -65,6 +65,10 @@ def test_real_rom_matches_check(rom, capsys):
     r = report(rom, cm, symbols, emitted, with_suggest=False)
     assert r["skipped_overlaps"] == skipped
     assert r["unplaced_symbols"] == unplaced
+    assert r["raw_jumps"] == emitted.raw_jumps
+    assert r["raw_table_words"] == emitted.raw_table_words
+    assert "| Raw jumps |" in render_markdown(r)
+    assert "| Raw table words |" in render_markdown(r)
 
 
 def test_report_lists_candidates_and_auto_tables():

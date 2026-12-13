@@ -4,7 +4,8 @@ from tools.emit import emit
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.trace import CodeMap, Entry, Hints, trace
+from tools.hints import CodePointer, CodeTable, JumpTable
+from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
 def _build(rom, cm, tmp_path):
@@ -150,4 +151,183 @@ def test_inline_range_overrides_decoded_instruction(tmp_path):
     out = emit(rom, cm, Symbols(), tmp_path)
     assert out.skipped == 1
     assert "db $34,$12" in (tmp_path / "bank_00.asm").read_text().lower()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _jump_rom(chunks, entry=0x8000):
+    rom = make_rom(chunks)
+    return rom, trace(rom, [Entry(entry, True, True)], Hints())
+
+
+def test_jsr_to_placed_start_uses_label(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x20\x10\x80\x60", 0x8010: b"\x60"})
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsr.w code_008010" in text
+    assert "code_008010:" in text
+    assert result.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jmp_to_placed_start_uses_label(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x4C\x10\x80", 0x8010: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "jmp.w code_008010" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsl_mirror_bank_keeps_bit_23(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x22\x71\xB0\x80\x60", 0xB071: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsl.l code_00B071|$800000" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsl_to_low_bank_has_no_mirror_suffix(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x22\x00\xC0\x01\x60", 0x01C000: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "jsl.l code_01C000\n" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jml_to_placed_start_uses_label(tmp_path):
+    rom, cm = _jump_rom({0x8000: b"\x5C\x00\xC0\x01", 0x01C000: b"\x60"})
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "jml.l code_01C000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jsr_into_mid_instruction_stays_number(tmp_path):
+    rom = make_rom({0x8000: b"\x20\x11\x80\x60", 0x8010: b"\xA9\x00\x10\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8010):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, False)
+        cm.flags[addr] = (True, False)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "jsr.w $8011" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_jumps == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _table_text(tmp_path, chunks, hints):
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result, (tmp_path / "bank_00.asm").read_text()
+
+
+def test_jump_table_written_as_dw_labels(tmp_path):
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x30\x80", 0x8020: b"\x60", 0x8030: b"\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "dw code_008020" in text and "dw code_008030" in text
+    assert result.tables_written == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_code_table_written_as_dl(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\xC0\x01", 0x01C000: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8010, count=1, bank=0x01, m8=True, x8=True, long=True)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "dl code_01C000" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_table_word_into_other_bank_masked(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\x80", 0x018000: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8010, count=1, bank=0x01, m8=True, x8=True)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "dw code_018000&$FFFF" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_table_entry_not_a_start_stays_number(tmp_path):
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x21\x80", 0x8020: b"\xA9\x00\x10\x60"}
+    hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "dw $8021" in text and "dw code_008020" in text
+    assert result.raw_table_words == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_strided_table_keeps_gap_bytes(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\x90\xAA\x00\xA0\xBB", 0x9000: b"\x60", 0xA000: b"\x60"}
+    hints = Hints(code_tables=[CodeTable(table=0x8010, count=2, bank=0x00, m8=True, x8=True, stride=3)])
+    rom, result, text = _table_text(tmp_path, chunks, hints)
+    assert "dw code_009000" in text and "dw code_00A000" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_table_overlapping_placed_code_falls_back(tmp_path):
+    rom = make_rom({0x8000: b"\x60\x60\x60\x60"})
+    cm = CodeMap.empty()
+    for addr in (0x8000, 0x8001):
+        cm.instrs[addr] = decode(rom, snes_to_pc(addr), addr, True, True)
+        cm.flags[addr] = (True, True)
+    cm.tables[0x8000] = TableUse(0x8000, 2, 2, False, 0, "code")
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_written == 0 and result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_code_pointer_immediate_uses_label(tmp_path):
+    chunks = {0x8000: b"\xA9\x2C\x85\x60", 0x852C: b"\x60"}
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=True, x8=True)])
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, False, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "lda.w #code_00852C" in (tmp_path / "bank_00.asm").read_text()
+    assert result.code_pointers_labelled == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_table_in_low_half_or_crossing_bank_is_skipped(tmp_path):
+    rom = make_rom({0x8000: b"\x60", 0xFFFE: b"\x00\x80"})
+    cm = CodeMap.empty()
+    cm.tables[0xFFFE] = TableUse(0xFFFE, 2, 2, False, 0, "code")
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_written == 0 and result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_misaligned_overlapping_table_is_skipped(tmp_path):
+    rom = make_rom({0x8000: b"\x60", 0x8010: b"\x00\x90\x00\xA0", 0x9000: b"\x60", 0xA000: b"\x60"})
+    cm = CodeMap.empty()
+    cm.tables[0x8010] = TableUse(0x8010, 2, 2, False, 0, "code")
+    cm.tables[0x8011] = TableUse(0x8011, 1, 2, False, 0, "code")
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_same_alignment_duplicate_table_is_not_skipped(tmp_path):
+    rom = make_rom({0x8000: b"\x60", 0x8010: b"\x00\x90", 0x9000: b"\x60"})
+    cm = CodeMap.empty()
+    cm.tables[0x8010] = TableUse(0x8010, 1, 2, False, 0, "code")
+    cm.tables[0x8011] = TableUse(0x8010, 1, 2, False, 0, "jump")
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.tables_skipped == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_table_entry_with_bit_23_keeps_mirror(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\xC0\x81", 0x01C000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x01C000, True, True)], Hints())
+    cm.tables[0x8010] = TableUse(0x8010, 1, 3, True, 0x01, "code")
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "dl code_01C000|$800000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_eight_bit_code_pointer_immediate_stays_numeric(tmp_path):
+    chunks = {0x8000: b"\xA9\x2C\x85\x60", 0x852C: b"\x60"}
+    hints = Hints(code_pointers=[CodePointer(at=0x8000, bank=0x00, m8=True, x8=True)])
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert result.code_pointers_labelled == 0
+    assert "lda.b #$2C" in (tmp_path / "bank_00.asm").read_text()
     assert assemble(tmp_path / "main.asm") == rom

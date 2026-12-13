@@ -20,6 +20,16 @@ class Conflict:
 
 
 @dataclass
+class TableUse:
+    table: int
+    count: int
+    stride: int
+    long: bool
+    bank: int
+    kind: str
+
+
+@dataclass
 class CodeMap:
     instrs: dict = field(default_factory=dict)
     flags: dict = field(default_factory=dict)
@@ -29,6 +39,8 @@ class CodeMap:
     auto_tables: list = field(default_factory=list)
     inline_data: dict = field(default_factory=dict)
     unused_hints: list = field(default_factory=list)
+    tables: dict = field(default_factory=dict)
+    code_pointer_sites: dict = field(default_factory=dict)
 
     @classmethod
     def empty(cls):
@@ -127,6 +139,7 @@ def trace(rom, entries, hints, auto_tables=True):
             cm.stops.append(Stop(canonical(ct.table), "bad_hint"))
             continue
         used.add(("code_table", canonical(ct.table)))
+        cm.tables[canonical(ct.table)] = TableUse(canonical(ct.table), ct.count, ct.stride, ct.long, ct.bank, "code")
         table_bytes.update(range(canonical(ct.table), canonical(ct.table) + last))
         for i in range(ct.count):
             raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
@@ -207,6 +220,9 @@ def trace(rom, entries, hints, auto_tables=True):
                     else:
                         if not table.auto:
                             used.add(("jump_table", addr))
+                        cm.tables[canonical(table.table)] = TableUse(
+                            canonical(table.table), table.count, 2, False, table.bank, "auto" if table.auto else "jump"
+                        )
                         for i in range(table.count):
                             ptr = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
                             target(canonical((table.bank << 16) | ptr), addr, m8, x8, stack if mn in ("JMP", "JML") else ())
@@ -227,6 +243,7 @@ def trace(rom, entries, hints, auto_tables=True):
             if pointer is not None and size == 3 and instr.mode in ("immediate_m", "immediate_x"):
                 used.add(("code_pointer", addr))
                 dest = canonical((pointer.bank << 16) | instr.operand)
+                cm.code_pointer_sites[addr] = dest
                 target(dest, addr, pointer.m8, pointer.x8)
 
             if ends:
