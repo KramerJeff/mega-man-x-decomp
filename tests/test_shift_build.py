@@ -155,9 +155,92 @@ def test_bank_zero_without_padding_before_the_tail_is_refused(tmp_path):
     assert not out.exists()
 
 
-def test_address_in_unreached_data_reports_reason(tmp_path):
+def test_address_in_unreached_data_inserts_a_data_byte(tmp_path):
     rom, result, out = _run(tmp_path, at=0x018002)
-    assert not result.ok and "instruction" in result.reason
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    pc = snes_to_pc(0x018002)
+    assert built[pc] == 0x00 and built[pc + 1:pc + 3] == rom[pc:pc + 2]
+
+
+DATA_AT = 0x018050
+
+
+def _data_chunks(extra=None):
+    chunks = _chunks({0x018020: b"\xAF\x50\x80\x01\x60", DATA_AT: bytes([1, 2, 3, 4, 5, 6])})
+    chunks.update(extra or {})
+    return chunks
+
+
+def _run_data(tmp_path, at=DATA_AT, assets=None, spc=None, extra=None):
+    root = _root(tmp_path)
+    if assets:
+        (tmp_path / "root" / "config" / "assets.yaml").write_text(assets)
+    if spc:
+        (tmp_path / "root" / "config" / "spc.yaml").write_text(spc)
+    rom = make_rom(_data_chunks(extra))
+    out = tmp_path / "out.sfc"
+    return rom, shift_build(rom, root, at, str(out)), out
+
+
+def test_data_insert_before_data_label_moves_reference(tmp_path):
+    rom, result, out = _run_data(tmp_path)
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    site = snes_to_pc(0x018021)
+    assert rom[site:site + 2] == b"\x50\x80" and built[site:site + 2] == b"\x51\x80"
+    pc = snes_to_pc(DATA_AT)
+    assert built[pc] == 0x00 and built[pc + 1:pc + 7] == rom[pc:pc + 6]
+    assert len(built) == len(rom)
+
+
+def test_data_insert_inside_untyped_data_splits_the_line(tmp_path):
+    rom, result, out = _run_data(tmp_path, at=DATA_AT + 2)
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    pc = snes_to_pc(DATA_AT)
+    assert built[pc:pc + 7] == b"\x01\x02\x00\x03\x04\x05\x06"
+    site = snes_to_pc(0x018021)
+    assert built[site:site + 2] == b"\x50\x80"
+
+
+def test_data_insert_inside_table_refused(tmp_path):
+    rom, result, out = _run_data(tmp_path, at=0x018042)
+    assert not result.ok and "inside table" in result.reason
+    assert not out.exists()
+
+
+def test_data_insert_inside_instruction_names_the_instruction(tmp_path):
+    rom, result, out = _run_data(tmp_path, at=0x018022)
+    assert not result.ok and "inside instruction at $01:8020" in result.reason
+
+
+def test_data_insert_inside_asset_refused(tmp_path):
+    assets = '- {name: blob, start: "$01:8060", length: 32, kind: data}\n'
+    rom, result, out = _run_data(tmp_path, at=0x018070, assets=assets, extra={0x018060: bytes(range(1, 33))})
+    assert not result.ok and "inside asset blob" in result.reason
+
+
+def test_data_insert_before_asset_start_is_allowed(tmp_path):
+    assets = '- {name: blob, start: "$01:8060", length: 32, kind: data}\n'
+    rom, result, out = _run_data(tmp_path, at=0x018060, assets=assets, extra={0x018060: bytes(range(1, 33))})
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    pc = snes_to_pc(0x018060)
+    assert built[pc] == 0x00 and built[pc + 1:pc + 33] == bytes(range(1, 33))
+
+
+def test_data_insert_inside_spc_driver_refused(tmp_path):
+    spc = '- {name: drv, rom: "$01:8060", aram: "$0200", length: 8, kind: driver, entry: "$0200"}\n'
+    rom, result, out = _run_data(tmp_path, at=0x018063, spc=spc, extra={0x018060: b"\x00" * 7 + b"\x6F"})
+    assert not result.ok and "inside spc driver" in result.reason
+
+
+def test_free_space_only_inside_asset_refused(tmp_path):
+    assets = '- {name: tailpad, start: "$01:FF00", length: 256, kind: data}\n'
+    rom, result, out = _run_data(tmp_path, assets=assets)
+    assert not result.ok and "free space" in result.reason
+    assert not out.exists()
 
 
 def test_shifted_rom_checksum_is_consistent(tmp_path):
@@ -249,7 +332,7 @@ def test_main_passes_force(tmp_path, monkeypatch):
 JUMP_OPCODES = {0x4C, 0x20, 0x7C, 0xFC}
 LONG_MODES = {"long", "long_x"}
 ABSOLUTE_MODES = {"absolute", "absolute_x", "absolute_y", "absolute_x_indirect"}
-SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x07, 0x08]
+SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x07, 0x08, 0x09]
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
 
@@ -302,12 +385,30 @@ def _run_end(real_check, bank):
     return snes_to_pc(bank << 16 | 0x8000) + 0x8000
 
 
-def _classify(real_check, rom, built, at):
+def _upload_entries(real_check):
+    from tools.spc_trace import read_upload_table
+
+    table = next(a for a, n in real_check.symbols.rom.items() if n == "spc_upload_table")
+    return read_upload_table(real_check.rom, table)
+
+
+def _site(real_check, first_placed, bank):
+    if bank != 9:
+        at = first_placed[bank]
+        return at, _run_end(real_check, bank), NOP
+    entries = _upload_entries(real_check)
+    at = entries[0].header
+    end = snes_to_pc(entries[1].header)
+    assert real_check.rom[end - 1] == 0xFF
+    return at, end, 0x00
+
+
+def _classify(real_check, rom, built, at, end=None, insert=NOP):
     bank = at >> 16
     pc = snes_to_pc(at)
-    end = _run_end(real_check, bank)
-    expected = rom[:pc] + bytes([NOP]) + rom[pc:end - 1] + rom[end:]
-    low, high = 0x8000, 0x8000 + (end - pc) - 1
+    end = _run_end(real_check, bank) if end is None else end
+    expected = rom[:pc] + bytes([insert]) + rom[pc:end - 1] + rom[end:]
+    low, high = at & 0xFFFF, (at & 0xFFFF) + (end - pc) - 1
 
     def moved(q):
         return q + 1 if pc <= q < end - 1 else q
@@ -344,6 +445,24 @@ def _classify(real_check, rom, built, at):
                 bad.append(("halves", hi))
         elif hit:
             missed.append(("halves", hi))
+    if bank == 9:
+        for entry in _upload_entries(real_check):
+            if not entry.used:
+                continue
+            q = snes_to_pc(entry.at)
+            old = int.from_bytes(rom[q:q + 2], "little")
+            new = int.from_bytes(built[q:q + 2], "little")
+            hit = inside(entry.header >> 16 & 0x7F, entry.header & 0xFFFF)
+            if new != old:
+                if new == old + 1 and hit:
+                    explained.update(range(q, q + 2))
+                    grown["upload_offset"] = grown.get("upload_offset", 0) + 1
+                else:
+                    bad.append(("upload_offset", q))
+            elif hit:
+                missed.append(("upload_offset", q))
+            if built[q + 2] != rom[q + 2]:
+                bad.append(("upload_bank", q + 2))
     unexplained = [
         p
         for p in range(len(built))
@@ -365,7 +484,7 @@ def shifted(real_check, tmp_path_factory):
     import shutil
 
     from tools.check_build import ROOT, run_asar
-    from tools.shift_build import _trim_padding
+    from tools.shift_build import shift_lines
 
     cache = {}
 
@@ -377,8 +496,8 @@ def shifted(real_check, tmp_path_factory):
         shutil.copytree(os.path.join(ROOT, "assets"), parent / "assets")
         path = parent / "asm" / f"bank_{bank:02X}.asm"
         lines = path.read_text(encoding="utf-8").splitlines()
-        lines.insert(1, "nop")
-        trimmed = _trim_padding(lines)
+        index = lines.index("spc_upload_00:") if bank == 9 else 1
+        trimmed = shift_lines(lines, index, bank == 9)
         assert trimmed is not None
         path.write_text("\n".join(trimmed) + "\n", encoding="utf-8", newline="\n")
         out = parent / "shifted.sfc"
@@ -391,12 +510,13 @@ def shifted(real_check, tmp_path_factory):
 
 @pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
 def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
-    at = first_placed[bank]
-    assert at == (bank << 16 | 0x8000)
+    at, end, insert = _site(real_check, first_placed, bank)
+    if bank != 9:
+        assert at == (bank << 16 | 0x8000)
     built = shifted(bank)
     assert len(built) == 1572864 == len(rom)
-    assert built[snes_to_pc(at)] == NOP
-    grown, bad, unexplained, missed = _classify(real_check, rom, built, at)
+    assert built[snes_to_pc(at)] == insert
+    grown, bad, unexplained, missed = _classify(real_check, rom, built, at, end, insert)
     assert not bad, bad[:10]
     assert not unexplained, [hex(p) for p in unexplained[:20]]
     assert not missed, [(k, hex(q)) for k, q in missed[:10]]
@@ -408,15 +528,23 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert grown["halves"] == 2
     if bank == 4:
         assert grown["data_table"] == 131
+    if bank == 9:
+        assert grown["upload_offset"] == 1
+        entries = _upload_entries(real_check)
+        for entry in entries[1:]:
+            q = snes_to_pc(entry.at)
+            assert built[q:q + 3] == rom[q:q + 3]
 
 
-def test_real_rom_fast_shift_matches_shift_build(tmp_path, rom, real_check, shifted, monkeypatch):
+@pytest.mark.parametrize("bank", [0, 9])
+def test_real_rom_fast_shift_matches_shift_build(tmp_path, rom, real_check, first_placed, shifted, monkeypatch, bank):
     from tools.check_build import ROOT
 
     monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
-    out = tmp_path / "zero.sfc"
-    assert shift_build(rom, ROOT, 0x008000, str(out)).ok
-    assert out.read_bytes() == shifted(0)
+    out = tmp_path / "shifted.sfc"
+    at = _site(real_check, first_placed, bank)[0]
+    assert shift_build(rom, ROOT, at, str(out)).ok
+    assert out.read_bytes() == shifted(bank)
 
 
 def test_classifier_flags_a_missed_word(rom, real_check, shifted, first_placed):
@@ -429,6 +557,15 @@ def test_classifier_flags_a_missed_word(rom, real_check, shifted, first_placed):
     built[item[1] + 1:item[1] + 3] = rom[item[1]:item[1] + 2]
     _, bad, _, missed = _classify(real_check, rom, bytes(built), first_placed[2])
     assert ("operand", item[1]) in missed and not bad
+
+
+def test_classifier_flags_an_upload_entry_that_did_not_follow_the_insert(rom, real_check, shifted, first_placed):
+    at, end, insert = _site(real_check, first_placed, 9)
+    built = bytearray(shifted(9))
+    q = snes_to_pc(_upload_entries(real_check)[0].at)
+    built[q:q + 2] = rom[q:q + 2]
+    _, bad, _, missed = _classify(real_check, rom, bytes(built), at, end, insert)
+    assert ("upload_offset", q) in missed and not bad
 
 
 def test_classifier_flags_a_word_that_grew_toward_another_bank(rom, real_check, shifted, first_placed):

@@ -11,7 +11,7 @@ from tools.emit import emit
 from tools.extract_assets import extract, load_assets
 from tools.rom import load_rom, parse_snes_addr, rom_path
 from tools.spc_trace import load_spc_blocks
-from tools.symbols import Symbols, load_symbols
+from tools.symbols import load_symbols
 from tools.trace import trace_project
 
 MARK = "shift_here"
@@ -19,6 +19,8 @@ MIN_PADDING = 16
 TAIL_LINES = 64
 UNPROVEN_BANKS = (0x05, 0x06)
 BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
+CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
+UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
 
 
 @dataclass
@@ -82,6 +84,21 @@ def _trim_end_padding(lines):
     return _drop_last_byte(lines, len(lines) - 1)
 
 
+def _trim_chain_filler(lines, start):
+    for j in range(start + 1, len(lines) - 1):
+        if lines[j] == "db $FF" and CHAIN_END.match(lines[j - 1]) and UPLOAD_LABEL.match(lines[j + 1]):
+            return lines[:j] + lines[j + 1:]
+    return None
+
+
+def shift_lines(lines, index, data):
+    inserted = lines[:index] + ["db $00" if data else "nop"] + lines[index:]
+    trimmed = _trim_padding(inserted)
+    if trimmed is None and data:
+        trimmed = _trim_chain_filler(inserted, index)
+    return trimmed
+
+
 def _refusal(bank, why):
     return ShiftResult(False, f"bank ${bank:02X} {why}; use --force to build it anyway")
 
@@ -92,20 +109,20 @@ def _shift(rom, root, at, work, force=False):
         return _refusal(bank, "is read through raw data references with an unknown data bank and through yield-dependent references")
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
-    symbols = Symbols({**base.rom, at: MARK}, base.ram, base.sizes)
+    symbols = base
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
-    emitted = emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
+    emitted = emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")), (at, MARK))
+    if emitted.mark_error:
+        return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {emitted.mark_error}")
     if bank in emitted.yield_dependent_ref_banks and not force:
         return _refusal(bank, "holds data read after a task yield, which only follows the bank if the data bank survives the yield")
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
-    label = lines.index(f"{MARK}:") if f"{MARK}:" in lines else None
-    if label is None or lines[label + 1].startswith(("db ", "dw ", "dl ")):
-        return ShiftResult(False, f"${at:06X} is not the start of a placed instruction")
-    lines.insert(label, "nop")
-    trimmed = _trim_padding(lines)
+    if f"{MARK}:" not in lines:
+        return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is not placed in the emitted bank")
+    trimmed = shift_lines(lines, lines.index(f"{MARK}:"), emitted.mark_data)
     if trimmed is None:
         return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)")
     with open(path, "w", encoding="utf-8", newline="\n") as f:

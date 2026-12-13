@@ -102,3 +102,11 @@ All 22 raw data refs run with an unknown data bank: 20 in the graphics tasks ($0
 ## Which banks the yield-dependent refs make risky
 
 With the keep rule, all 767 point into bank $06. If a task resumed with another bank, they would read that bank instead. The bank at a yield can only be one of the values in "Method" point 2. Every yield site with a known bank has $86; the 14 unknown ones are inside tasks that start with the scheduler's bank, and one, $00:B58C, yields with the stage bank ($92-$99). So the banks at risk are bank $06 and, after $00:B58C, banks $12-$19. Banks $00, $04 and $05 would only be at risk if some task yielded with bank $80, $84 or $85 set, and no traced yield does.
+
+## Bank $09 (Phase 2f Task 2)
+
+`shift_build` now accepts a data address. `build/shifted_09.sfc` puts a `$00` byte at $09:80DB, the first upload header after `spc_upload_table`, so the whole sound region after it moves by one byte.
+
+Bank $09 has no padding: the upload table, the driver and the sound effects are followed by the first part of the common samples, which fills the bank to $09:FFFF. The only free byte is the single `$FF` at $09:8BC0, between the end header of the first upload chain and the header of the second one at $09:8BC1, so the tool removes that byte and everything from the second upload on stays where it was. Nothing reads that filler: the upload table points at headers.
+
+Classifier result for bank $09: 1 word grew (the offset word of upload table entry 0, $80DB to $80DC), 0 unexplained bytes, 0 missed words, 0 bad words. The bank byte of entry 0 and the whole of entries 1 and 2 are unchanged, and no code word points into the moved span. The header length words and the ARAM words do not change because the insert sits before the first header, not inside a block. Status: shiftable (built, not played).

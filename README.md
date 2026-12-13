@@ -48,6 +48,9 @@ This checks that nothing in the game depends on a fixed address inside a bank. E
 | `build/shifted_04.sfc` | `python -m tools.shift_build --at '$04:8000' --out build/shifted_04.sfc` | $04 |
 | `build/shifted_07.sfc` | `python -m tools.shift_build --at '$07:8000' --out build/shifted_07.sfc` | $07 |
 | `build/shifted_08.sfc` | `python -m tools.shift_build --at '$08:8000' --out build/shifted_08.sfc` | $08 |
+| `build/shifted_09.sfc` | `python -m tools.shift_build --at '$09:80DB' --out build/shifted_09.sfc` | $09 (a `$00` data byte before the first sound upload header) |
+
+`--at` may also be the start of a data line, a data label, an asset or a sound upload header. The tool then inserts a `$00` byte there instead of a `nop`. It refuses an address strictly inside an instruction, a typed table, an asset, a sound upload header or the sound driver. If the bank has no padding to remove, it removes the `$FF` filler byte after the end header of the upload chain that follows the insert (bank $09 has no other free byte).
 
 Banks $05 and $06 are refused unless `--force` is given: raw data references with an unknown data bank and 767 yield-dependent references point into them, so a shift there is not proven safe.
 2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.

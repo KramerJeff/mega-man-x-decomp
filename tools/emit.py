@@ -90,6 +90,8 @@ class Emitted(list):
     spc_upload_entries_numeric = 0
     spc_headers_typed = 0
     vectors_labelled = 0
+    mark_error = None
+    mark_data = False
 
 
 INDEX = {"absolute_x": ",x", "absolute_y": ",y", "long_x": ",x"}
@@ -328,6 +330,7 @@ class BankContext:
     asset_at: dict = field(default_factory=dict)
     spc_at: dict = field(default_factory=dict)
     overrides: dict = field(default_factory=dict)
+    mark: tuple = None
 
 
 def _render_bank(ctx, bank):
@@ -341,12 +344,15 @@ def _render_bank(ctx, bank):
 
     def data_lines(start_addr, end_addr):
         cursor = start_addr
-        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) if start_addr <= a < end_addr)
+        mark_at = ctx.mark[0] if ctx.mark else None
+        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) | {mark_at} if a is not None and start_addr <= a < end_addr)
         for at in points:
             if at > cursor:
                 pc = snes_to_pc(cursor)
                 yield from _db_lines(rom[pc:pc + at - cursor])
                 cursor = at
+            if at == mark_at:
+                yield ctx.mark[1] + ":"
             if at in data_names:
                 yield data_names[at] + ":"
             if at in table_lines:
@@ -369,6 +375,8 @@ def _render_bank(ctx, bank):
         addr = instr.addr
         if addr > pos:
             lines.extend(data_lines(pos, addr))
+        if ctx.mark and addr == ctx.mark[0]:
+            lines.append(ctx.mark[1] + ":")
         if addr in names:
             lines.append(names[addr] + ":")
         lines.append(ctx.overrides.get(addr) or format_instr(instr, names, ctx.pointer_sites, placed.covered, ctx.data_refs))
@@ -393,7 +401,38 @@ def _check_assets(assets, placed, names, data_names, table_lines, symbols):
                 raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
 
 
-def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
+def _address(addr):
+    return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
+
+
+def _mark_error(at, placed, tables, names, data_names, table_lines, assets, drivers, spc_at):
+    if at in placed.starts:
+        return None
+    if at in placed.covered:
+        return f"inside instruction at {_address(placed.covered[at])}"
+    for block in drivers:
+        if block.start < at < block.end:
+            return "inside spc driver"
+    for asset in assets:
+        if asset.start < at < asset.end:
+            return f"inside asset {asset.name}"
+    spans = {}
+    for entry_at, (use, size, _, _) in tables.items.items():
+        low, high = spans.get(use.table, (use.table, use.table))
+        spans[use.table] = (low, max(high, entry_at + size))
+    for start, (low, high) in spans.items():
+        if low < at < high:
+            return f"inside table {data_names.get(start) or names.get(start) or _address(start)}"
+    for entry_at, (size, _) in table_lines.items():
+        if entry_at < at < entry_at + size:
+            return f"inside table entry at {_address(entry_at)}"
+    for start, (lines, end) in spc_at.items():
+        if start < at < end:
+            return f"inside spc upload data at {_address(start)}"
+    return None
+
+
+def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
@@ -484,6 +523,11 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     drivers = plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}
+    mark_data = False
+    if mark is not None:
+        written.mark_error = _mark_error(mark[0], placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
+        mark_data = written.mark_error is None and mark[0] not in placed.starts
+        written.mark_data = mark_data
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
         if offset_from is None:
@@ -491,7 +535,7 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
         else:
             text = f"{names[offset_from]}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
-    ctx = BankContext(rom, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at, overrides)
+    ctx = BankContext(rom, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at, overrides, mark if mark is not None and written.mark_error is None else None)
     for bank in range(banks):
         lines = _render_bank(ctx, bank)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
