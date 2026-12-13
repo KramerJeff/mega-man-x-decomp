@@ -101,8 +101,8 @@ def trace(rom, entries, hints, auto_tables=True):
         size = 3 if ct.long else 2
         tpc = pc_or_none(rom, ct.table)
         last = ct.stride * (ct.count - 1) + size
-        if ct.count < 1 or tpc is None or tpc + last > len(rom):
-            cm.stops.append(Stop(canonical(ct.table), "non_rom_target"))
+        if ct.count < 1 or ct.stride < 1 or tpc is None or tpc + last > len(rom):
+            cm.stops.append(Stop(canonical(ct.table), "bad_hint"))
             continue
         for i in range(ct.count):
             raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
@@ -174,8 +174,8 @@ def trace(rom, entries, hints, auto_tables=True):
                     cm.stops.append(Stop(addr, "indirect"))
                 else:
                     tpc = pc_or_none(rom, table.table)
-                    if tpc is None or tpc + 2 * table.count > len(rom):
-                        cm.stops.append(Stop(addr, "non_rom_target"))
+                    if table.count < 1 or tpc is None or tpc + 2 * table.count > len(rom):
+                        cm.stops.append(Stop(addr, "bad_hint"))
                     else:
                         for i in range(table.count):
                             ptr = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")

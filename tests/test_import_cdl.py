@@ -74,12 +74,12 @@ def test_merge_preserves_existing(tmp_path):
         "jump_tables:\n- {at: 32768, table: 32784, count: 2, bank: 0}\n"
         "returns:\n  32800: [false, true]\n"
         "entries:\n- {addr: 0x9000, m8: false, x8: true}\n"
-        "extra: keep\n"
+        "reject: ['$00:9100']\n"
     )
     new = [Entry(0x9000, True, True), Entry(0xA000, True, True)]
     assert merge_into_hints(str(p), new) == 1
     raw = yaml.safe_load(p.read_text())
-    assert raw["extra"] == "keep"
+    assert raw["reject"] == ["$00:9100"]
     assert raw["jump_tables"] == [{"at": "$00:8000", "table": "$00:8010", "count": 2, "bank": "$00"}]
     assert raw["returns"] == {"$00:8020": [False, True]}
     h = load_hints(str(p))
