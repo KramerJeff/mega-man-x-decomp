@@ -61,3 +61,13 @@ def test_extract_writes_bytes(tmp_path):
     rom = make_rom({0x018010: b"\x01\x02\x03\x04"})
     extract(rom, [Asset("font", 0x018010, 4, "graphics")], str(tmp_path / "out"))
     assert (tmp_path / "out" / "font.bin").read_bytes() == b"\x01\x02\x03\x04"
+
+
+def test_duplicate_names_differing_in_case_rejected(tmp_path):
+    path = tmp_path / "assets.yaml"
+    path.write_text(
+        '- {name: Font, start: "$01:8000", length: 4, kind: gfx}\n'
+        '- {name: font, start: "$01:9000", length: 4, kind: gfx}\n'
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        load_assets(str(path))

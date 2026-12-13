@@ -59,9 +59,10 @@ def load_assets(path):
     assets = [_parse(entry, i) for i, entry in enumerate(raw)]
     seen = {}
     for asset in assets:
-        if asset.name in seen:
+        key = asset.name.lower()
+        if key in seen:
             raise ValueError(f"duplicate asset name {asset.name}")
-        seen[asset.name] = asset
+        seen[key] = asset
     ordered = sorted(assets, key=lambda a: a.start)
     for a, b in zip(ordered, ordered[1:]):
         if b.start < a.end:

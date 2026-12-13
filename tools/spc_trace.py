@@ -1,3 +1,4 @@
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -122,7 +123,12 @@ def spc_lines(block_bytes, aram, spc, data_labels=()):
         for b in range(table, table + 2 * len(words)):
             covered[b] = table
     labels = set(spc.labels) | set(spc.tables)
-    labels.update(a for a in data_labels if aram <= a < end and covered.get(a, a) == a)
+    for a in data_labels:
+        if not aram <= a < end:
+            raise ValueError(f"data address ${a:04X} is outside the block")
+        if covered.get(a, a) != a:
+            raise ValueError(f"data address ${a:04X} falls inside the code at ${covered[a]:04X}")
+    labels.update(data_labels)
     names = {a: spc_label(a) for a in labels}
     lines = ["arch spc700", f"base ${aram:04X}"]
     pos = aram
@@ -174,8 +180,6 @@ def _parse_block(entry, index):
 
 
 def load_spc_blocks(path):
-    import os
-
     if not os.path.exists(path):
         return []
     with open(path, "r", encoding="utf-8") as f:

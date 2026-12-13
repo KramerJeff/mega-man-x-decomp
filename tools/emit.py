@@ -310,8 +310,8 @@ def _render_bank(rom, bank, placed, names, pointer_sites, table_lines, data_name
     return lines
 
 
-def _check_assets(assets, placed, names, data_names, table_lines):
-    label_addrs = sorted(set(names) | set(data_names))
+def _check_assets(assets, placed, names, data_names, table_lines, symbols):
+    label_addrs = sorted(set(names) | set(data_names) | set(symbols.rom))
     spans = [(at, at + size) for at, (size, _) in table_lines.items()]
     for asset in assets:
         for b in range(asset.start, asset.end):
@@ -319,7 +319,7 @@ def _check_assets(assets, placed, names, data_names, table_lines):
                 raise ValueError(f"asset {asset.name}: instruction at ${placed.covered[b]:06X} overlaps it")
         for a in label_addrs:
             if asset.start <= a < asset.end:
-                raise ValueError(f"asset {asset.name}: label at ${a:06X} inside it")
+                raise ValueError(f"asset {asset.name}: label {symbols.rom.get(a) or names.get(a) or data_names.get(a)} at ${a:06X} inside it")
         for lo, hi in spans:
             if lo < asset.end and asset.start < hi:
                 raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
@@ -416,7 +416,7 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
         data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)
     drivers, spc_at = _plan_spc(rom, spc_blocks, assets, names, data_names, written)
-    _check_assets(list(assets) + drivers, placed, names, data_names, table_lines)
+    _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():

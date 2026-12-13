@@ -740,8 +740,8 @@ def test_data_bytes_stay_db_inside_block(tmp_path):
 
 def test_data_address_gets_label(tmp_path):
     rom = _driver_rom()
-    _, text = _emit_spc(rom, tmp_path, [_driver(data=(0x0408, 0x0900))])
-    assert "spc_0408:" in text and "spc_0900:" not in text
+    _, text = _emit_spc(rom, tmp_path, [_driver(data=(0x0408,))])
+    assert "spc_0408:" in text
     assert assemble(tmp_path / "main.asm") == rom
 
 
@@ -833,3 +833,33 @@ def test_mirror_40_long_read_into_data_gets_data_label(tmp_path):
     text = (tmp_path / "bank_01.asm").read_text()
     assert "data_008002|$400000" in text and written.raw_data_refs == 0
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_asset_over_unplaced_symbol_refused(tmp_path):
+    rom = _asset_rom()
+    symbols = Symbols({0x018020: "lost_name"}, {}, {})
+    with pytest.raises(ValueError, match="lost_name"):
+        emit(rom, CodeMap.empty(), symbols, tmp_path, [Asset("font", 0x018010, 32, "graphics")])
+
+
+def test_driver_over_unplaced_symbol_refused(tmp_path):
+    rom = _driver_rom()
+    symbols = Symbols({0x018014: "lost_name"}, {}, {})
+    with pytest.raises(ValueError, match="lost_name"):
+        _emit_spc(rom, tmp_path, [_driver()], symbols=symbols)
+
+
+def test_data_address_outside_block_refused(tmp_path):
+    with pytest.raises(ValueError, match="0900"):
+        _emit_spc(_driver_rom(), tmp_path, [_driver(data=(0x0900,))])
+
+
+def test_data_address_inside_instruction_refused(tmp_path):
+    with pytest.raises(ValueError, match="0405"):
+        _emit_spc(_driver_rom(), tmp_path, [_driver(data=(0x0405,))])
+
+
+def test_data_address_inside_code_table_refused(tmp_path):
+    payload = b"\x6F\x05\x04\x06\x04\x6F\x6F"
+    with pytest.raises(ValueError, match="0402"):
+        _emit_spc(_driver_rom(payload), tmp_path, [_driver(length=7, code_tables=((0x0401, 2),), data=(0x0402,))])
