@@ -48,3 +48,28 @@ def test_non_rom_addresses_raise(addr):
 def test_canonical_folds_mirror():
     assert canonical(0x818917) == 0x018917
     assert canonical(0x018917) == 0x018917
+
+
+def test_pc_or_none_maps_rom_addresses():
+    from tools.rom import pc_or_none
+
+    rom = bytes(0x10000)
+    assert pc_or_none(rom, 0x8000) == 0
+    assert pc_or_none(rom, 0x808000) == 0
+
+
+def test_pc_or_none_rejects_non_rom_and_past_end():
+    from tools.rom import pc_or_none
+
+    rom = bytes(0x10000)
+    assert pc_or_none(rom, 0x7E8000) is None
+    assert pc_or_none(rom, 0x0000) is None
+    assert pc_or_none(rom, 0x028000) is None
+
+
+def test_fmt_addr():
+    from tools.rom import fmt_addr
+
+    assert fmt_addr(0x0283D2) == "$02:83D2"
+    assert fmt_addr(0x808000) == "$80:8000"
+    assert fmt_addr(0x7) == "$00:0007"

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import yaml
 
 from tools.rom import canonical, load_rom, pc_to_snes, rom_path
-from tools.trace import Entry, parse_addr
+from tools.hints import Entry, parse_addr
 
 CODE = 0x01
 DATA = 0x02

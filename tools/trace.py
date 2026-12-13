@@ -1,16 +1,8 @@
 from dataclasses import dataclass, field
 
-import yaml
-
 from tools.decode import decode, instr_size
-from tools.rom import canonical, snes_to_pc
-
-
-@dataclass
-class Entry:
-    addr: int
-    m8: bool
-    x8: bool
+from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable, load_hints, parse_addr
+from tools.rom import canonical, pc_or_none, snes_to_pc
 
 
 @dataclass
@@ -24,45 +16,6 @@ class Conflict:
     addr: int
     first: tuple
     second: tuple
-
-
-@dataclass
-class JumpTable:
-    at: int
-    table: int
-    count: int
-    bank: int
-    auto: bool = False
-
-
-@dataclass
-class CodePointer:
-    at: int
-    bank: int
-    m8: bool
-    x8: bool
-
-
-@dataclass
-class CodeTable:
-    table: int
-    count: int
-    bank: int
-    m8: bool
-    x8: bool
-    stride: int = 2
-    long: bool = False
-
-
-@dataclass
-class Hints:
-    jump_tables: list = field(default_factory=list)
-    returns: dict = field(default_factory=dict)
-    entries: list = field(default_factory=list)
-    reject: list = field(default_factory=list)
-    code_pointers: list = field(default_factory=list)
-    code_tables: list = field(default_factory=list)
-    inline_args: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -82,83 +35,6 @@ class CodeMap:
 
 ENDS_PATH = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL", "BRK", "COP", "STP"}
 INDIRECT_MODES = {"absolute_indirect", "absolute_indirect_long", "absolute_x_indirect"}
-
-
-def parse_addr(value):
-    if isinstance(value, int):
-        return value
-    text = str(value).strip().replace(":", "")
-    if text.startswith("$"):
-        return int(text[1:], 16)
-    return int(text, 0)
-
-
-def load_hints(path):
-    with open(path, "r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
-    tables = []
-    for index, t in enumerate(raw.get("jump_tables") or []):
-        for key in ("at", "table", "count", "bank"):
-            if key not in t:
-                raise ValueError(f"jump_tables[{index}] is missing {key}")
-        tables.append(
-            JumpTable(
-                parse_addr(t["at"]),
-                parse_addr(t["table"]),
-                t["count"],
-                parse_addr(t["bank"]),
-            )
-        )
-    returns = {
-        canonical(parse_addr(k)): (bool(v[0]), bool(v[1]))
-        for k, v in (raw.get("returns") or {}).items()
-    }
-    entries = [
-        Entry(parse_addr(e["addr"]), bool(e["m8"]), bool(e["x8"]))
-        for e in raw.get("entries") or []
-    ]
-    reject = [canonical(parse_addr(a)) for a in raw.get("reject") or []]
-    pointers = []
-    for index, p in enumerate(raw.get("code_pointers") or []):
-        for key in ("at", "bank", "m8", "x8"):
-            if key not in p:
-                raise ValueError(f"code_pointers[{index}] is missing {key}")
-        pointers.append(
-            CodePointer(parse_addr(p["at"]), parse_addr(p["bank"]), bool(p["m8"]), bool(p["x8"]))
-        )
-    code_tables = []
-    for index, t in enumerate(raw.get("code_tables") or []):
-        for key in ("table", "count", "bank", "m8", "x8"):
-            if key not in t:
-                raise ValueError(f"code_tables[{index}] is missing {key}")
-        long = bool(t.get("long", False))
-        stride = t.get("stride", 3 if long else 2)
-        code_tables.append(
-            CodeTable(
-                parse_addr(t["table"]),
-                t["count"],
-                parse_addr(t["bank"]),
-                bool(t["m8"]),
-                bool(t["x8"]),
-                stride,
-                long,
-            )
-        )
-    inline_args = {}
-    for key, count in (raw.get("inline_args") or {}).items():
-        callee = canonical(parse_addr(key))
-        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-            raise ValueError(f"inline_args {callee:06X} needs a positive byte count")
-        inline_args[callee] = count
-    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args)
-
-
-def _pc_or_none(rom, addr):
-    try:
-        pc = snes_to_pc(addr)
-    except ValueError:
-        return None
-    return pc if pc < len(rom) else None
 
 
 def _jump_target(instr):
@@ -185,7 +61,7 @@ def _guess_table(rom, instr):
         pos = base + 2 * count
         if pos >= lowest or pos + 2 > 0x10000:
             break
-        tpc = _pc_or_none(rom, bank | pos)
+        tpc = pc_or_none(rom, bank | pos)
         if tpc is None or tpc + 2 > len(rom):
             break
         word = int.from_bytes(rom[tpc:tpc + 2], "little")
@@ -214,7 +90,7 @@ def trace(rom, entries, hints, auto_tables=True):
         work.append((addr, entry.m8, entry.x8, ()))
 
     def target(addr, instr_addr, m8, x8, keep=()):
-        if _pc_or_none(rom, addr) is None:
+        if pc_or_none(rom, addr) is None:
             cm.stops.append(Stop(instr_addr, "non_rom_target"))
             return False
         cm.labels.add(addr)
@@ -223,7 +99,7 @@ def trace(rom, entries, hints, auto_tables=True):
 
     for ct in hints.code_tables:
         size = 3 if ct.long else 2
-        tpc = _pc_or_none(rom, ct.table)
+        tpc = pc_or_none(rom, ct.table)
         last = ct.stride * (ct.count - 1) + size
         if ct.count < 1 or tpc is None or tpc + last > len(rom):
             cm.stops.append(Stop(canonical(ct.table), "non_rom_target"))
@@ -237,7 +113,7 @@ def trace(rom, entries, hints, auto_tables=True):
         addr, m8, x8, stack = work.pop()
         while True:
             addr = canonical(addr)
-            pc = _pc_or_none(rom, addr)
+            pc = pc_or_none(rom, addr)
             if pc is None:
                 cm.stops.append(Stop(addr, "non_rom"))
                 break
@@ -297,7 +173,7 @@ def trace(rom, entries, hints, auto_tables=True):
                 if table is None:
                     cm.stops.append(Stop(addr, "indirect"))
                 else:
-                    tpc = _pc_or_none(rom, table.table)
+                    tpc = pc_or_none(rom, table.table)
                     if tpc is None or tpc + 2 * table.count > len(rom):
                         cm.stops.append(Stop(addr, "non_rom_target"))
                     else:

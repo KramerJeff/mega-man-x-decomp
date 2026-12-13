@@ -1,11 +1,8 @@
 import os
 import tempfile
 
+from tools.rom import fmt_addr
 from tools.suggest import suggest
-
-
-def _fmt(addr):
-    return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
 
 
 def _table_dict(table):
@@ -63,19 +60,19 @@ def render_markdown(r):
         lines.append(f"| {reason} | {count} |")
     lines += ["", "## Stops", "", "| Address | Reason |", "| --- | --- |"]
     for addr, reason in r["stops"]:
-        lines.append(f"| {_fmt(addr)} | {reason} |")
+        lines.append(f"| {fmt_addr(addr)} | {reason} |")
     lines += ["", "## Conflicts", "", "| Address | First | Second |", "| --- | --- | --- |"]
     for addr, first, second in r["conflict_list"]:
-        lines.append(f"| {_fmt(addr)} | {_flags(first)} | {_flags(second)} |")
+        lines.append(f"| {fmt_addr(addr)} | {_flags(first)} | {_flags(second)} |")
     lines += ["", "## Auto jump tables", "", "| Instruction | Table | Count |", "| --- | --- | --- |"]
     for t in r["auto_tables"]:
-        lines.append(f"| {_fmt(t['at'])} | {_fmt(t['table'])} | {t['count']} |")
+        lines.append(f"| {fmt_addr(t['at'])} | {fmt_addr(t['table'])} | {t['count']} |")
     lines += ["", "## Immediate candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
     for c in r["immediate_candidates"]:
-        lines.append(f"| {_fmt(c['at'])} | {_fmt(c['target'])} | {c['kind']} | {c['score']} |")
+        lines.append(f"| {fmt_addr(c['at'])} | {fmt_addr(c['target'])} | {c['kind']} | {c['score']} |")
     lines += ["", "## Table candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
     for c in r["code_pointer_candidates"]:
-        lines.append(f"| {_fmt(c['at'])} | {_fmt(c['target'])} | {c['kind']} | {c['score']} |")
+        lines.append(f"| {fmt_addr(c['at'])} | {fmt_addr(c['target'])} | {c['kind']} | {c['score']} |")
     return "\n".join(lines) + "\n"
 
 

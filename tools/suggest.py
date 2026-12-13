@@ -3,8 +3,7 @@ import os
 from dataclasses import dataclass
 
 from tools.decode import decode, instr_size
-from tools.rom import canonical, snes_to_pc
-from tools.trace import _pc_or_none
+from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 MAX_SCAN = 64
 MIN_SCORE = 8
@@ -37,7 +36,7 @@ def _scan(rom, cm, inner, target, m8, x8):
     while count < MAX_SCAN:
         if count and addr in cm.instrs:
             return count, True
-        pc = _pc_or_none(rom, addr)
+        pc = pc_or_none(rom, addr)
         if pc is None:
             return 0, False
         opcode = rom[pc]
@@ -132,10 +131,7 @@ def suggest(rom, cm):
 
 
 def format_candidate(c):
-    return (
-        f"${c.at >> 16:02X}:{c.at & 0xFFFF:04X} -> "
-        f"${c.target >> 16:02X}:{c.target & 0xFFFF:04X} {c.kind} {c.score}"
-    )
+    return f"{fmt_addr(c.at)} -> {fmt_addr(c.target)} {c.kind} {c.score}"
 
 
 def main():
