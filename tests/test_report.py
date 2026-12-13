@@ -94,3 +94,18 @@ def test_report_counts_inline_data_bytes(tmp_path):
     r = report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path))
     assert r["inline_data_bytes"] == 5
     assert "| Inline data bytes | 5 |" in render_markdown(r)
+
+
+def test_report_lists_unused_hints(tmp_path):
+    from tools.emit import emit
+    from tools.hints import JumpTable
+
+    rom = make_rom({0x8000: b"\x60"}, size=0x20000)
+    hints = Hints(jump_tables=[JumpTable(0x9000, 0x9010, 1, 0)], returns={0x9100: (True, True)})
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    r = report(rom, cm, Symbols(), emit(rom, cm, Symbols(), tmp_path))
+    assert r["unused_hints"] == [("jump_table", "$00:9000"), ("returns", "$00:9100")]
+    text = render_markdown(r)
+    assert "## Unused hints" in text
+    assert "| jump_table | $00:9000 |" in text
+    assert "| Unused hints | 2 |" in text

@@ -514,3 +514,86 @@ def test_load_hints_inline_args_rejects_non_positive(tmp_path):
     p.write_text('inline_args:\n  "$80:8010": 0\n')
     with pytest.raises(ValueError, match="8010"):
         load_hints(str(p))
+
+
+def unused(chunks, hints, entries=None, **kw):
+    rom = make_rom(chunks)
+    return trace(rom, entries or [Entry(0x8000, True, True)], hints, **kw).unused_hints
+
+
+def test_unused_hints_empty_by_default():
+    assert CodeMap.empty().unused_hints == []
+    assert run({0x8000: b"\x60"}).unused_hints == []
+
+
+def test_unused_jump_table_hint():
+    hints = Hints(jump_tables=[JumpTable(0x9000, 0x9010, 1, 0), JumpTable(0x8000, 0x8003, 1, 0)])
+    chunks = {0x8000: b"\x7C\x03\x80\x10\x80", 0x8010: b"\x60"}
+    assert unused(chunks, hints) == [("jump_table", "$00:9000")]
+
+
+def test_unused_code_pointer_hint_for_eight_bit_immediate():
+    hints = Hints(code_pointers=[CodePointer(0x8000, 0, True, True)])
+    chunks = {0x8000: b"\xA9\x00\x60", 0x9000: b"\x60"}
+    assert unused(chunks, hints) == [("code_pointer", "$00:8000")]
+
+
+def test_used_code_pointer_hint_for_sixteen_bit_immediate():
+    hints = Hints(code_pointers=[CodePointer(0x8000, 0, True, True)])
+    chunks = {0x8000: b"\xC2\x20\xA9\x00\x90\x60", 0x9000: b"\x60"}
+    hints = Hints(code_pointers=[CodePointer(0x8002, 0, True, True)])
+    assert unused(chunks, hints) == []
+
+
+def test_code_pointer_ignores_absolute_operand():
+    hints = Hints(code_pointers=[CodePointer(0x8000, 0, True, True)])
+    chunks = {0x8000: b"\xAD\x00\x90\x60", 0x9000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert 0x9000 not in cm.instrs
+    assert cm.unused_hints == [("code_pointer", "$00:8000")]
+
+
+def test_unused_code_pointer_never_reached():
+    hints = Hints(code_pointers=[CodePointer(0x9000, 0, True, True)])
+    assert unused({0x8000: b"\x60"}, hints) == [("code_pointer", "$00:9000")]
+
+
+def test_unused_code_table_hint_when_bad():
+    hints = Hints(code_tables=[CodeTable(0x8100, 0, 0, True, True)])
+    assert unused({0x8000: b"\x60"}, hints) == [("code_table", "$00:8100")]
+
+
+def test_used_code_table_hint():
+    hints = Hints(code_tables=[CodeTable(0x8100, 1, 0, True, True)])
+    assert unused({0x8000: b"\x60", 0x8100: b"\x00\x90", 0x9000: b"\x60"}, hints) == []
+
+
+def test_unused_returns_hint_when_callee_not_called():
+    hints = Hints(returns={0x8010: (False, True), 0x8020: (True, True), 0x8030: (True, True)})
+    chunks = {0x8000: b"\x20\x10\x80\x22\x20\x80\x00\x4C\x30\x80", 0x8010: b"\x60", 0x8020: b"\x6B"}
+    assert unused(chunks, hints) == [("returns", "$00:8030")]
+
+
+def test_unused_inline_args_hint_when_callee_not_called():
+    hints = Hints(inline_args={0x8010: 2, 0x8020: 1})
+    chunks = {0x8000: b"\x20\x10\x80\x01\x02\x60", 0x8010: b"\x60"}
+    assert unused(chunks, hints) == [("inline_args", "$00:8020")]
+
+
+def test_unused_entry_hint_that_cannot_decode():
+    hints = Hints(entries=[Entry(0x9000, True, True), Entry(0x7E8000, True, True)])
+    chunks = {0x8000: b"\x20\x02\x80\x60", 0x9000: b"\x60"}
+    assert unused(chunks, hints) == [("entry", "$7E:8000")]
+
+
+def test_unused_hints_sorted_by_kind_then_address():
+    hints = Hints(
+        returns={0x9100: (True, True), 0x9000: (True, True)},
+        jump_tables=[JumpTable(0xA000, 0xA010, 1, 0)],
+    )
+    assert unused({0x8000: b"\x60"}, hints) == [
+        ("jump_table", "$00:A000"),
+        ("returns", "$00:9000"),
+        ("returns", "$00:9100"),
+    ]

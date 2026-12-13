@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
 from tools.hints import CodePointer, CodeTable, Entry, Hints, JumpTable, load_hints, parse_addr
-from tools.rom import canonical, pc_or_none, snes_to_pc
+from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
 @dataclass
@@ -27,6 +27,7 @@ class CodeMap:
     stops: list = field(default_factory=list)
     auto_tables: list = field(default_factory=list)
     inline_data: dict = field(default_factory=dict)
+    unused_hints: list = field(default_factory=list)
 
     @classmethod
     def empty(cls):
@@ -83,6 +84,7 @@ def trace(rom, entries, hints, auto_tables=True):
     owner = {}
     seen_overlaps = set()
     work = []
+    used = set()
 
     for entry in list(entries) + list(hints.entries):
         addr = canonical(entry.addr)
@@ -104,6 +106,7 @@ def trace(rom, entries, hints, auto_tables=True):
         if ct.count < 1 or ct.stride < 1 or tpc is None or tpc + last > len(rom):
             cm.stops.append(Stop(canonical(ct.table), "bad_hint"))
             continue
+        used.add(("code_table", canonical(ct.table)))
         for i in range(ct.count):
             raw = int.from_bytes(rom[tpc + ct.stride * i:tpc + ct.stride * i + size], "little")
             dest = raw if ct.long else (ct.bank << 16) | raw
@@ -166,6 +169,8 @@ def trace(rom, entries, hints, auto_tables=True):
                     cm.stops.append(Stop(addr, "plp_unknown"))
             elif mn in ("JSR", "JSL", "JMP", "JML") and instr.mode in INDIRECT_MODES:
                 table = tables.get(addr)
+                if table is not None:
+                    used.add(("jump_table", addr))
                 if table is None and auto_tables and addr not in rejected:
                     table = _guess_table(rom, instr)
                     if table is not None:
@@ -185,13 +190,17 @@ def trace(rom, entries, hints, auto_tables=True):
                 ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
                 if mn in ("JSR", "JSL") and ok and dest in hints.returns:
                     m8, x8 = hints.returns[dest]
+                    used.add(("returns", dest))
                 if mn in ("JSR", "JSL") and ok:
                     inline_count = hints.inline_args.get(dest, 0)
+                    if inline_count:
+                        used.add(("inline_args", dest))
             elif instr.mode in ("relative", "relative_long"):
                 target(canonical(instr.operand), addr, m8, x8, stack)
 
             pointer = pointers.get(addr)
-            if pointer is not None and size == 3 and instr.mode != "relative_long":
+            if pointer is not None and size == 3 and instr.mode in ("immediate_m", "immediate_x"):
+                used.add(("code_pointer", addr))
                 dest = canonical((pointer.bank << 16) | instr.operand)
                 target(dest, addr, pointer.m8, pointer.x8)
 
@@ -209,7 +218,22 @@ def trace(rom, entries, hints, auto_tables=True):
                     owner.setdefault(next_addr + b, next_addr)
                 next_addr += inline_count
             addr = next_addr
+    cm.unused_hints = _unused_hints(hints, used, cm)
     return cm
+
+
+def _unused_hints(hints, used, cm):
+    declared = {("jump_table", canonical(t.at)) for t in hints.jump_tables}
+    declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
+    declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
+    declared |= {("returns", a) for a in hints.returns}
+    declared |= {("inline_args", a) for a in hints.inline_args}
+    for entry in hints.entries:
+        addr = canonical(entry.addr)
+        declared.add(("entry", addr))
+        if addr in cm.instrs:
+            used.add(("entry", addr))
+    return sorted((kind, fmt_addr(addr)) for kind, addr in declared - used)
 
 
 VECTORS = (

@@ -30,6 +30,7 @@ def report(rom, cm, symbols, emitted):
         "skipped_overlaps": emitted.skipped,
         "unplaced_symbols": emitted.unplaced,
         "raw_branches": getattr(emitted, "raw_branches", 0),
+        "unused_hints": list(cm.unused_hints),
         "auto_tables": [_table_dict(t) for t in getattr(cm, "auto_tables", [])],
         "immediate_candidates": [dict(vars(c)) for c in candidates if c.kind == "immediate"],
         "code_pointer_candidates": [dict(vars(c)) for c in candidates if c.kind == "table"][:50],
@@ -49,6 +50,7 @@ def render_markdown(r):
     lines.append(f"| Skipped overlapping instructions | {r['skipped_overlaps']} |")
     lines.append(f"| Unplaced symbols | {r['unplaced_symbols']} |")
     lines.append(f"| Raw branch operands | {r['raw_branches']} |")
+    lines.append(f"| Unused hints | {len(r['unused_hints'])} |")
     lines.append(f"| Auto jump tables | {len(r['auto_tables'])} |")
     lines.append(f"| Immediate candidates | {len(r['immediate_candidates'])} |")
     lines.append(f"| Table candidates | {len(r['code_pointer_candidates'])} |")
@@ -64,6 +66,9 @@ def render_markdown(r):
     lines += ["", "## Conflicts", "", "| Address | First | Second |", "| --- | --- | --- |"]
     for addr, first, second in r["conflict_list"]:
         lines.append(f"| {fmt_addr(addr)} | {_flags(first)} | {_flags(second)} |")
+    lines += ["", "## Unused hints", "", "| Kind | Address |", "| --- | --- |"]
+    for kind, address in r["unused_hints"]:
+        lines.append(f"| {kind} | {address} |")
     lines += ["", "## Auto jump tables", "", "| Instruction | Table | Count |", "| --- | --- | --- |"]
     for t in r["auto_tables"]:
         lines.append(f"| {fmt_addr(t['at'])} | {fmt_addr(t['table'])} | {t['count']} |")

@@ -24,8 +24,6 @@ returns:
   "$00:BB54": [false, false]
   "$02:82D3": [true, false]
   "$02:82ED": [true, false]
-  "$02:8307": [true, false]
-  "$02:8321": [true, false]
   "$02:833E": [true, false]
 entries:
   - {addr: "$00:89BD", m8: true, x8: true}
