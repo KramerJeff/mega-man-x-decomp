@@ -16,6 +16,8 @@
 
 The test `test_real_rom_shift_each_bank` builds each shiftable bank with the nop at its first instruction and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
 
+Not covered: the plan's bank $09 shift test was dropped, because `shift_build` needs a placed instruction at `--at`. Proving banks $05, $06, $09-$0C and the stage banks needs a data-insert mode in `shift_build` (Phase 2f).
+
 What changed in the tools: `shift_build` trims the $FF run before a labelled tail (bank $00), `code_pointer_halves` types the two split task addresses, `data_tables` types the two bank $04 pointer tables, and `shift_build` refuses banks $05 and $06 (and any bank with yield-dependent refs) unless `--force`.
 
 Research wave 7 (2026-12-13). Wave 5 showed that bank $01 can move by one byte (see `data_tables.md`), and the user booted that build. This page does the same check for bank $00 and banks $02-$08: what still holds an address in the bank as a plain number, so that a one-byte insertion at the bank's first instruction would break it.

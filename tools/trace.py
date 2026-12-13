@@ -54,6 +54,12 @@ class CodeMap:
     keep_data_bank: dict = field(default_factory=dict)
     reset_path: set = field(default_factory=set)
 
+    def strict_db(self, addr):
+        return self.data_bank.get(addr)
+
+    def label_db(self, addr):
+        return self.keep_data_bank.get(addr, self.strict_db(addr))
+
     def add_table(self, use):
         known = self.tables.get(use.table)
         if known is None or use.count > known.count:

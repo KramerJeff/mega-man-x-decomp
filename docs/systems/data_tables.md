@@ -82,6 +82,10 @@ The other `[dp]` reads take their bank from `#$7E`, `#$7F`, `#$85` or from these
 
 A byte scan of every non-code byte in the ROM found 313 three-byte runs that end in $01 or $81 and whose first two bytes are a bank $01 call target. The ones next to data labels in bank $06 (for example `data_06C11F`, `data_06BE81`) are tables of speeds and offsets read one byte or word at a time; no code reads any of them as a pointer. Runs of 16-bit words matching bank $01 call targets are repeated values ($8000, $C040, ...) in graphics banks.
 
+## Data bank views
+
+`CodeMap.label_db(addr)` is the keep view (the yield keep rule where it applies, else the strict value); `emit_data.plan_data` uses it to decide which data reads become labels, and the shift test uses it to find each operand's target bank. `CodeMap.strict_db(addr)` is the flow value alone, with no keep rule; nothing in the emitter uses it, it is for checks that must not rely on the yield assumption.
+
 ## Still hard-coded
 
 | Where | What | Why it is not typed | Effect |

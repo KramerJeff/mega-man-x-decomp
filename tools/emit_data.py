@@ -63,7 +63,7 @@ def plan_data(rom, cm, placed, tables, wanted, written):
         if indirect:
             found = indirect_target(rom, instr, cm.tables)
         else:
-            found = data_target(rom, instr, cm.keep_data_bank.get(instr.addr, cm.data_bank.get(instr.addr)))
+            found = data_target(rom, instr, cm.label_db(instr.addr))
             if instr.addr in cm.keep_data_bank and instr.mode in ABSOLUTE_DATA_MODES and isinstance(found, tuple):
                 bank = found[0] >> 16
                 yield_banks[bank] = yield_banks.get(bank, 0) + 1

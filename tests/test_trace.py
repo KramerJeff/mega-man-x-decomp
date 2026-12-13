@@ -1206,3 +1206,13 @@ def test_data_table_outside_the_rom_is_a_bad_hint():
     assert Stop(0x8100, "bad_hint") in cm.stops
     assert cm.data_tables == []
     assert cm.unused_hints == [("data_table", "$00:8100")]
+
+
+def test_label_db_prefers_the_keep_view_and_strict_db_does_not():
+    cm = CodeMap.empty()
+    cm.data_bank = {0x8000: 0x86, 0x8010: None}
+    cm.keep_data_bank = {0x8000: 0x06, 0x8020: 0x05}
+    assert cm.label_db(0x8000) == 0x06 and cm.strict_db(0x8000) == 0x86
+    assert cm.label_db(0x8010) is None and cm.strict_db(0x8010) is None
+    assert cm.label_db(0x8020) == 0x05 and cm.strict_db(0x8020) is None
+    assert cm.label_db(0x9000) is None

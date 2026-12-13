@@ -72,8 +72,6 @@ def _trim_padding(lines):
 
 
 def _trim_end_padding(lines):
-    if not lines[-1].startswith("db "):
-        return None
     last = max(i for i, line in enumerate(lines) if not line.startswith("db "))
     tail = [b for line in lines[last + 1:] for b in BYTE.findall(line)]
     run = 0

@@ -1065,6 +1065,14 @@ def test_missing_bias_pattern_refused(tmp_path):
         _emit_upload(rom, tmp_path, _upload_blocks())
 
 
+def test_missing_bias_pattern_refused_even_with_halves_overrides(tmp_path):
+    rom = _upload_rom({0x8000: b"\xA9\x80\xEB\xA9\xFF\x60", 0x80FF: b"\x60"})
+    hints = Hints(code_pointer_halves=[CodePointerHalves(0x8000, 0x8003, 0x00, True, True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    with pytest.raises(ValueError, match="bias"):
+        _emit_upload(rom, tmp_path, _upload_blocks(), cm=cm)
+
+
 def _payload_assets():
     return [Asset("drv", 0x09800D, 4, "data"), Asset("pad", 0x09801A, 2, "data")]
 

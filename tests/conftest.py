@@ -31,3 +31,9 @@ def real_check(rom):
         hints=load_project_hints(ROOT),
         symbols=load_symbols(os.path.join(ROOT, "symbols")),
     )
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if {"rom", "real_check"} & set(item.fixturenames):
+            item.add_marker(pytest.mark.real_rom)

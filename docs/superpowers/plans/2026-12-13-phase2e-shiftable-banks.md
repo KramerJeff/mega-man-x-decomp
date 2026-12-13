@@ -198,6 +198,7 @@ Research task, run on Opus, no commits by the researcher; a Sonnet agent commits
 
 - Typed level data and graphics: decode formats and split the stage banks into named assets.
 - Music data and samples typed from the block list (BRR samples, song sequences).
+- A data-insert mode in `shift_build` (insert a byte at a data address, not before a placed instruction) to prove banks $05, $06, $09-$0C and the stage banks shiftable; the bank $09 shift test of this plan was dropped because `shift_build` needs a placed instruction at `--at`.
 - Begin Phase 3 planning (C port) once every bank is shiftable.
 
 ## Your part (in parallel)

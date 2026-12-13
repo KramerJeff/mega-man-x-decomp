@@ -616,13 +616,14 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     taken = set(names.values()) | set(data_names.values()) | set(symbols.rom.values())
     for label in sorted(upload_labels & taken):
         raise ValueError(f"upload label {label} collides with another label")
-    overrides = _bias_overrides(placed, data_plan, upload_table) if upload_table is not None else {}
+    bias = _bias_overrides(placed, data_plan, upload_table) if upload_table is not None else {}
+    if upload_table is not None and not bias:
+        raise ValueError("upload table is typed but the bias add in apu_upload was not found")
+    overrides = dict(bias)
     for a, (dest, part) in half_sites.items():
         mn = cm.instrs[a].mnemonic.lower()
         expr = f"({names[dest]}>>8)&$FF" if part == "hi" else f"{names[dest]}&$FF"
         overrides[a] = f"{mn}.b #{expr}"
-    if upload_table is not None and not overrides:
-        raise ValueError("upload table is typed but the bias add in apu_upload was not found")
     _check_payload_alignment(assets, spc_blocks)
     drivers = _plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)

@@ -270,7 +270,7 @@ def _word_items(real_check):
             if instr.opcode in JUMP_OPCODES:
                 bank = addr >> 16
             else:
-                db = cm.keep_data_bank.get(addr, cm.data_bank.get(addr))
+                db = cm.label_db(addr)
                 bank = None if db is None else db & 0x7F
             items.append(("operand", pc + 1, 2, bank))
         elif instr.mode in ("immediate_m", "immediate_x") and instr.size == 3:
