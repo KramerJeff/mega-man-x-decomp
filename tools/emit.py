@@ -52,6 +52,11 @@ class Emitted(list):
     unplaced = 0
     raw_branches = 0
     raw_jumps = 0
+    raw_table_words = 0
+    tables_written = 0
+    tables_skipped = 0
+    table_entries_labelled = 0
+    code_pointers_labelled = 0
 
 
 ABSOLUTE_JUMPS = (0x20, 0x4C)
@@ -66,7 +71,7 @@ def jump_target(instr):
     return None
 
 
-def format_instr(instr, names=None):
+def format_instr(instr, names=None, pointers=None):
     mn = instr.mnemonic.lower()
     mode = instr.mode
     op = instr.operand
@@ -79,6 +84,10 @@ def format_instr(instr, names=None):
     if mode in ("immediate_m", "immediate_x"):
         if instr.size == 2:
             return f"{mn}.b #${op:02X}"
+        dest = pointers.get(instr.addr) if pointers else None
+        if dest is not None and names and dest in names:
+            mask = "" if dest >> 16 == instr.addr >> 16 else "&$FFFF"
+            return f"{mn}.w #{names[dest]}{mask}"
         return f"{mn}.w #${op:04X}"
     if mode == "block_move":
         return f"{mn} ${op & 0xFF:02X},${op >> 8:02X}"
@@ -103,6 +112,25 @@ def _db_lines(data):
 def _label(symbols, addr):
     name = symbols.name_for(addr)
     return name if name else f"code_{addr:06X}"
+
+
+def _table_entries(rom, use):
+    size = 3 if use.long else 2
+    pc = snes_to_pc(use.table)
+    for i in range(use.count):
+        at = use.table + i * use.stride
+        raw = int.from_bytes(rom[pc + i * use.stride:pc + i * use.stride + size], "little")
+        if use.long:
+            yield at, 3, canonical(raw), raw & 0x800000
+        else:
+            yield at, 2, canonical((use.bank << 16) | raw), 0
+
+
+def _entry_line(is_long, name, target, mirror, home_bank):
+    if is_long:
+        return f"dl {name}" + ("|$800000" if mirror else "")
+    mask = "" if target >> 16 == home_bank else "&$FFFF"
+    return f"dw {name}{mask}"
 
 
 def emit(rom, cm, symbols, out_dir):
@@ -145,7 +173,58 @@ def emit(rom, cm, symbols, out_dir):
                     wanted.add(target[0])
                 else:
                     written.raw_jumps += 1
+    placed = set()
+    for group in by_bank.values():
+        for i in group:
+            placed.update(range(i.addr, i.addr + i.size))
+    table_items = {}
+    for use in cm.tables.values():
+        size = 3 if use.long else 2
+        span = range(use.table, use.table + (use.count - 1) * use.stride + size)
+        items = list(_table_entries(rom, use)) if use.count >= 1 and use.stride >= size else []
+        crosses = any((at & 0xFFFF) + sz > 0x10000 for at, sz, _, _ in items)
+        if (
+            not items
+            or crosses
+            or snes_to_pc(use.table) + len(span) > len(rom)
+            or any(b in placed for b in span)
+        ):
+            written.tables_skipped += 1
+            continue
+        written.tables_written += 1
+        for at, sz, target, mirror in items:
+            table_items[at] = (use, sz, target, mirror)
+            if target in starts:
+                wanted.add(target)
+    pointer_sites = {
+        a: d for a, d in cm.code_pointer_sites.items() if a in starts and d in starts
+    }
+    wanted.update(pointer_sites.values())
+    written.code_pointers_labelled = len(pointer_sites)
     names = {a: _label(symbols, a) for a in wanted}
+    table_lines = {}
+    for at, (use, sz, target, mirror) in table_items.items():
+        if target in names:
+            written.table_entries_labelled += 1
+            table_lines[at] = (sz, _entry_line(use.long, names[target], target, mirror, use.table >> 16))
+        else:
+            written.raw_table_words += 1
+            pc = snes_to_pc(at)
+            raw = int.from_bytes(rom[pc:pc + sz], "little")
+            table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
+
+    def data_lines(start_addr, end_addr):
+        cursor = start_addr
+        for at in sorted(a for a in table_lines if start_addr <= a < end_addr):
+            if at > cursor:
+                pc = snes_to_pc(cursor)
+                yield from _db_lines(rom[pc:pc + at - cursor])
+            yield table_lines[at][1]
+            cursor = at + table_lines[at][0]
+        if cursor < end_addr:
+            pc = snes_to_pc(cursor)
+            yield from _db_lines(rom[pc:pc + end_addr - cursor])
+
     for bank in range(banks):
         lines = [f"org ${bank:02X}8000"]
         base = bank << 16 | 0x8000
@@ -154,15 +233,13 @@ def emit(rom, cm, symbols, out_dir):
         for instr in by_bank.get(bank, []):
             addr = instr.addr
             if addr > pos:
-                start = snes_to_pc(pos)
-                lines.extend(_db_lines(rom[start:start + addr - pos]))
+                lines.extend(data_lines(pos, addr))
             if addr in names:
                 lines.append(names[addr] + ":")
-            lines.append(format_instr(instr, names))
+            lines.append(format_instr(instr, names, pointer_sites))
             pos = addr + instr.size
         if pos < end:
-            start = snes_to_pc(pos)
-            lines.extend(_db_lines(rom[start:start + end - pos]))
+            lines.extend(data_lines(pos, end))
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
