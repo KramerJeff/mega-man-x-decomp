@@ -9,6 +9,15 @@ WRAM_BANKS = (0x7E, 0x7F)
 MIRROR_BANKS = (0x40, 0x70)
 
 
+def split_mirror(operand):
+    target = canonical(operand)
+    mirror = operand & 0x800000
+    if MIRROR_BANKS[0] <= target >> 16 < MIRROR_BANKS[1]:
+        target -= 0x400000
+        mirror |= 0x400000
+    return target, mirror
+
+
 def data_target(rom, instr, db):
     if instr.opcode in ABSOLUTE_JUMPS or instr.opcode in LONG_JUMPS:
         return None
@@ -22,13 +31,9 @@ def data_target(rom, instr, db):
         target = ((db & 0x7F) << 16) | instr.operand
         return (target, 0) if pc_or_none(rom, target) is not None else "raw"
     if instr.mode in LONG_DATA_MODES:
-        target = canonical(instr.operand)
+        target, mirror = split_mirror(instr.operand)
         if (target >> 16) in WRAM_BANKS or (target & 0xFFFF) < 0x8000:
             return None
-        mirror = instr.operand & 0x800000
-        if MIRROR_BANKS[0] <= target >> 16 < MIRROR_BANKS[1]:
-            target -= 0x400000
-            mirror |= 0x400000
         return (target, mirror) if pc_or_none(rom, target) is not None else "raw"
     return None
 

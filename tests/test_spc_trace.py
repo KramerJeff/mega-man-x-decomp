@@ -89,3 +89,116 @@ def test_indirect_jmp_is_not_followed():
     m = _trace(b"\x1F\x04\x04\x6F", tables=[])
     assert sorted(m.instrs) == [0x0400]
     assert m.raw_branches == 0
+
+
+def test_falling_off_the_end_counts_as_raw_branch():
+    assert _trace(b"\x00\x00").raw_branches == 1
+
+
+def test_stopping_instruction_at_the_end_is_not_raw():
+    assert _trace(b"\x00\x6F").raw_branches == 0
+
+
+def test_branch_to_block_end_counts_raw():
+    assert _trace(b"\x2F\x00").raw_branches == 1
+
+
+def _load(tmp_path, text):
+    from tools.spc_trace import load_spc_blocks
+
+    path = tmp_path / "spc.yaml"
+    path.write_text(text)
+    return load_spc_blocks(str(path))
+
+
+def _block(**fields):
+    base = {"name": "blk", "rom": '"$01:8000"', "aram": '"$0400"', "length": "16", "kind": "driver"}
+    base.update({k: str(v) for k, v in fields.items()})
+    return "- {" + ", ".join(f"{k}: {v}" for k, v in base.items()) + "}\n"
+
+
+def test_spc_block_loads_all_fields(tmp_path):
+    text = _block(entry='"$0400"', entries='["$0404"]', code_tables='[{table: "$0408", count: 2}]', data='["$040C"]')
+    block = _load(tmp_path, text)[0]
+    assert (block.name, block.rom, block.aram, block.length, block.kind) == ("blk", 0x018000, 0x0400, 16, "driver")
+    assert block.entry == 0x0400 and block.entries == (0x0404,)
+    assert block.code_tables == ((0x0408, 2),) and block.data == (0x040C,)
+
+
+def test_spc_mirror_rom_address_is_canonical(tmp_path):
+    assert _load(tmp_path, _block(rom='"$81:8000"'))[0].rom == 0x018000
+
+
+def test_spc_missing_file_is_empty(tmp_path):
+    from tools.spc_trace import load_spc_blocks
+
+    assert load_spc_blocks(str(tmp_path / "none.yaml")) == []
+
+
+def test_spc_unknown_key_errors(tmp_path):
+    with pytest.raises(ValueError, match="entires"):
+        _load(tmp_path, _block(entires='["$0404"]'))
+
+
+def test_spc_unknown_kind_errors(tmp_path):
+    with pytest.raises(ValueError, match="drvier"):
+        _load(tmp_path, _block(kind="drvier"))
+
+
+def test_spc_unknown_code_table_key_errors(tmp_path):
+    with pytest.raises(ValueError, match="cnt"):
+        _load(tmp_path, _block(code_tables='[{table: "$0408", cnt: 2}]'))
+
+
+@pytest.mark.parametrize("length", ["'16'", "0", "-4", "true", "1.5"])
+def test_spc_bad_length_errors_naming_block(tmp_path, length):
+    with pytest.raises(ValueError, match="blk.*length"):
+        _load(tmp_path, _block(length=length))
+
+
+def test_spc_duplicate_names_error(tmp_path):
+    text = _block() + _block(rom='"$01:9000"')
+    with pytest.raises(ValueError, match="duplicate.*blk"):
+        _load(tmp_path, text)
+
+
+def test_spc_rom_below_8000_errors(tmp_path):
+    with pytest.raises(ValueError, match="blk"):
+        _load(tmp_path, _block(rom='"$01:7000"'))
+
+
+def test_spc_aram_overflow_errors(tmp_path):
+    with pytest.raises(ValueError, match="blk.*sound-RAM"):
+        _load(tmp_path, _block(aram='"$FFF8"', length=16))
+
+
+def test_spc_overlapping_rom_ranges_error(tmp_path):
+    text = _block(name="one") + _block(name="two", rom='"$01:8008"')
+    with pytest.raises(ValueError, match="one.*two"):
+        _load(tmp_path, text)
+
+
+def test_spc_same_aram_different_rom_is_fine(tmp_path):
+    text = _block(name="one") + _block(name="two", rom='"$01:9000"')
+    assert len(_load(tmp_path, text)) == 2
+
+
+def test_spc_bad_aram_names_block(tmp_path):
+    with pytest.raises(ValueError, match="blk"):
+        _load(tmp_path, _block(aram='"$400"'))
+
+
+def test_spc_missing_field_names_block(tmp_path):
+    with pytest.raises(ValueError, match="blk.*kind"):
+        _load(tmp_path, "- {name: blk, rom: \"$01:8000\", aram: \"$0400\", length: 4}\n")
+
+
+def test_real_spc_config_loads():
+    import os
+
+    from tools.spc_trace import load_spc_blocks
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    blocks = load_spc_blocks(os.path.join(root, "config", "spc.yaml"))
+    assert len(blocks) > 50
+    assert blocks[1].name == "spc_driver" and blocks[1].kind == "driver"

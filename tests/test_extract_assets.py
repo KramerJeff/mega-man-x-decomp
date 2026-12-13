@@ -63,11 +63,32 @@ def test_extract_writes_bytes(tmp_path):
     assert (tmp_path / "out" / "font.bin").read_bytes() == b"\x01\x02\x03\x04"
 
 
-def test_duplicate_names_differing_in_case_rejected(tmp_path):
-    path = tmp_path / "assets.yaml"
-    path.write_text(
-        '- {name: Font, start: "$01:8000", length: 4, kind: gfx}\n'
-        '- {name: font, start: "$01:9000", length: 4, kind: gfx}\n'
-    )
-    with pytest.raises(ValueError, match="duplicate"):
-        load_assets(str(path))
+def test_uppercase_name_refused(tmp_path):
+    path = _write(tmp_path, '- {name: Font, start: "$01:8000", length: 4, kind: gfx}\n')
+    with pytest.raises(ValueError, match="Font"):
+        load_assets(path)
+
+
+def test_digit_leading_name_refused(tmp_path):
+    path = _write(tmp_path, '- {name: 1font, start: "$01:8000", length: 4, kind: gfx}\n')
+    with pytest.raises(ValueError, match="1font"):
+        load_assets(path)
+
+
+def test_mirror_bank_start_is_canonical(tmp_path):
+    path = _write(tmp_path, '- {name: font, start: "$81:8000", length: 4, kind: gfx}\n')
+    assert load_assets(path)[0].start == 0x018000
+
+
+def test_bad_start_names_the_asset(tmp_path):
+    path = _write(tmp_path, '- {name: font, start: "01:8000", length: 4, kind: gfx}\n')
+    with pytest.raises(ValueError, match="font"):
+        load_assets(path)
+
+
+def test_real_assets_load():
+    import os
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assets = load_assets(os.path.join(root, "config", "assets.yaml"))
+    assert [a.name for a in assets] == ["data_0a8000_blob"]

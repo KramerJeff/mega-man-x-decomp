@@ -1,9 +1,13 @@
 import hashlib
 import os
+import re
 
 ROM_SHA1 = "c65216760ba99178100a10d98457cf11496c2097"
 ROM_SIZE = 0x180000
 ROM_NAME = "Mega Man X (USA) (Rev 1).sfc"
+
+_SNES_ADDR = re.compile(r"^\$([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})$")
+_ARAM_ADDR = re.compile(r"^\$([0-9A-Fa-f]{4})$")
 
 
 class RomMismatch(Exception):
@@ -64,3 +68,17 @@ def pc_or_none(rom, addr):
 
 def fmt_addr(addr: int) -> str:
     return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
+
+
+def parse_snes_addr(text) -> int:
+    match = _SNES_ADDR.match(text) if isinstance(text, str) else None
+    if not match:
+        raise ValueError(f"expected $BB:AAAA, got {text!r}")
+    return canonical((int(match.group(1), 16) << 16) | int(match.group(2), 16))
+
+
+def parse_aram_addr(text) -> int:
+    match = _ARAM_ADDR.match(text) if isinstance(text, str) else None
+    if not match:
+        raise ValueError(f"expected $AAAA, got {text!r}")
+    return int(match.group(1), 16)

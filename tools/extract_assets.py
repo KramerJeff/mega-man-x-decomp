@@ -5,10 +5,9 @@ from dataclasses import dataclass
 
 import yaml
 
-from tools.rom import canonical, fmt_addr, load_rom, rom_path, snes_to_pc, verify_rom
+from tools.rom import fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc, verify_rom
 
-NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
-ADDR = re.compile(r"^\$([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})$")
+NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 @dataclass(frozen=True)
@@ -31,11 +30,11 @@ def _parse(entry, index):
         raise ValueError(f"asset {index}: unknown keys {sorted(unknown)}")
     name = entry.get("name")
     if not isinstance(name, str) or not NAME.match(name):
-        raise ValueError(f"asset {index}: name must be snake_case")
-    match = ADDR.match(str(entry.get("start", "")))
-    if not match:
-        raise ValueError(f"asset {name}: start must look like $BB:AAAA")
-    start = canonical((int(match.group(1), 16) << 16) | int(match.group(2), 16))
+        raise ValueError(f"asset {index}: name {name!r} must be lower snake_case")
+    try:
+        start = parse_snes_addr(entry.get("start"))
+    except ValueError:
+        raise ValueError(f"asset {name}: start must look like $BB:AAAA") from None
     length = entry.get("length")
     if not isinstance(length, int) or isinstance(length, bool) or length <= 0:
         raise ValueError(f"asset {name}: length must be a positive integer")
@@ -57,12 +56,11 @@ def load_assets(path):
     if not isinstance(raw, list):
         raise ValueError("assets file must be a list")
     assets = [_parse(entry, i) for i, entry in enumerate(raw)]
-    seen = {}
+    seen = set()
     for asset in assets:
-        key = asset.name.lower()
-        if key in seen:
+        if asset.name in seen:
             raise ValueError(f"duplicate asset name {asset.name}")
-        seen[key] = asset
+        seen.add(asset.name)
     ordered = sorted(assets, key=lambda a: a.start)
     for a, b in zip(ordered, ordered[1:]):
         if b.start < a.end:

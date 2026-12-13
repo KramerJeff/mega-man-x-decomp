@@ -981,3 +981,90 @@ def test_routine_with_no_exit_is_marked_never_returns():
     cm = run(chunks)
     assert cm.callee_db_exit[0x8020] == NEVER_RETURNS
     assert cm.data_bank[0x8007] == 0x86
+
+
+def _round_robin_summaries(cm, hints):
+    from tools.trace import _call_targets, _routine_exit
+    from tools.rom import canonical
+
+    forced = {canonical(a): b for a, b in hints.data_banks.items()}
+    callee_set = set()
+    for instr in cm.instrs.values():
+        if instr.mnemonic in ("JSR", "JSL"):
+            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    summaries = {c: set() for c in callee_set}
+    changed = True
+    while changed:
+        changed = False
+        for callee in sorted(callee_set):
+            new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set)
+            if new != summaries[callee]:
+                summaries[callee] = new
+                changed = True
+    return summaries
+
+
+def _same_as_round_robin(chunks, hints=None):
+    from tools.trace import summarize_callee_db
+
+    hints = hints or Hints()
+    cm = run(chunks, hints)
+    reference = _round_robin_summaries(cm, hints)
+    result = summarize_callee_db(cm, hints)
+    assert cm.callee_db_exits == reference
+    assert result == {c: _classify_for_test(v) for c, v in reference.items()}
+
+
+def _classify_for_test(exits):
+    from tools.trace import _classify
+
+    return _classify(exits)
+
+
+def test_callee_summary_worklist_same_result_chain():
+    _same_as_round_robin(
+        {
+            0x8000: b"\x20\x20\x80\x60",
+            0x8020: b"\x20\x40\x80\x60",
+            0x8040: b"\x20\x60\x80\x60",
+            0x8060: b"\xA9\x7E\x48\xAB\x60",
+        }
+    )
+
+
+def test_callee_summary_worklist_same_result_mutual_recursion():
+    _same_as_round_robin(
+        {
+            0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
+            0x8020: b"\xF0\x03\x20\x40\x80\x60",
+            0x8040: b"\xA9\x7E\x48\xAB\x20\x20\x80\x60",
+        }
+    )
+
+
+def test_callee_summary_worklist_same_result_tail_jump_into_callee():
+    _same_as_round_robin(
+        {
+            0x8000: b"\x20\x20\x80\x20\x40\x80\x60",
+            0x8020: b"\x4C\x40\x80",
+            0x8040: b"\xA9\x7E\x48\xAB\x60",
+        }
+    )
+
+
+def test_callee_summary_worklist_same_result_never_returns():
+    _same_as_round_robin({0x8000: b"\x20\x20\x80\x60", 0x8020: b"\x20\x40\x80\x60", 0x8040: b"\x80\xFE"})
+
+
+def test_callee_summary_worklist_same_result_real_rom(rom):
+    import os
+
+    from tools.hints import load_project_hints
+    from tools.trace import summarize_callee_db, trace_project
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cm = trace_project(rom, root)
+    hints = load_project_hints(root)
+    reference = _round_robin_summaries(cm, hints)
+    assert cm.callee_db_exits == reference
+    assert summarize_callee_db(cm, hints) == cm.callee_db_exit

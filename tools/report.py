@@ -125,6 +125,7 @@ def render_markdown(r):
 
 def main():
     from tools.emit import emit
+    from tools.extract_assets import load_assets
     from tools.rom import load_rom, rom_path
     from tools.spc_trace import load_spc_blocks
     from tools.symbols import load_symbols
@@ -135,7 +136,14 @@ def main():
     cm = trace_project(rom, root)
     symbols = load_symbols(os.path.join(root, "symbols"))
     with tempfile.TemporaryDirectory() as tmp:
-        emitted = emit(rom, cm, symbols, tmp, (), load_spc_blocks(os.path.join(root, "config", "spc.yaml")))
+        emitted = emit(
+            rom,
+            cm,
+            symbols,
+            tmp,
+            load_assets(os.path.join(root, "config", "assets.yaml")),
+            load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
+        )
     text = render_markdown(report(rom, cm, symbols, emitted))
     print(text)
     path = os.path.join(root, "docs", "COVERAGE.md")

@@ -1,6 +1,6 @@
 import pytest
 
-from tools.rom import RomMismatch, canonical, pc_to_snes, snes_to_pc, verify_rom
+from tools.rom import RomMismatch, canonical, parse_aram_addr, parse_snes_addr, pc_to_snes, snes_to_pc, verify_rom
 
 
 def test_verify_accepts_target(rom):
@@ -73,3 +73,22 @@ def test_fmt_addr():
     assert fmt_addr(0x0283D2) == "$02:83D2"
     assert fmt_addr(0x808000) == "$80:8000"
     assert fmt_addr(0x7) == "$00:0007"
+
+
+def test_parse_snes_addr_canonical():
+    assert parse_snes_addr("$81:8000") == 0x018000
+    assert parse_snes_addr("$01:8000") == 0x018000
+    assert parse_snes_addr("$0a:ffff") == 0x0AFFFF
+
+
+@pytest.mark.parametrize("text", ["81:8000", "$1:8000", "$01:80000", "$01-8000", "$018000", "", "$01:80G0", 5, None])
+def test_parse_snes_addr_rejects_other_shapes(text):
+    with pytest.raises(ValueError):
+        parse_snes_addr(text)
+
+
+def test_parse_aram_addr_needs_four_digits():
+    assert parse_aram_addr("$02C0") == 0x02C0
+    for text in ("$2C0", "$002C0", "02C0", "$01:8000", 0x2C0):
+        with pytest.raises(ValueError):
+            parse_aram_addr(text)

@@ -863,3 +863,62 @@ def test_data_address_inside_code_table_refused(tmp_path):
     payload = b"\x6F\x05\x04\x06\x04\x6F\x6F"
     with pytest.raises(ValueError, match="0402"):
         _emit_spc(_driver_rom(payload), tmp_path, [_driver(length=7, code_tables=((0x0401, 2),), data=(0x0402,))])
+
+
+def test_emitted_data_name_not_counted_unplaced(tmp_path):
+    symbols = Symbols(rom={0x8010: "my_data"})
+    rom = make_rom({0x8000: b"\xBD\x10\x80\x60", 0x8010: b"\x11\x22"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: 0x00 for a in cm.instrs}
+    written = emit(rom, cm, symbols, tmp_path)
+    assert "my_data:" in (tmp_path / "bank_00.asm").read_text()
+    assert written.unplaced == 0
+
+
+def test_unreferenced_data_symbol_still_unplaced(tmp_path):
+    rom = make_rom({0x8000: b"\x60", 0x8010: b"\x11\x22"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    written = emit(rom, cm, Symbols(rom={0x8010: "lonely"}), tmp_path)
+    assert written.unplaced == 1
+
+
+def _mirror_40_rom(opcode):
+    chunks = {0x8000: bytes([opcode]) + b"\x10\x80\x40\x60", 0x8010: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x8010, True, True)], Hints())
+    return rom, cm
+
+
+def test_jsl_mirror_40_renders_suffix(tmp_path):
+    rom, cm = _mirror_40_rom(0x22)
+    written = emit(rom, cm, Symbols(), tmp_path)
+    assert "jsl.l code_008010|$400000" in (tmp_path / "bank_00.asm").read_text()
+    assert written.raw_jumps == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_jml_mirror_40_renders_suffix(tmp_path):
+    rom, cm = _mirror_40_rom(0x5C)
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "jml.l code_008010|$400000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_table_entry_mirror_40_renders_suffix(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\xC0\x41", 0x01C000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x01C000, True, True)], Hints())
+    cm.tables[0x8010] = TableUse(0x8010, 1, 3, True, 0x01, "code")
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "dl code_01C000|$400000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_table_entry_mirror_c0_renders_suffix(tmp_path):
+    chunks = {0x8000: b"\x60", 0x8010: b"\x00\xC0\xC1", 0x01C000: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True), Entry(0x01C000, True, True)], Hints())
+    cm.tables[0x8010] = TableUse(0x8010, 1, 3, True, 0x01, "code")
+    emit(rom, cm, Symbols(), tmp_path)
+    assert "dl code_01C000|$C00000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom

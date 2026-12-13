@@ -1,1 +1,1 @@
-- {name: data_0A8000_blob, start: "$0A:8000", length: 32768, kind: data}
+- {name: data_0a8000_blob, start: "$0A:8000", length: 32768, kind: data}

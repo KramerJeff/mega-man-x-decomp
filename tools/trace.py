@@ -453,7 +453,7 @@ def _meet_sets(old, new):
     return dbs, _meet_stack(old[1], new[1]), imm
 
 
-def _routine_exit(cm, entry, forced, summaries, callee_set):
+def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None):
     states = {}
     work = []
     exits = set()
@@ -488,7 +488,10 @@ def _routine_exit(cm, entry, forced, summaries, callee_set):
         after = instr.addr + instr.size
         after += cm.inline_data.get(after, 0)
         if mn in ("JSR", "JSL"):
-            values = _apply_summary(summaries, _call_targets(cm, instr), dbs)
+            callees = _call_targets(cm, instr)
+            if reads is not None:
+                reads.update(callees)
+            values = _apply_summary(summaries, callees, dbs)
             if values:
                 join(after, (frozenset(values), stack, None))
         elif mn in ("JMP", "JML"):
@@ -498,6 +501,8 @@ def _routine_exit(cm, entry, forced, summaries, callee_set):
                 targets = [_jump_target(instr)]
             for dest in targets:
                 if dest in callee_set:
+                    if reads is not None:
+                        reads.add(dest)
                     exits |= _apply_summary(summaries, [dest], dbs)
                 else:
                     join(dest, (out_db, out_stack, out_imm))
@@ -514,14 +519,18 @@ def summarize_callee_db(cm, hints):
         if instr.mnemonic in ("JSR", "JSL"):
             callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
     summaries = {c: set() for c in callee_set}
-    changed = True
-    while changed:
-        changed = False
-        for callee in sorted(callee_set):
-            new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set)
-            if new != summaries[callee]:
-                summaries[callee] = new
-                changed = True
+    readers = {}
+    pending = set(callee_set)
+    while pending:
+        callee = min(pending)
+        pending.discard(callee)
+        reads = set()
+        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads)
+        for read in reads:
+            readers.setdefault(read, set()).add(callee)
+        if new != summaries[callee]:
+            summaries[callee] = new
+            pending |= readers.get(callee, set())
     cm.callee_db_exits = summaries
     return {c: _classify(v) for c, v in summaries.items()}
 

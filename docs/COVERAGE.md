@@ -9,7 +9,7 @@
 | Stops | 4 |
 | Conflicts | 560 |
 | Skipped overlapping instructions | 0 |
-| Unplaced symbols | 5 |
+| Unplaced symbols | 0 |
 | Raw branch operands | 0 |
 | Raw jumps | 0 |
 | Raw indirect jumps | 0 |

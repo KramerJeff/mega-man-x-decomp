@@ -8,6 +8,7 @@ from tools.emit_data import (
     LONG_JUMPS,
     data_label_names,
     plan_data,
+    split_mirror,
 )
 from tools.rom import canonical, snes_to_pc
 from tools.spc_trace import spc_lines, spc_trace
@@ -91,7 +92,7 @@ def jump_target(instr):
     if instr.opcode in ABSOLUTE_JUMPS:
         return (instr.addr & 0xFF0000) | instr.operand, 0
     if instr.opcode in LONG_JUMPS:
-        return canonical(instr.operand), instr.operand & 0x800000
+        return split_mirror(instr.operand)
     return None
 
 
@@ -130,12 +131,11 @@ def format_instr(instr, names=None, pointers=None, covered=None, data_refs=None)
         suffix = f"|${mirror:06X}" if mirror else ""
         return f"{mn}{SUFFIX[mode]} {text}{mask}{suffix}{INDEX.get(mode, '')}"
     target = jump_target(instr)
+    suffix = f"|${target[1]:06X}" if target and target[1] else ""
     if target and names and target[0] in names:
-        suffix = "|$800000" if target[1] else ""
         return f"{mn}{SUFFIX[mode]} {names[target[0]]}{suffix}"
     if target and names and covered and target[0] in covered:
         start = covered[target[0]]
-        suffix = "|$800000" if target[1] else ""
         return f"{mn}{SUFFIX[mode]} {names[start]}+{target[0] - start}{suffix}"
     return f"{mn}{SUFFIX[mode]} " + OPERAND[mode].format(op)
 
@@ -157,14 +157,15 @@ def _table_entries(rom, use):
         at = use.table + i * use.stride
         raw = int.from_bytes(rom[pc + i * use.stride:pc + i * use.stride + size], "little")
         if use.long:
-            yield at, 3, canonical(raw), raw & 0x800000
+            target, mirror = split_mirror(raw)
+            yield at, 3, target, mirror
         else:
             yield at, 2, canonical((use.bank << 16) | raw), 0
 
 
 def _entry_line(is_long, name, target, mirror, home_bank):
     if is_long:
-        return f"dl {name}" + ("|$800000" if mirror else "")
+        return f"dl {name}" + (f"|${mirror:06X}" if mirror else "")
     mask = "" if target >> 16 == home_bank else "&$FFFF"
     return f"dw {name}{mask}"
 
@@ -175,7 +176,6 @@ class Placed:
     starts: set = field(default_factory=set)
     covered: dict = field(default_factory=dict)
     skipped: int = 0
-    unplaced: int = 0
     named: set = field(default_factory=set)
 
 
@@ -212,7 +212,6 @@ def _place(rom, cm, symbols):
             for b in range(i.addr, i.addr + i.size):
                 placed.covered[b] = i.addr
     placed.named = {a for a in symbols.rom if a in placed.starts}
-    placed.unplaced = len(symbols.rom) - len(placed.named)
     return placed
 
 
@@ -364,7 +363,6 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     written = Emitted()
     placed = _place(rom, cm, symbols)
     written.skipped = placed.skipped
-    written.unplaced = placed.unplaced
     starts = placed.starts
     wanted = {a for a in cm.labels if a in starts} | placed.named
     for instr in (i for group in placed.by_bank.values() for i in group):
@@ -415,6 +413,8 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=()):
     if len(rom) >= 0x8000 and HEADER_AT not in placed.covered and HEADER_AT not in tables.items:
         data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)
+    emitted_names = set(names.values()) | set(data_names.values())
+    written.unplaced = sum(1 for name in set(symbols.rom.values()) if name not in emitted_names)
     drivers, spc_at = _plan_spc(rom, spc_blocks, assets, names, data_names, written)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}

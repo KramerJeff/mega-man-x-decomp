@@ -14,7 +14,7 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest` (full suite takes about 16 seconds)
+- `python -m pytest` (full suite takes about 60 seconds)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
 - `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`
@@ -49,10 +49,11 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 `jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `code_pointers` (at, bank, m8, x8; immediate operands only), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `data_banks` (instruction: DB byte; bit 7 is kept, mask it before use), `reject` (instruction addresses). Unknown keys are errors.
 
 ## Layout
-- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables)
+- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, check_build, symbols, rename_symbols, import_cdl, progress
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, check_build, symbols, rename_symbols, import_cdl, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
 - `tests/`: pytest, one file per tool
+- `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git)
 - `docs/`: HISTORY, plans, generated COVERAGE.md
 - `docs/systems/`: hand-written notes per game system

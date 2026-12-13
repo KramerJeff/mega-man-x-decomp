@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import canonical, fmt_addr
+from tools.rom import canonical, fmt_addr, parse_snes_addr
 
 
 @dataclass
@@ -60,7 +60,10 @@ class Hints:
 def parse_addr(value):
     if isinstance(value, int):
         return value
-    text = str(value).strip().replace(":", "")
+    if isinstance(value, str) and ":" in value:
+        text = value.strip()
+        return parse_snes_addr(text) | ((int(text[1:3], 16) & 0x80) << 16)
+    text = str(value).strip()
     if text.startswith("$"):
         return int(text[1:], 16)
     return int(text, 0)
