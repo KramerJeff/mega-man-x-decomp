@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from tests.helpers import make_rom
@@ -358,17 +360,40 @@ def first_placed(real_check):
     return first
 
 
-@pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
-def test_real_rom_shift_each_bank(tmp_path, rom, real_check, first_placed, monkeypatch, bank):
-    from tools.check_build import ROOT
+@pytest.fixture(scope="module")
+def shifted(real_check, tmp_path_factory):
+    import shutil
 
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
+    from tools.check_build import ROOT, run_asar
+    from tools.shift_build import _trim_padding
+
+    cache = {}
+
+    def build(bank):
+        if bank in cache:
+            return cache[bank]
+        parent = tmp_path_factory.mktemp(f"shift_{bank:02X}")
+        shutil.copytree(os.path.join(ROOT, "asm"), parent / "asm")
+        shutil.copytree(os.path.join(ROOT, "assets"), parent / "assets")
+        path = parent / "asm" / f"bank_{bank:02X}.asm"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        lines.insert(1, "nop")
+        trimmed = _trim_padding(lines)
+        assert trimmed is not None
+        path.write_text("\n".join(trimmed) + "\n", encoding="utf-8", newline="\n")
+        out = parent / "shifted.sfc"
+        run_asar(str(parent / "asm" / "main.asm"), str(out), fix_checksum=True)
+        cache[bank] = out.read_bytes()
+        return cache[bank]
+
+    return build
+
+
+@pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
+def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
     at = first_placed[bank]
     assert at == (bank << 16 | 0x8000)
-    out = tmp_path / f"shifted_{bank:02X}.sfc"
-    result = shift_build(rom, ROOT, at, str(out))
-    assert result.ok, result.reason
-    built = out.read_bytes()
+    built = shifted(bank)
     assert len(built) == 1572864 == len(rom)
     assert built[snes_to_pc(at)] == NOP
     grown, bad, unexplained, missed = _classify(real_check, rom, built, at)
@@ -383,6 +408,38 @@ def test_real_rom_shift_each_bank(tmp_path, rom, real_check, first_placed, monke
         assert grown["halves"] == 2
     if bank == 4:
         assert grown["data_table"] == 131
+
+
+def test_real_rom_fast_shift_matches_shift_build(tmp_path, rom, real_check, shifted, monkeypatch):
+    from tools.check_build import ROOT
+
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
+    out = tmp_path / "zero.sfc"
+    assert shift_build(rom, ROOT, 0x008000, str(out)).ok
+    assert out.read_bytes() == shifted(0)
+
+
+def test_classifier_flags_a_missed_word(rom, real_check, shifted, first_placed):
+    built = bytearray(shifted(2))
+    item = next(
+        i for i in _word_items(real_check)
+        if i[0] == "operand" and i[2] == 2 and i[3] == 2 and 0x10000 <= i[1] < 0x17000
+        and int.from_bytes(rom[i[1]:i[1] + 2], "little") > 0x8100
+    )
+    built[item[1] + 1:item[1] + 3] = rom[item[1]:item[1] + 2]
+    _, bad, _, missed = _classify(real_check, rom, bytes(built), first_placed[2])
+    assert ("operand", item[1]) in missed and not bad
+
+
+def test_classifier_flags_a_word_that_grew_toward_another_bank(rom, real_check, shifted, first_placed):
+    built = bytearray(shifted(2))
+    item = next(
+        i for i in _word_items(real_check)
+        if i[0] == "operand" and i[2] == 2 and i[3] == 3 and not 0x10000 <= i[1] < 0x18000
+    )
+    built[item[1]] += 1
+    _, bad, _, _ = _classify(real_check, rom, bytes(built), first_placed[2])
+    assert ("operand", item[1]) in bad
 
 
 @pytest.mark.parametrize("at", [0x058000, 0x06E3A0])
