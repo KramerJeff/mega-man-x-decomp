@@ -8,6 +8,7 @@ from tools.check_build import ROOT
 from tools.import_db_trace import (
     DbTrace,
     TraceSite,
+    decode_frames,
     import_log,
     load_db_trace,
     main,
@@ -47,32 +48,32 @@ def test_import_rejects_log_without_sha_line(tmp_path):
 def test_import_collects_dbs_lines_and_callers_per_site(tmp_path):
     log = _log(
         tmp_path,
-        ["resume,008123,0,86,00857B+008C5B", "resume,008123,3,92,", "resume,008123,0,86,00857B", "start,00852C,0,86"],
+        [f"resume,00A123,0,86,{STACK8}", "resume,00A123,3,92,30112222A1", f"resume,00A123,0,86,{SHORT}", "start,00852C,0,86"],
     )
-    trace = import_log(log, ROM_SHA1)
+    trace = import_log(log, ROM_SHA1, rom=_frame_rom())
     assert trace.sha1 == ROM_SHA1
-    assert trace.sites[("resume", 0x008123)] == TraceSite({0x86, 0x92}, 3, {0x00857B, 0x008C5B})
+    assert trace.sites[("resume", 0x00A123)] == TraceSite({0x86, 0x92}, 3, {0x02B456, 0x02C003})
     assert trace.sites[("start", 0x00852C)] == TraceSite({0x86}, 1, set())
 
 
 def test_import_folds_the_fast_rom_mirror_into_bank_zero(tmp_path):
-    log = _log(tmp_path, ["resume,808123,0,86,80857B", "resume,008123,1,86,"])
-    assert import_log(log, ROM_SHA1).sites == {("resume", 0x008123): TraceSite({0x86}, 2, {0x00857B})}
+    log = _log(tmp_path, [f"resume,80A123,0,86,{STACK8}", "resume,00A123,1,86,30112222A1"])
+    assert import_log(log, ROM_SHA1, rom=_frame_rom()).sites == {("resume", 0x00A123): TraceSite({0x86}, 2, {0x02B456, 0x02C003})}
 
 
 def test_import_merges_into_existing_trace(tmp_path):
-    existing = DbTrace(ROM_SHA1, {("resume", 0x008123): TraceSite({0x86}, 5, {0x00857B})}, {"x"})
-    log = _log(tmp_path, ["resume,008123,1,06,008C5B", "resume,008200,1,86,"])
-    trace = import_log(log, ROM_SHA1, existing)
-    assert trace.sites[("resume", 0x008123)] == TraceSite({0x86, 0x06}, 6, {0x00857B, 0x008C5B})
+    existing = DbTrace(ROM_SHA1, {("resume", 0x00A123): TraceSite({0x86}, 5, {0x00857B})}, {"x"})
+    log = _log(tmp_path, [f"resume,00A123,1,06,{STACK8}", "resume,008200,1,86,"])
+    trace = import_log(log, ROM_SHA1, existing, rom=_frame_rom())
+    assert trace.sites[("resume", 0x00A123)] == TraceSite({0x86, 0x06}, 6, {0x00857B, 0x02B456, 0x02C003})
     assert trace.sites[("resume", 0x008200)] == TraceSite({0x86}, 1, set())
     assert "x" in trace.seen and len(trace.seen) == 3
 
 
 def test_reimporting_the_same_log_changes_nothing(tmp_path):
-    log = _log(tmp_path, ["resume,008123,1,86,00857B", "start,00852C,0,86"])
-    once = import_log(log, ROM_SHA1)
-    assert import_log(log, ROM_SHA1, once) == once
+    log = _log(tmp_path, [f"resume,00A123,1,86,{STACK8}", "start,00852C,0,86"])
+    once = import_log(log, ROM_SHA1, rom=_frame_rom())
+    assert import_log(log, ROM_SHA1, once, rom=_frame_rom()) == once
 
 
 def test_import_refuses_existing_trace_for_another_rom(tmp_path):
@@ -102,7 +103,7 @@ def test_import_refuses_an_unknown_sha1_log(tmp_path):
 
 @pytest.mark.parametrize(
     "line",
-    ["resume,8123,0,86,", "resume,0008123,0,86,", "resume,008123,0,086,", "resume,008123,0,6,", "start,008123,0,8", "resume,008123,0,86,857B", "resume,008123,0,86,00857B+8"],
+    ["resume,8123,0,86,", "resume,0008123,0,86,", "resume,008123,0,086,", "resume,008123,0,6,", "start,008123,0,8", "resume,008123,0,86,857", "resume,008123,0,86,00857B+8", "resume,008123,0,86," + "00" * 65],
 )
 def test_import_refuses_wrong_width_hex(tmp_path, line):
     log = _log(tmp_path, [line])
@@ -167,26 +168,74 @@ def test_resume_values_and_callers():
     assert trace.callers() == {0x857B: {0x8123, 0x8200}, 0x9000: {0x8200}}
 
 
-def _call_rom():
+STACK8 = "30112222A155B40202C0"
+STACK16 = "2011112222" + "22A155B40202C0"
+SHORT = "30112222A155"
+
+
+def _frame_rom():
     from tests.helpers import make_rom
 
-    return make_rom({0x8578: b"\x20\x95\x89", 0x8C58: b"\xFC\x60\x8C", 0x018000: b"\x22\x00\x90\x00", 0x9000: b"\xEA"})
+    return make_rom({0xA120: b"\x20\x00\x81", 0xC000: b"\x20\x00\x81", 0x02B452: b"\x22\x00\x81\x00", 0x02C000: b"\xFC\x00\x90"})
 
 
-def test_import_keeps_only_chain_words_after_a_call_in_the_rom(tmp_path):
-    log = _log(tmp_path, ["resume,008123,0,86,00857B+008C5B+018004+008001+00857C+019999"])
-    trace = import_log(log, ROM_SHA1, rom=_call_rom())
-    assert trace.sites[("resume", 0x008123)].callers == {0x00857B, 0x008C5B, 0x018004}
+def test_decode_frames_walks_jsr_then_jsl():
+    assert decode_frames(bytes.fromhex(STACK8), _frame_rom()) == [0x00A123, 0x02B456, 0x02C003]
 
 
-def test_main_writes_merged_config(tmp_path):
+def test_decode_frames_skips_16_bit_index_registers():
+    assert decode_frames(bytes.fromhex(STACK16), _frame_rom()) == [0x00A123, 0x02B456, 0x02C003]
+
+
+@pytest.mark.parametrize("stack", [SHORT, "30112222A155B4", "30112222A1"])
+def test_decode_stops_at_short_or_inconsistent_frame(stack):
+    assert decode_frames(bytes.fromhex(stack), _frame_rom()) == [0x00A123]
+
+
+def test_decode_stops_at_a_word_that_is_not_a_return_site_without_sliding():
+    assert decode_frames(bytes.fromhex("30112222A1FF02C0"), _frame_rom()) == [0x00A123]
+
+
+def test_decode_of_a_stack_too_short_for_the_innermost_frame_is_empty():
+    assert decode_frames(bytes.fromhex("201111222222"), _frame_rom()) == []
+    assert decode_frames(b"", _frame_rom()) == []
+
+
+def test_import_rejects_a_line_whose_innermost_frame_is_not_the_pc(tmp_path):
+    log = _log(tmp_path, [f"resume,00A124,0,86,{STACK8}", "resume,00A123,0,86,3011223412A1"])
+    trace = import_log(log, ROM_SHA1, rom=_frame_rom())
+    assert trace.sites == {} and trace.seen == set() and trace.rejected == 2
+
+
+def test_import_needs_the_rom_for_a_stack_line(tmp_path):
+    log = _log(tmp_path, [f"resume,00A123,0,86,{STACK8}"])
+    with pytest.raises(ValueError, match="line 2"):
+        import_log(log, ROM_SHA1)
+
+
+def test_old_format_log_keeps_innermost_site_only(tmp_path):
+    log = _log(tmp_path, ["resume,0080F3,0,86,00857B+008C5B", "resume,0080F3,1,86,00857B"])
+    trace = import_log(log, ROM_SHA1, rom=_frame_rom())
+    sites = set(trace.sites)
+    callers = trace.sites[("resume", 0x0080F3)].callers
+    assert sites == {("resume", 0x0080F3)} and callers == set()
+    assert trace.old_format == 2
+
+
+def test_main_writes_merged_config(tmp_path, capsys):
     rom = tmp_path / "rom.sfc"
-    rom.write_bytes(_call_rom())
+    rom.write_bytes(_frame_rom())
     config = tmp_path / "db_trace.yaml"
     write_db_trace(str(config), DbTrace(ROM_SHA1, {}))
-    log = _log(tmp_path, ["resume,008123,0,86,00857B+008001"])
+    log = _log(tmp_path, [f"resume,00A123,0,86,{STACK8}", "resume,0080F3,0,86,00857B", f"resume,00A124,0,86,{STACK8}"])
     assert main([log, "--config", str(config), "--rom", str(rom)]) == 0
-    assert load_db_trace(str(config)).sites == {("resume", 0x008123): TraceSite({0x86}, 1, {0x00857B})}
+    assert load_db_trace(str(config)).sites == {
+        ("resume", 0x00A123): TraceSite({0x86}, 1, {0x02B456, 0x02C003}),
+        ("resume", 0x0080F3): TraceSite({0x86}, 1, set()),
+    }
+    out = capsys.readouterr().out
+    assert "old-format lines: 1 (callers dropped)" in out
+    assert "rejected lines: 1 (innermost frame is not the pc)" in out
 
 
 def test_main_refuses_wrong_sha_and_leaves_config(tmp_path, capsys):
@@ -195,7 +244,7 @@ def test_main_refuses_wrong_sha_and_leaves_config(tmp_path, capsys):
     before = config.read_text()
     log = _log(tmp_path, ["resume,008123,0,86,"], sha=OTHER_SHA)
     rom = tmp_path / "rom.sfc"
-    rom.write_bytes(_call_rom())
+    rom.write_bytes(_frame_rom())
     assert main([log, "--config", str(config), "--rom", str(rom)]) == 1
     assert "sha1" in capsys.readouterr().out
     assert config.read_text() == before
@@ -256,14 +305,14 @@ def test_lua_script_has_no_comments():
     assert "--" not in _script()
 
 
-def test_lua_script_logs_the_stack_chain():
+def test_lua_script_logs_the_raw_stack():
     text = _script()
-    assert "local CHAIN_BYTES = 64" in text
-    assert 'table.concat(found, "+")' in text
-    assert re.search(r'"resume,%06X,%d,%02X,%s', text)
+    assert "local STACK_BYTES = 64" in text
+    assert '"%02X"' in text
+    assert re.search(r'"resume,%06X,%d,%02X,%s"', text)
+    assert "INDEX_8BIT_FLAG" in text
 
 
-def test_lua_chain_scan_tries_jsr_before_jsl():
-    text = _script()
-    body = text[text.index("local function chain("):text.index("local function on_start(")]
-    assert body.index("JSR_OPCODES[") < body.index("JSL_OPCODE")
+@pytest.mark.parametrize("gone", ["JSR_OPCODES", "JSL_OPCODE", "CHAIN_BYTES", "opcode_before", "local function chain(", "0x20", "0x22", "0xFC", '"+"'])
+def test_lua_script_no_longer_guesses_frames(gone):
+    assert gone not in _script()

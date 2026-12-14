@@ -13,12 +13,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config", "db_trace.yaml")
 HEX6 = re.compile(r"[0-9A-Fa-f]{6}")
 HEX2 = re.compile(r"[0-9A-Fa-f]{2}")
+OLD_CHAIN = re.compile(r"(?:[0-9A-Fa-f]{6}(?:\+[0-9A-Fa-f]{6})*)?")
+STACK = re.compile(r"(?:[0-9A-Fa-f]{2})+")
+STACK_BYTES = 64
+INDEX_8BIT_FLAG = 0x10
 FIELDS = {"resume": 5, "start": 4}
 LINE_HASH_CHARS = 16
 JSR_OPCODES = (0x20, 0xFC)
 JSR_SIZE = 3
 JSL_OPCODE = 0x22
 JSL_SIZE = 4
+WORD = 2
+LONG = 3
 
 
 @dataclass
@@ -33,6 +39,8 @@ class DbTrace:
     sha1: str
     sites: dict = field(default_factory=dict)
     seen: set = field(default_factory=set)
+    old_format: int = field(default=0, compare=False)
+    rejected: int = field(default=0, compare=False)
 
     def resume_values(self):
         return {pc: frozenset(s.dbs) for (kind, pc), s in self.sites.items() if kind == "resume"}
@@ -49,20 +57,22 @@ class DbTrace:
 def _parse_line(number, line):
     parts = line.split(",")
     if not parts or FIELDS.get(parts[0]) != len(parts):
-        raise ValueError(f"line {number}: expected resume,pc,slot,db,chain or start,pc,slot,db, got {line!r}")
+        raise ValueError(f"line {number}: expected resume,pc,slot,db,stack or start,pc,slot,db, got {line!r}")
     try:
         if not HEX6.fullmatch(parts[1]) or not HEX2.fullmatch(parts[3]):
-            raise ValueError
-        words = [w for w in parts[4].split("+") if w] if len(parts) == 5 else []
-        if not all(HEX6.fullmatch(w) for w in words):
             raise ValueError
         pc = canonical(int(parts[1], 16))
         int(parts[2])
         db = int(parts[3], 16)
-        chain = {canonical(int(w, 16)) for w in words}
+        stack = None
+        if len(parts) == 5 and not OLD_CHAIN.fullmatch(parts[4]):
+            if not STACK.fullmatch(parts[4]) or len(parts[4]) > 2 * STACK_BYTES:
+                raise ValueError
+            stack = bytes.fromhex(parts[4])
     except ValueError:
-        raise ValueError(f"line {number}: expected hex pc, decimal slot, hex db and hex chain words, got {line!r}") from None
-    return parts[0], pc, db, chain
+        raise ValueError(f"line {number}: expected hex pc, decimal slot, hex db and hex stack bytes, got {line!r}") from None
+    old = len(parts) == 5 and stack is None and parts[4] != ""
+    return parts[0], pc, db, stack, old
 
 
 def _byte(rom, addr):
@@ -70,8 +80,29 @@ def _byte(rom, addr):
     return rom[pc] if pc is not None else None
 
 
-def is_return_site(rom, site):
-    return _byte(rom, site - JSR_SIZE) in JSR_OPCODES or _byte(rom, site - JSL_SIZE) == JSL_OPCODE
+def _site(bank, word):
+    return canonical((bank << 16) | ((word + 1) & 0xFFFF))
+
+
+def decode_frames(stack, rom):
+    if not stack:
+        return []
+    width = 1 if stack[0] & INDEX_8BIT_FLAG else 2
+    at = 1 + 2 * width
+    bank = 0
+    frames = []
+    while at + WORD <= len(stack):
+        word = stack[at] | stack[at + 1] << 8
+        if _byte(rom, (bank << 16) | ((word - (JSR_SIZE - 1)) & 0xFFFF)) in JSR_OPCODES:
+            frames.append(_site(bank, word))
+            at += WORD
+        elif at + LONG <= len(stack) and _byte(rom, (stack[at + 2] << 16) | ((word - (JSL_SIZE - 1)) & 0xFFFF)) == JSL_OPCODE:
+            bank = stack[at + 2]
+            frames.append(_site(bank, word))
+            at += LONG
+        else:
+            break
+    return frames
 
 
 def _line_hash(line):
@@ -100,17 +131,29 @@ def import_log(path, rom_sha, existing=None, rom=None):
     if existing is not None:
         sites = {k: TraceSite(set(s.dbs), s.lines, set(s.callers)) for k, s in existing.sites.items()}
         seen = set(existing.seen)
+    old_format = 0
+    rejected = 0
     for number, line in enumerate(lines[1:], start=2):
-        kind, pc, db, chain = _parse_line(number, line)
+        kind, pc, db, stack, old = _parse_line(number, line)
         key = _line_hash(line)
         if key in seen:
             continue
+        callers = []
+        if stack is not None:
+            if rom is None:
+                raise ValueError(f"line {number}: a stack line needs the ROM to decode its frames")
+            frames = decode_frames(stack, rom)
+            if not frames or frames[0] != pc:
+                rejected += 1
+                continue
+            callers = frames[1:]
+        old_format += old
         seen.add(key)
         site = sites.setdefault((kind, pc), TraceSite(set(), 0, set()))
         site.dbs.add(db)
         site.lines += 1
-        site.callers |= {c for c in chain if rom is None or is_return_site(rom, c)}
-    return DbTrace(rom_sha, sites, seen)
+        site.callers |= set(callers)
+    return DbTrace(rom_sha, sites, seen, old_format, rejected)
 
 
 def _site_key(text):
@@ -165,6 +208,10 @@ def main(argv=None):
         return 1
     write_db_trace(args.config, trace)
     split = sum(1 for s in trace.sites.values() if len(s.dbs) > 1)
+    if trace.old_format:
+        print(f"old-format lines: {trace.old_format} (callers dropped)")
+    if trace.rejected:
+        print(f"rejected lines: {trace.rejected} (innermost frame is not the pc)")
     print(f"sites: {len(trace.sites)}, with several data banks: {split}")
     return 0
 
