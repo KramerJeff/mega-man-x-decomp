@@ -433,7 +433,7 @@ def test_record_pointer_into_instruction_flagged():
     chunks = {0x8000: b"\xA9\x00\x85\x10\x60", **{k: v for k, v in RECORD_CHUNKS.items() if k != 0x8000}}
     chunks[0x8010] = b"\x05\x03\x80\x00"
     problems = _record_case(chunks, [RecordPointers(0x8010, 3, 1, 0, end_byte=0)])
-    assert problems[0].kind in ("target_in_code",)
+    assert problems[0].kind == "target_in_code"
 
 
 def test_record_pointer_run_over_code_flagged():

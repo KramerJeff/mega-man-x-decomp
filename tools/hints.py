@@ -225,6 +225,8 @@ def _in_bank(rom, at, width):
 def record_pointer_sites(rom, rp):
     start = canonical(rp.start)
     width = 2 if rp.end is not None else 1 if rp.end_byte is not None else 0
+    if not _in_bank(rom, start, 0):
+        raise ValueError(f"record_pointers {fmt_addr(start)}: start outside the ROM")
     sites = []
     while rp.count is None or len(sites) < rp.count:
         at = start + rp.stride * len(sites)

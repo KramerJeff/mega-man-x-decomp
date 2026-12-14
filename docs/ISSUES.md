@@ -5,6 +5,7 @@
 - 2026-12-14 [open] tests: the pair-into-asset emit test is missing (tests/test_emit.py)
 - 2026-12-14 [open] trace: the tracer does not filter data_pointers by mnemonic; validate_hints does (tools/trace.py)
 - 2026-12-14 [open] tools: the Lua chain scan walks every byte (Phase 2g Task 3)
+- 2026-12-14 [open] shift_build: bank $06 weapon palette tables at $86:A260 are relative offsets (13 + 56 words plus the record offsets); a shift inside $86:A260-$86:A551 breaks them, so they need a relative-offset hint or a refusal (config/hints.yaml)
 - 2026-12-14 [fixed] hints: the 550 generated count-1 tables came from an uncommitted script; they are now 325 `record_pointers` entries in `config/hints.yaml` (Phase 2g Task 2)
 - 2026-12-14 [fixed] tests: the suite took about 110 s, now about 65 s (tests/test_shift_build.py, tests/conftest.py)
 - 2026-12-14 [open] tests: shifting a bank still assembles the whole ROM, because references in other banks move with the labels; only the changed bank file is rewritten (tools/shift_build.py)

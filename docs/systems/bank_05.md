@@ -53,7 +53,7 @@ The relative offsets move with the records. The pointers do not: 104 of them, ea
 
 ### Palette sets (records in bank $06)
 
-`palette_load_set` takes a set number in Y (doubled) and reads the 16-bit pointer table at $86:8133 (255 used entries; see "Assumptions"). Each record in bank $06 ($86:8333-$86:8874) is a list of 4-byte entries ended by a $00 byte: a colour count, a 16-bit pointer into bank $05, and a slot (doubled, the offset into $0300). 252 records, 274 distinct pointer words, each typed by a `record_pointers` run with bank $05. Two records share their last entry ($86:83AB is the tail of the record before it).
+`palette_load_set` takes a set number in Y (doubled) and reads the 16-bit pointer table at $86:8133 (255 used entries; see "Assumptions"). Each record in bank $06 ($86:8333-$86:8874) is a list of 4-byte entries ended by a $00 byte: a colour count, a 16-bit pointer into bank $05, and a slot (doubled, the offset into $0300). 251 records, 274 distinct pointer words, each typed by a `record_pointers` run with bank $05. One pair of records shares its last entry: the record at $06:83A7 ends in the record at $06:83AB.
 
 ### Weapon palettes (records in bank $06)
 
