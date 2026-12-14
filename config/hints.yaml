@@ -74,3 +74,41 @@ code_pointers:
 data_tables:
   - {table: "$04:B8B9", count: 96, bank: "$04"}
   - {table: "$04:C890", count: 35, bank: "$04"}
+  - {table: "$05:8022", count: 30, bank: "$05"}
+  - {table: "$05:82C2", count: 16, bank: "$05"}
+  - {table: "$06:D3C5", count: 4, bank: "$05"}
+data_pointer_pairs:
+  - {lo: "$00:CB2F", bank_at: "$00:CB1E"}
+  - {lo: "$00:CB59", bank_at: "$00:CB48"}
+data_pointers:
+  - {at: "$00:A1D9", bank: "$05"}
+  - {at: "$01:8225", bank: "$05"}
+  - {at: "$01:8307", bank: "$05"}
+  - {at: "$01:8942", bank: "$05"}
+  - {at: "$01:8A6E", bank: "$05"}
+  - {at: "$01:8C1E", bank: "$05"}
+  - {at: "$01:8F6D", bank: "$05"}
+  - {at: "$01:8FD3", bank: "$05"}
+  - {at: "$01:A2FF", bank: "$05"}
+  - {at: "$01:A5F0", bank: "$05"}
+  - {at: "$02:83F6", bank: "$05"}
+  - {at: "$02:955D", bank: "$05"}
+  - {at: "$03:865E", bank: "$05"}
+  - {at: "$03:86BE", bank: "$05"}
+  - {at: "$03:89E3", bank: "$05"}
+  - {at: "$03:8DF4", bank: "$05"}
+  - {at: "$03:8F1A", bank: "$05"}
+  - {at: "$03:9337", bank: "$05"}
+  - {at: "$03:95A2", bank: "$05"}
+  - {at: "$03:99D6", bank: "$05"}
+  - {at: "$03:9FF5", bank: "$05"}
+  - {at: "$03:A237", bank: "$05"}
+  - {at: "$03:A406", bank: "$05"}
+  - {at: "$07:89F7", bank: "$05"}
+  - {at: "$07:ABDB", bank: "$05"}
+  - {at: "$07:CAFE", bank: "$05"}
+  - {at: "$07:D8B4", bank: "$05"}
+  - {at: "$08:8F83", bank: "$05"}
+  - {at: "$08:A3BF", bank: "$05"}
+  - {at: "$08:A7F2", bank: "$05"}
+  - {at: "$08:D1F5", bank: "$05"}

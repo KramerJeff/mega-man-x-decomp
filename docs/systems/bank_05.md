@@ -1,0 +1,127 @@
+# Bank $05
+
+Research wave 8 (Phase 2f Task 5, 2026-12-14). Bank $05 holds no code. It is palettes, palette cycles, sprite frame sets and the stage object lists. This page lists every reference into it and the hint that types each one, so that the bank can move. With these hints a one-byte insert at $05:8000 passes the strict shift check (see "Shift check").
+
+## Who reads bank $05
+
+The tracer gives every instruction a data bank. Only these code ranges run with DB $85 (each sets it with `PEA $8685`/`PLB` or `LDA #$85`/`PHA`/`PLB`):
+
+| Range | Routine | Reads |
+| --- | --- | --- |
+| $00:B54C-$00:B566 | weapon palette load (in the routine at $00:B4F2) | 16 colours from each pointer in a weapon palette record |
+| $00:DB80-$00:DC1C, $00:DD3A-$00:DD96 | `stage_object_lists_load` ($00:DB71) and the spawner after it | `stage_object_list_table` and the object entries |
+| $04:8F62-$04:8FC7 | `palette_cycle_update` ($04:8F52), `palette_cycle_start` ($04:8F7D) | `palette_cycle_table`, cycle records, palettes |
+| $04:8FE6-$04:9083 | `object_queue_sprite_tiles` ($04:8FCA) | the sprite set at +$31 and its frames |
+
+$02:82AC-$02:82AE also runs with DB $85 (called from $00:DD50) but only jumps through a table in its own bank.
+
+Other ways in:
+
+- Long reads: `LDA $85:81F6,X` at $01:DA9C, `LDA $85:827E,X` at $01:DACE and `LDA $85:D8E0,X` at $01:F5FD. All three were already labels.
+- `[dp]` pointers with bank $85: `palette_load_set` ($02:8011, and `palette_load_set_at` $02:8000) stores `#$85` in $16 at $02:802B; the weapon palette load stores `#$0085` in $12 at $00:B53B. The 16-bit pointers come from records in bank $06 (below).
+- DMA: `tilemap_patch_upload` ($00:CB19) copies $05:8000 (16 bytes) to VRAM $50A7 and $05:8010 (18 bytes) to VRAM $50C6, with `LDA #$85` at $00:CB1E/$00:CB48 and `LDA #$8000`/`#$8010` at $00:CB2F/$00:CB59. No other DMA source bank is $85: the HDMA queue at $0AA2 uses $86 and $00, the sprite tile queue at $0500 takes its bank from the frame entries ($AD, $AE, $AF, $8C or $7F), and the other channels use $7E, $7F, $86 or bank $00.
+- No `MVN`/`MVP` reads bank $05, and no other `#$85` or `#$0085` immediate feeds a bank register or pointer.
+
+The fields +$20, +$27 and +$38 are read with DB $86 (see `objects.md`), so they point into bank $06, not $05.
+
+## What the bank holds
+
+| Range | What | Read by |
+| --- | --- | --- |
+| $05:8000-$05:8021 | `tilemap_patch_50a7` (16 bytes), `tilemap_patch_50c6` (18 bytes): tilemap words for VRAM | DMA in `tilemap_patch_upload` |
+| $05:8022-$05:805D | `palette_cycle_table`: 30 pointers to cycle records | `palette_cycle_start`, index A |
+| $05:805E-$05:81F5 | 24 palette cycle records | `palette_cycle_start`, `palette_cycle_update` |
+| $05:81F6-$05:827D | 68 words, added to an object's position by the handler at $01:DA96 | $01:DA9C |
+| $05:827E-$05:82C1 | 34 words, the same use at $01:DAC8 | $01:DACE |
+| $05:82C2-$05:82E1 | `stage_object_list_table`: 16 pointers, one per `wram_level_id` | `stage_object_lists_load` |
+| $05:82E2-$05:A593 | stage object lists | `stage_object_lists_load`, the spawner at $00:DD2F |
+| $05:A594-$05:A596 | three $FF bytes, the targets of table entries 13-15 | nothing in play reaches them |
+| $05:A597-$05:B381 | sprite sets (frame offset tables and frame entries) | `object_queue_sprite_tiles` through +$31 |
+| $05:B382-$05:B6FF | $FF padding (894 bytes) | |
+| $05:B700-$05:FF9F | palettes (32 bytes each, some loaded in runs) | the palette loaders |
+| $05:FFA0-$05:FFFF | $FF padding (96 bytes) | `shift_build` removes one byte here |
+
+### Palette cycles
+
+`palette_cycle_start` doubles A and reads `palette_cycle_table`. A record is:
+
+- 1 byte: palette slot. Doubled, it is the offset into the colour buffer at $0300.
+- Entries of 3 bytes: a frame count (non-zero), then a 16-bit pointer into bank $05 to 16 colours. Each entry is copied to the buffer when it starts.
+- An end entry: a $00 byte, then a 16-bit offset relative to the address of the offset word, which leads back to an entry of the same record (the cycle loops).
+
+The relative offsets move with the records. The pointers do not: 104 of them, each typed as a one-word `data_tables` entry.
+
+### Palette sets (records in bank $06)
+
+`palette_load_set` takes a set number in Y (doubled) and reads the 16-bit pointer table at $86:8133 (255 used entries; see "Assumptions"). Each record in bank $06 ($86:8333-$86:8874) is a list of 4-byte entries ended by a $00 byte: a colour count, a 16-bit pointer into bank $05, and a slot (doubled, the offset into $0300). 252 records, 274 distinct pointer words, each typed as a one-word `data_tables` entry with bank $05. Two records share their last entry ($86:83AB is the tail of the record before it).
+
+### Weapon palettes (records in bank $06)
+
+The routine at $00:B4F2 picks a record by `wram_level_id` and the weapon number in $1F0A through `weapon_palette_offsets` ($86:A260). All offsets are relative to $86:A260: 13 words per stage lead to 56 second-level words, which lead to 50 records at $86:A2EA-$86:A551. A record is a list of 3-byte entries ended by $FFFF: a 16-bit pointer into bank $05 to 16 colours, then a slot byte. 172 pointer words, each typed as a one-word `data_tables` entry with bank $05. The relative offsets stay as they are, because bank $06 does not move here.
+
+### Stage object lists
+
+`stage_object_lists_load` reads `stage_object_list_table` by `wram_level_id` and walks one list into a RAM index at $7E:F800 and records at $7E:FA02. A list is a run of groups: a column byte, then 7-byte entries, the last of the group with bit 7 of its seventh byte set. The list ends with a column byte equal to the one before. The RAM record keeps the address of each entry (`TXA`, $00:DBFE), and the spawner at $00:DD2F later reads the entry back through that address with DB $85. The address is computed from the cursor, so only the 16 table words need typing.
+
+Entries 13-15 of the table point at $05:A594-$05:A596, three $FF bytes just before the player sprite set. Read as lists they would run into sprite data; no level with those numbers was found.
+
+### Sprite sets
+
++$31 of an object holds the address of its sprite set. `object_queue_sprite_tiles` reads the frame number from +$17, reads the 16-bit offset at set + 2 × frame, and adds the set address to reach the frame. A frame is a list of 5-byte entries (a $00 first byte is an empty frame): size, 16-bit offset of the tiles from the object's base at $7F:8000, source bank, and a byte whose bit 7 ends the frame. Each entry becomes one DMA in the sprite tile queue at $0500. All offsets are relative to the set, so only the set address needs typing.
+
+The set addresses are 16-bit immediates stored to +$31 (`LDA #imm`/`STA $31`, 16-bit A) at 29 sites, and to the player's +$31 at $0BD9 at $03:865E and $03:86BE. All 31 are typed with `data_pointers`. They point at 19 sets: `sprite_set_player` ($05:A597, 9 sites), $A8A5, $A8E8, $A957, $A96E, $AA2D, $AAF3, $ABE5, $ACA5, $AD8A, $ADA7, $AE67, $AECF, $AF87, $B049, $B0F5, $B2E0, $B307, $B32E.
+
+One handler loads +$31 from a table: $07:D05F does `LDA sprite_sets_by_param,X` / `STA $31` with X = 2 × +$0B (the spawn parameter) and DB $86, and the same handler calls `object_queue_sprite_tiles` at $07:D07A. `sprite_sets_by_param` ($86:D3C5) holds 4 words, `sprite_set_param_0` to `sprite_set_param_3` ($05:B19C, $05:B1ED, $05:B23E, $05:B28F); the next word, $1C1E, is not a pointer. It is typed with `data_tables` (count 4, bank $05).
+
+So 23 sets are referenced. Each one parses as a set whose frames have source banks $AD, $AE, $AF, $8C or $7F.
+
+Other writes to +$31 do not hold a bank $05 address: the 8-bit stores belong to handlers that use +$31 as a counter; `ADC $31` at $01:B02C/$01:B04E adds a step to a set address already there (relative, so it still lands right); $01:AED2, $02:A3E5 and $02:B948 store a position or a camera limit. $07:D062 is the table-fed store above.
+
+## Hints added
+
+| Key | File | Count | What |
+| --- | --- | --- | --- |
+| `data_pointer_pairs` | `hints.yaml` | 2 | $00:CB2F/$00:CB1E and $00:CB59/$00:CB48, the DMA sources |
+| `data_pointers` | `hints.yaml` | 31 | sprite set addresses (29 stores to +$31, 2 to $0BD9) |
+| `data_tables` | `hints.yaml` | 3 | `palette_cycle_table` (30), `stage_object_list_table` (16), `sprite_sets_by_param` (4, in bank $06) |
+| `data_tables` (one word each) | `hints_generated.yaml` | 550 | 104 cycle entries in bank $05, 274 palette set pointers and 172 weapon palette pointers in bank $06 |
+
+A pointer that sits inside a mixed record is a `data_tables` entry with count 1: a run of one 16-bit pointer. The table start gets a label (`data_06xxxx` or `data_05xxxx`) and the word becomes `dw label`.
+
+`check_build` now prints `data table words: 731` (131 before) and `data pointer immediates: 35` (31 immediates plus both halves of 2 pairs). Raw data refs stay 22 and the code bytes stay 192,568.
+
+### Generator for `hints_generated.yaml`
+
+The 550 one-word tables were written by a scratch script (not committed). It reads the ROM and:
+
+1. For each of the 30 words of `palette_cycle_table`, walks the record from its second byte in steps of 3 until a $00 byte, keeping each entry address + 1.
+2. For entries 0-254 of the table at $86:8133, walks the bank $06 record in steps of 4 until a $00 byte, keeping each entry address + 1.
+3. Reads 13 words at $86:A260, then the second-level words from $86:A260 + (smallest first-level word) up to the first record, and walks each record $86:A260 + word in steps of 3 until $FFFF, keeping each entry address.
+4. Checks that every kept word is at least $8000, and writes one `{table, count: 1, bank: "$05"}` line per address, sorted, as the `data_tables` section at the end of `config/hints_generated.yaml`.
+
+## Assumptions
+
+- `palette_load_set` reads the table at $8133 with the caller's data bank. $02:8021/$02:8026 are two of the 22 raw data refs (unknown bank in the strict view); the other callers run with $86, and the words at $86:8133 form an ascending pointer table into the records that follow it. So the table and records are taken to be in bank $06.
+- Entry 255 of that table is $8875, the address just past the last record. The bytes there do not parse as a record (a colour count of 224 and a pointer of $2000), so it is left out.
+- Table entries 13-15 of `stage_object_list_table` are typed like the others; their targets move with the bank, so the words stay right whatever they mean.
+
+## Not referenced
+
+These parts of the bank are not reached by any reference found. They move with the bank and need nothing.
+
+- Sprite sets with no store of their address: the data at $05:A886-$05:A8A4, $05:A929-$05:A956, $05:AAC7-$05:AAF2, $05:AB50-$05:ABE4, $05:AD65-$05:AD89, $05:AF18-$05:AF86, $05:AFB9-$05:AFFF, $05:B020-$05:B048 and $05:B075-$05:B0F4. No immediate, table or data word in banks $00-$08 holds their start, and no handler builds it.
+- Palettes at $05:C0E0-$05:C11F, $05:C620, $05:CB60, $05:DEC0 and $05:F2C0-$05:F2FF, and the last 24 bytes of the palette at $05:FF80.
+
+How this was checked: a script marks every byte reached from the references above (table words, cycle records and their palettes, palette set and weapon palette records with their colour counts, stage lists, the 23 sprite sets and their frames). 1,896 bytes stay unmarked: the parts listed here (906 bytes), the padding at $05:B382 (894) and the padding at the bank end (96). A search of every 16-bit immediate and every code-free word in banks $00-$08 for the start of each part found nothing but values that are not pointers.
+
+Tables with DB $86 that feed +$31 were checked too: every `STA $31` in traced code, and every raw `LDA abs`, `LDA abs,X`, `LDA abs,Y`, `LDA long` or `LDA long,X` followed by `STA $31` in banks $00-$0F. $07:D05F is the only store fed by a table; the other raw match, $02:B945, loads $1E60 from RAM.
+
+## Shift check
+
+`python -m tools.shift_build --at '$05:8000' --force` inserts a `$00` byte at $05:8000 and removes the last $FF of the bank at $05:FFFF. A scratch copy of the strict classifier in `tests/test_shift_build.py` (with the inserted byte $00) compared the result with the ROM shifted by one byte:
+
+- Grew by exactly one and point into the moved range: 36 operands (31 `data_pointers` immediates, 3 long reads, 2 absolute reads with DB $85), 600 data table words (the 46 in bank $05's own tables, the 4 in `sprite_sets_by_param` and the 550 one-word tables), 2 `data_pointer_pairs`.
+- Bad: 0. Unexplained bytes: 0. Missed among the references the classifier knows: 0. The classifier only judges typed or labelled references; it cannot see a pointer nobody has found, so this does not prove there is no other one.
+- An extra check over every reference listed on this page (631 words) found none that did not grow.
+
+Verdict: bank $05 can move. `shift_build` still refuses it without `--force` until Phase 2f Task 6 removes it from `UNTYPED_POINTER_BANKS`. The build has not been run on hardware or in an emulator.

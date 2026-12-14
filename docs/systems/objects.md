@@ -50,9 +50,11 @@ Wave 5 (2026-12-13) checked which slot fields hold 16-bit values that look like 
 | +$1C | Y speed, signed 8.8, positive means up. Not a pointer. | `object_apply_speed` subtracts it from +$07/+$08. $02:81E8 and $02:81FB first change it by the byte at +$1E (gravity), then fall into `object_apply_speed` | none |
 | +$20 | Hitbox pointer. Handlers store an immediate such as `#$C0D6` here when they change shape. | `object_test_hitbox_overlap` ($04:9C0E) loads +$20 of both objects into X and Y and reads the box bytes with `LDA $0002,X` style addresses, DB $86 | $06 |
 | +$27 | Pointer into a per-handler table, set as an immediate plus an offset (for example $01:E84B, $01:EDCE) | `LDA ($27)` in the same handlers ($01:E850-$01:EE1B), DB $86 | $06 |
-| +$31 | Animation set pointer, set by handlers (`#$A597`, `#$AAF3`, ...) | $04:8FCA: `LDA ($31),Y` with DB $85 (set by `PEA $8685` / `PLB`) | $05 |
+| +$31 | Sprite set pointer, set by handlers (`#$A597`, `#$AAF3`, ...). The 31 stores of an address are typed with `data_pointers` (see `bank_05.md`) | `object_queue_sprite_tiles` ($04:8FCA): `LDA ($31),Y` with DB $85 (set by `PEA $8685` / `PLB`) | $05 |
 
 +$38 is also set to an immediate (`#$C8E9`, at $01:D866 and $01:D9FB) but no reader was found. Even if one exists it reads with DB $86, so it cannot point into bank $01.
+
+`object_queue_sprite_tiles` ($04:8FCA) reads the frame number from +$17, finds the frame through the set at +$31 (16-bit offsets relative to the set) and adds one entry per 5-byte frame entry to the sprite tile DMA queue at $0500. Wave 8 (2026-12-14) found 23 sets in bank $05: 19 reached by 31 immediate stores, and 4 through `sprite_sets_by_param` ($86:D3C5), which $07:D05F loads into +$31 by the spawn parameter +$0B; `bank_05.md` lists them. +$20, +$27 and +$38 have no reader with DB $85.
 
 The sprite animation start routine $04:8F07 picks the animation script from a 3-byte pointer table at $AF:A000, indexed by +$16. All 176 entries point into bank $AF.
 
