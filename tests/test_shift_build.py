@@ -290,17 +290,25 @@ def test_bank_five_is_refused_without_force(tmp_path):
     out = tmp_path / "out.sfc"
     result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x058000, str(out))
     assert not result.ok and "bank $05" in result.reason and "--force" in result.reason
-    assert "untyped data pointers (Phase 2f Task 5)" in result.reason
+    assert "untyped data pointers" in result.reason and "until Phase 2f Task 6" in result.reason
     assert not out.exists()
 
 
-def _emitted(unverified=None, contradicted=None, verified=None):
+def test_bank_six_is_refused_before_tracing(tmp_path, monkeypatch):
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *a: (_ for _ in ()).throw(AssertionError("traced")))
+    out = tmp_path / "out.sfc"
+    result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x068000, str(out))
+    assert not result.ok and "bank $06" in result.reason and "untyped data pointers (Phase 2g)" in result.reason
+
+
+def _emitted(unverified=None, contradicted=None, verified=None, sites=None):
     from types import SimpleNamespace
 
     return SimpleNamespace(
         yield_unverified_ref_banks=unverified or {},
         yield_contradicted_ref_banks=contradicted or {},
         yield_verified_ref_banks=verified or {},
+        yield_ref_sites=set(sites or ()),
     )
 
 
@@ -308,51 +316,51 @@ def _db_trace(sites):
     from tools.import_db_trace import DbTrace, TraceSite
     from tools.rom import ROM_SHA1
 
-    return DbTrace(ROM_SHA1, {a: TraceSite(set(dbs), 1, kind) for a, (dbs, kind) in sites.items()})
+    return DbTrace(ROM_SHA1, {(kind, a): TraceSite(set(dbs), 1, set()) for a, (dbs, kind) in sites.items()})
 
 
 def test_traced_other_bank_is_refused_for_shift():
     from tools.shift_build import refused_banks
 
     trace = _db_trace({0x008123: ({0x86, 0x92}, "resume"), 0x00852C: ({0x07}, "start")})
-    refused = refused_banks(_emitted(), trace)
+    refused = refused_banks(_emitted(sites={0x008123}), trace)
     assert 0x12 in refused and "$00:8123" in refused[0x12]
-    assert 0x07 in refused and "$00:852C" in refused[0x07]
-    assert 0x06 not in refused
+    assert 0x07 not in refused
 
 
-def test_empty_trace_refuses_bank_five_and_the_unverified_yield_banks():
+def test_traced_bank_at_a_site_without_refs_is_not_refused():
     from tools.shift_build import refused_banks
 
-    refused = refused_banks(_emitted(unverified={0x06: 767}), _db_trace({}))
+    trace = _db_trace({0x008123: ({0x80}, "resume"), 0x008200: ({0x06, 0x86}, "resume")})
+    refused = refused_banks(_emitted(sites={0x008200}), trace)
+    assert 0x00 not in refused
     assert set(refused) == {0x05, 0x06}
-    assert refused[0x05] == "untyped data pointers (Phase 2f Task 5)"
-    assert "yield" in refused[0x06] and "not verified" in refused[0x06]
+
+
+def test_empty_trace_refuses_banks_five_and_six_and_the_unverified_yield_banks():
+    from tools.shift_build import refused_banks
+
+    refused = refused_banks(_emitted(unverified={0x06: 767, 0x03: 1}), _db_trace({}))
+    assert set(refused) == {0x03, 0x05, 0x06}
+    assert refused[0x05] == "untyped data pointers (Phase 2f Task 5), refused until Phase 2f Task 6"
+    assert refused[0x06] == "untyped data pointers (Phase 2g)"
+    assert "yield" in refused[0x03] and "not verified" in refused[0x03]
 
 
 def test_contradicted_yield_bank_is_refused_and_verified_is_not():
     from tools.shift_build import refused_banks
 
-    refused = refused_banks(_emitted(contradicted={0x03: 1}, verified={0x06: 767}), _db_trace({}))
+    refused = refused_banks(_emitted(contradicted={0x03: 1}, verified={0x07: 2}), _db_trace({}))
     assert "contradict" in refused[0x03]
-    assert 0x06 not in refused
+    assert 0x07 not in refused
 
 
-def test_bank_refused_by_trace_is_refused_before_tracing(tmp_path, monkeypatch):
-    from tools.import_db_trace import write_db_trace
+def test_bank_six_stays_refused_when_the_trace_verifies_everything():
+    from tools.shift_build import refused_banks
 
-    import hashlib
-
-    from tools.import_db_trace import DbTrace
-
-    rom = make_rom(_chunks())
-    root = _root(tmp_path)
-    sites = _db_trace({0x008123: ({0x81}, "resume")}).sites
-    write_db_trace(os.path.join(root, "config", "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), sites))
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *a: (_ for _ in ()).throw(AssertionError("traced")))
-    out = tmp_path / "out.sfc"
-    result = shift_build(rom, root, AT, str(out))
-    assert not result.ok and "bank $01" in result.reason and "$00:8123" in result.reason and "--force" in result.reason
+    trace = _db_trace({0x008123: ({0x86}, "resume")})
+    refused = refused_banks(_emitted(verified={0x06: 767}, sites={0x008123}), trace)
+    assert refused[0x06] == "untyped data pointers (Phase 2g)"
 
 
 def test_force_builds_a_refused_bank(tmp_path):

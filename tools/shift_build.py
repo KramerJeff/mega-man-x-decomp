@@ -17,8 +17,11 @@ from tools.trace import project_db_trace, trace_project
 MARK = "shift_here"
 MIN_PADDING = 16
 TAIL_LINES = 64
-UNTYPED_POINTER_BANKS = {0x05: "untyped data pointers (Phase 2f Task 5)"}
-TARGET_DB = 0x86
+UNTYPED_POINTER_BANKS = {
+    0x05: "untyped data pointers (Phase 2f Task 5), refused until Phase 2f Task 6",
+    0x06: "untyped data pointers (Phase 2g)",
+}
+TARGET_BANK = 0x06
 BANK_MASK = 0x7F
 UNVERIFIED = "holds data read after a task yield whose data bank is not verified by config/db_trace.yaml"
 CONTRADICTED = "holds data read after a task yield whose traced data bank contradicts the keep view"
@@ -107,21 +110,22 @@ def _refusal(bank, why):
     return ShiftResult(False, f"bank ${bank:02X} refused: {why}; use --force to build it anyway")
 
 
-def traced_banks(db_trace):
+def traced_banks(db_trace, ref_sites):
     banks = {}
     if db_trace is None:
         return banks
-    for addr in sorted(db_trace.sites):
-        site = db_trace.sites[addr]
-        for db in sorted(site.dbs):
-            if db != TARGET_DB:
-                banks.setdefault(db & BANK_MASK, f"is the data bank ${db:02X} seen at traced task {site.kind} {fmt_addr(addr)}")
+    for pc, dbs in sorted(db_trace.resume_values().items()):
+        if pc not in ref_sites:
+            continue
+        for db in sorted(dbs):
+            if db & BANK_MASK != TARGET_BANK:
+                banks.setdefault(db & BANK_MASK, f"is the data bank ${db:02X} traced at task resume {fmt_addr(pc)}, which yield-dependent refs read after")
     return banks
 
 
 def refused_banks(emitted, db_trace):
     refused = dict(UNTYPED_POINTER_BANKS)
-    for bank, why in traced_banks(db_trace).items():
+    for bank, why in traced_banks(db_trace, getattr(emitted, "yield_ref_sites", frozenset())).items():
         refused.setdefault(bank, why)
     for bank in getattr(emitted, "yield_contradicted_ref_banks", {}):
         refused.setdefault(bank, CONTRADICTED)

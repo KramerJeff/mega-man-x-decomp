@@ -56,6 +56,7 @@ class CodeMap:
     reset_path: set = field(default_factory=set)
     traced_data_bank: dict = field(default_factory=dict)
     db_trace_split: dict = field(default_factory=dict)
+    db_trace_origins: dict = field(default_factory=dict)
 
     def strict_db(self, addr):
         if addr in self.traced_data_bank:
@@ -339,13 +340,58 @@ def _apply_db_trace(cm, hints, db_trace):
     if db_trace is None:
         return
     values = db_trace.resume_values()
+    callers = db_trace.callers()
     cm.db_trace_split = {a: v for a, v in values.items() if len(v) > 1}
+    cm.db_trace_origins = _db_trace_origins(cm, values, callers)
     resume = {a: next(iter(v)) for a, v in values.items() if len(v) == 1}
     if not resume:
         return
-    summaries = _summaries(cm, hints, True, cm.callee_db_exits, resume)
-    traced, _ = _track(cm, hints, summaries, resume)
+    view = TracedView(resume, set(values) | set(callers), cm.callee_db_exits)
+    summaries = _summaries(cm, hints, True, cm.callee_db_exits, view)
+    traced, _ = _track(cm, hints, summaries, view)
     cm.traced_data_bank = {a: db for a, db in traced.items() if db != cm.data_bank.get(a)}
+
+
+@dataclass
+class TracedView:
+    resume: dict
+    allowed: set
+    base: dict
+
+    def summaries_at(self, summaries, after):
+        return summaries if after in self.allowed else self.base
+
+    def apply(self, values, after):
+        return _with_resume(values, self.resume, after)
+
+
+def _yield_returns(cm):
+    for addr, instr in cm.instrs.items():
+        if instr.mnemonic not in ("JSR", "JSL"):
+            continue
+        if any(YIELD_DB in cm.callee_db_exits.get(c, ()) for c in _call_targets(cm, instr)):
+            after = addr + instr.size
+            yield after + cm.inline_data.get(after, 0)
+
+
+def _db_trace_origins(cm, values, callers):
+    origins = {}
+    work = []
+    for after in _yield_returns(cm):
+        found = ({after} if after in values else set()) | callers.get(after, set())
+        if found and after in cm.instrs and cm.data_bank.get(after) is None:
+            origins[after] = origins.get(after, frozenset()) | frozenset(found)
+            work.append(after)
+    while work:
+        addr = work.pop()
+        for dest, _ in _successors(cm, cm.instrs[addr]):
+            if dest not in cm.instrs or cm.data_bank.get(dest) is not None:
+                continue
+            merged = origins.get(dest, frozenset()) | origins[addr]
+            if merged != origins.get(dest):
+                origins[dest] = merged
+                work.append(dest)
+    return {a: o for a, o in origins.items() if a in cm.yield_dependent}
 
 
 KEEPS = "keeps"
@@ -537,7 +583,7 @@ def _with_resume(values, resume, after):
     return _merge_mirrors((values - {YIELD_DB}) | {resume[after]})
 
 
-def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True, resume=None):
+def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True, view=None):
     states = {}
     work = []
     exits = set()
@@ -579,8 +625,10 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             callees = _call_targets(cm, instr)
             if reads is not None:
                 reads.update(callees)
-            sites, values = _split_sites(_apply_summary(summaries, callees, dbs))
-            values = _with_resume(values, resume or {}, after)
+            use = summaries if view is None else view.summaries_at(summaries, after)
+            sites, values = _split_sites(_apply_summary(use, callees, dbs))
+            if view is not None:
+                values = view.apply(values, after)
             exits |= {(SITE, d) for d in sites}
             if values:
                 join(after, (frozenset(values), stack, None))
@@ -614,7 +662,7 @@ def _yields(exits):
     return YIELD_DB in exits or any(_is_site(v) for v in exits)
 
 
-def _summaries(cm, hints, yields, start=None, resume=None):
+def _summaries(cm, hints, yields, start=None, view=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     callee_set = set()
     for addr, instr in cm.instrs.items():
@@ -630,7 +678,7 @@ def _summaries(cm, hints, yields, start=None, resume=None):
         callee = min(pending)
         pending.discard(callee)
         reads = set()
-        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields, resume)
+        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields, view)
         for read in reads:
             readers.setdefault(read, set()).add(callee)
         if new != summaries[callee]:
@@ -648,8 +696,7 @@ def _keep_rule_data_bank(cm, hints):
     return _track(cm, hints, _summaries(cm, hints, False, cm.callee_db_exits))[0]
 
 
-def _track(cm, hints, summaries, resume=None):
-    resume = resume or {}
+def _track(cm, hints, summaries, view=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     states = {}
     work = []
@@ -697,10 +744,11 @@ def _track(cm, hints, summaries, resume=None):
             if is_call:
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                sites, values = _split_sites(_apply_summary(summaries, _call_targets(cm, instr), {db}))
+                use = summaries if view is None else view.summaries_at(summaries, dest)
+                sites, values = _split_sites(_apply_summary(use, _call_targets(cm, instr), {db}))
                 add_sites(sites)
-                if YIELD_DB in values and dest in resume:
-                    join(dest, (_one_db(_with_resume(values, resume, dest)), stack, None))
+                if YIELD_DB in values and view is not None and dest in view.resume:
+                    join(dest, (_one_db(view.apply(values, dest)), stack, None))
                 elif YIELD_DB in values:
                     yield_returns.add((dest, stack))
                     resolved = resolve(values)

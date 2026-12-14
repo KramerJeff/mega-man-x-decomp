@@ -71,6 +71,7 @@ def plan_data(rom, cm, placed, tables, wanted, written):
     raw_indirect = []
     yield_banks = {}
     yield_classes = {name: {} for name in YIELD_CLASSES}
+    yield_sites = set()
     for instr in (i for group in placed.by_bank.values() for i in group):
         indirect = instr.mode == "absolute_x_indirect"
         if indirect:
@@ -82,6 +83,7 @@ def plan_data(rom, cm, placed, tables, wanted, written):
                 yield_banks[bank] = yield_banks.get(bank, 0) + 1
                 counts = yield_classes[yield_class(cm, instr.addr)]
                 counts[bank] = counts.get(bank, 0) + 1
+                yield_sites |= cm.db_trace_origins.get(instr.addr, frozenset())
         if found is None:
             continue
         sites = raw_indirect if indirect else raw_sites
@@ -114,6 +116,7 @@ def plan_data(rom, cm, placed, tables, wanted, written):
     written.raw_data_refs = len(raw_sites)
     written.yield_dependent_refs = sum(yield_banks.values())
     written.yield_dependent_ref_banks = dict(sorted(yield_banks.items()))
+    written.yield_ref_sites = yield_sites
     for name, counts in yield_classes.items():
         setattr(written, f"yield_{name}_refs", sum(counts.values()))
         setattr(written, f"yield_{name}_ref_banks", dict(sorted(counts.items())))

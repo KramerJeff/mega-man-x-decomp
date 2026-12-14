@@ -5,8 +5,12 @@ local TASK_SCHEDULER_START_TASK = 0x0080DA
 local TASK_SCHEDULER_RESUME_TASK = 0x0080E9
 local WRAM_TASK_START_ADDR = 0x0032
 local WRAM_TASK_SAVED_SP = 0x0034
+local WRAM_TASK_STACK_TOP = 0x0036
 local INDEX_8BIT_FLAG = 0x10
 local SLOT_SIZE = 0x10
+local CHAIN_BYTES = 64
+local JSR_OPCODES = { [0x20] = true, [0xFC] = true }
+local JSL_OPCODE = 0x22
 local BANKS = { 0x000000, 0x800000 }
 
 local mem = emu.memType.snesDebug
@@ -36,35 +40,66 @@ local function open_log()
   emu.log("db_trace writing " .. path)
 end
 
-local function record(kind, pc, x, db)
-  local slot = x // SLOT_SIZE
-  local key = kind .. pc .. "," .. slot .. "," .. db
-  if seen[key] then
+local function write_once(line)
+  if seen[line] then
     return
   end
-  seen[key] = true
-  out:write(string.format("%s%06X,%d,%02X\n", kind, pc, slot, db))
+  seen[line] = true
+  out:write(line .. "\n")
   out:flush()
+end
+
+local function opcode_before(bank, word, back)
+  if word < 0x8000 + back then
+    return nil
+  end
+  return emu.read((bank << 16) | (word - back), mem)
+end
+
+local function return_site(bank, word)
+  return string.format("%06X", (bank << 16) | ((word + 1) & 0xFFFF))
+end
+
+local function chain(bank, first, top)
+  local found = {}
+  local last = math.min(top - 1, first + CHAIN_BYTES - 2)
+  for at = first, last do
+    local word = emu.read16(at, mem)
+    local far = emu.read(at + 2, mem)
+    if at + 2 <= top and opcode_before(far, word, 3) == JSL_OPCODE then
+      found[#found + 1] = return_site(far, word)
+      bank = far
+    elseif JSR_OPCODES[opcode_before(bank, word, 2)] then
+      found[#found + 1] = return_site(bank, word)
+    end
+  end
+  return table.concat(found, "+")
 end
 
 local function on_start()
   local state = emu.getState()
   local x = state["cpu.x"] & 0xFF
   local target = emu.read16(WRAM_TASK_START_ADDR + x, mem)
-  record("start,", (state["cpu.k"] << 16) | target, x, state["cpu.dbr"])
+  local pc = (state["cpu.k"] << 16) | target
+  write_once(string.format("start,%06X,%d,%02X", pc, x // SLOT_SIZE, state["cpu.dbr"]))
 end
 
 local function on_resume()
   local state = emu.getState()
   local x = state["cpu.x"] & 0xFF
+  local k = state["cpu.k"]
   local sp = emu.read16(WRAM_TASK_SAVED_SP + x, mem)
+  local top = emu.read16(WRAM_TASK_STACK_TOP + x, mem)
   local p = emu.read(sp + 1, mem)
   local saved = 4
   if (p & INDEX_8BIT_FLAG) ~= 0 then
     saved = 2
   end
-  local ret = emu.read16(sp + 2 + saved, mem)
-  record("resume,", (state["cpu.k"] << 16) | ((ret + 1) & 0xFFFF), x, state["cpu.dbr"])
+  local slot = sp + 2 + saved
+  local ret = emu.read16(slot, mem)
+  local pc = (k << 16) | ((ret + 1) & 0xFFFF)
+  local callers = chain(k, slot + 2, top)
+  write_once(string.format("resume,%06X,%d,%02X,%s", pc, x // SLOT_SIZE, state["cpu.dbr"], callers))
 end
 
 open_log()

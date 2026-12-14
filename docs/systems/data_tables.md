@@ -71,23 +71,51 @@ On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 neve
 `tools/mesen/db_trace.lua` hooks two instructions of the scheduler, in bank $00 and in its FastROM mirror $80 (the game runs from $80 after `reset`):
 
 - `task_scheduler_start_task` ($00:80DA), the first instruction of a task start. X is the slot offset (slot times $10). The task starts at the word in `wram_task_start_addr` ($32,x), in the program bank, and runs with the data bank the scheduler has now. The script logs `start,<pc>,<slot>,<db>`.
-- `task_scheduler_resume_task` ($00:80E9), the first instruction of a resume. The yield routines push X, Y and P on the task's stack after the `JSR` return address and save S in `wram_task_saved_sp` ($34,x). So P is at S+1; if its X flag (bit 4) is set, Y and X are one byte each and the return address is at S+4, otherwise two bytes each and it is at S+6. The task resumes at that word plus one, in the program bank. The scheduler does not touch the data bank between here and the `RTS`, so DB here is the task's DB after its yield. The script logs `resume,<pc>,<slot>,<db>`.
+- `task_scheduler_resume_task` ($00:80E9), the first instruction of a resume. The yield routines push X, Y and P on the task's stack after the `JSR` return address and save S in `wram_task_saved_sp` ($34,x). So P is at S+1; if its X flag (bit 4) is set, Y and X are one byte each and the return address is at S+4, otherwise two bytes each and it is at S+6. The task resumes at that word plus one, in the program bank. The scheduler does not touch the data bank between here and the `RTS`, so DB here is the task's DB after its yield. The script logs `resume,<pc>,<slot>,<db>,<chain>`.
 
-The pc is the full 24-bit address; the importer folds $80 into $00. The first line is `sha1 <hex>`, from Mesen2's ROM info, or the target sha1 if Mesen2 gives none. The script writes each (kind, pc, slot, db) once.
+The chain is the rest of the task's call stack: the script reads the stack from just above the innermost return address up to the slot's stack top (`wram_task_stack_top`, $36,x, the S that `task_scheduler_start_task` loads), at most 64 bytes. At every byte it reads a word w. If the byte two below w is a `JSR` opcode ($20 or $FC) in the current bank, it keeps w+1 as a return site. If the next byte is a bank b and the byte three below w in bank b is `JSL` ($22), it keeps b:w+1 and makes b the current bank for the frames above. The kept sites are joined with `+`. Stack bytes that are not return addresses can still pass this test; the tracer ignores any site that is not the return of a call to a routine that can yield.
 
-`python -m tools.import_db_trace LOG` merges a log into `config/db_trace.yaml`: `sha1: <hex>` and `sites: {"$BB:AAAA": {dbs: ["$86"], hits: N, kind: resume|start}}`. DB sets are unioned and hits added; `hits` counts log lines, which are distinct (slot, db) pairs. A log or config whose sha1 is not the target ROM's is refused. The committed file has `sites: {}`.
+Every pc is a full 24-bit address; the importer folds $80 into $00. The first line is `sha1 <hex>`, from Mesen2's ROM info, or the target sha1 if Mesen2 gives none. The script writes each distinct line once.
+
+`python -m tools.import_db_trace LOG` merges a log into `config/db_trace.yaml`:
+
+```
+sha1: <hex>
+sites:
+  "resume $00:8123": {dbs: ["$86"], lines: 2, callers: ["$00:857B"]}
+  "start $00:852C": {dbs: ["$86"], lines: 1, callers: []}
+seen:
+  - "<16 hex digits>"
+```
+
+Sites are keyed by kind and pc, so a pc logged as both a start and a resume keeps two entries. `dbs` and `callers` (the chain sites) are unioned. `lines` counts the distinct log lines for the site. `seen` holds a short hash of every line already imported, so importing the same log again changes nothing. A log or config whose sha1 is not the target ROM's is refused, and the message says to check the log's sha1 line. The committed file has no sites.
 
 How the tracer uses it (`trace_project` loads it only when its sha1 matches the ROM being traced):
 
-- At a resume site with one traced value, the strict view uses that value for the return of the yield call, and a routine whose own yield call returns there exits with it, so its callers learn the bank too. `CodeMap.strict_db` gives the traced strict view; `CodeMap.data_bank`, `keep_data_bank`, `yield_dependent` and `label_db` stay as they are without the trace, so labels do not change.
-- A resume site with two or more values stays unknown and is listed by `check_build` as `db trace sites with several data banks`.
-- A site with no trace stays unknown. Start sites are recorded but not yet used by the tracer.
+- A return site R of a call that can yield is reached by the trace if R is a logged resume pc or appears in a logged chain.
+- At a resume pc with one traced value, the strict view uses that value at the return of the yield call.
+- Inside a routine B whose own yield call returns at a traced resume pc, B's exit uses the traced value. B's callers see that exit only at return sites that are reached; at every other caller of B the call still returns an unknown bank. So playing one `fade_in` verifies only the callers that were on the stack when it yielded.
+- A resume pc with two or more values stays unknown and is listed by `check_build` as `db trace sites with several data banks`.
+- Start sites are recorded but not used by the tracer.
+- `CodeMap.strict_db` gives the traced strict view; `CodeMap.data_bank`, `keep_data_bank`, `yield_dependent` and `label_db` stay as they are without the trace, so labels do not change. `CodeMap.db_trace_origins` maps each yield-dependent instruction to the traced resume pcs whose value can reach it: it starts at each reached return site, with the resume pcs it stands for (itself, or the pcs whose chains hold it), and follows the flow through instructions whose untraced bank is unknown.
 
-`check_build` sorts each yield-dependent reference: verified when its traced strict bank equals its keep bank (bit 7 ignored), contradicted when the traced bank is known and differs, unverified otherwise. It prints `yield-dependent refs verified: N` and `yield-dependent refs unverified: N`, and `yield-dependent refs contradicted: N` when there are any; a contradicted reference keeps its keep-view label until Phase 2g.
+`check_build` sorts each yield-dependent reference (a data read labelled from the keep view at an instruction whose untraced strict bank is unknown):
 
-`shift_build` refuses a bank (without `--force`) if any of these holds, and says which: it is bank $05 (untyped data pointers, Phase 2f Task 5); a traced value other than $86 points into it (bit 7 masked), at a start or resume site; it is read by an unverified or contradicted yield-dependent reference. With the empty trace this is $05 and $06, as before.
+- verified: its traced strict bank is known and equals its keep bank, bit 7 ignored. The traced strict bank is known only if every path into the read that crosses a yield crosses it at a reached return site with one traced value, and the flow from there to the read sets the same bank.
+- contradicted: its traced strict bank is known and differs from its keep bank. It keeps its keep-view label until Phase 2g.
+- unverified: everything else.
 
-Check on the real ROM: with every one of the 267 return sites of a call that can yield traced as $86, all 81,373 yield-dependent instructions get a known strict bank equal to the keep bank, so a complete trace that shows $86 everywhere verifies all 767 references.
+It prints `yield-dependent refs verified: N` and `yield-dependent refs unverified: N`, and `yield-dependent refs contradicted: N` when there are any.
+
+`shift_build` refuses a bank (without `--force`) if any of these holds, and the reason names the rule:
+
+- it is bank $05, "untyped data pointers (Phase 2f Task 5), refused until Phase 2f Task 6", or bank $06, "untyped data pointers (Phase 2g)". Both are refused before tracing.
+- it is B = db & $7F for a traced value db at a resume pc that yield-dependent references read after (it is in their `db_trace_origins`), and B is not $06. A traced $80 at a pc no reference reads after refuses nothing.
+- it is read by a contradicted or unverified yield-dependent reference.
+
+With the empty trace this is $05 and $06, as before.
+
+Check on the real ROM: with all 267 return sites of a call that can yield logged as resume pcs with $86, all 81,373 yield-dependent instructions get a known strict bank equal to the keep bank, so a complete trace that shows $86 everywhere verifies all 767 references.
 
 ## Long pointer tables checked
 

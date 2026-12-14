@@ -1253,7 +1253,7 @@ def _emit_traced(tmp_path, dbs):
     from tools.rom import ROM_SHA1
 
     rom = make_rom(YIELD_READ_CHUNKS)
-    db_trace = DbTrace(ROM_SHA1, {0x800E: TraceSite(set(dbs), 1, "resume")} if dbs else {})
+    db_trace = DbTrace(ROM_SHA1, {("resume", 0x800E): TraceSite(set(dbs), 1, set())} if dbs else {})
     cm = trace(rom, [Entry(0x8000, True, True)], Hints(), db_trace=db_trace)
     return rom, emit(rom, cm, Symbols(), tmp_path)
 
@@ -1269,6 +1269,12 @@ def test_traced_yield_dependent_read_is_verified(tmp_path):
     assert result.yield_verified_refs == 1 and result.yield_verified_ref_banks == {0x00: 1}
     assert result.yield_unverified_refs == 0 and result.yield_unverified_ref_banks == {}
     assert result.yield_dependent_refs == 1
+    assert result.yield_ref_sites == {0x800E}
+
+
+def test_untraced_read_feeds_no_traced_site(tmp_path):
+    _, result = _emit_traced(tmp_path, None)
+    assert result.yield_ref_sites == set()
 
 
 def test_contradicted_yield_read_keeps_its_keep_view_label(tmp_path):

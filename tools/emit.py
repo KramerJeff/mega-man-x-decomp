@@ -94,6 +94,7 @@ class Emitted(list):
     yield_unverified_ref_banks = {}
     yield_contradicted_refs = 0
     yield_contradicted_ref_banks = {}
+    yield_ref_sites = frozenset()
     spc_code_bytes = 0
     spc_raw_branches = 0
     spc_upload_entries_typed = 0

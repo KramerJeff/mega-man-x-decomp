@@ -89,7 +89,7 @@ def test_check_build_prints_contradicted_refs_and_split_sites(tmp_path, monkeypa
     (tmp_path / "symbols").mkdir()
     (tmp_path / "config" / "hints.yaml").write_text("{}\n")
     (tmp_path / "config" / "assets.yaml").write_text("[]\n")
-    sites = {0x8007: TraceSite({0x81}, 1, "resume"), 0x8027: TraceSite({0x80, 0x92}, 2, "resume")}
+    sites = {("resume", 0x8007): TraceSite({0x81}, 1, set()), ("resume", 0x8027): TraceSite({0x80, 0x92}, 2, set())}
     write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), sites))
     result = build(rom=rom, root=str(tmp_path))
     assert check(result=result) == 0

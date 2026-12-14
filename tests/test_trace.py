@@ -1229,7 +1229,12 @@ def _traced(sites):
     from tools.import_db_trace import DbTrace, TraceSite
     from tools.rom import ROM_SHA1
 
-    return DbTrace(ROM_SHA1, {a: TraceSite(set(dbs), 1, kind) for a, (dbs, kind) in sites.items()})
+    out = {}
+    for a, value in sites.items():
+        dbs, kind = value[0], value[1]
+        callers = value[2] if len(value) > 2 else set()
+        out[(kind, a)] = TraceSite(set(dbs), 1, set(callers))
+    return DbTrace(ROM_SHA1, out)
 
 
 def run_traced(sites, chunks=TRACED_CHUNKS):
@@ -1250,10 +1255,44 @@ def test_unreached_site_stays_unverified():
     assert cm.strict_db(0x800D) is None
 
 
-def test_traced_resume_inside_a_callee_resolves_its_caller():
-    cm = run_traced({0x8027: ({0x92}, "resume")})
+def test_traced_resume_inside_a_callee_resolves_a_caller_in_its_chain():
+    cm = run_traced({0x8027: ({0x92}, "resume", {0x800D})})
     assert cm.strict_db(0x800D) == 0x92 == cm.label_db(0x800D)
     assert cm.strict_db(0x8007) is None
+
+
+def test_traced_resume_inside_a_callee_leaves_a_caller_outside_its_chain():
+    cm = run_traced({0x8027: ({0x92}, "resume")})
+    assert cm.strict_db(0x800D) is None
+
+
+TWO_CALLERS = {
+    0x8000: SET_DB_86 + b"\x20\x30\x80\x20\x50\x80\xA9\x92\x48\xAB\x20\x40\x80\x60",
+    0x8030: b"\x20\x60\x80\xAD\x00\x90\x60",
+    0x8040: b"\x9A\x60",
+    0x8050: b"\x20\x60\x80\xAD\x00\x90\x60",
+    0x8060: b"\x20\x40\x80\x60",
+}
+
+
+def test_only_the_caller_in_a_logged_chain_is_verified():
+    plain = run(TWO_CALLERS)
+    assert {0x8033, 0x8053} <= plain.yield_dependent
+    cm = run_traced({0x8063: ({0x86}, "resume", {0x8033})}, TWO_CALLERS)
+    assert cm.strict_db(0x8033) == 0x86
+    assert cm.strict_db(0x8053) is None
+
+
+def test_a_garbage_word_in_a_chain_is_ignored():
+    cm = run_traced({0x8063: ({0x86}, "resume", {0x8033, 0x8001, 0x9999, 0x8052})}, TWO_CALLERS)
+    assert cm.strict_db(0x8033) == 0x86
+    assert cm.strict_db(0x8053) is None
+
+
+def test_db_trace_origins_name_the_sites_each_dependent_ref_reads_after():
+    cm = run_traced({0x8063: ({0x86}, "resume", {0x8033}), 0x8011: ({0x92}, "resume")}, TWO_CALLERS)
+    assert cm.db_trace_origins[0x8033] == frozenset({0x8063})
+    assert 0x8053 not in cm.db_trace_origins
 
 
 def test_two_traced_values_leave_the_site_unknown_and_listed():
@@ -1275,7 +1314,7 @@ def test_start_sites_do_not_change_the_strict_view():
 
 def test_trace_leaves_the_untraced_views_alone():
     plain = run({**TRACED_CHUNKS})
-    cm = run_traced({0x8007: ({0x86}, "resume"), 0x8027: ({0x92}, "resume")})
+    cm = run_traced({0x8007: ({0x86}, "resume"), 0x8027: ({0x92}, "resume", {0x800D})})
     assert cm.data_bank == plain.data_bank
     assert cm.keep_data_bank == plain.keep_data_bank
     assert cm.yield_dependent == plain.yield_dependent
@@ -1289,7 +1328,7 @@ def test_trace_project_ignores_a_trace_for_another_rom(tmp_path):
 
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
-    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace("0" * 40, {0x8007: TraceSite({0x86}, 1, "resume")}))
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace("0" * 40, {("resume", 0x8007): TraceSite({0x86}, 1, set())}))
     cm = trace_project(make_rom(TRACED_CHUNKS), str(tmp_path))
     assert cm.strict_db(0x8007) is None
 
@@ -1303,5 +1342,5 @@ def test_trace_project_applies_a_trace_for_this_rom(tmp_path):
     rom = make_rom(TRACED_CHUNKS)
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
-    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), {0x8007: TraceSite({0x86}, 1, "resume")}))
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), {("resume", 0x8007): TraceSite({0x86}, 1, set())}))
     assert trace_project(rom, str(tmp_path)).strict_db(0x8007) == 0x86

@@ -26,6 +26,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.report` (regenerates `docs/COVERAGE.md`)
 - `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted in bank $01; see README "Relocation check")
 - `python -m tools.import_cdl file.cdl`
+- `python -m tools.import_db_trace LOG` (merges a Mesen2 log from `tools/mesen/db_trace.lua` into `config/db_trace.yaml`; see README "Data bank trace")
 - `python -m tools.extract_assets` (writes `assets/<name>.bin` for every range in `config/assets.yaml`; `assets/` is regenerated from the ROM on every `check_build` run and never committed); `--from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`, one asset per non-driver upload payload (split at a bank boundary into `_a`/`_b`)
 
 ## Rules
@@ -52,7 +53,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 ## Layout
 - `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, check_build, symbols, rename_symbols, import_cdl, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git)
