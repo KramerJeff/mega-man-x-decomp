@@ -77,6 +77,20 @@ data_tables:
   - {table: "$05:8022", count: 30, bank: "$05"}
   - {table: "$05:82C2", count: 16, bank: "$05"}
   - {table: "$06:D3C5", count: 4, bank: "$05"}
+  - {table: "$06:E4FC", count: 4, bank: "$06"}
+  - {table: "$06:E504", count: 8, bank: "$06"}
+  - {table: "$06:E514", count: 11, bank: "$06"}
+  - {table: "$06:E52A", count: 25, bank: "$06"}
+  - {table: "$06:E55C", count: 12, bank: "$06"}
+  - {table: "$06:E574", count: 11, bank: "$06"}
+  - {table: "$06:E58A", count: 17, bank: "$06"}
+  - {table: "$06:E5AC", count: 14, bank: "$06"}
+  - {table: "$06:E5C8", count: 18, bank: "$06"}
+  - {table: "$06:E5EC", count: 15, bank: "$06"}
+  - {table: "$06:E60A", count: 12, bank: "$06"}
+  - {table: "$06:E622", count: 17, bank: "$06"}
+  - {table: "$06:E644", count: 1, bank: "$06"}
+  - {table: "$06:F56F", count: 60, bank: "$06"}
 record_pointers:
   - {start: "$05:805F", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
   - {start: "$05:8087", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
@@ -438,3 +452,39 @@ data_pointers:
   - {at: "$08:A3BF", bank: "$05"}
   - {at: "$08:A7F2", bank: "$05"}
   - {at: "$08:D1F5", bank: "$05"}
+  - {at: "$07:F7E1", bank: "$06"}
+  - {at: "$00:8F18", bank: "$06"}
+  - {at: "$00:8F24", bank: "$06"}
+  - {at: "$00:C37F", bank: "$06"}
+  - {at: "$00:C3A6", bank: "$06"}
+  - {at: "$00:C3CD", bank: "$06"}
+  - {at: "$00:C3F4", bank: "$06"}
+  - {at: "$02:AE38", bank: "$06"}
+  - {at: "$02:B159", bank: "$06"}
+  - {at: "$02:B17F", bank: "$06"}
+  - {at: "$02:E00A", bank: "$06"}
+  - {at: "$02:E016", bank: "$06"}
+  - {at: "$02:F7E5", bank: "$06"}
+  - {at: "$03:F5A5", bank: "$06"}
+  - {at: "$03:F7C1", bank: "$06"}
+  - {at: "$03:FAE9", bank: "$06"}
+  - {at: "$04:AF05", bank: "$06"}
+  - {at: "$04:B342", bank: "$06"}
+  - {at: "$04:B6F1", bank: "$06"}
+  - {at: "$04:B6FD", bank: "$06"}
+  - {at: "$07:A5BF", bank: "$06"}
+  - {at: "$07:A5CE", bank: "$06"}
+  - {at: "$07:A5F8", bank: "$06"}
+  - {at: "$07:A61E", bank: "$06"}
+  - {at: "$07:A64D", bank: "$06"}
+  - {at: "$07:A673", bank: "$06"}
+  - {at: "$07:F174", bank: "$06"}
+  - {at: "$07:F18A", bank: "$06"}
+  - {at: "$08:AC49", bank: "$06"}
+  - {at: "$08:AC55", bank: "$06"}
+  - {at: "$08:BC37", bank: "$06"}
+  - {at: "$08:BC43", bank: "$06"}
+  - {at: "$08:D5A2", bank: "$06"}
+  - {at: "$08:D5AE", bank: "$06"}
+  - {at: "$08:E1A3", bank: "$06"}
+  - {at: "$08:E1AF", bank: "$06"}

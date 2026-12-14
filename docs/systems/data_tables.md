@@ -137,6 +137,12 @@ The other `[dp]` reads take their bank from `#$7E`, `#$7F`, `#$85` or from these
 
 A byte scan of every non-code byte in the ROM found 313 three-byte runs that end in $01 or $81 and whose first two bytes are a bank $01 call target. The ones next to data labels in bank $06 (for example `data_06C11F`, `data_06BE81`) are tables of speeds and offsets read one byte or word at a time; no code reads any of them as a pointer. Runs of 16-bit words matching bank $01 call targets are repeated values ($8000, $C040, ...) in graphics banks.
 
+## Bank $06 tables (wave 9)
+
+Phase 2g Task 4 typed 14 pointer tables inside bank $06 (`bank_06.md`): the 13 second-level camera region lists at $06:E4FC-$06:E645 and `gfx_list_table` ($06:F56F). Each is proved by a reader with DB $86 in the strict view ($01:F6D7, and $00:B2EB/$00:C5B6), not by the keep view, so none depends on a yield.
+
+`validate_hints` refuses a data table word whose target is any byte of another data table, the first byte included. So a table of pointers to other tables cannot be typed yet: `camera_region_table` ($06:E4E2) points at the starts of the 13 lists, and the table at $86:910B has words equal to the start of $86:98C5. $98C5 needs more than that rule: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, some words are byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start, so it needs record-level work.
+
 ## Data bank views
 
 `CodeMap.label_db(addr)` is the keep view (the yield keep rule where it applies, else the untraced strict value `CodeMap.data_bank`); `emit_data.plan_data` uses it to decide which data reads become labels, and the shift test uses it to find each operand's target bank. `CodeMap.strict_db(addr)` is the flow value with no keep rule, using the data bank trace at traced resume sites (`CodeMap.traced_data_bank` holds where that differs); the emitter uses it only to sort yield-dependent references into verified, unverified and contradicted, never for labels.

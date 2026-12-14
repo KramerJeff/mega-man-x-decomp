@@ -1,0 +1,148 @@
+# Bank $06
+
+Research wave 9 (Phase 2g Task 4, 2026-12-14). Bank $06 is data, plus one object handler at $06:E3A0-$06:E3E9 and 1,468 bytes of $FF padding at the end ($06:FA44-$06:FFFF). The game runs with DB $86 almost everywhere (`data_tables.md`), so every absolute data read with a known bank lands here. This page lists the references into the bank, the hints that type them, and what is still open.
+
+Verdict: not shiftable yet. The insert the plan uses, at $06:E3A0, still has 19 references that point into the moved part and stay numbers: 6 raw data refs in the graphics tasks and the 13 words of `camera_region_table`. An insert at $06:8000 has those and several hundred more. See "Open blockers".
+
+## Who reads bank $06
+
+| Kind | Count | State |
+| --- | --- | --- |
+| Absolute reads with DB $86 (strict view) | most of the data reads in the game | labels |
+| Absolute reads with DB $86 only in the keep view (yield-dependent) | 767 | labels; only a Mesen trace can verify them |
+| Long reads `$86:xxxx` / `$06:xxxx` | all | labels |
+| Absolute reads with unknown DB (raw data refs) | 22 | numbers; see "Raw data refs" |
+| `MVN` with source bank $86 | 35 | the `LDX #imm` source is now a `data_pointers` hint |
+| 16-bit immediates used as a bank $06 address | about 400 | 1 typed ($07:F7E1); the rest open |
+| Pointer tables inside bank $06 | 15 typed, at least 9 open | see below |
+| DMA sources in bank $86 | 4 sites | open |
+
+## The moved part of an insert at $06:E3A0
+
+| Range | What | Read by |
+| --- | --- | --- |
+| $06:E3A0-$06:E3E9 | object handler (code) | `JSL` from its bank $00 type stub; long read at $00:F53E |
+| $06:E3EA-$06:E4E1 | small tables: speeds ($E3EA), bytes ($E3FA-$E3FD), words at $E40A read in pairs by $07:F68E/$07:F695 with X = +$0B + 8 (stored to +$1A/+$1C), 6-byte records from base $E41A read through `#$E41A` + 6 × +$0B at $07:F7E1 (the two views overlap), index bytes ($E444-$E4DC) | absolute reads with DB $86 in banks $01, $02, $03, $07, $08 |
+| $06:E4E2-$06:E4FB | `camera_region_table`: 13 pointers, one per `wram_level_id` | $01:F6CF |
+| $06:E4FC-$06:E645 | second level: 13 lists, 165 pointers in all, to region records | $01:F6D7 (`LDA $0000,X`) |
+| $06:E646-$06:ECCF | 163 region records | $01:F6E3-$01:F702 |
+| $06:ECD0-$06:EDE7 | `camera_region_writes`: 70 used 4-byte entries (RAM address, value); entries 70-71 ($00C0/$00C9) are never selected | $01:F711/$01:F715 |
+| $06:EDE8-$06:EE0F | bit masks | |
+| $06:EE10-$06:EF36 | hex digit characters ($EE10), bit masks ($EE20), sine and cosine words ($EE37-$EF36) | many readers, all labels |
+| $06:EF37-$06:F1B6 | damage table: 20 words of offsets from $EF37, then byte rows | $04:9E2A-$04:9E73 |
+| $06:F1B7-$06:F308 | 169 words of offsets from $F1B7, one per graphics set | $00:B171, raw |
+| $06:F309-$06:F56E | graphics set records | $00:B183 (`LDA $0000,Y`) |
+| $06:F56F-$06:F5E6 | `gfx_list_table`: 60 pointers to graphics lists | $00:B2EF, $00:C5B6 (DB $86) and $00:B395 (raw) |
+| $06:F5E7-$06:F6F6 | graphics lists | $00:B2F8, $00:B39E |
+| $06:F6F7-$06:FA43 | 169 decompression headers of 5 bytes (length, address, bank $9A-$AA) | $00:B275, $00:B284, $00:B289, raw |
+| $06:FA44-$06:FFFF | $FF padding | `shift_build` removes one byte here |
+
+### Camera regions
+
+The routine at $01:F6B8 reads `camera_region_table` by `wram_level_id` (index 2 × $1F7A), adds 2 × the spawn parameter +$0B, and reads the second-level word with `LDA $0000,X` (DB $86). That word is a region record:
+
+- 4 words: right, left, bottom and top bounds. The routine skips the record when `wram_player_x_pos` ≥ word 0 or < word 1, or `wram_player_y_pos` ≥ word 2 or < word 3.
+- bytes, ended by $00: each byte n (1-70) selects entry n-1 of `camera_region_writes`, whose RAM address ($1E5E, $1E60, $1E68 or $1E6E) gets the value. These sit next to `wram_obj_camera_x` ($1E4D), so they are probably camera limits.
+
+The first level is ascending and each list runs to the start of the next one, so the 13 lists hold 4, 8, 11, 25, 12, 11, 17, 14, 18, 15, 12, 17 and 1 words. Every one of the 165 words is the start of a record, the 163 records parse back to back from $06:E646, and the last one ends at $06:ECCF. One record ($06:ECC6) is the target of three words, every other record of one. Each list is a `data_tables` entry.
+
+The first level is not typed: `validate_hints` refuses a data table word that points at the start of another data table (`target_in_table`, "inside another table"), and every word of `camera_region_table` is the start of one of the 13 lists. See "Open blockers".
+
+### Graphics lists and sets
+
+`gfx_list_table` is read by the routine at $00:B2EB with Y = 2 × list number and DB $86 (its callers $00:C59B and $00:C5A3 run with $86), and by $00:C5B6 with DB $86. Each word is used with `LDA ($10),Y`, so the 60 words are bank $06 pointers; they are one `data_tables` entry. A list is an id byte (ended by $FF), then words that become a VRAM address and size in the queue at $0500; it holds no pointer into bank $06.
+
+The table at $F1B7 holds offsets, not pointers: $00:B171 reads the word and $00:B175 adds `#$F1B7`. The table and its records move together, so the offsets stay right for any insert outside $F1B7-$F56E. The decompression headers at $F6F7 hold long pointers into banks $9A-$AA, not into bank $06.
+
+### Base pointer $07:F7E1
+
+The handler at $07:F7D5 computes 6 × +$0B, adds `#$E41A` and keeps the sum in $0C; later it reads `LDA ($0C)` with DB $86 three times, two bytes apart. So `#$E41A` is the start of a table of 6-byte records in bank $06. It is a `data_pointers` hint (bank $06), emitted as `adc.w #data_06E41A&$FFFF`.
+
+## MVN sources
+
+Every `MVN` whose source bank byte is $86 copies from bank $06 to bank $00 (RAM), and its source address is the `LDX #imm` a few instructions before it (no `TAX`, `INX`, `DEX` or other X write in between). The 35 sites, all typed with `data_pointers` (bank $06):
+
+$00:8F18, $00:8F24, $00:C37F, $00:C3A6, $00:C3CD, $00:C3F4, $02:AE38, $02:B159, $02:B17F, $02:E00A, $02:E016, $02:F7E5, $03:F5A5, $03:F7C1, $03:FAE9, $04:AF05, $04:B342, $04:B6F1, $04:B6FD, $07:A5BF, $07:A5CE, $07:A5F8, $07:A61E, $07:A64D, $07:A673, $07:F174, $07:F18A, $08:AC49, $08:AC55, $08:BC37, $08:BC43, $08:D5A2, $08:D5AE, $08:E1A3, $08:E1AF.
+
+They copy 6, 7, 10, 14 or 20 bytes (A + 1) into the HDMA queues at $0AA1 and $0B22 (destinations $0AA1, $0AA8, $0AAF, $0ABD, $0B22, $0B36). All sources are below $06:E3A0. The other `MVN`/`MVP` instructions have sources $00, $7F or $8C.
+
+## Hints added
+
+| Key | Count | Words | What |
+| --- | --- | --- | --- |
+| `data_tables` | 13 | 165 | the 13 second-level camera region lists, $06:E4FC-$06:E645 |
+| `data_tables` | 1 | 60 | `gfx_list_table` ($06:F56F) |
+| `data_pointers` | 1 | | $07:F7E1 `ADC #$E41A` |
+| `data_pointers` | 35 | | the `MVN` sources above |
+
+`check_build` now prints `data table words: 956` (731 before) and `data pointer immediates: 71` (35 before). Raw data refs stay 22 and yield-dependent refs 767.
+
+Names added to `symbols/rom.txt`: `camera_region_table` ($06:E4E2), `camera_region_writes` ($06:ECD0), `gfx_list_table` ($06:F56F). The offset table at $F1B7 and the headers at $F6F7 have no name, because only raw operands point at them and a name needs a label to sit on.
+
+## Shift check
+
+Both builds were made with `python -m tools.shift_build --force` and checked with a scratch copy of the strict classifier in `tests/test_shift_build.py`.
+
+| Insert | Grew by one | Bad | Unexplained | Missed |
+| --- | --- | --- | --- | --- |
+| $06:E3A0 (`nop`) | 157 operands, 225 data table words | 0 | 0 | 0 |
+| $06:8000 (`$00`) | 815 operands, 225 data table words | 0 | 0 | 0 |
+
+The classifier only judges typed or labelled references. A second check looked at the 19 known untyped references into the moved part of the $06:E3A0 insert: all 19 point into the moved part and did not grow, so both builds are wrong at those places. For the $06:8000 insert the untyped references in "Open blockers" break it too.
+
+## Untyped word scan ($06:E3A0 insert)
+
+Like the bank $05 scan, this takes every untyped 16-bit word in banks $00-$0F (two bytes in one untyped `db` run, at any offset, and every 16-bit immediate or `PEA` of a traced instruction with no hint) and keeps those equal to a structure start in the moved part. The starts are the 55 places code reaches directly: every data label from $06:E3A0 up to $06:F6FB that an instruction reads, $E41A, $F1B7, $F6F7, $F6F9, $F6FB and the 13 list starts. Records reached only through a typed table are left out, as palettes were for bank $05.
+
+Result: 166 words. 19 are the known blockers (`ADC #$F1B7` at $00:B175 and the 13 words of `camera_region_table`, plus the raw operands, which the scan does not list because they are operands of absolute reads, not immediates). The rest are not pointers:
+
+- Banks $0D-$0F (115 words). The only code that reads these banks is the sprite builder at $00:D582-$00:D7CD, which runs with DB $8D, and its long reads of `$8D:8000`/`$8D:8002`; it reads metasprite entries and 3-byte long pointers. No value read from these banks is used as an address with DB $86.
+- Bank $0C (7 words: $D0B4, $DBAE, $DD2A, $DD39, $DE19, $FD7B, $FD9A). Bank $0C after the sound sample sets is read only as a source with bank $8C: sprite frame entries name bank $8C for their tile DMA, and the `MVN` at $00:9038 copies from $8C to $7F. These bytes are tiles.
+- Bank $05 sprite frames (8 words: $AAE6, $AAEC, $AAF1, $B0CB, $B0DF, $B0EE, $B0F3, $B375). Each is the source bank byte $7F of a 5-byte frame entry followed by the entry's last byte $E4. Frame entries are read by field.
+- Bank $05 palettes (10 words: $BFC3, $BFD1, $C4E9, $C6AB, $CAF3, $CF6B, $DC2F, $EE23, $EF6F, $F127). All are at odd addresses inside the 32-byte-aligned palettes from $05:B700, so each straddles two colours.
+- $00:E338: the operand of `REP #$10` and the opcode of `INC $0001`, in the unreached fragment $00:E2CB-$00:E3A7.
+- $02:FCF6, $02:FCFD (`LDA $E47F,X`) and $02:FD03 (`LDA $E480,X`): dead code at $02:FCED-$02:FD08, after `BRA $FD09` at $02:FCEB with nothing branching in. $02:FD97 (`SBC $E4BC`): dead code at $02:FD92-$02:FD9E, after `BRA $FD9F` at $02:FD90. These are real reads of bank $06 tables, but they never run.
+- $04:8B62: the bytes of a `BNE` (`D0 EC`) in the unreached block $04:833D-$04:8EE9.
+- $06:8ADF and $06:8B5D: an HDMA line count $04 and a one-byte value $E5, inside the HDMA tables that `$86:8988` points at. The queue entry made at $00:A4D9-$00:A4F5 uses mode 0 (one byte per line) to register $32 (colour data).
+- $06:99F4: the source address word of a 7-byte DMA record (size, VRAM address, source address, source bank $AE) reached from `$86:98C5` and read by $00:8A87. It is an address in bank $AE.
+- $06:CCD2: bytes of the signed byte table at $86:CCD0; $02:C610 reads it with `LDA $CCD0,X` and `ORA #$FF00`, so only the low byte is used.
+- $06:CD5B: bytes of the table at $86:CD37, read 8-bit by $02:D17C.
+- $06:CFCC: the x and y bytes of a 4-byte hitbox record at $86:CFCC; $08:9D9E sets +$20 to `#$CF94` plus 4 × n.
+
+So no pointer into the moved part was found beyond the 19 blockers. The scan only finds words that equal a start; a pointer to the middle of a structure, or one built by arithmetic, would not show.
+
+## Open blockers
+
+### Trace clears
+
+These run with a data bank the code does not prove. A Mesen trace of the data bank at `task_scheduler_start_task` ($00:80DA) for the two graphics tasks, and at `palette_load_set`, would show it; then each can get a label or a `data_banks` hint. Until then they stay numbers.
+
+| Site | Target | In the $06:E3A0 moved part |
+| --- | --- | --- |
+| $00:B171 `LDA $F1B7,X`, $00:B175 `ADC #$F1B7` (`stage_gfx_load_task` helper $00:B15B) | graphics set offsets | yes |
+| $00:B275 `LDA $F6F7,Y`, $00:B284 `LDA $F6FB,Y`, $00:B289 `LDX $F6F9,Y` (task at $00:B25B) | decompression headers | yes |
+| $00:B395 `LDA $F56F,Y` (`gfx_list_load_task`) | `gfx_list_table` | yes |
+| $00:B0AE, $00:B0B5, $00:B0BB, $00:B0CE, $00:B0D3, $00:B0DB, $00:B0DF, $00:B0E4 (`stage_gfx_load_task`) | $86:ACEE-$86:ACF3 | no |
+| $00:B44D, $00:B454, $00:B458, $00:B498, $00:B49E, $00:B4B1, $00:B4C8 | $86:A1D5-$86:A1DC | no |
+| $02:8021, $02:8026 (`palette_load_set`) | the palette set table at $86:8133 | no |
+
+A bank for the $ACEE and $A1D5 reads does not make those structures shiftable on its own; they hold offsets (see "Needs typing").
+| the 767 yield-dependent refs | all over the bank | some |
+
+The yield-dependent refs are labels already, so they follow a shift; they are only wrong if the bank does not survive the yield.
+
+### Needs typing
+
+Each of these holds a bank $06 address as a plain number.
+
+- `camera_region_table` ($06:E4E2, 13 words, all in the $06:E3A0 moved part). Needs `validate_hints` to accept a data table word that points at the start of another data table (it already accepts a pointer to a record that is not a table). Then it is `{table: "$06:E4E2", count: 13, bank: "$06"}`.
+- Hitbox pointers: 376 immediates stored to +$20 (329 `STA $20`/`STX $20`, 7 `STA $0020,X`, of which 29 are an `ADC #base` before the store) and 2 to the player's +$20 at $0BC8 ($03:8664 `#$BB56`, $03:86B8 `#$A552`). `object_test_hitbox_overlap` ($04:9C0E) reads +$20 of both objects with DB $86. 293 distinct values from $A552 to $DE03, all below $06:E3A0. Typing them needs proof that D is an object slot at each store; the tracer does not track D.
+- Other field pointers: +$27 at $01:E84B (`ADC #$D8CB`), $01:E8EC (`ADC #$D913`), $01:EDCE (`#$DBB6`), each read back with `LDA ($27)`; +$38 at $01:D866 and $01:D9FB (`#$C8E9`, no reader found); +$26 at $02:EA7C (`ADC #$DA5F`); table bases at $01:DEDE and $02:E369 (`LDX #$D8A5`), $01:F591 (`#$DE03`), $02:F834, $02:F849, $02:F8A2 (`#$DA3C`), $02:F875, $02:F88F (`#$DA1A`), $03:89F3 (`#$B800`), $03:E311 (`#$D156`), $07:9C90 (`#$CE16`), $07:B955 (`LDX #$D214`), $00:A478 (`ADC #$88E8`), $00:F2F5 (`ADC #$BD6F`), and the HDMA queue addresses at $00:C17E-$00:C1DD and $08:8D5B (`#$9BA3`, `#$9BA7`, `#$9BB7`, `ADC #$C7AF`). Each needs its reader checked. Two can be typed now as `data_pointers` (bank $06): the indirect-HDMA bases $00:C2F9 `ADC #$9EA2` and $00:C32E `ADC #$9FA2`, which are written to the indirect HDMA tables at $7F:D0xx/$7F:D1xx, whose indirect bank is set to $86 by the `MVN` records at $86:A022-$86:A039.
+- Pointer tables in bank $06 that are read with DB $86 and used as pointers: $86:8988 (HDMA table addresses, $00:A4FF), $86:910B ($00:89E9), $86:98C5 ($00:8A89), $86:9AB4 ($00:8BEB), $86:A116 ($00:CBB6; its records hold DMA source words for bank $86, see below), $86:A6DE ($01:80F1), and $86:A03F (14 HDMA table addresses, $A05B-$A0E6, read at $00:C770 and stored to $0AA4 with bank $86). $910B has words equal to the start of $98C5, so it needs the same `validate_hints` change as `camera_region_table`. $98C5 needs record-level work, not only that change: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, its words include byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start. The table counts are not proved yet.
+- `palette_load_set`'s table at $86:8133 (255 used words into the palette set records): typed only when its reads at $02:8021/$02:8026 get a bank.
+- DMA and HDMA sources in bank $86: the HDMA queue entry at $00:A4E6/$00:A4EB builds `$86:89B0` from two 8-bit immediates (`#$B0`, `#$89`), which no hint key expresses; `tilemap` DMA at $00:CBC0 takes its source from records reached from $86:A116 with bank `#$86` at $00:CBD1; `$0505` sprite-queue sources at $00:8ACC, $02:F086, $07:F0DB, $07:FB2B and the DMA at $00:CDDB/$00:CE0E (`#$A400`) need their bank byte checked.
+- Relative offsets: `weapon_palette_offsets` ($86:A260-$86:A551), the graphics set offsets ($86:F1B7-$86:F56E), the stage graphics table read by `stage_gfx_load_task` ($86:ACEE), the VRAM upload table read by `stage_vram_upload_task` ($86:A1D5) and the damage table ($86:EF37, offsets from $EF37 read back with `LDA $EF37,Y`). No key expresses "offset from a base"; an insert inside any of them breaks them. The trace can give the 16 raw refs into $ACEE and $A1D5 a bank, but that only fixes the operands; the offsets inside these structures still break on an insert inside them. The $06:E3A0 and $06:8000 inserts are outside all five.
+
+## Not moved by the $06:E3A0 insert
+
+Everything below $06:E3A0 stays where it is, so the hitbox records, the field tables, the palette set and weapon palette records, the HDMA tables and the pointer tables listed above do not need typing for that insert. They are what blocks a whole-bank shift.

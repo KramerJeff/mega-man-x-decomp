@@ -103,13 +103,22 @@ The classifier cannot see an untyped reference, so `test_real_rom_no_untyped_wor
 
 ## Bank $06
 
-Bank $06 is data with one object handler at $06:E3A0-$06:E3E9. A shift at $06:E3A0 moves all data after it. Blockers found:
+Bank $06 is data with one object handler at $06:E3A0-$06:E3E9. A shift at $06:E3A0 moves the handler and all data after it ($06:E3A0-$06:FA43). Phase 2g Task 4 typed what it could; `bank_06.md` has the full list.
 
-- The raw data refs in the graphics tasks read tables after $06:E3A0: $00:B171 (and the base `ADC #$F1B7` at $00:B175) read $06:F1B7, $00:B275, $00:B284 and $00:B289 read the decompression headers at $06:F6F7, and $00:B395 reads a 60-word pointer table at $06:F56F whose entries point into $06:F5E7 onwards. Their data bank is unknown (it is whatever bank the scheduler had when the task started), so they cannot get labels without a proof of the bank.
-- The 767 yield-dependent refs all point into bank $06 (under the rule that a task yield keeps the data bank). They are labels, so they follow the data, but they are only right if the bank really survives the yield.
-- Object fields (+$20 hitbox, +$27 table), `MVN` sources such as `LDX #$889F` at $00:8F18, and the bank's own pointer tables hold bank $06 addresses as numbers. These were not all listed.
+Typed (Task 4): the 13 second-level camera region lists ($06:E4FC, 165 words) and `gfx_list_table` ($06:F56F, 60 words) as `data_tables`; the base `ADC #$E41A` at $07:F7E1 and the 35 `MVN` sources with bank $86 as `data_pointers`. With these, the strict classifier finds 0 bad, 0 unexplained and 0 missed bytes for forced inserts at both $06:E3A0 and $06:8000. It only judges typed and labelled references.
 
-Verdict: still blocked, and `shift_build` refuses it unless `--force`. It needs the Mesen trace of the data bank at `task_scheduler_resume_task` ($00:80E9) and at task start ($00:80DA), then typed tables and data pointer hints.
+Blockers the Mesen trace clears (data bank unknown, so no label yet):
+
+- In the $06:E3A0 moved part: $00:B171 and the base `ADC #$F1B7` at $00:B175 (graphics set offsets at $06:F1B7), $00:B275, $00:B284 and $00:B289 (decompression headers at $06:F6F7), and $00:B395 (`gfx_list_table`). They run in the graphics tasks with whatever bank the scheduler had at task start.
+- Below $06:E3A0: the other 14 raw data refs ($00:B0AE-$00:B0E4 into $86:ACEE, $00:B44D-$00:B4C8 into $86:A1D5, $02:8021/$02:8026 into $86:8133).
+- The 767 yield-dependent refs. They are labels, so they follow the data, but they are only right if the bank survives the yield.
+
+Blockers that need more typing:
+
+- In the $06:E3A0 moved part: the 13 words of `camera_region_table` ($06:E4E2). Each points at the start of a second-level list, and `validate_hints` refuses a data table word that points at the start of another data table, so they need that tool rule relaxed first.
+- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 7 pointer tables ($86:8988, $86:910B, $86:98C5, $86:9AB4, $86:A116, $86:A6DE, $86:A03F; $910B also hits the table-start rule and $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 (including one built from two 8-bit halves at $00:A4E6/$00:A4EB), and the relative offsets in `weapon_palette_offsets` ($86:A260), the graphics sets ($86:F1B7), the stage graphics table ($86:ACEE), the VRAM upload table ($86:A1D5) and the damage table ($86:EF37), which no key can express. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five.
+
+Verdict: still blocked. `shift_build` keeps refusing bank $06 without `--force`. The $06:E3A0 insert needs the trace (6 refs) and the table-start rule (13 words); a whole-bank insert needs the rest as well.
 
 ## Which banks the raw data refs could hit
 

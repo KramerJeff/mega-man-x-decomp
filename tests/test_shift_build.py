@@ -1033,6 +1033,8 @@ def _sprite_set_starts(real_check):
     starts = set(UNREFERENCED_SET_STARTS)
     starts.update(a & 0xFFFF for a, n in real_check.symbols.rom.items() if n.startswith("sprite_set_") and a >> 16 == 5)
     for site in real_check.hints.data_pointers:
+        if site.bank & 0x7F != 5:
+            continue
         pc = snes_to_pc(site.at)
         starts.add(real_check.rom[pc + 1] | real_check.rom[pc + 2] << 8)
     return starts

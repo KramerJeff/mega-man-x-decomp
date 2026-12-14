@@ -176,3 +176,6 @@ sprite_set_param_1 = $05:B1ED
 sprite_set_param_2 = $05:B23E
 sprite_set_param_3 = $05:B28F
 sprite_sets_by_param = $06:D3C5 ; 0x8
+camera_region_table = $06:E4E2 ; 0x1A
+camera_region_writes = $06:ECD0
+gfx_list_table = $06:F56F ; 0x78
