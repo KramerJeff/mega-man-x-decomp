@@ -124,4 +124,22 @@ Tables with DB $86 that feed +$31 were checked too: every `STA $31` in traced co
 - Bad: 0. Unexplained bytes: 0. Missed among the references the classifier knows: 0. The classifier only judges typed or labelled references; it cannot see a pointer nobody has found, so this does not prove there is no other one.
 - An extra check over every reference listed on this page (631 words) found none that did not grow.
 
-Verdict: bank $05 can move. `shift_build` still refuses it without `--force` until Phase 2f Task 6 removes it from `UNTYPED_POINTER_BANKS`. The build has not been run on hardware or in an emulator.
+Verdict: bank $05 can move. Phase 2f Task 6 put it in `test_real_rom_shift_each_bank`, removed it from `UNTYPED_POINTER_BANKS` and built `build/shifted_05.sfc` with `shift_build` and no `--force`. The build has not been run on hardware or in an emulator.
+
+## Untyped word scan
+
+The strict classifier cannot see a reference nobody typed, so `test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start` looks for one. It takes every untyped 16-bit word in banks $00-$0F (two bytes in the same untyped `db` run, at an even or odd offset, and every 16-bit immediate or `PEA` operand of a traced instruction with no hint) and fails on any whose value equals the start of one of the 32 sprite sets: the 23 referenced ones, found from the `data_pointers` hints and the `sprite_set_*` symbols, and the 9 range starts listed under "Not referenced".
+
+Why only sprite sets: a scan against all 640 bank $05 labels finds 13,382 words (a pointer to a palette or a cycle record can be any value in $8000-$FFFF, and about 2 words in 100 match by chance), and against the 39 starts of structures with a named table, a long-read base or a sprite set it finds 300. The sprite set addresses are the ones code stores as immediates into RAM fields, which is the kind of reference a missed hint would leave behind. The wider scans stay a research check, not a test.
+
+Result: 34 words found, 34 allowed, none missing from the list. Why each is not a pointer:
+
+- $04:84B6 and $04:8A50 sit in the unreached code block $04:833D-$04:8EE9 (see `shift_blockers.md`): opcode and operand bytes of code nothing jumps to.
+- $05:A671, $05:AB2F, $05:AB34, $05:ACDB, $05:ACE0, $05:ACE5, $05:ACEA, $05:AD2B, $05:AD30, $05:AD35 and $05:AD3A (11 words): each is the high byte of a frame entry's tile offset followed by its source bank byte ($AD, $AE or $AF), inside a parsed frame of the player set or of the sets at $AAF3 and $ACA5. Frame entries are read by field, never as a word across fields.
+- $05:A819: the tile offset field of one frame entry of the player set, a distance from $7F:8000.
+- $05:C0A5, $05:C35F, $05:C43F, $05:CC25, $05:D8B3 and $05:EEC9: inside 32-byte palettes (the bank holds only palettes from $05:B700), so colour bytes.
+- $06:82EC: read one byte later, the same bytes are the run $878B, $8794, $879D, $87A6, $87AF, $87B8, $87C1, a table of bank $06 addresses with a step of 9. The hit is the high byte of one entry joined to the low byte of the next. $06:BBFE and $06:FA3D are inside bank $06 data with the same kind of mixed table around them.
+- $0D:8C1E, $0D:8C27, $0D:9464 and $0D:9CE6: the low two bytes of a 3-byte pointer whose bank byte is $8E, $8F or $90 (a table of long pointers into banks $0E-$10), not a bank $05 address.
+- $0D:92A1, $0D:C935, $0D:C9CE, $0E:B206, $0E:B20A, $0F:AD2D and $0F:ADF6: untyped data in banks $0D-$0F with no reader that sets data bank $85 or names bank $05; no reader of these banks was traced.
+
+The last two groups and the bank $06 words are the weakest: they rest on the absence of a reader, not on a parsed structure. A real pointer there would show up in the shifted bank $05 build as a changed behaviour, so the user's play test of `build/shifted_05.sfc` is the final check.

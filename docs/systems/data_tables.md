@@ -109,7 +109,7 @@ It prints `yield-dependent refs verified: N` and `yield-dependent refs unverifie
 
 `shift_build` refuses a bank (without `--force`) if any of these holds, and the reason names the rule:
 
-- it is bank $05, "untyped data pointers (Phase 2f Task 5), refused until Phase 2f Task 6", or bank $06, "untyped data pointers (Phase 2g)". Both are refused before tracing.
+- it is bank $06, "untyped data pointers (Phase 2g)", which is refused before tracing.
 - it is B = db & $7F for a traced value db at a resume pc that yield-dependent references read after (it is in their `db_trace_origins`), and B is not $06. A traced $80 at a pc no reference reads after refuses nothing.
 - it is read by a contradicted or unverified yield-dependent reference.
 

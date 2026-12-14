@@ -1,4 +1,5 @@
 import os
+import re
 
 import pytest
 
@@ -278,20 +279,21 @@ def test_parse_address_canonicalises_mirror_banks():
 def _bank_five_root(tmp_path):
     config = tmp_path / "root" / "config"
     config.mkdir(parents=True)
-    (config / "hints.yaml").write_text('entries:\n  - {addr: "$05:8000", m8: true, x8: true}\n')
+    (config / "hints.yaml").write_text(
+        'entries:\n  - {addr: "$05:8000", m8: true, x8: true}\n  - {addr: "$06:8000", m8: true, x8: true}\n'
+    )
     return str(tmp_path / "root")
 
 
 def _bank_five_rom():
-    return make_rom({0x058000: b"\xEA\x60", 0x058010: b"\xFF" * 0x7FF0, 0xFFFC: b"\x00\x80"})
+    return make_rom({0x058000: b"\xEA\x60", 0x058010: b"\xFF" * 0x7FF0, 0x068000: b"\xEA\x60", 0x068010: b"\xFF" * 0x7FF0, 0xFFFC: b"\x00\x80"})
 
 
-def test_bank_five_is_refused_without_force(tmp_path):
+def test_bank_five_is_not_refused(tmp_path):
     out = tmp_path / "out.sfc"
     result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x058000, str(out))
-    assert not result.ok and "bank $05" in result.reason and "--force" in result.reason
-    assert "untyped data pointers" in result.reason and "until Phase 2f Task 6" in result.reason
-    assert not out.exists()
+    assert result.ok, result.reason
+    assert out.read_bytes()[0x28000] == 0xEA
 
 
 def test_bank_six_is_refused_before_tracing(tmp_path, monkeypatch):
@@ -334,15 +336,14 @@ def test_traced_bank_at_a_site_without_refs_is_not_refused():
     trace = _db_trace({0x008123: ({0x80}, "resume"), 0x008200: ({0x06, 0x86}, "resume")})
     refused = refused_banks(_emitted(sites={0x008200}), trace)
     assert 0x00 not in refused
-    assert set(refused) == {0x05, 0x06}
+    assert set(refused) == {0x06}
 
 
-def test_empty_trace_refuses_banks_five_and_six_and_the_unverified_yield_banks():
+def test_empty_trace_refuses_bank_six_and_the_unverified_yield_banks():
     from tools.shift_build import refused_banks
 
     refused = refused_banks(_emitted(unverified={0x06: 767, 0x03: 1}), _db_trace({}))
-    assert set(refused) == {0x03, 0x05, 0x06}
-    assert refused[0x05] == "untyped data pointers (Phase 2f Task 5), refused until Phase 2f Task 6"
+    assert set(refused) == {0x03, 0x06}
     assert refused[0x06] == "untyped data pointers (Phase 2g)"
     assert "yield" in refused[0x03] and "not verified" in refused[0x03]
 
@@ -365,9 +366,9 @@ def test_bank_six_stays_refused_when_the_trace_verifies_everything():
 
 def test_force_builds_a_refused_bank(tmp_path):
     out = tmp_path / "out.sfc"
-    result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x058000, str(out), force=True)
+    result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x068000, str(out), force=True)
     assert result.ok, result.reason
-    assert out.read_bytes()[0x28000] == 0xEA
+    assert out.read_bytes()[0x30000] == 0xEA
 
 
 def test_bank_with_yield_dependent_refs_is_refused(tmp_path, monkeypatch):
@@ -396,14 +397,15 @@ def test_main_passes_force(tmp_path, monkeypatch):
 
     monkeypatch.setattr(module, "shift_build", fake)
     monkeypatch.setattr(module, "load_rom", lambda path: b"")
-    assert module.main(["--at", "$05:8000", "--out", str(tmp_path / "x.sfc"), "--force"]) == 0
+    assert module.main(["--at", "$06:8000", "--out", str(tmp_path / "x.sfc"), "--force"]) == 0
     assert seen["force"] is True
 
 
 JUMP_OPCODES = {0x4C, 0x20, 0x7C, 0xFC}
 LONG_MODES = {"long", "long_x"}
 ABSOLUTE_MODES = {"absolute", "absolute_x", "absolute_y", "absolute_x_indirect"}
-SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x07, 0x08, 0x09]
+SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0x0C]
+CHAIN_BANKS = (0x09, 0x0A, 0x0B, 0x0C)
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
 
@@ -488,15 +490,30 @@ def _upload_entries(real_check):
     return read_upload_table(real_check.rom, table)
 
 
+def _chain_heads(real_check, bank):
+    heads = sorted({e.header for e in _upload_entries(real_check) if e.used and e.header >> 16 & 0x7F == bank})
+    return heads
+
+
 def _site(real_check, first_placed, bank):
-    if bank != 9:
+    if bank == 5:
+        return 0x058000, _run_end(real_check, bank), 0x00
+    if bank not in CHAIN_BANKS:
         at = first_placed[bank]
         return at, _run_end(real_check, bank), NOP
     entries = _upload_entries(real_check)
-    table = next(a for a, n in real_check.symbols.rom.items() if n == "spc_upload_table")
-    end = snes_to_pc(entries[2].header)
+    if bank == 9:
+        at = next(a for a, n in real_check.symbols.rom.items() if n == "spc_upload_table")
+        end = snes_to_pc(entries[2].header)
+    else:
+        heads = _chain_heads(real_check, bank)
+        at = heads[0]
+        end = max(
+            snes_to_pc(h) for h in heads[1:]
+            if real_check.rom[snes_to_pc(h) - 1] == 0xFF and real_check.rom[snes_to_pc(h) - 5:snes_to_pc(h) - 3] == b"\x00\x00"
+        )
     assert real_check.rom[end - 1] == 0xFF
-    return table, end, 0x00
+    return at, end, 0x00
 
 
 def _classify(real_check, rom, built, at, end=None, insert=NOP):
@@ -553,7 +570,7 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
             bad.append(("data_pointer_pair", lo))
         elif outcome == "missed":
             missed.append(("data_pointer_pair", lo))
-    if bank == 9:
+    if bank in CHAIN_BANKS:
         from tools.spc_trace import load_spc_blocks, walk_upload
 
         for entry in _upload_entries(real_check):
@@ -623,8 +640,17 @@ def shifted(real_check, tmp_path_factory):
         shutil.copytree(os.path.join(ROOT, "assets"), parent / "assets")
         path = parent / "asm" / f"bank_{bank:02X}.asm"
         lines = path.read_text(encoding="utf-8").splitlines()
-        index = lines.index("spc_upload_table:") if bank == 9 else 1
-        trimmed = shift_lines(lines, index, bank == 9)
+        if bank == 9:
+            index = lines.index("spc_upload_table:")
+        elif bank in CHAIN_BANKS:
+            first = _chain_heads(real_check, bank)[0]
+            name = next(i for i, e in enumerate(_upload_entries(real_check)) if e.used and e.header == first)
+            index = lines.index(f"spc_upload_{name:02x}:")
+        elif bank == 5:
+            index = 1
+        else:
+            index = 1
+        trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS)
         assert trimmed is not None
         path.write_text("\n".join(trimmed) + "\n", encoding="utf-8", newline="\n")
         out = parent / "shifted.sfc"
@@ -638,7 +664,7 @@ def shifted(real_check, tmp_path_factory):
 @pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
 def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
     at, end, insert = _site(real_check, first_placed, bank)
-    if bank != 9:
+    if bank not in CHAIN_BANKS:
         assert at == (bank << 16 | 0x8000)
     built = shifted(bank)
     assert len(built) == 1572864 == len(rom)
@@ -655,6 +681,10 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert grown["halves"] == 2
     if bank == 4:
         assert grown["data_table"] == 131
+    if bank == 5:
+        assert grown["operand"] == 36
+        assert grown["data_table"] == 600
+        assert grown["data_pointer_pair"] == 2
     if bank == 9:
         assert grown["upload_offset"] == 2
         assert grown["operand"] >= 2
@@ -662,7 +692,7 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert built[q:q + 3] == rom[q - 1:q + 2]
 
 
-@pytest.mark.parametrize("bank", [0, 9])
+@pytest.mark.parametrize("bank", [0, 5, 9, 0x0B, 0x0C])
 def test_real_rom_fast_shift_matches_shift_build(tmp_path, rom, real_check, first_placed, shifted, monkeypatch, bank):
     from tools.check_build import ROOT
 
@@ -705,13 +735,23 @@ def test_classifier_flags_a_word_that_grew_toward_another_bank(rom, real_check, 
     assert ("operand", item[1]) in bad
 
 
-@pytest.mark.parametrize("at", [0x058000, 0x06E3A0])
-def test_real_rom_banks_five_and_six_are_refused_without_force(tmp_path, rom, at):
+def test_real_rom_bank_six_is_refused_without_force(tmp_path, rom):
     from tools.check_build import ROOT
 
     out = tmp_path / "refused.sfc"
-    result = shift_build(rom, ROOT, at, str(out))
-    assert not result.ok and "--force" in result.reason and f"bank ${at >> 16:02X}" in result.reason
+    result = shift_build(rom, ROOT, 0x06E3A0, str(out))
+    assert not result.ok and "--force" in result.reason and "bank $06" in result.reason
+    assert not out.exists()
+
+
+def test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head(tmp_path, rom, real_check, monkeypatch):
+    from tools.check_build import ROOT
+
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
+    head = _chain_heads(real_check, 0x0A)[0]
+    out = tmp_path / "refused.sfc"
+    result = shift_build(rom, ROOT, head, str(out))
+    assert not result.ok and "bank $0A" in result.reason and "no free space" in result.reason
     assert not out.exists()
 
 
@@ -856,3 +896,106 @@ def test_pair_outcome_covers_the_carry_at_a_bank_boundary():
     assert _pair_outcome(0x8020, 0x85, 0x8020, 0x85, True) == "missed"
     assert _pair_outcome(0x8020, 0x85, 0x8020, 0x85, False) == "clean"
     assert _pair_outcome(0x8020, 0x85, 0x8021, 0x85, False) == "bad"
+
+
+UNREFERENCED_SET_STARTS = (0xA886, 0xA929, 0xAAC7, 0xAB50, 0xAD65, 0xAF18, 0xAFB9, 0xB020, 0xB075)
+ALLOWED_SET_START_COINCIDENCES = frozenset(
+    ("db", a)
+    for a in (
+        0x0484B6, 0x048A50, 0x05A671, 0x05A819, 0x05AB2F, 0x05AB34, 0x05ACDB, 0x05ACE0, 0x05ACE5,
+        0x05ACEA, 0x05AD2B, 0x05AD30, 0x05AD35, 0x05AD3A, 0x05C0A5, 0x05C35F, 0x05C43F, 0x05CC25,
+        0x05D8B3, 0x05EEC9, 0x0682EC, 0x06BBFE, 0x06FA3D, 0x0D8C1E, 0x0D8C27, 0x0D92A1, 0x0D9464,
+        0x0D9CE6, 0x0DC935, 0x0DC9CE, 0x0EB206, 0x0EB20A, 0x0FAD2D, 0x0FADF6,
+    )
+)
+DB_BYTES = re.compile(r"\$([0-9A-Fa-f]{2})")
+DB_TOKEN = re.compile(r"\$[0-9A-Fa-f]{2}")
+LABEL_LINE = re.compile(r"^[A-Za-z_]\w*:$")
+
+
+def _untyped_db_runs(real_check, bank):
+    from tools.spc_trace import load_spc_blocks
+
+    lengths = {
+        "spc_block_" + b.name: b.length
+        for b in load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml"))
+    }
+    placed = real_check.codemap.placed_instrs()
+    instrs = sorted(a for a in placed if a >> 16 == bank)
+    with open(os.path.join(ROOT, "asm", f"bank_{bank:02X}.asm"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    pos = bank << 16 | 0x8000
+    runs = []
+    index = 0
+    in_spc = False
+    last = None
+    for line in lines:
+        if line.startswith("org "):
+            continue
+        if LABEL_LINE.match(line):
+            last = line[:-1]
+            continue
+        if line.startswith("arch spc700"):
+            in_spc = True
+            pos += lengths[last]
+            continue
+        if line.startswith("arch 65816"):
+            in_spc = False
+            continue
+        if in_spc or line.startswith(("base ", "pushpc", "pullpc")):
+            continue
+        if line.startswith("db "):
+            tokens = [t.strip() for t in line[3:].split(",")]
+            if all(DB_TOKEN.fullmatch(t) for t in tokens):
+                runs.append((pos, [int(t[1:], 16) for t in tokens]))
+            pos += len(tokens)
+        elif line.startswith("dw "):
+            pos += 2 * (line.count(",") + 1)
+        elif line.startswith("dl "):
+            pos += 3 * (line.count(",") + 1)
+        elif line.startswith("incbin"):
+            name = re.search(r'"(.*)"', line).group(1)
+            pos += os.path.getsize(os.path.join(ROOT, "asm", name))
+        else:
+            assert instrs[index] == pos, (hex(pos), line)
+            pos += placed[instrs[index]].size
+            index += 1
+    assert pos == (bank << 16) + 0x10000
+    return runs
+
+
+def _untyped_words(real_check):
+    cm = real_check.codemap
+    words = []
+    for bank in range(0x10):
+        byte = {}
+        for start, values in _untyped_db_runs(real_check, bank):
+            for i, value in enumerate(values):
+                byte[start + i] = value
+        for a in byte:
+            if a + 1 in byte:
+                words.append(("db", a, byte[a] | byte[a + 1] << 8))
+    typed = set(cm.code_pointer_sites) | set(cm.data_pointer_sites) | set(cm.data_pointer_pair_sites)
+    for a, instr in cm.placed_instrs().items():
+        if a >> 16 > 0x0F or a in typed:
+            continue
+        if instr.size == 3 and (instr.mode in ("immediate_m", "immediate_x") or instr.opcode == 0xF4):
+            words.append(("imm", a, instr.operand))
+    return words
+
+
+def _sprite_set_starts(real_check):
+    starts = set(UNREFERENCED_SET_STARTS)
+    starts.update(a & 0xFFFF for a, n in real_check.symbols.rom.items() if n.startswith("sprite_set_") and a >> 16 == 5)
+    for site in real_check.hints.data_pointers:
+        pc = snes_to_pc(site.at)
+        starts.add(real_check.rom[pc + 1] | real_check.rom[pc + 2] << 8)
+    return starts
+
+
+def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(real_check):
+    starts = _sprite_set_starts(real_check)
+    assert len(starts) == 32
+    found = {(kind, a) for kind, a, value in _untyped_words(real_check) if value in starts}
+    assert found - ALLOWED_SET_START_COINCIDENCES == set()
+    assert ALLOWED_SET_START_COINCIDENCES - found == set()

@@ -18,7 +18,6 @@ MARK = "shift_here"
 MIN_PADDING = 16
 TAIL_LINES = 64
 UNTYPED_POINTER_BANKS = {
-    0x05: "untyped data pointers (Phase 2f Task 5), refused until Phase 2f Task 6",
     0x06: "untyped data pointers (Phase 2g)",
 }
 TARGET_BANK = 0x06

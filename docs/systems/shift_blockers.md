@@ -1,6 +1,6 @@
-# Shift blockers in banks $00 and $02-$08
+# Shift blockers in banks $00 and $02-$0C
 
-## Status after Phase 2e Task 6
+## Status after Phase 2f Task 6
 
 | Bank | Status | Build |
 | --- | --- | --- |
@@ -9,16 +9,20 @@
 | $02 | shiftable | `build/shifted_02.sfc` |
 | $03 | shiftable | `build/shifted_03.sfc` |
 | $04 | shiftable (blockers fixed) | `build/shifted_04.sfc` |
-| $05 | movable: every reference typed (Phase 2f Task 5, see `bank_05.md`); `shift_build` still refuses it without `--force` until Task 6 | `--force` build in the research scratchpad only |
+| $05 | shiftable: every reference typed (Phase 2f Task 5, see `bank_05.md`), passes the strict check with a `$00` data byte at $05:8000 | `build/shifted_05.sfc` |
 | $06 | blocked: raw data refs with an unknown data bank, 767 yield-dependent refs | refused without `--force` |
 | $07 | shiftable | `build/shifted_07.sfc` |
 | $08 | shiftable | `build/shifted_08.sfc` |
+| $09 | shiftable (chains 00 and 01 and the table, see "Bank $09") | `build/shifted_09.sfc` |
+| $0A | refused: no free byte after its first upload chain head (see "Banks $0A, $0B and $0C") | none |
+| $0B | shiftable (a `$00` byte before chain 1b at $0B:8467) | `build/shifted_0B.sfc` |
+| $0C | shiftable (a `$00` byte before chain 46 at $0C:8229) | `build/shifted_0C.sfc` |
 
 The test `test_real_rom_shift_each_bank` builds each shiftable bank with the nop at its first instruction and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
 
-Not covered: the plan's bank $09 shift test was dropped, because `shift_build` needs a placed instruction at `--at`. Proving banks $05, $06, $09-$0C and the stage banks needs a data-insert mode in `shift_build` (Phase 2f).
+Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Still not covered: bank $06, the stage banks and banks $0D and up.
 
-What changed in the tools: `shift_build` trims the $FF run before a labelled tail (bank $00), `code_pointer_halves` types the two split task addresses, `data_tables` types the two bank $04 pointer tables, and `shift_build` refuses banks $05 and $06 (and any bank with yield-dependent refs) unless `--force`.
+What changed in the tools: `shift_build` trims the $FF run before a labelled tail (bank $00), `code_pointer_halves` types the two split task addresses, `data_tables` types the two bank $04 pointer tables, and `shift_build` refuses bank $06 (and any bank with yield-dependent refs) unless `--force`.
 
 Research wave 7 (2026-12-13). Wave 5 showed that bank $01 can move by one byte (see `data_tables.md`), and the user booted that build. This page does the same check for bank $00 and banks $02-$08: what still holds an address in the bank as a plain number, so that a one-byte insertion at the bank's first instruction would break it.
 
@@ -93,7 +97,9 @@ No code. Research wave 8 (Phase 2f Task 5, 2026-12-14) found every reference int
 
 `shift_build --at '$05:8000' --force` (a `$00` byte at $05:8000, the last $FF at $05:FFFF removed), judged with the strict classifier: 36 operands, 600 data table words and 2 pairs grew by exactly one; 0 bad, 0 unexplained bytes, and 0 missed among the references the classifier knows. It only judges typed or labelled references and cannot see an untyped one, so the list in `bank_05.md` rests on the research, not on the classifier. Open blockers: none known.
 
-Verdict: movable. `UNTYPED_POINTER_BANKS` still lists $05, so `shift_build` refuses it without `--force` until Phase 2f Task 6. The `--force` build was checked byte by byte but not played.
+Verdict: shiftable. Phase 2f Task 6 removed $05 from `UNTYPED_POINTER_BANKS` after `test_real_rom_shift_each_bank` passed for it, and built `build/shifted_05.sfc` (insert at $05:8000, last $FF of the bank removed) without `--force`. Built, not played.
+
+The classifier cannot see an untyped reference, so `test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start` scans every untyped 16-bit word in banks $00-$0F (bytes in untyped `db` runs at any offset, and 16-bit immediates and `PEA` operands of traced instructions that carry no hint) for a value equal to a sprite set start. It found 34 and all 34 are in its allow-list, each with a reason in `bank_05.md`, "Untyped word scan". The scan covers sprite set starts only: a scan against every bank $05 label (640) found 13,382 coincidences and against the 39 structure starts 300, and those cannot be listed one by one.
 
 ## Bank $06
 
@@ -126,3 +132,19 @@ Moved: the table, chain 00 (volume presets, SPC driver, end header) and chain 01
 Assumption: the byte after a length-0 header is never read (`apu_upload` returns after the four header bytes). The two `$FF` fillers are not referenced by the table.
 
 Status: shiftable (chains 00-01 and the table); built, not played.
+
+## Banks $0A, $0B and $0C (Phase 2f Task 6)
+
+These banks hold sound data only: BRR samples, music streams and sample sets, each in an upload chain (`sound.md`). The insert goes before the first chain head in the bank, the address an `spc_upload_table` entry points at, so the table entry and everything after the head move. The tool rule is unchanged: the byte comes out of the last `$FF` filler between a chain end header and the next head, so chains after that filler stay put.
+
+All three banks start in the middle of a chain from the bank before. Chain 02 (common samples) runs from $09:B652 to $0A:B180, chain 1a (music) from $0A:FF05 into $0B, and chain 45 (sample set 45) from $0B:FB72 into $0C. That data sits before the insert point, so it does not move, and no header length changes.
+
+| Bank | Insert | Removed filler | Result |
+| --- | --- | --- | --- |
+| $0A | $0A:B185, head of chain 10 | none | refused |
+| $0B | $0B:8467, head of chain 1b | before chain 45 at $0B:FB72 | shiftable, `build/shifted_0B.sfc` |
+| $0C | $0C:8229, head of chain 46 | before chain 48 at $0C:86C4 | shiftable, `build/shifted_0C.sfc` |
+
+Bank $0A is refused with `bank $0A has no free space at its end to remove (padding before a tail needs a tail with no run of 16 $FF bytes)`. Its only `$FF` filler is the byte at $0A:B184, which sits directly before the first head at $0A:B185, and the rule only takes a filler after the insert point. Every later chain in the bank follows the one before without a gap. The test `test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head` pins the refusal. Moving the first head by taking that one filler would be a new trimming rule, which this task did not add. Moving chain 02 instead would need a cascade through banks $09 and $0A.
+
+Strict classifier results: bank $0B 42 upload table offsets grew by one (chains 1b to 44 in the table), bank $0C 2 (chains 46 and 47); 0 bad, 0 unexplained bytes, 0 missed. Nothing in code points into these banks except through `spc_upload_table`, and that is typed, so no operand, table word or pair grew. Both builds are untested.
