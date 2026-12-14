@@ -3,7 +3,7 @@ import os
 import pytest
 
 from tests.helpers import make_rom
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, RecordPointers
 from tools.trace import trace
 from tools.validate_hints import Problem, validate
 
@@ -396,3 +396,57 @@ def test_duplicate_sites_across_keys_flagged():
 def test_duplicate_hint_site_kinds(hints):
     problems = _pointer_case(PAIR_CHUNKS, hints, x8=False)
     assert "duplicate_hint_site" in [p.kind for p in problems]
+
+
+def _record_case(chunks, records):
+    rom = make_rom(chunks)
+    hints = Hints(record_pointers=records)
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    return validate(rom, hints, cm)
+
+
+RECORD_CHUNKS = {0x8000: b"\x60", 0x8010: b"\x05\x20\x80\x05\x22\x80\x00", 0x8020: b"\x01\x02\x03\x04"}
+
+
+def test_good_record_pointers_are_clean():
+    assert _record_case(RECORD_CHUNKS, [RecordPointers(0x8010, 3, 1, 0, end_byte=0)]) == []
+
+
+def test_overlapping_record_runs_flagged():
+    records = [RecordPointers(0x8010, 3, 1, 0, end_byte=0), RecordPointers(0x8013, 3, 1, 0, end_byte=0)]
+    assert "record_overlap" in [p.kind for p in _record_case(RECORD_CHUNKS, records)]
+
+
+def test_record_pointer_below_8000_flagged():
+    chunks = {**RECORD_CHUNKS, 0x8010: b"\x05\x20\x10\x00"}
+    problems = _record_case(chunks, [RecordPointers(0x8010, 3, 1, 0, end_byte=0)])
+    assert problems[0].kind == "bad_target"
+
+
+def test_record_pointer_into_code_flagged():
+    chunks = {**RECORD_CHUNKS, 0x8010: b"\x05\x00\x80\x00"}
+    problems = _record_case(chunks, [RecordPointers(0x8010, 3, 1, 0, end_byte=0)])
+    assert problems[0].kind == "target_in_code"
+
+
+def test_record_pointer_into_instruction_flagged():
+    chunks = {0x8000: b"\xA9\x00\x85\x10\x60", **{k: v for k, v in RECORD_CHUNKS.items() if k != 0x8000}}
+    chunks[0x8010] = b"\x05\x03\x80\x00"
+    problems = _record_case(chunks, [RecordPointers(0x8010, 3, 1, 0, end_byte=0)])
+    assert problems[0].kind in ("target_in_code",)
+
+
+def test_record_pointer_run_over_code_flagged():
+    chunks = {0x8000: b"\xEA\xEA\xEA\xEA\x60", **{k: v for k, v in RECORD_CHUNKS.items() if k != 0x8000}}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    problems = validate(rom, Hints(record_pointers=[RecordPointers(0x8000, 3, 1, 0, count=1)]), cm)
+    assert "table_in_code" in [p.kind for p in problems]
+
+
+def test_record_pointer_run_without_terminator_reported():
+    rom = make_rom({0x8000: b"\x60"}, fill=0x01)
+    hints = Hints(record_pointers=[RecordPointers(0x8022, 3, 1, 0, end_byte=0)])
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    problems = validate(rom, hints, cm)
+    assert problems[0].kind == "bad_record_run" and "no terminator" in problems[0].detail

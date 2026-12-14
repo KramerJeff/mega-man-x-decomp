@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
@@ -176,7 +176,9 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
         if jt.count >= 1 and jpc is not None and jpc + 2 * jt.count <= len(rom):
             table_bytes.update(range(canonical(jt.table), canonical(jt.table) + 2 * jt.count))
 
-    for dt in hints.data_tables:
+    for rp in hints.record_pointers:
+        used.add(("record_pointers", canonical(rp.start)))
+    for dt in list(hints.data_tables) + expand_record_pointers(rom, hints):
         dpc = pc_or_none(rom, dt.table)
         if dpc is None or dpc + 2 * dt.count > len(rom):
             cm.stops.append(Stop(canonical(dt.table), "bad_hint"))
@@ -805,6 +807,7 @@ def _unused_hints(hints, used, cm):
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
     declared |= {("code_pointer_halves", canonical(h.hi)) for h in hints.code_pointer_halves}
     declared |= {("data_table", canonical(t.table)) for t in hints.data_tables}
+    declared |= {("record_pointers", canonical(r.start)) for r in hints.record_pointers}
     declared |= {("data_pointer", canonical(p.at)) for p in hints.data_pointers}
     declared |= {("data_pointer_pairs", canonical(p.lo)) for p in hints.data_pointer_pairs}
     declared |= {("returns", canonical(a)) for a in hints.returns}

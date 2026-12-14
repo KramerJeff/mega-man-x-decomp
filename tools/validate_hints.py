@@ -1,9 +1,9 @@
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from tools.decode import decode, instr_size
-from tools.hints import load_project_hints
+from tools.hints import Hints, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.trace import trace_project
 
@@ -94,6 +94,25 @@ def _table_problems(rom, at, start, stride, count, targets, inside, m8, x8):
     return problems
 
 
+def _record_problems(rom, hints):
+    problems = []
+    tables = []
+    spans = []
+    for rp in hints.record_pointers:
+        try:
+            spans.append(record_pointer_span(rom, rp) + (canonical(rp.start),))
+            tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
+        except ValueError as err:
+            problems.append(Problem("bad_record_run", canonical(rp.start), str(err)))
+    spans.sort()
+    for (first_start, first_end, first_at), (second_start, _, second_at) in zip(spans, spans[1:]):
+        if second_start < first_end:
+            problems.append(
+                Problem("record_overlap", second_at, f"run overlaps the run at {fmt_addr(first_at)}")
+            )
+    return problems, tables
+
+
 def _table_cover(hints):
     cover = {}
     for t in hints.jump_tables:
@@ -111,7 +130,8 @@ def _table_cover(hints):
 
 
 def _data_table_problems(rom, hints, placed, inside):
-    problems = []
+    problems, expanded = _record_problems(rom, hints)
+    hints = replace(hints, data_tables=list(hints.data_tables) + expanded)
     cover = _table_cover(hints)
     for table in hints.data_tables:
         at = canonical(table.table)

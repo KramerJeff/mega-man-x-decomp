@@ -92,7 +92,7 @@ No code. Research wave 8 (Phase 2f Task 5, 2026-12-14) found every reference int
 - DMA sources `#$8000`/`#$8010` with bank `#$85` at $00:CB2F/$00:CB1E and $00:CB59/$00:CB48: 2 `data_pointer_pairs`.
 - Sprite set addresses stored to +$31 (29 sites) and to the player's $0BD9 (2 sites), read by `object_queue_sprite_tiles` ($04:8FCA) with DB $85: 31 `data_pointers`.
 - `palette_cycle_table` ($05:8022, 30 words), `stage_object_list_table` ($05:82C2, 16 words) and `sprite_sets_by_param` ($86:D3C5, 4 sprite set addresses loaded into +$31 at $07:D05F): 3 `data_tables`.
-- Pointers inside mixed records: 104 in the palette cycle records (bank $05), 274 in the palette set records at $86:8333 and 172 in the weapon palette records at $86:A2EA (bank $06). Each is a one-word `data_tables` entry in `hints_generated.yaml`.
+- Pointers inside mixed records: 104 in the palette cycle records (bank $05), 274 in the palette set records at $86:8333 and 172 in the weapon palette records at $86:A2EA (bank $06). Each is a word of a `record_pointers` run in `hints.yaml`.
 - The three long reads ($01:DA9C, $01:DACE, $01:F5FD) and the two absolute reads with DB $85 ($00:DB87, $04:8F89) were already labels. Offsets inside sprite sets, cycle records and the weapon palette tables are relative and need nothing.
 
 `shift_build --at '$05:8000' --force` (a `$00` byte at $05:8000, the last $FF at $05:FFFF removed), judged with the strict classifier: 36 operands, 600 data table words and 2 pairs grew by exactly one; 0 bad, 0 unexplained bytes, and 0 missed among the references the classifier knows. It only judges typed or labelled references and cannot see an untyped one, so the list in `bank_05.md` rests on the research, not on the classifier. Open blockers: none known.

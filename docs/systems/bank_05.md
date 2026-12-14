@@ -49,15 +49,15 @@ The fields +$20, +$27 and +$38 are read with DB $86 (see `objects.md`), so they 
 - Entries of 3 bytes: a frame count (non-zero), then a 16-bit pointer into bank $05 to 16 colours. Each entry is copied to the buffer when it starts.
 - An end entry: a $00 byte, then a 16-bit offset relative to the address of the offset word, which leads back to an entry of the same record (the cycle loops).
 
-The relative offsets move with the records. The pointers do not: 104 of them, each typed as a one-word `data_tables` entry.
+The relative offsets move with the records. The pointers do not: 104 of them, each typed by a `record_pointers` run.
 
 ### Palette sets (records in bank $06)
 
-`palette_load_set` takes a set number in Y (doubled) and reads the 16-bit pointer table at $86:8133 (255 used entries; see "Assumptions"). Each record in bank $06 ($86:8333-$86:8874) is a list of 4-byte entries ended by a $00 byte: a colour count, a 16-bit pointer into bank $05, and a slot (doubled, the offset into $0300). 252 records, 274 distinct pointer words, each typed as a one-word `data_tables` entry with bank $05. Two records share their last entry ($86:83AB is the tail of the record before it).
+`palette_load_set` takes a set number in Y (doubled) and reads the 16-bit pointer table at $86:8133 (255 used entries; see "Assumptions"). Each record in bank $06 ($86:8333-$86:8874) is a list of 4-byte entries ended by a $00 byte: a colour count, a 16-bit pointer into bank $05, and a slot (doubled, the offset into $0300). 252 records, 274 distinct pointer words, each typed by a `record_pointers` run with bank $05. Two records share their last entry ($86:83AB is the tail of the record before it).
 
 ### Weapon palettes (records in bank $06)
 
-The routine at $00:B4F2 picks a record by `wram_level_id` and the weapon number in $1F0A through `weapon_palette_offsets` ($86:A260). All offsets are relative to $86:A260: 13 words per stage lead to 56 second-level words, which lead to 50 records at $86:A2EA-$86:A551. A record is a list of 3-byte entries ended by $FFFF: a 16-bit pointer into bank $05 to 16 colours, then a slot byte. 172 pointer words, each typed as a one-word `data_tables` entry with bank $05. The relative offsets stay as they are, because bank $06 does not move here.
+The routine at $00:B4F2 picks a record by `wram_level_id` and the weapon number in $1F0A through `weapon_palette_offsets` ($86:A260). All offsets are relative to $86:A260: 13 words per stage lead to 56 second-level words, which lead to 50 records at $86:A2EA-$86:A551. A record is a list of 3-byte entries ended by $FFFF: a 16-bit pointer into bank $05 to 16 colours, then a slot byte. 172 pointer words, each typed by a `record_pointers` run with bank $05. The relative offsets stay as they are, because bank $06 does not move here.
 
 ### Stage object lists
 
@@ -84,20 +84,25 @@ Other writes to +$31 do not hold a bank $05 address: the 8-bit stores belong to 
 | `data_pointer_pairs` | `hints.yaml` | 2 | $00:CB2F/$00:CB1E and $00:CB59/$00:CB48, the DMA sources |
 | `data_pointers` | `hints.yaml` | 31 | sprite set addresses (29 stores to +$31, 2 to $0BD9) |
 | `data_tables` | `hints.yaml` | 3 | `palette_cycle_table` (30), `stage_object_list_table` (16), `sprite_sets_by_param` (4, in bank $06) |
-| `data_tables` (one word each) | `hints_generated.yaml` | 550 | 104 cycle entries in bank $05, 274 palette set pointers and 172 weapon palette pointers in bank $06 |
+| `record_pointers` | `hints.yaml` | 325 | 104 cycle entries in bank $05, 274 palette set pointers and 172 weapon palette pointers in bank $06 |
 
-A pointer that sits inside a mixed record is a `data_tables` entry with count 1: a run of one 16-bit pointer. The table start gets a label (`data_06xxxx` or `data_05xxxx`) and the word becomes `dw label`.
+A pointer that sits inside a mixed record is a word of a `record_pointers` run. The word's address gets a label (`data_06xxxx` or `data_05xxxx`) and the word becomes `dw label`.
 
 `check_build` now prints `data table words: 731` (131 before) and `data pointer immediates: 35` (31 immediates plus both halves of 2 pairs). Raw data refs stay 22 and the code bytes stay 192,568.
 
-### Generator for `hints_generated.yaml`
+### Record pointer entries
 
-The 550 one-word tables were written by a scratch script (not committed). It reads the ROM and:
+The 550 pointer words inside mixed records are 325 `record_pointers` entries in `config/hints.yaml`. An entry names the first record of a run, the record size (`stride`), the byte offset of the 16-bit pointer inside a record (`offset`), and where the run stops. Each pointer is emitted as `dw label` with the same label naming as a one-word `data_tables` entry. Runs may not overlap, and a run that reaches the end of the bank without a terminator is refused.
 
-1. For each of the 30 words of `palette_cycle_table`, walks the record from its second byte in steps of 3 until a $00 byte, keeping each entry address + 1.
-2. For entries 0-254 of the table at $86:8133, walks the bank $06 record in steps of 4 until a $00 byte, keeping each entry address + 1.
-3. Reads 13 words at $86:A260, then the second-level words from $86:A260 + (smallest first-level word) up to the first record, and walks each record $86:A260 + word in steps of 3 until $FFFF, keeping each entry address.
-4. Checks that every kept word is at least $8000, and writes one `{table, count: 1, bank: "$05"}` line per address, sorted, as the `data_tables` section at the end of `config/hints_generated.yaml`.
+| Kind | Entries | Start | Stride | Offset | Stop | Pointers |
+| --- | --- | --- | --- | --- | --- | --- |
+| Palette cycle records (bank $05) | 24 | record address + 1 (past the slot byte) | 3 | 1 | `end_byte: "$00"` | 104 |
+| Palette set records (bank $06) | 251 | record address | 4 | 1 | `end_byte: "$00"` | 274 |
+| Weapon palette records (bank $06) | 50 | record address | 3 | 0 | `end: "$FFFF"` | 172 |
+
+The run starts come from the three tables that point at the records: the 30 words of `palette_cycle_table` (24 distinct records), the 255 used words at $86:8133 (251 distinct starts), and the 56 second-level words of the weapon palette offsets (50 distinct records, from $86:A260 plus the word). The weapon palette first level (13 words) and second level (56 words) are offsets relative to $86:A260, not pointers, so they are left untyped; only the record runs are entries. The palette set record at $06:83A7 is a `count: 1` run, because the next record starts at its second entry ($86:83AB is the shared tail).
+
+`tests/test_hints.py` walks the same three structures from the ROM and checks that the `record_pointers` entries cover exactly the 550 words (104, 274 and 172).
 
 ## Assumptions
 

@@ -370,3 +370,123 @@ def test_data_pointer_clash_between_files(tmp_path, text, section):
     (tmp_path / "config" / "hints_generated.yaml").write_text(text)
     with pytest.raises(ValueError, match=rf"{section} \$05:80.*hints\.yaml.*hints_generated\.yaml"):
         hints_module.load_project_hints(str(tmp_path))
+
+
+RECORDS = "record_pointers:\n- {start: $05:8060, stride: 3, offset: 1, bank: $05, count: 4}\n"
+RECORDS_END = "record_pointers:\n- {start: $05:8060, stride: 4, offset: 0, bank: $05, end: $FFFF}\n"
+RECORDS_END_BYTE = "record_pointers:\n- {start: $05:8060, stride: 3, offset: 1, bank: $05, end_byte: $00}\n"
+
+
+def test_load_hints_reads_record_pointers(tmp_path):
+    h = load_hints(write(tmp_path, RECORDS))
+    assert h.record_pointers == [hints_module.RecordPointers(0x058060, 3, 1, 5, count=4)]
+
+
+def test_load_hints_reads_record_pointer_terminators(tmp_path):
+    assert load_hints(write(tmp_path, RECORDS_END)).record_pointers[0].end == 0xFFFF
+    assert load_hints(write(tmp_path, RECORDS_END_BYTE)).record_pointers[0].end_byte == 0
+
+
+@pytest.mark.parametrize(
+    "item,message",
+    [
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05}", r"record_pointers\[0\].*exactly one of count, end, end_byte"),
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05, count: 1, end: $FFFF}", r"record_pointers\[0\].*exactly one"),
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05, end: $FFFF, end_byte: $00}", r"record_pointers\[0\].*exactly one"),
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05, count: 0}", r"record_pointers\[0\].*count.*positive"),
+        ("{start: $05:8060, stride: 0, offset: 0, bank: $05, count: 1}", r"record_pointers\[0\].*stride.*positive"),
+        ("{start: $05:8060, stride: 3, offset: -1, bank: $05, count: 1}", r"record_pointers\[0\].*offset"),
+        ("{start: $05:8060, stride: 3, offset: 2, bank: $05, count: 1}", r"record_pointers\[0\].*offset.*stride"),
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05, end: $10000}", r"record_pointers\[0\].*end"),
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05, end_byte: $100}", r"record_pointers\[0\].*end_byte"),
+        ("{start: $05:8060, stride: 3, offset: 1, count: 1}", r"record_pointers\[0\]: missing bank"),
+        ("{start: $05:8060, stride: 3, offset: 1, bank: $05, count: 1, step: 2}", r"record_pointers\[0\].*step"),
+        ("{start: 'zz', stride: 3, offset: 1, bank: $05, count: 1}", r"record_pointers\[0\].*zz.*start"),
+    ],
+)
+def test_record_pointers_errors(tmp_path, item, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, f"record_pointers:\n- {item}\n"))
+
+
+def test_record_pointers_duplicate_start_errors(tmp_path):
+    with pytest.raises(ValueError, match=r"record_pointers \$05:8060"):
+        load_hints(write(tmp_path, RECORDS + RECORDS.split("\n", 1)[1]))
+
+
+def test_record_pointers_clash_between_files(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(RECORDS)
+    (tmp_path / "config" / "hints_generated.yaml").write_text(RECORDS)
+    with pytest.raises(ValueError, match=r"record_pointers \$05:8060.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
+def test_record_pointer_sites_count_form():
+    rom = make_rom({0x058060: bytes(range(1, 20))})
+    rp = hints_module.RecordPointers(0x058060, 3, 1, 5, count=3)
+    assert hints_module.record_pointer_sites(rom, rp) == [0x058061, 0x058064, 0x058067]
+
+
+def test_record_pointer_sites_end_form_stops_before_terminator():
+    rom = make_rom({0x058060: b"\x01\x00\xAA\xBB\x02\x00\xCC\xDD\xFF\xFF\xEE\xEE"})
+    rp = hints_module.RecordPointers(0x058060, 4, 2, 5, end=0xFFFF)
+    assert hints_module.record_pointer_sites(rom, rp) == [0x058062, 0x058066]
+
+
+def test_record_pointer_sites_end_byte_form_stops_before_terminator():
+    rom = make_rom({0x058060: b"\x07\x00\x80\x07\x00\x81\x00\x00\x00"})
+    rp = hints_module.RecordPointers(0x058060, 3, 1, 5, end_byte=0)
+    assert hints_module.record_pointer_sites(rom, rp) == [0x058061, 0x058064]
+
+
+def test_record_pointer_sites_without_terminator_refused():
+    rom = make_rom({0x058000: b"\x01" * 0x8000}, fill=0x01)
+    rp = hints_module.RecordPointers(0x058022, 3, 1, 5, end_byte=0)
+    with pytest.raises(ValueError, match=r"\$05:8022.*no terminator"):
+        hints_module.record_pointer_sites(rom, rp)
+
+
+def test_record_pointer_sites_count_past_bank_refused():
+    rom = make_rom({0x058000: b"\x01" * 0x8000}, fill=0x01)
+    rp = hints_module.RecordPointers(0x05FFF0, 3, 1, 5, count=10)
+    with pytest.raises(ValueError, match=r"\$05:FFF0.*bank"):
+        hints_module.record_pointer_sites(rom, rp)
+
+
+def test_record_pointers_cover_the_same_550_words_on_real_rom(real_check):
+    rom = real_check.rom
+    sites = set()
+    for rp in real_check.hints.record_pointers:
+        sites.update(rom_module.canonical(s) for s in hints_module.record_pointer_sites(rom, rp))
+    assert len(sites) == 550
+    cycle = set()
+    for i in range(30):
+        pc = rom_module.snes_to_pc(0x058022 + 2 * i)
+        at = 0x050000 | (rom[pc] | rom[pc + 1] << 8)
+        at += 1
+        while rom[rom_module.snes_to_pc(at)] != 0:
+            cycle.add(at + 1)
+            at += 3
+    palette = set()
+    for i in range(255):
+        pc = rom_module.snes_to_pc(0x068133 + 2 * i)
+        at = 0x060000 | (rom[pc] | rom[pc + 1] << 8)
+        while rom[rom_module.snes_to_pc(at)] != 0:
+            palette.add(at + 1)
+            at += 4
+    weapon = set()
+    base = rom_module.snes_to_pc(0x06A260)
+    firsts = [rom[base + 2 * i] | rom[base + 2 * i + 1] << 8 for i in range(13)]
+    at = base + min(firsts)
+    seconds = set()
+    while at < rom_module.snes_to_pc(0x06A2EA):
+        seconds.add(rom[at] | rom[at + 1] << 8)
+        at += 2
+    for offset in seconds:
+        rec = 0x06A260 + offset
+        while rom[rom_module.snes_to_pc(rec)] | rom[rom_module.snes_to_pc(rec) + 1] << 8 != 0xFFFF:
+            weapon.add(rec)
+            rec += 3
+    assert sites == cycle | palette | weapon
+    assert (len(cycle), len(palette), len(weapon)) == (104, 274, 172)

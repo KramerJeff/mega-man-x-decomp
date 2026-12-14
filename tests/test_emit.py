@@ -7,7 +7,7 @@ from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable, RecordPointers
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -1437,3 +1437,31 @@ def test_data_pointer_pair_follows_a_shifted_target(tmp_path):
     path.write_text("\n".join(lines) + "\n")
     built = assemble(out / "main.asm")
     assert built[0x28001:0x28003] == b"\x01\x81" and built[0x28004] == 0x85
+
+
+RP_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x05\x20\x80\x05\x22\x80\x00\x00\x00",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def test_record_pointers_emit_dw_inside_records(tmp_path):
+    rom = make_rom(RP_CHUNKS)
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 3, 1, 0, end_byte=0)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw data_008020" in text
+    assert "dw data_008022" in text
+    assert "db $05" in text
+    assert result.data_table_words == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_record_pointers_without_terminator_in_bank_refused():
+    rom = make_rom({0x058000: b"\x01" * 0x8000}, fill=0x01)
+    hints = Hints(record_pointers=[RecordPointers(0x058022, 3, 1, 5, end_byte=0)])
+    with pytest.raises(ValueError) as err:
+        trace(rom, [Entry(0x058000, True, True)], hints)
+    assert "no terminator" in str(err.value) and "$05:8022" in str(err.value)

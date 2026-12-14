@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import canonical, fmt_addr, parse_snes_addr
+from tools.rom import canonical, fmt_addr, parse_snes_addr, pc_or_none
 
 
 @dataclass
@@ -59,6 +59,17 @@ class DataTable:
 
 
 @dataclass
+class RecordPointers:
+    start: int
+    stride: int
+    offset: int
+    bank: int
+    count: int = None
+    end: int = None
+    end_byte: int = None
+
+
+@dataclass
 class CodeTable:
     table: int
     count: int
@@ -85,6 +96,7 @@ class Hints:
     data_banks: dict = field(default_factory=dict)
     code_pointer_halves: list = field(default_factory=list)
     data_tables: list = field(default_factory=list)
+    record_pointers: list = field(default_factory=list)
     data_pointers: list = field(default_factory=list)
     data_pointer_pairs: list = field(default_factory=list)
 
@@ -112,6 +124,7 @@ SECTIONS = {
     "data_banks",
     "code_pointer_halves",
     "data_tables",
+    "record_pointers",
     "data_pointers",
     "data_pointer_pairs",
 }
@@ -122,11 +135,12 @@ ITEM_KEYS = {
     "code_pointers": ("at", "bank", "m8", "x8"),
     "code_pointer_halves": ("hi", "lo", "bank", "m8", "x8"),
     "data_tables": ("table", "count", "bank"),
+    "record_pointers": ("start", "stride", "offset", "bank"),
     "data_pointers": ("at", "bank"),
     "data_pointer_pairs": ("lo", "bank_at"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
 }
-OPTIONAL_KEYS = {"code_tables": ("stride", "long")}
+OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("count", "end", "end_byte")}
 
 
 def _addr(where, key, value):
@@ -168,6 +182,76 @@ def _positive(where, item, key):
     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
         raise ValueError(f"{where}: {key} must be a positive integer")
     return value
+
+
+def _bounded(where, key, value, limit):
+    if isinstance(value, bool):
+        raise ValueError(f"{where}: bad value {value!r} for {key}")
+    try:
+        number = parse_addr(value)
+    except (ValueError, TypeError):
+        raise ValueError(f"{where}: bad value {value!r} for {key}") from None
+    if number < 0 or number > limit:
+        raise ValueError(f"{where}: {key} {value!r} is out of range")
+    return number
+
+
+def _record_pointers(where, r):
+    given = [key for key in ("count", "end", "end_byte") if key in r]
+    if len(given) != 1:
+        raise ValueError(f"{where}: needs exactly one of count, end, end_byte")
+    stride = _positive(where, r, "stride")
+    offset = r["offset"]
+    if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
+        raise ValueError(f"{where}: offset must be a non-negative integer")
+    if offset + 2 > stride:
+        raise ValueError(f"{where}: offset {offset} leaves no room for a word inside stride {stride}")
+    return RecordPointers(
+        _addr(where, "start", r["start"]),
+        stride,
+        offset,
+        _addr(where, "bank", r["bank"]),
+        _positive(where, r, "count") if "count" in r else None,
+        _bounded(where, "end", r["end"], 0xFFFF) if "end" in r else None,
+        _bounded(where, "end_byte", r["end_byte"], 0xFF) if "end_byte" in r else None,
+    )
+
+
+def _in_bank(rom, at, width):
+    pc = pc_or_none(rom, at)
+    return pc is not None and (at & 0xFFFF) + width <= 0x10000 and pc + width <= len(rom)
+
+
+def record_pointer_sites(rom, rp):
+    start = canonical(rp.start)
+    width = 2 if rp.end is not None else 1 if rp.end_byte is not None else 0
+    sites = []
+    while rp.count is None or len(sites) < rp.count:
+        at = start + rp.stride * len(sites)
+        if rp.count is None:
+            if not _in_bank(rom, at, width):
+                raise ValueError(f"record_pointers {fmt_addr(start)}: no terminator before the end of the bank")
+            pc = pc_or_none(rom, at)
+            if int.from_bytes(rom[pc:pc + width], "little") == (rp.end if rp.end is not None else rp.end_byte):
+                break
+        if not _in_bank(rom, at + rp.offset, 2):
+            if rp.count is None:
+                raise ValueError(f"record_pointers {fmt_addr(start)}: no terminator before the end of the bank")
+            raise ValueError(f"record_pointers {fmt_addr(start)}: record {len(sites)} runs past the bank")
+        sites.append(at + rp.offset)
+    return sites
+
+
+def record_pointer_span(rom, rp):
+    start = canonical(rp.start)
+    return start, start + rp.stride * len(record_pointer_sites(rom, rp))
+
+
+def expand_record_pointers(rom, hints):
+    tables = []
+    for rp in hints.record_pointers:
+        tables.extend(DataTable(site, 1, rp.bank) for site in record_pointer_sites(rom, rp))
+    return tables
 
 
 def _return_flags(key, value):
@@ -298,6 +382,7 @@ def load_hints(path):
         )
         for _, where, t in _items(raw, "data_tables")
     ]
+    record_pointers = [_record_pointers(where, r) for _, where, r in _items(raw, "record_pointers")]
     data_pointers = [
         DataPointer(_addr(where, "at", p["at"]), _addr(where, "bank", p["bank"]))
         for _, where, p in _items(raw, "data_pointers")
@@ -329,6 +414,7 @@ def load_hints(path):
         [a for h in halves for a in (h.hi, h.lo)] + [p.at for p in pointers],
     )
     _check_unique("data_tables", (t.table for t in data_tables))
+    _check_unique("record_pointers", (r.start for r in record_pointers))
     _check_unique(
         "data_pointers",
         [p.at for p in data_pointers]
@@ -338,7 +424,7 @@ def load_hints(path):
     )
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
-        data_pointers, data_pointer_pairs,
+        record_pointers, data_pointers, data_pointer_pairs,
     )
 
 
@@ -354,6 +440,8 @@ def _keyed(hints):
         keyed[("code_tables", canonical(t.table))] = t
     for t in hints.data_tables:
         keyed[("data_tables", canonical(t.table))] = t
+    for r in hints.record_pointers:
+        keyed[("record_pointers", canonical(r.start))] = r
     for h in hints.code_pointer_halves:
         keyed[("code_pointer_halves", canonical(h.hi))] = h
         keyed[("code_pointer_halves", canonical(h.lo))] = h
@@ -389,6 +477,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         {**first.data_banks, **second.data_banks},
         first.code_pointer_halves + second.code_pointer_halves,
         first.data_tables + second.data_tables,
+        first.record_pointers + second.record_pointers,
         first.data_pointers + second.data_pointers,
         first.data_pointer_pairs + second.data_pointer_pairs,
     )
