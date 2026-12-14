@@ -490,3 +490,10 @@ def test_record_pointers_cover_the_same_550_words_on_real_rom(real_check):
             rec += 3
     assert sites == cycle | palette | weapon
     assert (len(cycle), len(palette), len(weapon)) == (104, 274, 172)
+
+
+def test_record_pointer_sites_start_outside_rom_refused():
+    rom = make_rom({0x8000: b"\x01"})
+    rp = hints_module.RecordPointers(0x058022, 3, 1, 5, end_byte=0)
+    with pytest.raises(ValueError, match=r"\$05:8022.*start outside the ROM"):
+        hints_module.record_pointer_sites(rom, rp)
