@@ -88,6 +88,12 @@ class Emitted(list):
     raw_data_ref_sites = ()
     yield_dependent_refs = 0
     yield_dependent_ref_banks = {}
+    yield_verified_refs = 0
+    yield_verified_ref_banks = {}
+    yield_unverified_refs = 0
+    yield_unverified_ref_banks = {}
+    yield_contradicted_refs = 0
+    yield_contradicted_ref_banks = {}
     spc_code_bytes = 0
     spc_raw_branches = 0
     spc_upload_entries_typed = 0

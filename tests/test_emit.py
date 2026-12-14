@@ -1238,3 +1238,47 @@ def test_data_table_with_a_code_target_stays_numeric(tmp_path):
     assert result.data_table_words == 0
     assert result.raw_table_words == 3 and result.tables_skipped == 1
     assert assemble(tmp_path / "main.asm") == rom
+
+
+YIELD_READ_CHUNKS = {
+    0x8000: SET_DB_80 + b"\x20\x20\x80" + SET_DB_80 + b"\x20\x40\x80\xAD\x00\xA0\xAD\x00\x10\x60",
+    0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",
+    0x8040: b"\x9A\x60",
+    0xA000: b"\x11\x22",
+}
+
+
+def _emit_traced(tmp_path, dbs):
+    from tools.import_db_trace import DbTrace, TraceSite
+    from tools.rom import ROM_SHA1
+
+    rom = make_rom(YIELD_READ_CHUNKS)
+    db_trace = DbTrace(ROM_SHA1, {0x800E: TraceSite(set(dbs), 1, "resume")} if dbs else {})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(), db_trace=db_trace)
+    return rom, emit(rom, cm, Symbols(), tmp_path)
+
+
+def test_untraced_yield_dependent_read_is_unverified(tmp_path):
+    _, result = _emit_traced(tmp_path, None)
+    assert result.yield_verified_refs == 0 and result.yield_contradicted_refs == 0
+    assert result.yield_unverified_refs == 1 and result.yield_unverified_ref_banks == {0x00: 1}
+
+
+def test_traced_yield_dependent_read_is_verified(tmp_path):
+    _, result = _emit_traced(tmp_path, {0x80})
+    assert result.yield_verified_refs == 1 and result.yield_verified_ref_banks == {0x00: 1}
+    assert result.yield_unverified_refs == 0 and result.yield_unverified_ref_banks == {}
+    assert result.yield_dependent_refs == 1
+
+
+def test_contradicted_yield_read_keeps_its_keep_view_label(tmp_path):
+    rom, result = _emit_traced(tmp_path, {0x81})
+    assert result.yield_contradicted_refs == 1 and result.yield_contradicted_ref_banks == {0x00: 1}
+    assert result.yield_verified_refs == 0 and result.yield_unverified_refs == 0
+    assert "lda.w data_00A000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_split_trace_leaves_the_read_unverified(tmp_path):
+    _, result = _emit_traced(tmp_path, {0x80, 0x81})
+    assert result.yield_unverified_refs == 1

@@ -7,6 +7,8 @@ ABSOLUTE_DATA_MODES = ("absolute", "absolute_x", "absolute_y")
 LONG_DATA_MODES = ("long", "long_x")
 WRAM_BANKS = (0x7E, 0x7F)
 MIRROR_BANKS = (0x40, 0x70)
+BANK_MASK = 0x7F
+YIELD_CLASSES = ("verified", "unverified", "contradicted")
 
 
 def split_mirror(operand):
@@ -47,6 +49,16 @@ def indirect_target(rom, instr, tables):
     return "raw"
 
 
+def yield_class(cm, addr):
+    keep = cm.keep_data_bank[addr]
+    traced = cm.strict_db(addr)
+    if traced is None:
+        return "unverified"
+    if traced & BANK_MASK == keep & BANK_MASK:
+        return "verified"
+    return "contradicted"
+
+
 def plan_data(rom, cm, placed, tables, wanted, written):
     table_cover = {}
     for at, (use, sz, _, _) in tables.items.items():
@@ -58,6 +70,7 @@ def plan_data(rom, cm, placed, tables, wanted, written):
     raw_sites = []
     raw_indirect = []
     yield_banks = {}
+    yield_classes = {name: {} for name in YIELD_CLASSES}
     for instr in (i for group in placed.by_bank.values() for i in group):
         indirect = instr.mode == "absolute_x_indirect"
         if indirect:
@@ -67,6 +80,8 @@ def plan_data(rom, cm, placed, tables, wanted, written):
             if instr.addr in cm.keep_data_bank and instr.mode in ABSOLUTE_DATA_MODES and isinstance(found, tuple):
                 bank = found[0] >> 16
                 yield_banks[bank] = yield_banks.get(bank, 0) + 1
+                counts = yield_classes[yield_class(cm, instr.addr)]
+                counts[bank] = counts.get(bank, 0) + 1
         if found is None:
             continue
         sites = raw_indirect if indirect else raw_sites
@@ -99,6 +114,9 @@ def plan_data(rom, cm, placed, tables, wanted, written):
     written.raw_data_refs = len(raw_sites)
     written.yield_dependent_refs = sum(yield_banks.values())
     written.yield_dependent_ref_banks = dict(sorted(yield_banks.items()))
+    for name, counts in yield_classes.items():
+        setattr(written, f"yield_{name}_refs", sum(counts.values()))
+        setattr(written, f"yield_{name}_ref_banks", dict(sorted(counts.items())))
     written.raw_indirect = len(raw_indirect)
     written.raw_data_ref_sites = tuple(sorted(raw_sites))
     return plan, targets, targets - direct_targets

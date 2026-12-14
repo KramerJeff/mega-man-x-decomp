@@ -35,6 +35,17 @@ Static tracing stops at pointer tables. Playing the game with Mesen2's code/data
 5. Run `python -m tools.import_cdl build/mmx.cdl`. It adds new entry points to `config/hints.yaml` and prints how many.
 6. Run `python tools/check_build.py` and confirm it prints MATCH.
 
+## Data bank trace
+The tracer cannot tell which data bank a task has when the scheduler resumes it, so 767 data reads in bank $06 rest on the guess that it is $86. A Mesen2 script logs the real value.
+1. Open the ROM in Mesen2 and open Debug > Script Window. In its settings, allow access to I/O and OS functions so the script can write its log.
+2. Open `tools/mesen/db_trace.lua` and press Run. To choose the log file, set `LOG_PATH` at the top of the script first; otherwise the log is `db_trace.log` in Mesen2's script data folder, and the script window prints the path.
+3. Play: boot to the title screen and watch the intro, play the intro stage, go to stage select, play one full stage to the end of the boss, die once and continue, and open the password screen and enter a password.
+4. Stop the script and close Mesen2 so the log is complete.
+5. Run `python -m tools.import_db_trace LOG` with the log's path. It refuses a log made from another ROM, merges the rest into `config/db_trace.yaml` and prints how many sites it holds and how many saw more than one bank.
+6. Run `python tools/check_build.py`. It prints `yield-dependent refs verified: N` and `yield-dependent refs unverified: N`, `yield-dependent refs contradicted: N` if a traced bank differs from the guess, and the sites that saw more than one bank. It must still print MATCH.
+
+The log has one line `sha1 <rom sha1>`, then one line per new `kind,pc,slot,db`: `resume` lines give the address a task resumes at, `start` lines the address a task starts at, `slot` the task slot 0-6 and `db` the data bank, all in hex except the slot. The details are in `docs/systems/data_tables.md`, "Data bank trace".
+
 ## Relocation check
 This checks that nothing in the game depends on a fixed address inside a bank. Each build puts one extra `nop` at the first instruction of one bank, so all of that bank sits one byte later, and drops one `$FF` padding byte so the ROM keeps its size (bank $00 gives up a byte of the padding before its vector stubs, so the header and vectors stay put). Every jump, table and reference to the bank is rewritten by the assembler, and the header checksum is fixed. If the port is faithful, the game plays the same.
 1. Build one ROM per bank with `python -m tools.shift_build --at '$BB:8000' --out build/shifted_BB.sfc` (bank $01 writes `build/shifted.sfc` by default). It prints `WROTE` and does not touch `asm/`.
@@ -52,7 +63,7 @@ This checks that nothing in the game depends on a fixed address inside a bank. E
 
 `--at` may also be the start of a data line, a data label, an asset or the head header of a sound upload chain (the address the upload table points at). The tool then inserts a `$00` byte there instead of a `nop`. It refuses an address strictly inside an instruction, a typed table, an asset or the sound driver, and any address after a chain head up to the end of its end header (`inside spc upload chain`). If the bank has no padding to remove, it removes the last `$FF` filler byte that sits between an upload chain end header and the next chain header (bank $09 has no other free byte). Untyped bytes in code banks may be unreached code, so a data insert there is only as safe as the trace.
 
-Banks $05 and $06 are refused unless `--force` is given: raw data references with an unknown data bank and 767 yield-dependent references point into them, so a shift there is not proven safe.
+Some banks are refused unless `--force` is given, and the reason names the rule: bank $05 for its untyped data pointers (Phase 2f Task 5); any bank read by a yield-dependent reference that `config/db_trace.yaml` does not verify, or whose traced bank contradicts the keep view (today bank $06, 767 references); and any bank that a traced data bank other than $86 points into. With the committed empty trace the refused banks are $05 and $06.
 2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.
 3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway. For $00 also watch the fade in and fade out between screens, and for $04 the stage tile patches and the text boxes.
 4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.

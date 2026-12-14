@@ -1,4 +1,5 @@
 import heapq
+import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
@@ -53,12 +54,16 @@ class CodeMap:
     yield_dependent: set = field(default_factory=set)
     keep_data_bank: dict = field(default_factory=dict)
     reset_path: set = field(default_factory=set)
+    traced_data_bank: dict = field(default_factory=dict)
+    db_trace_split: dict = field(default_factory=dict)
 
     def strict_db(self, addr):
+        if addr in self.traced_data_bank:
+            return self.traced_data_bank[addr]
         return self.data_bank.get(addr)
 
     def label_db(self, addr):
-        return self.keep_data_bank.get(addr, self.strict_db(addr))
+        return self.keep_data_bank.get(addr, self.data_bank.get(addr))
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -122,7 +127,7 @@ def _guess_table(rom, instr):
     return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
 
 
-def trace(rom, entries, hints, auto_tables=True):
+def trace(rom, entries, hints, auto_tables=True, db_trace=None):
     cm = CodeMap.empty()
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
@@ -326,7 +331,21 @@ def trace(rom, entries, hints, auto_tables=True):
         a: db for a, db in keep.items() if db is not None and cm.data_bank.get(a, db) != db
     }
     cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
+    _apply_db_trace(cm, hints, db_trace)
     return cm
+
+
+def _apply_db_trace(cm, hints, db_trace):
+    if db_trace is None:
+        return
+    values = db_trace.resume_values()
+    cm.db_trace_split = {a: v for a, v in values.items() if len(v) > 1}
+    resume = {a: next(iter(v)) for a, v in values.items() if len(v) == 1}
+    if not resume:
+        return
+    summaries = _summaries(cm, hints, True, cm.callee_db_exits, resume)
+    traced, _ = _track(cm, hints, summaries, resume)
+    cm.traced_data_bank = {a: db for a, db in traced.items() if db != cm.data_bank.get(a)}
 
 
 KEEPS = "keeps"
@@ -512,7 +531,13 @@ def _meet_sets(old, new):
     return dbs, _meet_stack(old[1], new[1]), imm
 
 
-def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True):
+def _with_resume(values, resume, after):
+    if YIELD_DB not in values or after not in resume:
+        return values
+    return _merge_mirrors((values - {YIELD_DB}) | {resume[after]})
+
+
+def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True, resume=None):
     states = {}
     work = []
     exits = set()
@@ -555,6 +580,7 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             if reads is not None:
                 reads.update(callees)
             sites, values = _split_sites(_apply_summary(summaries, callees, dbs))
+            values = _with_resume(values, resume or {}, after)
             exits |= {(SITE, d) for d in sites}
             if values:
                 join(after, (frozenset(values), stack, None))
@@ -588,7 +614,7 @@ def _yields(exits):
     return YIELD_DB in exits or any(_is_site(v) for v in exits)
 
 
-def _summaries(cm, hints, yields, start=None):
+def _summaries(cm, hints, yields, start=None, resume=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     callee_set = set()
     for addr, instr in cm.instrs.items():
@@ -604,7 +630,7 @@ def _summaries(cm, hints, yields, start=None):
         callee = min(pending)
         pending.discard(callee)
         reads = set()
-        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields)
+        new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields, resume)
         for read in reads:
             readers.setdefault(read, set()).add(callee)
         if new != summaries[callee]:
@@ -622,7 +648,8 @@ def _keep_rule_data_bank(cm, hints):
     return _track(cm, hints, _summaries(cm, hints, False, cm.callee_db_exits))[0]
 
 
-def _track(cm, hints, summaries):
+def _track(cm, hints, summaries, resume=None):
+    resume = resume or {}
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     states = {}
     work = []
@@ -672,7 +699,9 @@ def _track(cm, hints, summaries):
             elif instr.mnemonic in ("JSR", "JSL"):
                 sites, values = _split_sites(_apply_summary(summaries, _call_targets(cm, instr), {db}))
                 add_sites(sites)
-                if YIELD_DB in values:
+                if YIELD_DB in values and dest in resume:
+                    join(dest, (_one_db(_with_resume(values, resume, dest)), stack, None))
+                elif YIELD_DB in values:
                     yield_returns.add((dest, stack))
                     resolved = resolve(values)
                     if resolved:
@@ -754,10 +783,19 @@ def vector_entries(rom):
     return entries, skipped
 
 
+def project_db_trace(rom, root):
+    import hashlib
+
+    from tools.import_db_trace import load_db_trace
+
+    db_trace = load_db_trace(os.path.join(root, "config", "db_trace.yaml"))
+    return db_trace if db_trace.sha1 == hashlib.sha1(rom).hexdigest() else None
+
+
 def trace_project(rom, root):
     hints = load_project_hints(root)
     entries, _ = vector_entries(rom)
-    return trace(rom, entries, hints)
+    return trace(rom, entries, hints, db_trace=project_db_trace(rom, root))
 
 
 def summarize(cm):

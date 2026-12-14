@@ -9,15 +9,19 @@ from dataclasses import dataclass
 from tools.check_build import ROOT, run_asar
 from tools.emit import emit
 from tools.extract_assets import extract, load_assets
-from tools.rom import load_rom, parse_snes_addr, rom_path
+from tools.rom import fmt_addr, load_rom, parse_snes_addr, rom_path
 from tools.spc_trace import load_spc_blocks
 from tools.symbols import load_symbols
-from tools.trace import trace_project
+from tools.trace import project_db_trace, trace_project
 
 MARK = "shift_here"
 MIN_PADDING = 16
 TAIL_LINES = 64
-UNPROVEN_BANKS = (0x05, 0x06)
+UNTYPED_POINTER_BANKS = {0x05: "untyped data pointers (Phase 2f Task 5)"}
+TARGET_DB = 0x86
+BANK_MASK = 0x7F
+UNVERIFIED = "holds data read after a task yield whose data bank is not verified by config/db_trace.yaml"
+CONTRADICTED = "holds data read after a task yield whose traced data bank contradicts the keep view"
 BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
 UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
@@ -100,23 +104,49 @@ def shift_lines(lines, index, data):
 
 
 def _refusal(bank, why):
-    return ShiftResult(False, f"bank ${bank:02X} {why}; use --force to build it anyway")
+    return ShiftResult(False, f"bank ${bank:02X} refused: {why}; use --force to build it anyway")
+
+
+def traced_banks(db_trace):
+    banks = {}
+    if db_trace is None:
+        return banks
+    for addr in sorted(db_trace.sites):
+        site = db_trace.sites[addr]
+        for db in sorted(site.dbs):
+            if db != TARGET_DB:
+                banks.setdefault(db & BANK_MASK, f"is the data bank ${db:02X} seen at traced task {site.kind} {fmt_addr(addr)}")
+    return banks
+
+
+def refused_banks(emitted, db_trace):
+    refused = dict(UNTYPED_POINTER_BANKS)
+    for bank, why in traced_banks(db_trace).items():
+        refused.setdefault(bank, why)
+    for bank in getattr(emitted, "yield_contradicted_ref_banks", {}):
+        refused.setdefault(bank, CONTRADICTED)
+    for bank in getattr(emitted, "yield_unverified_ref_banks", {}):
+        refused.setdefault(bank, UNVERIFIED)
+    return refused
 
 
 def _shift(rom, root, at, work, force=False):
     bank = at >> 16
-    if bank in UNPROVEN_BANKS and not force:
-        return _refusal(bank, "is read through raw data references with an unknown data bank and through yield-dependent references")
+    db_trace = project_db_trace(rom, root)
+    early = refused_banks(None, db_trace)
+    if bank in early and not force:
+        return _refusal(bank, early[bank])
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
     symbols = base
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
     emitted = emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")), (at, MARK))
+    refused = refused_banks(emitted, db_trace)
+    if bank in refused and not force:
+        return _refusal(bank, refused[bank])
     if emitted.mark_error:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {emitted.mark_error}")
-    if bank in emitted.yield_dependent_ref_banks and not force:
-        return _refusal(bank, "holds data read after a task yield, which only follows the bank if the data bank survives the yield")
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()

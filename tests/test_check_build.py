@@ -34,6 +34,8 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert "spc upload entries typed: 60, numeric: 13" in out and "spc headers typed: 139" in out
     assert f"yield-dependent refs: {real_check.emitted.yield_dependent_refs}" in out
     assert "yield-dependent refs by bank: $06 767" in out
+    assert "yield-dependent refs verified: 0\n" in out and "yield-dependent refs unverified: 767\n" in out
+    assert "contradicted" not in out and "db trace sites" not in out
     assert real_check.emitted.raw_data_refs == 22 and real_check.emitted.unplaced == 0
 
 
@@ -65,3 +67,35 @@ def test_check_build_no_emit_reassembles_existing_asm(tmp_path, monkeypatch):
     assert build(rom=rom, root=str(tmp_path)).message is None
     again = build(no_emit=True, rom=rom, root=str(tmp_path))
     assert again.message is None and again.emitted is None
+
+
+def test_check_build_prints_contradicted_refs_and_split_sites(tmp_path, monkeypatch, capsys):
+    import hashlib
+
+    from tests.helpers import make_rom
+    from tools.check_build import build
+    from tools.import_db_trace import DbTrace, TraceSite, write_db_trace
+
+    chunks = {
+        0x8000: b"\xA9\x80\x48\xAB\x20\x40\x80\xAD\x00\xA0\x20\x20\x80\x20\x40\x80\xAD\x00\xA0\x60",
+        0x8020: b"\xA9\x92\x48\xAB\x20\x40\x80\xA9\x80\x48\xAB\x60",
+        0x8040: b"\x9A\x60",
+        0xA000: b"\x11\x22",
+        0xFFFC: b"\x00\x80",
+    }
+    rom = make_rom(chunks)
+    monkeypatch.setattr("tools.rom.verify_rom", lambda data: None)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "symbols").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text("{}\n")
+    (tmp_path / "config" / "assets.yaml").write_text("[]\n")
+    sites = {0x8007: TraceSite({0x81}, 1, "resume"), 0x8027: TraceSite({0x80, 0x92}, 2, "resume")}
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), sites))
+    result = build(rom=rom, root=str(tmp_path))
+    assert check(result=result) == 0
+    out = capsys.readouterr().out
+    assert "yield-dependent refs: 2\n" in out
+    assert "yield-dependent refs verified: 0\n" in out
+    assert "yield-dependent refs unverified: 1\n" in out
+    assert "yield-dependent refs contradicted: 1\n" in out
+    assert "db trace sites with several data banks: $00:8027 ($80 $92)\n" in out

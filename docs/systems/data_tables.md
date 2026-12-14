@@ -62,9 +62,32 @@ Result on the real ROM: `yield_db` is unknown. Of the 267 calls that can yield, 
 
 Evidence that the bank survives a yield: `reset_init` sets $86 and almost every routine that changes the bank restores it; under the keep view all 767 yield-dependent reads land in bank $06, where the game keeps its other tables. Evidence against: the scheduler does not save or set the bank, $00:B58C yields with the stage bank ($92-$99, a `PLB` at $00:B830 from $1FAF), and the other unknown yield sites above could leave any bank for the next task. No code the tracer cannot see fixes the bank after a yield, so no `data_banks` hint was added.
 
-How to verify: run the game in Mesen with a breakpoint or trace at `task_scheduler_resume_task` ($00:80E9) and log DB at every resume, by slot, over title, stage select, every stage and the boss rooms. If DB is $86 at every resume of a task, the keep view can be trusted for that task's yield-dependent reads, site by site. If a resume shows another bank, those reads land in that bank instead, so its shift is at risk as well as $06's.
+How to verify: run `tools/mesen/db_trace.lua` in Mesen2 and import its log (README, "Data bank trace"). The next section says what the script logs and how the tracer uses it.
 
 On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 never returns ($01:FEBB, marked `NEVER_RETURNS`; its callers keep their bank), 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged. These counts predate the yield rule in the next section. With it, 2,459 routines keep the bank, 27 always exit with the yield bank (`callee_db_exit` value `"yield"`: $00:8100, $00:810C, $00:8995, $00:899B, $00:8A45, $00:8C8D, $00:8CE1, $00:935D, $00:94E7, $00:A028, $00:A083, $00:A538, $00:A658, $00:A905, $00:A930, $00:ABBA, $00:AF05, $00:AF3F, $00:BCE1, $00:C4ED, $00:EA07, $00:EE85, $00:EEC6, $00:EFA4, $00:EFBE, $00:EFF8, $00:F071), 117 are unknown, 6 return $86 and 1 never returns.
+
+### Data bank trace
+
+`tools/mesen/db_trace.lua` hooks two instructions of the scheduler, in bank $00 and in its FastROM mirror $80 (the game runs from $80 after `reset`):
+
+- `task_scheduler_start_task` ($00:80DA), the first instruction of a task start. X is the slot offset (slot times $10). The task starts at the word in `wram_task_start_addr` ($32,x), in the program bank, and runs with the data bank the scheduler has now. The script logs `start,<pc>,<slot>,<db>`.
+- `task_scheduler_resume_task` ($00:80E9), the first instruction of a resume. The yield routines push X, Y and P on the task's stack after the `JSR` return address and save S in `wram_task_saved_sp` ($34,x). So P is at S+1; if its X flag (bit 4) is set, Y and X are one byte each and the return address is at S+4, otherwise two bytes each and it is at S+6. The task resumes at that word plus one, in the program bank. The scheduler does not touch the data bank between here and the `RTS`, so DB here is the task's DB after its yield. The script logs `resume,<pc>,<slot>,<db>`.
+
+The pc is the full 24-bit address; the importer folds $80 into $00. The first line is `sha1 <hex>`, from Mesen2's ROM info, or the target sha1 if Mesen2 gives none. The script writes each (kind, pc, slot, db) once.
+
+`python -m tools.import_db_trace LOG` merges a log into `config/db_trace.yaml`: `sha1: <hex>` and `sites: {"$BB:AAAA": {dbs: ["$86"], hits: N, kind: resume|start}}`. DB sets are unioned and hits added; `hits` counts log lines, which are distinct (slot, db) pairs. A log or config whose sha1 is not the target ROM's is refused. The committed file has `sites: {}`.
+
+How the tracer uses it (`trace_project` loads it only when its sha1 matches the ROM being traced):
+
+- At a resume site with one traced value, the strict view uses that value for the return of the yield call, and a routine whose own yield call returns there exits with it, so its callers learn the bank too. `CodeMap.strict_db` gives the traced strict view; `CodeMap.data_bank`, `keep_data_bank`, `yield_dependent` and `label_db` stay as they are without the trace, so labels do not change.
+- A resume site with two or more values stays unknown and is listed by `check_build` as `db trace sites with several data banks`.
+- A site with no trace stays unknown. Start sites are recorded but not yet used by the tracer.
+
+`check_build` sorts each yield-dependent reference: verified when its traced strict bank equals its keep bank (bit 7 ignored), contradicted when the traced bank is known and differs, unverified otherwise. It prints `yield-dependent refs verified: N` and `yield-dependent refs unverified: N`, and `yield-dependent refs contradicted: N` when there are any; a contradicted reference keeps its keep-view label until Phase 2g.
+
+`shift_build` refuses a bank (without `--force`) if any of these holds, and says which: it is bank $05 (untyped data pointers, Phase 2f Task 5); a traced value other than $86 points into it (bit 7 masked), at a start or resume site; it is read by an unverified or contradicted yield-dependent reference. With the empty trace this is $05 and $06, as before.
+
+Check on the real ROM: with every one of the 267 return sites of a call that can yield traced as $86, all 81,373 yield-dependent instructions get a known strict bank equal to the keep bank, so a complete trace that shows $86 everywhere verifies all 767 references.
 
 ## Long pointer tables checked
 
@@ -84,7 +107,7 @@ A byte scan of every non-code byte in the ROM found 313 three-byte runs that end
 
 ## Data bank views
 
-`CodeMap.label_db(addr)` is the keep view (the yield keep rule where it applies, else the strict value); `emit_data.plan_data` uses it to decide which data reads become labels, and the shift test uses it to find each operand's target bank. `CodeMap.strict_db(addr)` is the flow value alone, with no keep rule; nothing in the emitter uses it, it is for checks that must not rely on the yield assumption.
+`CodeMap.label_db(addr)` is the keep view (the yield keep rule where it applies, else the untraced strict value `CodeMap.data_bank`); `emit_data.plan_data` uses it to decide which data reads become labels, and the shift test uses it to find each operand's target bank. `CodeMap.strict_db(addr)` is the flow value with no keep rule, using the data bank trace at traced resume sites (`CodeMap.traced_data_bank` holds where that differs); the emitter uses it only to sort yield-dependent references into verified, unverified and contradicted, never for labels.
 
 ## Still hard-coded
 

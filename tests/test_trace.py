@@ -252,9 +252,9 @@ def test_trace_project_uses_vectors_and_hints_once(tmp_path, monkeypatch):
     seen = []
     real = tr.trace
 
-    def spy(rom, entries, hints):
+    def spy(rom, entries, hints, **kwargs):
         seen.append([e.addr for e in entries])
-        return real(rom, entries, hints)
+        return real(rom, entries, hints, **kwargs)
 
     monkeypatch.setattr(tr, "trace", spy)
     cm = tr.trace_project(rom, str(tmp_path))
@@ -1216,3 +1216,92 @@ def test_label_db_prefers_the_keep_view_and_strict_db_does_not():
     assert cm.label_db(0x8010) is None and cm.strict_db(0x8010) is None
     assert cm.label_db(0x8020) == 0x05 and cm.strict_db(0x8020) is None
     assert cm.label_db(0x9000) is None
+
+
+TRACED_CHUNKS = {
+    0x8000: SET_DB_86 + b"\x20\x40\x80\xAD\x00\x90\x20\x20\x80\xAD\x00\x90\x60",
+    0x8020: b"\xA9\x92\x48\xAB\x20\x40\x80\x60",
+    0x8040: b"\x9A\x60",
+}
+
+
+def _traced(sites):
+    from tools.import_db_trace import DbTrace, TraceSite
+    from tools.rom import ROM_SHA1
+
+    return DbTrace(ROM_SHA1, {a: TraceSite(set(dbs), 1, kind) for a, (dbs, kind) in sites.items()})
+
+
+def run_traced(sites, chunks=TRACED_CHUNKS):
+    return trace(make_rom(chunks), [Entry(0x8000, True, True)], Hints(), db_trace=_traced(sites))
+
+
+def test_single_db_value_verifies_site():
+    cm = run_traced({0x8007: ({0x86}, "resume")})
+    assert cm.strict_db(0x8007) == 0x86
+    assert cm.label_db(0x8007) == 0x86
+    assert 0x8007 in cm.yield_dependent
+    assert cm.data_bank[0x8007] is None
+
+
+def test_unreached_site_stays_unverified():
+    cm = run_traced({0x8007: ({0x86}, "resume")})
+    assert 0x800D in cm.yield_dependent
+    assert cm.strict_db(0x800D) is None
+
+
+def test_traced_resume_inside_a_callee_resolves_its_caller():
+    cm = run_traced({0x8027: ({0x92}, "resume")})
+    assert cm.strict_db(0x800D) == 0x92 == cm.label_db(0x800D)
+    assert cm.strict_db(0x8007) is None
+
+
+def test_two_traced_values_leave_the_site_unknown_and_listed():
+    cm = run_traced({0x8007: ({0x86, 0x92}, "resume")})
+    assert cm.strict_db(0x8007) is None
+    assert cm.db_trace_split == {0x8007: frozenset({0x86, 0x92})}
+
+
+def test_contradicting_trace_keeps_the_keep_view_label():
+    cm = run_traced({0x8007: ({0x06}, "resume")})
+    assert cm.strict_db(0x8007) == 0x06
+    assert cm.label_db(0x8007) == 0x86
+
+
+def test_start_sites_do_not_change_the_strict_view():
+    cm = run_traced({0x8007: ({0x86}, "start")})
+    assert cm.strict_db(0x8007) is None
+
+
+def test_trace_leaves_the_untraced_views_alone():
+    plain = run({**TRACED_CHUNKS})
+    cm = run_traced({0x8007: ({0x86}, "resume"), 0x8027: ({0x92}, "resume")})
+    assert cm.data_bank == plain.data_bank
+    assert cm.keep_data_bank == plain.keep_data_bank
+    assert cm.yield_dependent == plain.yield_dependent
+    assert cm.callee_db_exits == plain.callee_db_exits
+    assert plain.traced_data_bank == {} and plain.db_trace_split == {}
+
+
+def test_trace_project_ignores_a_trace_for_another_rom(tmp_path):
+    from tools.import_db_trace import DbTrace, TraceSite, write_db_trace
+    from tools.trace import trace_project
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace("0" * 40, {0x8007: TraceSite({0x86}, 1, "resume")}))
+    cm = trace_project(make_rom(TRACED_CHUNKS), str(tmp_path))
+    assert cm.strict_db(0x8007) is None
+
+
+def test_trace_project_applies_a_trace_for_this_rom(tmp_path):
+    import hashlib
+
+    from tools.import_db_trace import DbTrace, TraceSite, write_db_trace
+    from tools.trace import trace_project
+
+    rom = make_rom(TRACED_CHUNKS)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), {0x8007: TraceSite({0x86}, 1, "resume")}))
+    assert trace_project(rom, str(tmp_path)).strict_db(0x8007) == 0x86
