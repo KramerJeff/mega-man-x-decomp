@@ -720,9 +720,13 @@ def _end_to_end_worker(at):
     from tools.check_build import ROOT
     from tools.rom import load_rom, rom_path
 
-    out = os.path.join(tempfile.mkdtemp(prefix="mmx_e2e_"), "out.sfc")
-    result = shift_build(load_rom(rom_path()), ROOT, at, out)
-    data = open(out, "rb").read() if os.path.exists(out) else None
+    with tempfile.TemporaryDirectory(prefix="mmx_e2e_") as d:
+        out = os.path.join(d, "out.sfc")
+        result = shift_build(load_rom(rom_path()), ROOT, at, out)
+        data = None
+        if os.path.exists(out):
+            with open(out, "rb") as f:
+                data = f.read()
     return result.ok, result.reason, data
 
 
@@ -736,10 +740,9 @@ def end_to_end_runs(real_check, first_placed):
 
     ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
     ats += CHAIN_REFUSAL_ATS + [_chain_heads(real_check, 0x0A)[0]]
-    pool = ProcessPoolExecutor()
-    runs = {at: pool.submit(_end_to_end_worker, at) for at in ats}
-    yield runs
-    pool.shutdown()
+    with ProcessPoolExecutor() as pool:
+        runs = {at: pool.submit(_end_to_end_worker, at) for at in ats}
+        yield runs
 
 
 @pytest.fixture(scope="module")
