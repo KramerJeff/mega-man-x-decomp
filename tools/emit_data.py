@@ -131,3 +131,38 @@ def data_label_names(symbols, targets, indirect_only):
         prefix = "jtbl" if t in indirect_only else "data"
         names[t] = symbols.name_for(t) or f"{prefix}_{t:06X}"
     return names
+
+
+def plan_data_pointers(rom, cm, placed, tables, assets, wanted):
+    entry_cover = {}
+    for at, (_, sz, _, _) in tables.items.items():
+        for b in range(at, at + sz):
+            entry_cover[b] = at
+    sites = {}
+    for addr, target in cm.data_pointer_sites.items():
+        sites[addr] = (target, "lo")
+    for addr, (target, part) in cm.data_pointer_pair_sites.items():
+        sites[addr] = (target, part)
+    plan = {}
+    labels = set()
+    for addr in sorted(sites):
+        if addr not in placed.starts:
+            continue
+        target, part = sites[addr]
+        if target in placed.starts:
+            wanted.add(target)
+            plan[addr] = (target, 0, part)
+            continue
+        if target in placed.covered:
+            raise ValueError(f"data pointer at ${addr:06X}: target ${target:06X} is inside an instruction")
+        if (target & 0xFFFF) < 0x8000 or pc_or_none(rom, target) is None:
+            raise ValueError(f"data pointer at ${addr:06X}: target ${target:06X} is not in the ROM")
+        anchor = target
+        asset = next((a for a in assets if a.start < target < a.end), None)
+        if asset is not None:
+            anchor = asset.start
+        elif target in entry_cover:
+            anchor = entry_cover[target]
+        labels.add(anchor)
+        plan[addr] = (anchor, target - anchor, part)
+    return plan, labels

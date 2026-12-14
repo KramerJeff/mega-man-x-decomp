@@ -3,7 +3,7 @@ import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
@@ -43,6 +43,8 @@ class CodeMap:
     tables: dict = field(default_factory=dict)
     code_pointer_sites: dict = field(default_factory=dict)
     code_pointer_half_sites: dict = field(default_factory=dict)
+    data_pointer_sites: dict = field(default_factory=dict)
+    data_pointer_pair_sites: dict = field(default_factory=dict)
     data_tables: list = field(default_factory=list)
     data_bank: dict = field(default_factory=dict)
     indirect_targets: dict = field(default_factory=dict)
@@ -138,6 +140,12 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
         half_sites[canonical(h.hi)] = (h, "hi")
         half_sites[canonical(h.lo)] = (h, "lo")
     half_values = {}
+    data_pointers = {canonical(p.at): p for p in hints.data_pointers}
+    pair_sites = {}
+    for pair in hints.data_pointer_pairs:
+        pair_sites[canonical(pair.lo)] = (pair, "lo")
+        pair_sites[canonical(pair.bank_at)] = (pair, "bank")
+    pair_values = {}
     returns = {canonical(k): v for k, v in hints.returns.items()}
     inline_args = {canonical(k): v for k, v in hints.inline_args.items()}
     seen_conflicts = set()
@@ -294,6 +302,29 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
                 dest = canonical((pointer.bank << 16) | instr.operand)
                 cm.code_pointer_sites[addr] = dest
                 target(dest, addr, pointer.m8, pointer.x8)
+
+            data_pointer = data_pointers.get(addr)
+            if data_pointer is not None and size == 3 and (
+                instr.mode in ("immediate_m", "immediate_x") or instr.mnemonic == "PEA"
+            ):
+                used.add(("data_pointer", addr))
+                cm.data_pointer_sites[addr] = canonical((data_pointer.bank << 16) | instr.operand)
+
+            pair_site = pair_sites.get(addr)
+            if pair_site is not None and instr.mode in ("immediate_m", "immediate_x") and size == (
+                3 if pair_site[1] == "lo" else 2
+            ):
+                pair, part = pair_site
+                key = canonical(pair.lo)
+                pair_values[(key, part)] = (addr, instr.operand)
+                lo = pair_values.get((key, "lo"))
+                bank = pair_values.get((key, "bank"))
+                if lo is not None and bank is not None and (key, "done") not in pair_values:
+                    pair_values[(key, "done")] = True
+                    used.add(("data_pointer_pairs", key))
+                    dest = canonical(((bank[1] & 0x7F) << 16) | lo[1])
+                    cm.data_pointer_pair_sites[lo[0]] = (dest, "lo")
+                    cm.data_pointer_pair_sites[bank[0]] = (dest, "bank")
 
             half = half_sites.get(addr)
             if half is not None and size == 2 and instr.mode == "immediate_m":
@@ -772,6 +803,8 @@ def _unused_hints(hints, used, cm):
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
     declared |= {("code_pointer_halves", canonical(h.hi)) for h in hints.code_pointer_halves}
     declared |= {("data_table", canonical(t.table)) for t in hints.data_tables}
+    declared |= {("data_pointer", canonical(p.at)) for p in hints.data_pointers}
+    declared |= {("data_pointer_pairs", canonical(p.lo)) for p in hints.data_pointer_pairs}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
     for a in hints.data_banks:

@@ -7,7 +7,7 @@ from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -1288,3 +1288,141 @@ def test_contradicted_yield_read_keeps_its_keep_view_label(tmp_path):
 def test_split_trace_leaves_the_read_unverified(tmp_path):
     _, result = _emit_traced(tmp_path, {0x80, 0x81})
     assert result.yield_unverified_refs == 1
+
+
+DP_CHUNKS = {0x058000: b"\xA9\x23\x81\x60", 0x058123: b"\x01\x02\x03"}
+
+
+def _data_pointer_emit(tmp_path, chunks=None, hints=None, symbols=None, assets=(), entry=(0x058000, False, True)):
+    rom = make_rom(chunks or DP_CHUNKS)
+    hints = hints or Hints(data_pointers=[DataPointer(0x058000, 5)])
+    cm = trace(rom, [Entry(*entry)], hints)
+    if assets:
+        extract(rom, list(assets), str(tmp_path / "assets"))
+    result = emit(rom, cm, symbols or Symbols(), tmp_path / "asm", list(assets))
+    return rom, result, tmp_path / "asm"
+
+
+def test_data_pointer_immediate_labelled(tmp_path):
+    rom, result, out = _data_pointer_emit(tmp_path)
+    text = (out / "bank_05.asm").read_text()
+    assert "lda.w #data_058123&$FFFF" in text
+    assert "data_058123:" in text
+    assert result.data_pointer_immediates == 1
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_reuses_symbol_name(tmp_path):
+    rom, _, out = _data_pointer_emit(tmp_path, symbols=Symbols({0x058123: "my_blob"}))
+    text = (out / "bank_05.asm").read_text()
+    assert "lda.w #my_blob&$FFFF" in text and "my_blob:" in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_follows_a_shifted_target(tmp_path):
+    rom, _, out = _data_pointer_emit(tmp_path)
+    path = out / "bank_05.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_058123:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(out / "main.asm")
+    assert built[0x28001:0x28003] == b"\x24\x81"
+
+
+def test_data_pointer_to_code_uses_the_code_label(tmp_path):
+    chunks = {0x058000: b"\xA9\x23\x81\x60", 0x058123: b"\x60"}
+    hints = Hints(data_pointers=[DataPointer(0x058000, 5)], entries=[Entry(0x058123, True, True)])
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints)
+    text = (out / "bank_05.asm").read_text()
+    assert "lda.w #code_058123&$FFFF" in text
+    assert "data_058123" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_into_an_asset_uses_an_offset(tmp_path):
+    chunks = {0x058000: b"\xA9\x02\x81\x60", 0x058100: bytes(range(1, 9))}
+    assets = [Asset("blob", 0x058100, 8, "graphics")]
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, assets=assets)
+    text = (out / "bank_05.asm").read_text()
+    assert "lda.w #data_058100+2&$FFFF" in text
+    assert "data_058102" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_into_a_table_uses_an_offset(tmp_path):
+    chunks = {
+        0x008000: b"\xA9\x11\x80\x60",
+        0x008010: b"\x20\x80\x22\x80\x20\x80",
+        0x008020: b"\x01\x02\x03\x04",
+    }
+    hints = Hints(data_pointers=[DataPointer(0x8000, 0)], data_tables=[DataTable(0x8010, 3, 0)])
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints, entry=(0x8000, False, True))
+    text = (out / "bank_00.asm").read_text()
+    assert "lda.w #data_008010+1&$FFFF" in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_into_an_instruction_raises(tmp_path):
+    chunks = {0x058000: b"\xA9\x04\x80\xA9\x01\x00\x60"}
+    with pytest.raises(ValueError, match="inside an instruction"):
+        _data_pointer_emit(tmp_path, chunks, Hints(data_pointers=[DataPointer(0x058000, 5)]))
+
+
+def test_data_pointer_outside_the_rom_raises(tmp_path):
+    chunks = {0x058000: b"\xA9\x23\x01\x60"}
+    with pytest.raises(ValueError, match="not in the ROM"):
+        _data_pointer_emit(tmp_path, chunks)
+
+
+def test_pea_data_pointer(tmp_path):
+    chunks = {0x058000: b"\xF4\x23\x81\x60", 0x058123: b"\x01"}
+    rom, _, out = _data_pointer_emit(tmp_path, chunks)
+    assert "pea.w data_058123&$FFFF" in (out / "bank_05.asm").read_text()
+    assert assemble(out / "main.asm") == rom
+
+
+@pytest.mark.parametrize("mnemonic,code", [("ldx", b"\xA2"), ("ldy", b"\xA0"), ("adc", b"\x69"), ("cmp", b"\xC9"), ("cpx", b"\xE0"), ("cpy", b"\xC0")])
+def test_data_pointer_other_mnemonics(tmp_path, mnemonic, code):
+    chunks = {0x058000: code + b"\x23\x81\x60", 0x058123: b"\x01"}
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, entry=(0x058000, False, False))
+    assert f"{mnemonic}.w #data_058123&$FFFF" in (out / "bank_05.asm").read_text()
+    assert assemble(out / "main.asm") == rom
+
+
+PAIR_EMIT = {0x058000: b"\xA2\x00\x81\xA9\x85\x60", 0x058100: b"\x01\x02"}
+
+
+def _pair_emit(tmp_path, chunks=PAIR_EMIT):
+    hints = Hints(data_pointer_pairs=[DataPointerPair(0x058000, 0x058003)])
+    return _data_pointer_emit(tmp_path, chunks, hints, entry=(0x058000, True, False))
+
+
+def test_data_pointer_pair_keeps_mirror_bit(tmp_path):
+    rom, result, out = _pair_emit(tmp_path)
+    text = (out / "bank_05.asm").read_text()
+    assert "ldx.w #data_058100&$FFFF" in text
+    assert "lda.b #(data_058100>>16)|$80" in text
+    assert result.data_pointer_immediates == 2
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_pair_without_mirror_bit(tmp_path):
+    chunks = {**PAIR_EMIT, 0x058000: b"\xA2\x00\x81\xA9\x05\x60"}
+    rom, _, out = _pair_emit(tmp_path, chunks)
+    text = (out / "bank_05.asm").read_text()
+    assert "lda.b #data_058100>>16" in text and "|$80" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_pair_follows_a_shifted_target(tmp_path):
+    rom, _, out = _pair_emit(tmp_path)
+    path = out / "bank_05.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_058100:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(out / "main.asm")
+    assert built[0x28001:0x28003] == b"\x01\x81" and built[0x28004] == 0x85

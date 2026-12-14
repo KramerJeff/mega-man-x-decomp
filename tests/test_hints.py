@@ -319,3 +319,54 @@ def test_data_tables_clash_between_files(tmp_path):
     (tmp_path / "config" / "hints_generated.yaml").write_text(DATA_TABLE)
     with pytest.raises(ValueError, match=r"data_tables \$04:B8B9.*hints\.yaml.*hints_generated\.yaml"):
         hints_module.load_project_hints(str(tmp_path))
+
+
+DATA_POINTER = "data_pointers:\n- {at: $05:8000, bank: $05}\n"
+DATA_PAIR = "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8013}\n"
+
+
+def test_load_hints_reads_data_pointers_and_pairs(tmp_path):
+    h = load_hints(write(tmp_path, DATA_POINTER + DATA_PAIR))
+    assert h.data_pointers == [hints_module.DataPointer(0x058000, 5)]
+    assert h.data_pointer_pairs == [hints_module.DataPointerPair(0x058010, 0x058013)]
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("data_pointers:\n- {at: 1}\n", r"data_pointers\[0\]: missing bank"),
+        ("data_pointers:\n- {at: 1, bank: 0, nope: 1}\n", r"data_pointers\[0\].*nope"),
+        ("data_pointers:\n- {at: 'zz', bank: 0}\n", r"data_pointers\[0\].*zz.*at"),
+        ("data_pointer_pairs:\n- {lo: 1}\n", r"data_pointer_pairs\[0\]: missing bank_at"),
+        ("data_pointer_pairs:\n- {lo: 1, bank_at: 2, nope: 1}\n", r"data_pointer_pairs\[0\].*nope"),
+        ("data_pointer_pairs:\n- {lo: 1, bank_at: 'zz'}\n", r"data_pointer_pairs\[0\].*zz.*bank_at"),
+    ],
+)
+def test_data_pointer_errors(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        DATA_POINTER + "- {at: $05:8000, bank: $05}\n",
+        DATA_POINTER + "data_pointer_pairs:\n- {lo: $05:8000, bank_at: $05:8003}\n",
+        DATA_PAIR + "- {lo: $05:8020, bank_at: $05:8013}\n",
+        "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8010}\n",
+        DATA_POINTER + "code_pointers:\n- {at: $05:8000, bank: 5, m8: true, x8: true}\n",
+        DATA_PAIR + "code_pointer_halves:\n- {hi: $05:8013, lo: $05:8030, bank: 5, m8: true, x8: true}\n",
+    ],
+)
+def test_data_pointer_duplicate_sites_error(tmp_path, text):
+    with pytest.raises(ValueError, match=r"\$05:80"):
+        load_hints(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("text,section", [(DATA_POINTER, "data_pointers"), (DATA_PAIR, "data_pointer_pairs")])
+def test_data_pointer_clash_between_files(tmp_path, text, section):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(text)
+    (tmp_path / "config" / "hints_generated.yaml").write_text(text)
+    with pytest.raises(ValueError, match=rf"{section} \$05:80.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))

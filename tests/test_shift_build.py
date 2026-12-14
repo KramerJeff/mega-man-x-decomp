@@ -4,7 +4,7 @@ import pytest
 
 from tests.helpers import make_rom
 from tools.check_build import ROOT
-from tools.rom import snes_to_pc
+from tools.rom import canonical, snes_to_pc
 from tools.shift_build import ShiftResult, shift_build
 
 AT = 0x018004
@@ -420,15 +420,21 @@ def _word_items(real_check):
         pc = snes_to_pc(addr)
         if instr.mode in LONG_MODES:
             items.append(("operand", pc + 1, 3, None))
-        elif instr.mode in ABSOLUTE_MODES and instr.size == 3 and instr.opcode != 0xF4:
+        elif instr.opcode == 0xF4:
+            dest = cm.data_pointer_sites.get(addr)
+            if dest is not None:
+                items.append(("operand", pc + 1, 2, dest >> 16))
+        elif instr.mode in ABSOLUTE_MODES and instr.size == 3:
             if instr.opcode in JUMP_OPCODES:
                 bank = addr >> 16
             else:
                 db = cm.label_db(addr)
                 bank = None if db is None else db & 0x7F
             items.append(("operand", pc + 1, 2, bank))
-        elif instr.mode in ("immediate_m", "immediate_x") and instr.size == 3:
+        elif instr.mode in ("immediate_m", "immediate_x") and instr.size == 3 and addr not in cm.data_pointer_pair_sites:
             dest = cm.code_pointer_sites.get(addr)
+            if dest is None:
+                dest = cm.data_pointer_sites.get(addr)
             items.append(("operand", pc + 1, 2, None if dest is None else dest >> 16))
     for use in cm.tables.values():
         for i in range(use.count):
@@ -447,6 +453,25 @@ def _half_items(real_check):
         (snes_to_pc(h.hi) + 1, snes_to_pc(h.lo) + 1, h.bank & 0x7F)
         for h in real_check.hints.code_pointer_halves
     ]
+
+
+def _pair_items(real_check):
+    return [
+        (snes_to_pc(p.lo) + 1, snes_to_pc(p.bank_at) + 1)
+        for p in real_check.hints.data_pointer_pairs
+        if canonical(p.lo) in real_check.codemap.placed_instrs()
+    ]
+
+
+def _pair_outcome(old_lo, old_bank, new_lo, new_bank, hit):
+    if new_lo == old_lo and new_bank == old_bank:
+        return "missed" if hit else "clean"
+    if not hit:
+        return "bad"
+    if new_lo == old_lo + 1 and new_bank == old_bank:
+        return "explained"
+    carries = old_lo == 0xFFFF and new_lo == 0x8000 and new_bank == old_bank + 1
+    return "explained" if carries else "bad"
 
 
 def _run_end(real_check, bank):
@@ -516,6 +541,18 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
                 bad.append(("halves", hi))
         elif hit:
             missed.append(("halves", hi))
+    for lo, bank_q in _pair_items(real_check):
+        old_lo = int.from_bytes(rom[lo:lo + 2], "little")
+        new_lo = int.from_bytes(built[moved(lo):moved(lo) + 2], "little")
+        hit = inside(rom[bank_q] & 0x7F, old_lo)
+        outcome = _pair_outcome(old_lo, rom[bank_q], new_lo, built[moved(bank_q)], hit)
+        if outcome == "explained":
+            explained.update((moved(lo), moved(lo) + 1, moved(bank_q)))
+            grown["data_pointer_pair"] = grown.get("data_pointer_pair", 0) + 1
+        elif outcome == "bad":
+            bad.append(("data_pointer_pair", lo))
+        elif outcome == "missed":
+            missed.append(("data_pointer_pair", lo))
     if bank == 9:
         from tools.spc_trace import load_spc_blocks, walk_upload
 
@@ -695,3 +732,127 @@ def test_real_rom_insert_inside_an_upload_chain_is_refused(tmp_path, rom, real_c
     result = shift_build(rom, ROOT, at, str(out))
     assert not result.ok and "inside spc upload chain spc_upload_00" in result.reason
     assert not out.exists()
+
+
+def _synthetic(code, sites, pairs=(), m8=False, x8=False):
+    from types import SimpleNamespace
+
+    from tools.decode import decode
+    from tools.hints import DataPointerPair
+
+    rom = bytearray(0x30000)
+    base = snes_to_pc(0x058000)
+    rom[base:base + len(code)] = code
+    instrs = {}
+    offset = 0
+    flags = [(m8, x8), (True, True), (True, True)]
+    for index, size in enumerate(sizes_of(code)):
+        addr = 0x058000 + offset
+        instrs[addr] = decode(bytes(rom), base + offset, addr, *flags[min(index, 2)])
+        offset += size
+    codemap = SimpleNamespace(
+        placed_instrs=lambda: instrs,
+        tables={},
+        data_tables=[],
+        code_pointer_sites={},
+        data_pointer_sites=dict(sites),
+        data_pointer_pair_sites={a: (0, "pair") for pair in pairs for a in pair},
+        label_db=lambda addr: None,
+    )
+    hints = SimpleNamespace(
+        code_pointer_halves=[],
+        data_pointer_pairs=[DataPointerPair(lo, bank_at) for lo, bank_at in pairs],
+    )
+    return SimpleNamespace(codemap=codemap, hints=hints, symbols=SimpleNamespace(rom={})), bytes(rom)
+
+
+def sizes_of(code):
+    return [3] if len(code) == 3 else [3, 2]
+
+
+def _shifted_bytes(rom, at, end, patch):
+    pc = snes_to_pc(at)
+    built = bytearray(rom[:pc] + bytes([NOP]) + rom[pc:end - 1] + rom[end:])
+    for q, value in patch.items():
+        built[q] = value
+    return bytes(built)
+
+
+SITE_AT = 0x058010
+SITE_PC = snes_to_pc(SITE_AT)
+SITE_END = SITE_PC + 0x30
+
+
+def test_classifier_explains_a_grown_data_pointer_immediate():
+    fake, rom = _synthetic(b"\xA9\x20\x80", {0x058000: 0x058020})
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058001): 0x21})
+    grown, bad, unexplained, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert grown == {"operand": 1} and not bad and not unexplained and not missed
+
+
+def test_classifier_flags_a_data_pointer_that_did_not_follow_the_insert():
+    fake, rom = _synthetic(b"\xA9\x20\x80", {0x058000: 0x058020})
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {})
+    _, bad, _, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("operand", snes_to_pc(0x058001)) in missed and not bad
+
+
+def test_classifier_flags_a_data_pointer_that_grew_too_much():
+    fake, rom = _synthetic(b"\xA9\x20\x80", {0x058000: 0x058020})
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058001): 0x22})
+    _, bad, _, _ = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("operand", snes_to_pc(0x058001)) in bad
+
+
+def test_classifier_leaves_a_data_pointer_outside_the_moved_range_alone():
+    fake, rom = _synthetic(b"\xA9\x00\x81", {0x058000: 0x058100})
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {})
+    grown, bad, unexplained, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert not grown and not bad and not unexplained and not missed
+
+
+def test_classifier_explains_a_grown_pea_data_pointer():
+    fake, rom = _synthetic(b"\xF4\x20\x80", {0x058000: 0x058020})
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058001): 0x21})
+    grown, bad, unexplained, _ = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert grown == {"operand": 1} and not bad and not unexplained
+
+
+PAIR_CODE = b"\xA2\x20\x80\xA9\x85"
+
+
+def _pair_fake():
+    return _synthetic(PAIR_CODE, {}, [(0x058000, 0x058003)], x8=False, m8=True)
+
+
+def test_classifier_explains_a_pair_whose_lo_grew_and_bank_stayed():
+    fake, rom = _pair_fake()
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058001): 0x21})
+    grown, bad, unexplained, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert grown == {"data_pointer_pair": 1} and not bad and not unexplained and not missed
+
+
+def test_classifier_flags_a_pair_that_did_not_follow_the_insert():
+    fake, rom = _pair_fake()
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {})
+    _, bad, _, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("data_pointer_pair", snes_to_pc(0x058001)) in missed and not bad
+
+
+def test_classifier_flags_a_pair_whose_bank_byte_changed():
+    fake, rom = _pair_fake()
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058001): 0x21, snes_to_pc(0x058004): 0x86})
+    _, bad, _, _ = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("data_pointer_pair", snes_to_pc(0x058001)) in bad
+
+
+def test_pair_outcome_covers_the_carry_at_a_bank_boundary():
+    assert _pair_outcome(0xFFFF, 0x85, 0x8000, 0x86, True) == "explained"
+    assert _pair_outcome(0xFFFF, 0x05, 0x8000, 0x06, True) == "explained"
+    assert _pair_outcome(0xFFFF, 0x85, 0x8000, 0x06, True) == "bad"
+    assert _pair_outcome(0xFFFF, 0x85, 0x8000, 0x85, True) == "bad"
+    assert _pair_outcome(0x8020, 0x85, 0x8021, 0x85, True) == "explained"
+    assert _pair_outcome(0x8020, 0x85, 0x8021, 0x86, True) == "bad"
+    assert _pair_outcome(0x8020, 0x85, 0x8020, 0x85, True) == "missed"
+    assert _pair_outcome(0x8020, 0x85, 0x8020, 0x85, False) == "clean"
+    assert _pair_outcome(0x8020, 0x85, 0x8021, 0x85, False) == "bad"

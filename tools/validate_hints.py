@@ -10,6 +10,8 @@ from tools.trace import trace_project
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
 ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
 LOOKAHEAD = 6
+POINTER_MNEMONICS = {"LDA", "LDX", "LDY", "ADC", "CMP", "CPX", "CPY", "PEA"}
+IMMEDIATE_MODES = ("immediate_m", "immediate_x")
 
 
 @dataclass
@@ -135,6 +137,91 @@ def _data_table_problems(rom, hints, placed, inside):
     return problems
 
 
+def _site_problem(instr, at, width):
+    if instr.mnemonic not in POINTER_MNEMONICS:
+        return Problem("data_pointer_mismatch", at, f"{instr.mnemonic} is not a pointer-holding instruction")
+    if instr.mnemonic == "PEA":
+        ok = width == 3
+    else:
+        ok = instr.mode in IMMEDIATE_MODES and instr.size == width
+    if not ok:
+        return Problem(
+            "data_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not a {8 * (width - 1)}-bit immediate"
+        )
+    return None
+
+
+def _pointer_target_problem(rom, at, target, inside):
+    if (target & 0xFFFF) < 0x8000 or pc_or_none(rom, target) is None:
+        return Problem("data_pointer_target", at, f"target {fmt_addr(target)} is not in the ROM bank")
+    if target in inside:
+        return Problem("data_pointer_target", at, f"target {fmt_addr(target)} is inside an instruction")
+    return None
+
+
+def _duplicate_site_problems(hints):
+    sites = [("data_pointers", canonical(p.at)) for p in hints.data_pointers]
+    for p in hints.data_pointer_pairs:
+        sites.append(("data_pointer_pairs", canonical(p.lo)))
+        sites.append(("data_pointer_pairs", canonical(p.bank_at)))
+    if not sites:
+        return []
+    sites += [("code_pointers", canonical(p.at)) for p in hints.code_pointers]
+    for h in hints.code_pointer_halves:
+        sites.append(("code_pointer_halves", canonical(h.hi)))
+        sites.append(("code_pointer_halves", canonical(h.lo)))
+    seen = {}
+    problems = []
+    for key, addr in sites:
+        if addr in seen:
+            if seen[addr] is not None:
+                problems.append(
+                    Problem("duplicate_hint_site", addr, f"site is used by {seen[addr]} and {key}")
+                )
+                seen[addr] = None
+        else:
+            seen[addr] = key
+    return problems
+
+
+def _data_pointer_problems(rom, hints, cm, placed, inside):
+    problems = list(_duplicate_site_problems(hints))
+    for pointer in hints.data_pointers:
+        at = canonical(pointer.at)
+        instr = cm.instrs.get(at)
+        if instr is None:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            continue
+        bad = _site_problem(instr, at, 3)
+        if bad:
+            problems.append(bad)
+            continue
+        bad = _pointer_target_problem(rom, at, canonical((pointer.bank << 16) | instr.operand), inside)
+        if bad:
+            problems.append(bad)
+    for pair in hints.data_pointer_pairs:
+        found = {}
+        for part, site, width in (("lo", pair.lo, 3), ("bank", pair.bank_at, 2)):
+            at = canonical(site)
+            instr = cm.instrs.get(at)
+            if instr is None:
+                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                continue
+            bad = _site_problem(instr, at, width) if instr.mnemonic != "PEA" else Problem(
+                "data_pointer_mismatch", at, "PEA cannot hold half of a pair"
+            )
+            if bad:
+                problems.append(bad)
+                continue
+            found[part] = instr.operand
+        if len(found) == 2:
+            target = canonical(((found["bank"] & 0x7F) << 16) | found["lo"])
+            bad = _pointer_target_problem(rom, canonical(pair.lo), target, inside)
+            if bad:
+                problems.append(bad)
+    return problems
+
+
 def validate(rom, hints, cm):
     problems = []
     placed = cm.placed_instrs()
@@ -212,6 +299,7 @@ def validate(rom, hints, cm):
                     )
                 )
     problems.extend(_data_table_problems(rom, hints, placed, inside))
+    problems.extend(_data_pointer_problems(rom, hints, cm, placed, inside))
     for site in hints.data_banks:
         at = canonical(site)
         if at not in cm.instrs:

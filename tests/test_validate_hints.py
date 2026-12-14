@@ -3,7 +3,7 @@ import os
 import pytest
 
 from tests.helpers import make_rom
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, Entry, Hints, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable
 from tools.trace import trace
 from tools.validate_hints import Problem, validate
 
@@ -268,3 +268,131 @@ def test_data_table_overlapping_another_table_flagged():
     hints = Hints(data_tables=[DataTable(0x8010, 2, 0), DataTable(0x8012, 2, 0)])
     chunks = {**DATA_CHUNKS, 0x8014: b"\x20\x80\x20\x80"}
     assert any(p.kind == "table_overlap" for p in _data_case(chunks, hints=hints))
+
+
+def _pointer_case(chunks, hints, m8=True, x8=True):
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, m8, x8)], hints)
+    return validate(rom, hints, cm)
+
+
+def _dp(at=0x8000, bank=5):
+    return Hints(data_pointers=[DataPointer(at, bank)])
+
+
+LDA_WORD = {0x8000: b"\xA9\x23\x81\x60", 0x058123: b"\x01\x02"}
+
+
+def test_good_data_pointer_is_clean():
+    assert _pointer_case(LDA_WORD, _dp(), m8=False) == []
+
+
+@pytest.mark.parametrize("opcode", [b"\xA9", b"\xA2", b"\xA0", b"\x69", b"\xC9", b"\xE0", b"\xC0", b"\xF4"])
+def test_data_pointer_allowed_instructions_are_clean(opcode):
+    chunks = {0x8000: opcode + b"\x23\x81\x60", 0x058123: b"\x01"}
+    assert _pointer_case(chunks, _dp(), m8=False, x8=False) == []
+
+
+def test_data_pointer_other_instruction_flagged():
+    chunks = {0x8000: b"\xE9\x23\x81\x60", 0x058123: b"\x01"}
+    assert _pointer_case(chunks, _dp(), m8=False)[0].kind == "data_pointer_mismatch"
+
+
+def test_data_pointer_untraced_site_flagged():
+    assert _pointer_case(LDA_WORD, _dp(0x9000), m8=False)[0].kind == "at_not_traced"
+
+
+def test_data_pointer_eight_bit_immediate_flagged():
+    chunks = {0x8000: b"\xA9\x23\x60", 0x058123: b"\x01"}
+    assert _pointer_case(chunks, _dp())[0].kind == "data_pointer_mismatch"
+
+
+def test_data_pointer_not_an_immediate_flagged():
+    chunks = {0x8000: b"\xAD\x23\x81\x60", 0x058123: b"\x01"}
+    assert _pointer_case(chunks, _dp())[0].kind == "data_pointer_mismatch"
+
+
+def test_data_pointer_below_8000_flagged():
+    chunks = {0x8000: b"\xA9\x23\x01\x60"}
+    assert _pointer_case(chunks, _dp(), m8=False)[0].kind == "data_pointer_target"
+
+
+def test_data_pointer_outside_rom_flagged():
+    assert _pointer_case(LDA_WORD, _dp(bank=0x7E), m8=False)[0].kind == "data_pointer_target"
+    assert _pointer_case(LDA_WORD, _dp(bank=0x30), m8=False)[0].kind == "data_pointer_target"
+
+
+def test_data_pointer_into_an_instruction_flagged():
+    chunks = {0x8000: b"\xA9\x04\x80\xA9\x01\x00\x60"}
+    problems = _pointer_case(chunks, _dp(bank=0), m8=False)
+    assert problems[0].kind == "data_pointer_target"
+
+
+def test_data_pointer_at_an_instruction_start_is_clean():
+    chunks = {0x8000: b"\xA9\x03\x80\xA9\x01\x00\x60"}
+    assert _pointer_case(chunks, _dp(bank=0), m8=False) == []
+
+
+PAIR_CHUNKS = {0x8000: b"\xA2\x00\x81\xA9\x85\x60", 0x058100: b"\x01\x02"}
+
+
+def _pair(lo=0x8000, bank_at=0x8003):
+    return Hints(data_pointer_pairs=[DataPointerPair(lo, bank_at)])
+
+
+def test_good_data_pointer_pair_is_clean():
+    assert _pointer_case(PAIR_CHUNKS, _pair(), x8=False) == []
+
+
+def test_pair_bank_site_not_immediate_flagged():
+    chunks = {**PAIR_CHUNKS, 0x8000: b"\xA2\x00\x81\xAD\x85\x00\x60"}
+    assert _pointer_case(chunks, _pair(), x8=False)[0].kind == "data_pointer_mismatch"
+
+
+def test_pair_lo_site_eight_bit_flagged():
+    chunks = {**PAIR_CHUNKS, 0x8000: b"\xA9\x00\xA9\x85\x60"}
+    assert _pointer_case(chunks, _pair(bank_at=0x8002))[0].kind == "data_pointer_mismatch"
+
+
+def test_pair_bank_site_sixteen_bit_flagged():
+    chunks = {**PAIR_CHUNKS, 0x8000: b"\xA2\x00\x81\xA2\x85\x00\x60"}
+    assert _pointer_case(chunks, _pair(), x8=False)[0].kind == "data_pointer_mismatch"
+
+
+def test_pair_untraced_site_flagged():
+    assert _pointer_case(PAIR_CHUNKS, _pair(bank_at=0x9000), x8=False)[0].kind == "at_not_traced"
+
+
+def test_pair_target_outside_rom_flagged():
+    chunks = {**PAIR_CHUNKS, 0x8000: b"\xA2\x00\x81\xA9\x7E\x60"}
+    assert _pointer_case(chunks, _pair(), x8=False)[0].kind == "data_pointer_target"
+
+
+def test_pair_target_inside_an_instruction_flagged():
+    chunks = {0x8000: b"\xA2\x04\x80\xA9\x80\x60"}
+    problems = _pointer_case(chunks, _pair(), x8=False)
+    assert problems[0].kind == "data_pointer_target"
+
+
+def test_duplicate_sites_across_keys_flagged():
+    hints = Hints(
+        data_pointers=[DataPointer(0x8000, 5)],
+        data_pointer_pairs=[DataPointerPair(0x8000, 0x8003)],
+    )
+    kinds = [p.kind for p in _pointer_case(PAIR_CHUNKS, hints, x8=False)]
+    assert "duplicate_hint_site" in kinds
+
+
+@pytest.mark.parametrize(
+    "hints",
+    [
+        Hints(data_pointers=[DataPointer(0x8000, 5), DataPointer(0x8000, 5)]),
+        Hints(data_pointers=[DataPointer(0x8000, 5)], code_pointers=[CodePointer(0x8000, 0, True, True)]),
+        Hints(data_pointers=[DataPointer(0x8003, 5)], code_pointer_halves=[CodePointerHalves(0x8000, 0x8003, 0, True, True)]),
+        Hints(data_pointer_pairs=[DataPointerPair(0x8000, 0x8000)]),
+        Hints(data_pointer_pairs=[DataPointerPair(0x8000, 0x8003)], code_pointers=[CodePointer(0x8003, 0, True, True)]),
+    ],
+)
+def test_duplicate_hint_site_kinds(hints):
+    problems = _pointer_case(PAIR_CHUNKS, hints, x8=False)
+    assert "duplicate_hint_site" in [p.kind for p in problems]

@@ -7,6 +7,8 @@ from tools.trace import (
     CodePointerHalves,
     CodeTable,
     Conflict,
+    DataPointer,
+    DataPointerPair,
     DataTable,
     Entry,
     Hints,
@@ -1344,3 +1346,63 @@ def test_trace_project_applies_a_trace_for_this_rom(tmp_path):
     (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
     write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), {("resume", 0x8007): TraceSite({0x86}, 1, set())}))
     assert trace_project(rom, str(tmp_path)).strict_db(0x8007) == 0x86
+
+
+def _data_pointer(at=0x8000, bank=0x05):
+    return Hints(data_pointers=[DataPointer(at, bank)])
+
+
+def test_data_pointer_site_recorded_without_seeding_code():
+    cm = run({0x8000: b"\xA9\x23\x81\x60", 0x058123: b"\x60"}, _data_pointer(), m8=False)
+    assert cm.data_pointer_sites == {0x8000: 0x058123}
+    assert 0x058123 not in cm.instrs and 0x058123 not in cm.labels
+    assert cm.unused_hints == []
+
+
+def test_data_pointer_ignores_the_mirror_bit():
+    cm = run({0x8000: b"\xA9\x23\x81\x60"}, _data_pointer(bank=0x85), m8=False)
+    assert cm.data_pointer_sites == {0x8000: 0x058123}
+
+
+def test_data_pointer_unused_for_eight_bit_immediate():
+    cm = run({0x8000: b"\xA9\x23\x60"}, _data_pointer())
+    assert cm.data_pointer_sites == {}
+    assert cm.unused_hints == [("data_pointer", "$00:8000")]
+
+
+def test_data_pointer_unused_for_absolute_operand():
+    cm = run({0x8000: b"\xAD\x23\x81\x60"}, _data_pointer())
+    assert cm.data_pointer_sites == {}
+    assert cm.unused_hints == [("data_pointer", "$00:8000")]
+
+
+def test_data_pointer_on_pea_is_recorded():
+    cm = run({0x8000: b"\xF4\x23\x81\x60"}, _data_pointer())
+    assert cm.data_pointer_sites == {0x8000: 0x058123}
+
+
+def test_data_pointer_unused_when_never_reached():
+    assert unused({0x8000: b"\x60"}, _data_pointer(0x9000)) == [("data_pointer", "$00:9000")]
+
+
+PAIR_CHUNKS = {0x8000: b"\xA2\x00\x81\xA9\x85\x60"}
+
+
+def _pair(lo=0x8000, bank_at=0x8003):
+    return Hints(data_pointer_pairs=[DataPointerPair(lo, bank_at)])
+
+
+def test_data_pointer_pair_records_both_sites():
+    cm = run(PAIR_CHUNKS, _pair(), x8=False)
+    assert cm.data_pointer_pair_sites == {0x8000: (0x058100, "lo"), 0x8003: (0x058100, "bank")}
+    assert cm.unused_hints == []
+
+
+def test_data_pointer_pair_unused_when_bank_site_is_not_eight_bit_immediate():
+    cm = run({0x8000: b"\xA2\x00\x81\xAD\x85\x00\x60"}, _pair(), x8=False)
+    assert cm.data_pointer_pair_sites == {}
+    assert cm.unused_hints == [("data_pointer_pairs", "$00:8000")]
+
+
+def test_data_pointer_pair_unused_when_never_reached():
+    assert unused({0x8000: b"\x60"}, _pair()) == [("data_pointer_pairs", "$00:8000")]

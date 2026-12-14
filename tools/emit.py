@@ -8,6 +8,7 @@ from tools.emit_data import (
     LONG_JUMPS,
     data_label_names,
     plan_data,
+    plan_data_pointers,
     split_mirror,
 )
 from tools.emit_spc import BIAS_DEFINE, bias_overrides, check_payload_alignment, plan_spc, plan_uploads
@@ -77,6 +78,7 @@ class Emitted(list):
     table_entries_labelled = 0
     code_pointers_labelled = 0
     code_pointer_halves_labelled = 0
+    data_pointer_immediates = 0
     data_table_words = 0
     raw_data_refs = 0
     raw_indirect = 0
@@ -494,6 +496,8 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
     vectors = _select_vectors(rom, placed, tables)
     wanted.update(vectors.values())
     data_plan, data_targets, indirect_only = plan_data(rom, cm, placed, tables, wanted, written)
+    pointer_plan, pointer_labels = plan_data_pointers(rom, cm, placed, tables, assets, wanted)
+    written.data_pointer_immediates = len(pointer_plan)
     names = {a: _label(symbols, a) for a in wanted}
     table_lines = {}
     for at, (use, sz, target, mirror) in tables.items.items():
@@ -510,8 +514,10 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
     for at, target in vectors.items():
         table_lines[at] = (2, f"dw {names[target]}")
     written.vectors_labelled = len(vectors)
-    data_targets = data_targets | data_table_targets | data_table_starts
-    data_names = data_label_names(symbols, data_targets, indirect_only - data_table_targets - data_table_starts)
+    data_targets = data_targets | data_table_targets | data_table_starts | pointer_labels
+    data_names = data_label_names(
+        symbols, data_targets, indirect_only - data_table_targets - data_table_starts - pointer_labels
+    )
     for at, (use, sz, target, mirror) in tables.items.items():
         if isinstance(use, DataUse):
             table_lines[at] = (sz, _entry_line(False, data_names[target], target, 0, use.table >> 16))
@@ -533,6 +539,19 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
         mn = cm.instrs[a].mnemonic.lower()
         expr = f"({names[dest]}>>8)&$FF" if part == "hi" else f"{names[dest]}&$FF"
         overrides[a] = f"{mn}.b #{expr}"
+    for a, (anchor, offset, part) in pointer_plan.items():
+        instr = cm.instrs[a]
+        mn = instr.mnemonic.lower()
+        text = names[anchor] if anchor in names else data_names[anchor]
+        if offset:
+            text = f"{text}+{offset}"
+        if part == "bank":
+            expr = f"({text}>>16)|$80" if instr.operand & 0x80 else f"{text}>>16"
+            overrides[a] = f"{mn}.b #{expr}"
+        elif mn == "pea":
+            overrides[a] = f"pea.w {text}&$FFFF"
+        else:
+            overrides[a] = f"{mn}.w #{text}&$FFFF"
     check_payload_alignment(assets, spc_blocks)
     drivers = plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
