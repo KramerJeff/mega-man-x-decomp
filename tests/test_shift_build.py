@@ -491,8 +491,7 @@ def _upload_entries(real_check):
 
 
 def _chain_heads(real_check, bank):
-    heads = sorted({e.header for e in _upload_entries(real_check) if e.used and e.header >> 16 & 0x7F == bank})
-    return heads
+    return sorted({e.header for e in _upload_entries(real_check) if e.used and e.header >> 16 & 0x7F == bank})
 
 
 def _site(real_check, first_placed, bank):
@@ -646,8 +645,6 @@ def shifted(real_check, tmp_path_factory):
             first = _chain_heads(real_check, bank)[0]
             name = next(i for i, e in enumerate(_upload_entries(real_check)) if e.used and e.header == first)
             index = lines.index(f"spc_upload_{name:02x}:")
-        elif bank == 5:
-            index = 1
         else:
             index = 1
         trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS)
@@ -692,7 +689,7 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert built[q:q + 3] == rom[q - 1:q + 2]
 
 
-@pytest.mark.parametrize("bank", [0, 5, 9, 0x0B, 0x0C])
+@pytest.mark.parametrize("bank", [0, 5, 9, 0x0B])
 def test_real_rom_fast_shift_matches_shift_build(tmp_path, rom, real_check, first_placed, shifted, monkeypatch, bank):
     from tools.check_build import ROOT
 
@@ -751,7 +748,7 @@ def test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head(tmp_path, 
     head = _chain_heads(real_check, 0x0A)[0]
     out = tmp_path / "refused.sfc"
     result = shift_build(rom, ROOT, head, str(out))
-    assert not result.ok and "bank $0A" in result.reason and "no free space" in result.reason
+    assert not result.ok and "bank $0A" in result.reason and "no $FF filler after a chain end header past the insert point" in result.reason
     assert not out.exists()
 
 

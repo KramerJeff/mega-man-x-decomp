@@ -156,6 +156,8 @@ def _shift(rom, root, at, work, force=False):
     if f"{MARK}:" not in lines:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is not placed in the emitted bank")
     trimmed = shift_lines(lines, lines.index(f"{MARK}:"), emitted.mark_data)
+    if trimmed is None and emitted.mark_data and any(UPLOAD_LABEL.match(line) for line in lines):
+        return ShiftResult(False, f"bank ${at >> 16:02X} has no $FF filler after a chain end header past the insert point")
     if trimmed is None:
         return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)")
     with open(path, "w", encoding="utf-8", newline="\n") as f:

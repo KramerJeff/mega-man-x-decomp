@@ -134,12 +134,17 @@ Why only sprite sets: a scan against all 640 bank $05 labels finds 13,382 words 
 
 Result: 34 words found, 34 allowed, none missing from the list. Why each is not a pointer:
 
-- $04:84B6 and $04:8A50 sit in the unreached code block $04:833D-$04:8EE9 (see `shift_blockers.md`): opcode and operand bytes of code nothing jumps to.
+- $04:84B6 is instruction bytes (`STZ $29`, `LDA #$30`, `STA $2B`) in the unreached block $04:833D-$04:8EE9.
+- $04:8A50 joins the end of a jump-table-like run to an `AD B2 00` opcode in the same block.
 - $05:A671, $05:AB2F, $05:AB34, $05:ACDB, $05:ACE0, $05:ACE5, $05:ACEA, $05:AD2B, $05:AD30, $05:AD35 and $05:AD3A (11 words): each is the high byte of a frame entry's tile offset followed by its source bank byte ($AD, $AE or $AF), inside a parsed frame of the player set or of the sets at $AAF3 and $ACA5. Frame entries are read by field, never as a word across fields.
 - $05:A819: the tile offset field of one frame entry of the player set, a distance from $7F:8000.
-- $05:C0A5, $05:C35F, $05:C43F, $05:CC25, $05:D8B3 and $05:EEC9: inside 32-byte palettes (the bank holds only palettes from $05:B700), so colour bytes.
-- $06:82EC: read one byte later, the same bytes are the run $878B, $8794, $879D, $87A6, $87AF, $87B8, $87C1, a table of bank $06 addresses with a step of 9. The hit is the high byte of one entry joined to the low byte of the next. $06:BBFE and $06:FA3D are inside bank $06 data with the same kind of mixed table around them.
+- $05:C0A5, $05:C35F, $05:C43F, $05:CC25, $05:D8B3 and $05:EEC9: odd addresses inside the 32-byte-aligned palettes from $05:B700, so each word straddles two colours.
+- $06:82EC: read one byte later, the same bytes are the run $878B, $8794, $879D, $87A6, $87AF, $87B8, $87C1, a table of bank $06 addresses with a step of 9. The hit is the high byte of one entry joined to the low byte of the next.
+- $06:BBFE is a straddle inside a numeric pair table at $06:BBD7 (values $10xx-$1Bxx).
+- $06:FA3D is the middle and bank bytes of a long pointer, in records of a size byte and a long pointer (this one leads to $AA:F31A).
 - $0D:8C1E, $0D:8C27, $0D:9464 and $0D:9CE6: the low two bytes of a 3-byte pointer whose bank byte is $8E, $8F or $90 (a table of long pointers into banks $0E-$10), not a bank $05 address.
-- $0D:92A1, $0D:C935, $0D:C9CE, $0E:B206, $0E:B20A, $0F:AD2D and $0F:ADF6: untyped data in banks $0D-$0F with no reader that sets data bank $85 or names bank $05; no reader of these banks was traced.
+- $0D:92A1 straddles a 3-byte long-pointer table: a bank byte $8F and the low byte of $8D:BAB2.
+- $0D:C935, $0D:C9CE, $0E:B206, $0E:B20A, $0F:AD2D and $0F:ADF6 are byte pairs inside 4-byte metasprite entries (x, y, tile, attribute).
 
-The last two groups and the bank $06 words are the weakest: they rest on the absence of a reader, not on a parsed structure. A real pointer there would show up in the shifted bank $05 build as a changed behaviour, so the user's play test of `build/shifted_05.sfc` is the final check.
+A wide check against all 545 typed bank $05 targets found about 13,000 hits. Of these, 381 are unhinted immediates, all round constants, masks, speeds, +$20 hitbox values, RAM, OAM or `MVN` addresses, or arithmetic; the only two under data bank $85 are $00:DB8C `#$F800` (a RAM index) and $04:903E `#$FF00` (a mask). The rest are `db` noise in graphics and metasprite data. That is why the test scans sprite set starts only.
+

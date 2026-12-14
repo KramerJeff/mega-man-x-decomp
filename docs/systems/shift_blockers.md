@@ -137,7 +137,7 @@ Status: shiftable (chains 00-01 and the table); built, not played.
 
 These banks hold sound data only: BRR samples, music streams and sample sets, each in an upload chain (`sound.md`). The insert goes before the first chain head in the bank, the address an `spc_upload_table` entry points at, so the table entry and everything after the head move. The tool rule is unchanged: the byte comes out of the last `$FF` filler between a chain end header and the next head, so chains after that filler stay put.
 
-All three banks start in the middle of a chain from the bank before. Chain 02 (common samples) runs from $09:B652 to $0A:B180, chain 1a (music) from $0A:FF05 into $0B, and chain 45 (sample set 45) from $0B:FB72 into $0C. That data sits before the insert point, so it does not move, and no header length changes.
+All three banks start in the middle of a chain from the bank before. Chain 02 (common samples) runs from $09:B64E to $0A:B180, chain 1a (music) from $0A:FF05 into $0B, and chain 45 (sample set 45) from $0B:FB72 into $0C. That data sits before the insert point, so it does not move, and no header length changes.
 
 | Bank | Insert | Removed filler | Result |
 | --- | --- | --- | --- |
@@ -145,6 +145,6 @@ All three banks start in the middle of a chain from the bank before. Chain 02 (c
 | $0B | $0B:8467, head of chain 1b | before chain 45 at $0B:FB72 | shiftable, `build/shifted_0B.sfc` |
 | $0C | $0C:8229, head of chain 46 | before chain 48 at $0C:86C4 | shiftable, `build/shifted_0C.sfc` |
 
-Bank $0A is refused with `bank $0A has no free space at its end to remove (padding before a tail needs a tail with no run of 16 $FF bytes)`. Its only `$FF` filler is the byte at $0A:B184, which sits directly before the first head at $0A:B185, and the rule only takes a filler after the insert point. Every later chain in the bank follows the one before without a gap. The test `test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head` pins the refusal. Moving the first head by taking that one filler would be a new trimming rule, which this task did not add. Moving chain 02 instead would need a cascade through banks $09 and $0A.
+Bank $0A is refused with `bank $0A has no $FF filler after a chain end header past the insert point`. Its only `$FF` filler is the byte at $0A:B184, directly before the first head at $0A:B185, so there is no slack after the insert point, and its last chain (1a) crosses into bank $0B, so no byte can be taken from the end of the bank either. A $0A shift needs a cascade into $0B. The test `test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head` pins the refusal.
 
 Strict classifier results: bank $0B 42 upload table offsets grew by one (chains 1b to 44 in the table), bank $0C 2 (chains 46 and 47); 0 bad, 0 unexplained bytes, 0 missed. Nothing in code points into these banks except through `spc_upload_table`, and that is typed, so no operand, table word or pair grew. Both builds are untested.
