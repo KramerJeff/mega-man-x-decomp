@@ -65,12 +65,14 @@ local function chain(bank, first, top)
   local last = math.min(top - 1, first + CHAIN_BYTES - 2)
   for at = first, last do
     local word = emu.read16(at, mem)
-    local far = emu.read(at + 2, mem)
-    if at + 2 <= top and opcode_before(far, word, 3) == JSL_OPCODE then
-      found[#found + 1] = return_site(far, word)
-      bank = far
-    elseif JSR_OPCODES[opcode_before(bank, word, 2)] then
+    if JSR_OPCODES[opcode_before(bank, word, 2)] then
       found[#found + 1] = return_site(bank, word)
+    elseif at + 2 <= top then
+      local far = emu.read(at + 2, mem)
+      if opcode_before(far, word, 3) == JSL_OPCODE then
+        found[#found + 1] = return_site(far, word)
+        bank = far
+      end
     end
   end
   return table.concat(found, "+")

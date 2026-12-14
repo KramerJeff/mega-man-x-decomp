@@ -137,12 +137,26 @@ def test_resume_values_and_callers():
     assert trace.callers() == {0x857B: {0x8123, 0x8200}, 0x9000: {0x8200}}
 
 
+def _call_rom():
+    from tests.helpers import make_rom
+
+    return make_rom({0x8578: b"\x20\x95\x89", 0x8C58: b"\xFC\x60\x8C", 0x018000: b"\x22\x00\x90\x00", 0x9000: b"\xEA"})
+
+
+def test_import_keeps_only_chain_words_after_a_call_in_the_rom(tmp_path):
+    log = _log(tmp_path, ["resume,008123,0,86,00857B+008C5B+018004+008001+00857C+019999"])
+    trace = import_log(log, ROM_SHA1, rom=_call_rom())
+    assert trace.sites[("resume", 0x008123)].callers == {0x00857B, 0x008C5B, 0x018004}
+
+
 def test_main_writes_merged_config(tmp_path):
+    rom = tmp_path / "rom.sfc"
+    rom.write_bytes(_call_rom())
     config = tmp_path / "db_trace.yaml"
     write_db_trace(str(config), DbTrace(ROM_SHA1, {}))
-    log = _log(tmp_path, ["resume,008123,0,86,"])
-    assert main([log, "--config", str(config)]) == 0
-    assert load_db_trace(str(config)).sites == {("resume", 0x008123): TraceSite({0x86}, 1, set())}
+    log = _log(tmp_path, ["resume,008123,0,86,00857B+008001"])
+    assert main([log, "--config", str(config), "--rom", str(rom)]) == 0
+    assert load_db_trace(str(config)).sites == {("resume", 0x008123): TraceSite({0x86}, 1, {0x00857B})}
 
 
 def test_main_refuses_wrong_sha_and_leaves_config(tmp_path, capsys):
@@ -150,7 +164,9 @@ def test_main_refuses_wrong_sha_and_leaves_config(tmp_path, capsys):
     write_db_trace(str(config), DbTrace(ROM_SHA1, {}))
     before = config.read_text()
     log = _log(tmp_path, ["resume,008123,0,86,"], sha=OTHER_SHA)
-    assert main([log, "--config", str(config)]) == 1
+    rom = tmp_path / "rom.sfc"
+    rom.write_bytes(_call_rom())
+    assert main([log, "--config", str(config), "--rom", str(rom)]) == 1
     assert "sha1" in capsys.readouterr().out
     assert config.read_text() == before
 
@@ -209,3 +225,9 @@ def test_lua_script_logs_the_stack_chain():
     assert "local CHAIN_BYTES = 64" in text
     assert 'table.concat(found, "+")' in text
     assert re.search(r'"resume,%06X,%d,%02X,%s', text)
+
+
+def test_lua_chain_scan_tries_jsr_before_jsl():
+    text = _script()
+    body = text[text.index("local function chain("):text.index("local function on_start(")]
+    assert body.index("JSR_OPCODES[") < body.index("JSL_OPCODE")

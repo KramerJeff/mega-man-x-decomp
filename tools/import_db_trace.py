@@ -6,12 +6,16 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import ROM_SHA1, canonical, fmt_addr, parse_snes_addr
+from tools.rom import ROM_SHA1, canonical, fmt_addr, load_rom, parse_snes_addr, pc_or_none, rom_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config", "db_trace.yaml")
 FIELDS = {"resume": 5, "start": 4}
 LINE_HASH_CHARS = 16
+JSR_OPCODES = (0x20, 0xFC)
+JSR_SIZE = 3
+JSL_OPCODE = 0x22
+JSL_SIZE = 4
 
 
 @dataclass
@@ -53,11 +57,20 @@ def _parse_line(number, line):
     return parts[0], pc, db, chain
 
 
+def _byte(rom, addr):
+    pc = pc_or_none(rom, addr) if (addr & 0xFFFF) >= 0x8000 else None
+    return rom[pc] if pc is not None else None
+
+
+def is_return_site(rom, site):
+    return _byte(rom, site - JSR_SIZE) in JSR_OPCODES or _byte(rom, site - JSL_SIZE) == JSL_OPCODE
+
+
 def _line_hash(line):
     return hashlib.sha1(line.encode("utf-8")).hexdigest()[:LINE_HASH_CHARS]
 
 
-def import_log(path, rom_sha, existing=None):
+def import_log(path, rom_sha, existing=None, rom=None):
     with open(path, encoding="utf-8") as f:
         lines = [line.strip() for line in f]
     lines = [line for line in lines if line]
@@ -85,7 +98,7 @@ def import_log(path, rom_sha, existing=None):
         site = sites.setdefault((kind, pc), TraceSite(set(), 0, set()))
         site.dbs.add(db)
         site.lines += 1
-        site.callers |= chain
+        site.callers |= {c for c in chain if rom is None or is_return_site(rom, c)}
     return DbTrace(rom_sha, sites, seen)
 
 
@@ -131,10 +144,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("log")
     parser.add_argument("--config", default=CONFIG)
+    parser.add_argument("--rom", default=None)
     args = parser.parse_args(argv)
     try:
-        trace = import_log(args.log, ROM_SHA1, load_db_trace(args.config))
-    except ValueError as error:
+        rom = load_rom(args.rom or rom_path())
+        trace = import_log(args.log, ROM_SHA1, load_db_trace(args.config), rom)
+    except (OSError, ValueError) as error:
         print(f"FAILED {error}")
         return 1
     write_db_trace(args.config, trace)
