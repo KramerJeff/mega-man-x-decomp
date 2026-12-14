@@ -124,11 +124,14 @@ def traced_banks(db_trace, ref_sites):
 
 def refused_banks(emitted, db_trace):
     refused = dict(UNTYPED_POINTER_BANKS)
-    for bank, why in traced_banks(db_trace, getattr(emitted, "yield_ref_sites", frozenset())).items():
+    ref_sites = frozenset() if emitted is None else emitted.yield_ref_sites
+    contradicted = {} if emitted is None else emitted.yield_contradicted_ref_banks
+    unverified = {} if emitted is None else emitted.yield_unverified_ref_banks
+    for bank, why in traced_banks(db_trace, ref_sites).items():
         refused.setdefault(bank, why)
-    for bank in getattr(emitted, "yield_contradicted_ref_banks", {}):
+    for bank in contradicted:
         refused.setdefault(bank, CONTRADICTED)
-    for bank in getattr(emitted, "yield_unverified_ref_banks", {}):
+    for bank in unverified:
         refused.setdefault(bank, UNVERIFIED)
     return refused
 
@@ -141,10 +144,9 @@ def _shift(rom, root, at, work, force=False):
         return _refusal(bank, early[bank])
     codemap = trace_project(rom, root)
     base = load_symbols(os.path.join(root, "symbols"))
-    symbols = base
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
-    emitted = emit(rom, codemap, symbols, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")), (at, MARK))
+    emitted = emit(rom, codemap, base, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")), (at, MARK))
     refused = refused_banks(emitted, db_trace)
     if bank in refused and not force:
         return _refusal(bank, refused[bank])

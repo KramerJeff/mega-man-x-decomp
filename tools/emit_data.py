@@ -56,7 +56,9 @@ def yield_class(cm, addr):
         return "unverified"
     if traced & BANK_MASK == keep & BANK_MASK:
         return "verified"
-    return "contradicted"
+    if addr in cm.yield_dependent:
+        return "contradicted"
+    return "unverified"
 
 
 def plan_data(rom, cm, placed, tables, wanted, written):

@@ -1285,6 +1285,17 @@ def test_contradicted_yield_read_keeps_its_keep_view_label(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
+def test_keep_strict_mismatch_outside_yield_dependent_is_not_contradicted():
+    from types import SimpleNamespace
+
+    from tools.emit_data import yield_class
+
+    cm = SimpleNamespace(keep_data_bank={0x8000: 0x80}, strict_db=lambda a: 0x7E, yield_dependent=set())
+    assert yield_class(cm, 0x8000) != "contradicted"
+    cm.yield_dependent = {0x8000}
+    assert yield_class(cm, 0x8000) == "contradicted"
+
+
 def test_split_trace_leaves_the_read_unverified(tmp_path):
     _, result = _emit_traced(tmp_path, {0x80, 0x81})
     assert result.yield_unverified_refs == 1

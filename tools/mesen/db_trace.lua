@@ -29,7 +29,7 @@ local function rom_sha1()
   if info and info.fileSha1Hash and info.fileSha1Hash ~= "" then
     return string.lower(info.fileSha1Hash)
   end
-  return TARGET_SHA1
+  return "unknown"
 end
 
 local function open_log()

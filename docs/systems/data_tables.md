@@ -88,7 +88,7 @@ seen:
   - "<16 hex digits>"
 ```
 
-Sites are keyed by kind and pc, so a pc logged as both a start and a resume keeps two entries. `dbs` and `callers` (the chain sites) are unioned. `lines` counts the distinct log lines for the site. `seen` holds a short hash of every line already imported, so importing the same log again changes nothing. A log or config whose sha1 is not the target ROM's is refused, and the message says to check the log's sha1 line. The committed file has no sites.
+Sites are keyed by kind and pc, so a pc logged as both a start and a resume keeps two entries. `dbs` and `callers` (the chain sites) are unioned. `lines` counts the distinct logged lines for the site, not hits. `seen` holds a short hash of every line already imported, so importing the same log again changes nothing. A log or config whose sha1 is not the target ROM's is refused, and the message says to check the log's sha1 line. The committed file has no sites.
 
 How the tracer uses it (`trace_project` loads it only when its sha1 matches the ROM being traced):
 

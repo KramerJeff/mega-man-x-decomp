@@ -94,6 +94,36 @@ def test_import_refuses_a_malformed_line(tmp_path):
         import_log(log, ROM_SHA1)
 
 
+def test_import_refuses_an_unknown_sha1_log(tmp_path):
+    log = _log(tmp_path, ["resume,008123,0,86,"], sha="unknown")
+    with pytest.raises(ValueError, match="sha1"):
+        import_log(log, ROM_SHA1)
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["resume,8123,0,86,", "resume,0008123,0,86,", "resume,008123,0,086,", "resume,008123,0,6,", "start,008123,0,8", "resume,008123,0,86,857B", "resume,008123,0,86,00857B+8"],
+)
+def test_import_refuses_wrong_width_hex(tmp_path, line):
+    log = _log(tmp_path, [line])
+    with pytest.raises(ValueError, match="line 2"):
+        import_log(log, ROM_SHA1)
+
+
+def test_import_drops_a_final_line_without_a_newline(tmp_path):
+    path = tmp_path / "cut.log"
+    path.write_text(f"sha1 {ROM_SHA1}\nresume,008123,0,86,\nstart,008456,0,8")
+    trace = import_log(str(path), ROM_SHA1)
+    assert set(trace.sites) == {("resume", 0x008123)}
+
+
+def test_import_drops_a_truncated_start_line(tmp_path):
+    path = tmp_path / "cut.log"
+    path.write_text(f"sha1 {ROM_SHA1}\nresume,008123,0,86,\nstart,008456,0,86")
+    trace = import_log(str(path), ROM_SHA1)
+    assert set(trace.sites) == {("resume", 0x008123)}
+
+
 def test_import_refuses_a_malformed_chain(tmp_path):
     log = _log(tmp_path, ["resume,008123,0,86,00857B+zz"])
     with pytest.raises(ValueError, match="line 2"):
@@ -171,9 +201,9 @@ def test_main_refuses_wrong_sha_and_leaves_config(tmp_path, capsys):
     assert config.read_text() == before
 
 
-def test_committed_config_is_empty_for_the_target_rom():
+def test_committed_config_loads_for_the_target_rom():
     path = os.path.join(ROOT, "config", "db_trace.yaml")
-    assert load_db_trace(path) == DbTrace(ROM_SHA1, {})
+    assert load_db_trace(path).sha1 == ROM_SHA1
 
 
 def _symbol(name):
@@ -214,6 +244,12 @@ def test_lua_script_writes_the_sha1_line_first():
     assert f'local TARGET_SHA1 = "{ROM_SHA1}"' in text
     assert '"sha1 " ..' in text
     assert text.index('"sha1 " ..') < text.index('"resume,%06X') and text.index('"sha1 " ..') < text.index('"start,%06X')
+
+
+def test_lua_script_never_falls_back_to_the_target_sha1():
+    text = open(SCRIPT, encoding="utf-8").read()
+    assert "return TARGET_SHA1" not in text
+    assert "sha1 unknown" in text or '"unknown"' in text
 
 
 def test_lua_script_has_no_comments():

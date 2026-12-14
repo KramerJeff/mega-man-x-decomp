@@ -14,8 +14,8 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest` (full suite, the gate; about 60 seconds because of the real ROM tests)
-- `python -m pytest -m "not real_rom"` (fast edit loop, about 28 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
+- `python -m pytest` (full suite, the gate; about 2 minutes because of the real ROM tests)
+- `python -m pytest -m "not real_rom"` (fast edit loop, about 31 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
 - `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`
@@ -24,7 +24,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.rename_symbols old=new [--dry-run]` (the only way to rename a symbol)
 - `python -m tools.progress`
 - `python -m tools.report` (regenerates `docs/COVERAGE.md`)
-- `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted in bank $01; see README "Relocation check")
+- `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted before an instruction, or one `$00` byte before data; see README "Relocation check")
 - `python -m tools.import_cdl file.cdl`
 - `python -m tools.import_db_trace LOG` (merges a Mesen2 log from `tools/mesen/db_trace.lua` into `config/db_trace.yaml`; see README "Data bank trace")
 - `python -m tools.extract_assets` (writes `assets/<name>.bin` for every range in `config/assets.yaml`; `assets/` is regenerated from the ROM on every `check_build` run and never committed); `--from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`, one asset per non-driver upload payload (split at a bank boundary into `_a`/`_b`)
@@ -41,7 +41,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 
 ## Research loop
 1. `python -m tools.report` and `python -m tools.suggest` list stops, candidates and unused hints.
-2. Trace a system by hand, then add hints to `config/hints.yaml`. Script-generated jump tables live in `config/hints_generated.yaml`; an address may not appear in both files.
+2. Trace a system by hand, then add hints to `config/hints.yaml`. Script-generated hints (jump tables, and one-word data tables for pointers inside mixed records; see `docs/systems/bank_05.md`, "Generator for `hints_generated.yaml`") live in `config/hints_generated.yaml`; an address may not appear in both files.
 3. Run `python -m tools.validate_hints`, then re-run the gate; coverage must not drop. Investigate unused hints and remove one only if it is wrong; returns hints whose callers are not traced yet are listed as waiting for callers.
 4. Write findings to `docs/systems/<name>.md`.
 
@@ -51,9 +51,10 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 `jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `data_tables` (table, count, bank; stride 2, 16-bit pointers into data, emitted as `dw label`), `code_pointers` (at, bank, m8, x8; immediate operands only), `code_pointer_halves` (hi, lo, bank, m8, x8; two 8-bit `LDA #imm` sites that hold the high and low byte of a code address), `data_pointers` (at, bank; a 16-bit immediate of LDA, LDX, LDY, ADC, CMP, CPX, CPY or PEA that holds an offset into data in ROM bank `bank`, emitted `#label&$FFFF`), `data_pointer_pairs` (lo, bank_at; a 16-bit immediate offset and an 8-bit immediate bank byte that together name one data address; the bank byte keeps its $80 mirror bit), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `data_banks` (instruction: DB byte; bit 7 is kept, mask it before use), `reject` (instruction addresses). Unknown keys are errors.
 
 ## Layout
-- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
+- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables and one-word data tables for pointers inside mixed records; see `docs/systems/bank_05.md`, "Generator for `hints_generated.yaml`"), `db_trace.yaml` (data bank values logged at task resumes and starts, merged by `tools/import_db_trace.py`), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
 - `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
+- `tools/mesen/`: Mesen2 Lua scripts (`db_trace.lua` logs the data bank at task resumes and starts)
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git)

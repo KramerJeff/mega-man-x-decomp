@@ -1,9 +1,11 @@
+import hashlib
 import heapq
 import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
 from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, load_hints, load_project_hints, parse_addr
+from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
 
@@ -865,10 +867,6 @@ def vector_entries(rom):
 
 
 def project_db_trace(rom, root):
-    import hashlib
-
-    from tools.import_db_trace import load_db_trace
-
     db_trace = load_db_trace(os.path.join(root, "config", "db_trace.yaml"))
     return db_trace if db_trace.sha1 == hashlib.sha1(rom).hexdigest() else None
 

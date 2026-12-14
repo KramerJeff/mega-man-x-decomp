@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 
@@ -10,6 +11,8 @@ from tools.rom import ROM_SHA1, canonical, fmt_addr, load_rom, parse_snes_addr, 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config", "db_trace.yaml")
+HEX6 = re.compile(r"[0-9A-Fa-f]{6}")
+HEX2 = re.compile(r"[0-9A-Fa-f]{2}")
 FIELDS = {"resume": 5, "start": 4}
 LINE_HASH_CHARS = 16
 JSR_OPCODES = (0x20, 0xFC)
@@ -48,10 +51,15 @@ def _parse_line(number, line):
     if not parts or FIELDS.get(parts[0]) != len(parts):
         raise ValueError(f"line {number}: expected resume,pc,slot,db,chain or start,pc,slot,db, got {line!r}")
     try:
+        if not HEX6.fullmatch(parts[1]) or not HEX2.fullmatch(parts[3]):
+            raise ValueError
+        words = [w for w in parts[4].split("+") if w] if len(parts) == 5 else []
+        if not all(HEX6.fullmatch(w) for w in words):
+            raise ValueError
         pc = canonical(int(parts[1], 16))
         int(parts[2])
         db = int(parts[3], 16)
-        chain = {canonical(int(w, 16)) for w in parts[4].split("+") if w} if len(parts) == 5 else set()
+        chain = {canonical(int(w, 16)) for w in words}
     except ValueError:
         raise ValueError(f"line {number}: expected hex pc, decimal slot, hex db and hex chain words, got {line!r}") from None
     return parts[0], pc, db, chain
@@ -72,7 +80,10 @@ def _line_hash(line):
 
 def import_log(path, rom_sha, existing=None, rom=None):
     with open(path, encoding="utf-8") as f:
-        lines = [line.strip() for line in f]
+        text = f.read()
+    lines = text.split("\n")
+    lines.pop()
+    lines = [line.strip() for line in lines]
     lines = [line for line in lines if line]
     if not lines or not lines[0].startswith("sha1 "):
         raise ValueError("log has no sha1 line; check the sha1 line at the top of the log")

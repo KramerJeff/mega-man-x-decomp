@@ -28,7 +28,7 @@
 
 1. **Data insert inside a run that something points into the middle of.** A data shift at an address strictly inside a typed table, an asset or an spc block is refused with a reason naming it; it never splits one. Test in Task 2.
 2. **A trace log from a different ROM or a partial run.** The importer checks the ROM sha1 in the log header and refuses a mismatch; sites the log never reached stay unverified, never assumed. Test in Task 3.
-3. **A trace showing a bank other than $86 at a resume.** The importer records it; the refs at that site become raw (or take the traced bank if all hits agree), and `shift_build` refuses that bank too. Test in Task 3.
+3. **A trace showing a bank other than $86 at a resume.** The importer records it. Contradicted refs keep their keep-view labels, and safety comes from `shift_build` refusing the bank. Test in Task 3.
 4. **A data-pointer immediate whose bank half is set far from its offset half.** The hint names both sites; validation checks both are placed immediates of the right width, and the emitter writes both halves from one label. Test in Task 4.
 5. **A shift in a bank whose only free space is inside an asset.** `shift_build` reports "no free space" rather than trimming an asset. Test in Task 2.
 
