@@ -14,8 +14,8 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest` (full suite, the gate; about 2 minutes because of the real ROM tests)
-- `python -m pytest -m "not real_rom"` (fast edit loop, about 31 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
+- `python -m pytest` (full suite, the gate; about 65 seconds because of the real ROM tests)
+- `python -m pytest -m "not real_rom"` (fast edit loop, about 30 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
 - `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`

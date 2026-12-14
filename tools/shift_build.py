@@ -162,25 +162,57 @@ def _shift(rom, root, at, work, force=False):
         return ShiftResult(False, f"bank ${at >> 16:02X} has no $FF filler after a chain end header past the insert point")
     if trimmed is None:
         return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)")
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(trimmed) + "\n")
-    return None
+    return os.path.basename(path), trimmed
+
+
+INCSRC = re.compile(r'incsrc "([^"]+)"$')
+
+
+def _overlay_main(asm_dir, names):
+    source = os.path.abspath(asm_dir).replace("\\", "/")
+    with open(os.path.join(asm_dir, "main.asm"), "r", encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    out = []
+    for line in lines:
+        found = INCSRC.match(line)
+        if found and found.group(1) not in names:
+            line = f'incsrc "{source}/{found.group(1)}"'
+        out.append(line)
+    return out
+
+
+def assemble_lines(files, asm_dir):
+    parent = tempfile.mkdtemp(prefix="mmx_asm_")
+    try:
+        work = os.path.join(parent, "asm")
+        os.makedirs(work)
+        assets = os.path.join(os.path.dirname(os.path.abspath(asm_dir)), "assets")
+        if os.path.isdir(assets):
+            shutil.copytree(assets, os.path.join(parent, "assets"))
+        contents = dict(files)
+        contents["main.asm"] = _overlay_main(asm_dir, set(files))
+        for name, lines in contents.items():
+            with open(os.path.join(work, name), "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(lines) + "\n")
+        built = os.path.join(parent, "shifted.sfc")
+        run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True)
+        with open(built, "rb") as f:
+            return f.read()
+    finally:
+        shutil.rmtree(parent, ignore_errors=True)
 
 
 def shift_build(rom, root, at, out, force=False):
     parent = tempfile.mkdtemp(prefix="mmx_shift_")
     work = os.path.join(parent, "asm")
     try:
-        failed = _shift(rom, str(root), at, work, force)
-        if failed:
-            return failed
-        built = os.path.join(work, "shifted.sfc")
+        shifted = _shift(rom, str(root), at, work, force)
+        if isinstance(shifted, ShiftResult):
+            return shifted
         try:
-            run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True)
+            data = assemble_lines({shifted[0]: shifted[1]}, work)
         except RuntimeError as error:
             return ShiftResult(False, str(error))
-        with open(built, "rb") as f:
-            data = f.read()
         if len(data) != len(rom):
             return ShiftResult(False, f"built size {len(data)} differs from ROM size {len(rom)}")
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)

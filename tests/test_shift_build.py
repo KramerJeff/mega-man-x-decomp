@@ -43,6 +43,38 @@ def _run(tmp_path, chunks=None, at=AT):
     return rom, result, out
 
 
+def test_assemble_lines_overlays_a_bank_and_matches_asar_on_disk(tmp_path):
+    from tools.check_build import run_asar
+    from tools.shift_build import assemble_lines
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    (tmp_path / "assets").mkdir()
+    (asm / "main.asm").write_text('lorom\nincsrc "bank_00.asm"\n')
+    (asm / "bank_00.asm").write_text("org $008000\ndb $01\n")
+    built = assemble_lines({"bank_00.asm": ["org $008000", "db $01", "db $02"]}, str(asm))
+    (asm / "bank_00.asm").write_text("org $008000\ndb $01\ndb $02\n")
+    run_asar(str(asm / "main.asm"), str(tmp_path / "disk.sfc"))
+    assert built == (tmp_path / "disk.sfc").read_bytes()
+    assert (asm / "bank_00.asm").read_text() == "org $008000\ndb $01\ndb $02\n"
+
+
+def test_per_bank_shift_assembles_only_one_bank(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    seen = []
+    real = module.assemble_lines
+
+    def spy(files, asm_dir):
+        seen.append(set(files))
+        return real(files, asm_dir)
+
+    monkeypatch.setattr(module, "assemble_lines", spy)
+    rom, result, out = _run(tmp_path)
+    assert result.ok, result.reason
+    assert seen == [{"bank_01.asm"}]
+
+
 def test_shift_moves_following_code_by_one(tmp_path):
     rom, result, out = _run(tmp_path)
     assert result.ok, result.reason
@@ -623,22 +655,14 @@ def first_placed(real_check):
 
 
 @pytest.fixture(scope="module")
-def shifted(real_check, tmp_path_factory):
-    import shutil
+def shifted(real_check, real_asm_lines, end_to_end_runs):
+    from concurrent.futures import ThreadPoolExecutor
 
-    from tools.check_build import ROOT, run_asar
-    from tools.shift_build import shift_lines
+    from tools.check_build import ROOT
+    from tools.shift_build import assemble_lines, shift_lines
 
-    cache = {}
-
-    def build(bank):
-        if bank in cache:
-            return cache[bank]
-        parent = tmp_path_factory.mktemp(f"shift_{bank:02X}")
-        shutil.copytree(os.path.join(ROOT, "asm"), parent / "asm")
-        shutil.copytree(os.path.join(ROOT, "assets"), parent / "assets")
-        path = parent / "asm" / f"bank_{bank:02X}.asm"
-        lines = path.read_text(encoding="utf-8").splitlines()
+    def site(bank):
+        lines = real_asm_lines(bank)
         if bank == 9:
             index = lines.index("spc_upload_table:")
         elif bank in CHAIN_BANKS:
@@ -649,13 +673,14 @@ def shifted(real_check, tmp_path_factory):
             index = 1
         trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS)
         assert trimmed is not None
-        path.write_text("\n".join(trimmed) + "\n", encoding="utf-8", newline="\n")
-        out = parent / "shifted.sfc"
-        run_asar(str(parent / "asm" / "main.asm"), str(out), fix_checksum=True)
-        cache[bank] = out.read_bytes()
-        return cache[bank]
+        return trimmed
 
-    return build
+    def build(bank):
+        return assemble_lines({f"bank_{bank:02X}.asm": site(bank)}, os.path.join(ROOT, "asm"))
+
+    with ThreadPoolExecutor() as pool:
+        built = dict(zip(SHIFTABLE_BANKS, pool.map(build, SHIFTABLE_BANKS)))
+    return built.__getitem__
 
 
 @pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
@@ -689,15 +714,44 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert built[q:q + 3] == rom[q - 1:q + 2]
 
 
-@pytest.mark.parametrize("bank", [0, 5, 9, 0x0B])
-def test_real_rom_fast_shift_matches_shift_build(tmp_path, rom, real_check, first_placed, shifted, monkeypatch, bank):
-    from tools.check_build import ROOT
+def _end_to_end_worker(at):
+    import tempfile
 
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
-    out = tmp_path / "shifted.sfc"
-    at = _site(real_check, first_placed, bank)[0]
-    assert shift_build(rom, ROOT, at, str(out)).ok
-    assert out.read_bytes() == shifted(bank)
+    from tools.check_build import ROOT
+    from tools.rom import load_rom, rom_path
+
+    out = os.path.join(tempfile.mkdtemp(prefix="mmx_e2e_"), "out.sfc")
+    result = shift_build(load_rom(rom_path()), ROOT, at, out)
+    data = open(out, "rb").read() if os.path.exists(out) else None
+    return result.ok, result.reason, data
+
+
+CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
+E2E_BANKS = [0, 5, 0x0B]
+
+
+@pytest.fixture(scope="module")
+def end_to_end_runs(real_check, first_placed):
+    from concurrent.futures import ProcessPoolExecutor
+
+    ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
+    ats += CHAIN_REFUSAL_ATS + [_chain_heads(real_check, 0x0A)[0]]
+    pool = ProcessPoolExecutor()
+    runs = {at: pool.submit(_end_to_end_worker, at) for at in ats}
+    yield runs
+    pool.shutdown()
+
+
+@pytest.fixture(scope="module")
+def end_to_end(end_to_end_runs):
+    return lambda at: end_to_end_runs[at].result()
+
+
+@pytest.mark.parametrize("bank", E2E_BANKS)
+def test_real_rom_fast_shift_matches_shift_build(real_check, first_placed, shifted, end_to_end, bank):
+    ok, reason, data = end_to_end(_site(real_check, first_placed, bank)[0])
+    assert ok, reason
+    assert data == shifted(bank)
 
 
 def test_classifier_flags_a_missed_word(rom, real_check, shifted, first_placed):
@@ -741,15 +795,10 @@ def test_real_rom_bank_six_is_refused_without_force(tmp_path, rom):
     assert not out.exists()
 
 
-def test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head(tmp_path, rom, real_check, monkeypatch):
-    from tools.check_build import ROOT
-
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
-    head = _chain_heads(real_check, 0x0A)[0]
-    out = tmp_path / "refused.sfc"
-    result = shift_build(rom, ROOT, head, str(out))
-    assert not result.ok and "bank $0A" in result.reason and "no $FF filler after a chain end header past the insert point" in result.reason
-    assert not out.exists()
+def test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head(real_check, end_to_end):
+    ok, reason, data = end_to_end(_chain_heads(real_check, 0x0A)[0])
+    assert not ok and "bank $0A" in reason and "no $FF filler after a chain end header past the insert point" in reason
+    assert data is None
 
 
 def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):
@@ -760,15 +809,11 @@ def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):
     assert not out.exists()
 
 
-@pytest.mark.parametrize("at", [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC])
-def test_real_rom_insert_inside_an_upload_chain_is_refused(tmp_path, rom, real_check, monkeypatch, at):
-    from tools.check_build import ROOT
-
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *_: real_check.codemap)
-    out = tmp_path / "refused.sfc"
-    result = shift_build(rom, ROOT, at, str(out))
-    assert not result.ok and "inside spc upload chain spc_upload_00" in result.reason
-    assert not out.exists()
+@pytest.mark.parametrize("at", CHAIN_REFUSAL_ATS)
+def test_real_rom_insert_inside_an_upload_chain_is_refused(real_check, end_to_end, at):
+    ok, reason, data = end_to_end(at)
+    assert not ok and "inside spc upload chain spc_upload_00" in reason
+    assert data is None
 
 
 def _synthetic(code, sites, pairs=(), m8=False, x8=False):

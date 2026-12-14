@@ -33,6 +33,20 @@ def real_check(rom):
     )
 
 
+@pytest.fixture(scope="session")
+def real_asm_lines(real_check):
+    cache = {}
+
+    def lines(bank):
+        if bank not in cache:
+            path = os.path.join(ROOT, "asm", f"bank_{bank:02X}.asm")
+            with open(path, "r", encoding="utf-8") as f:
+                cache[bank] = f.read().splitlines()
+        return list(cache[bank])
+
+    return lines
+
+
 def pytest_collection_modifyitems(items):
     for item in items:
         if {"rom", "real_check"} & set(item.fixturenames):
