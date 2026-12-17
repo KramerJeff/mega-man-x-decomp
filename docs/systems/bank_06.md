@@ -31,7 +31,8 @@ Verdict: not shiftable yet. The insert the plan uses, at $06:E3A0, still has 6 r
 | $06:EE10-$06:EF36 | hex digit characters ($EE10), bit masks ($EE20), sine and cosine words ($EE37-$EF36) | many readers, all labels |
 | $06:EF37-$06:F1B6 | damage table: 20 words of offsets from $EF37, then byte rows | $04:9E2A-$04:9E73 |
 | $06:F1B7-$06:F308 | 169 words of offsets from $F1B7, one per graphics set | $00:B171, raw |
-| $06:F309-$06:F56E | graphics set records | $00:B183 (`LDA $0000,Y`) |
+| $06:F309-$06:F52D | graphics set records | $00:B183 (`LDA $0000,Y`) |
+| $06:F52E-$06:F56E | a rising byte table (0, 3, 6, 9, ...) that no offset reaches | |
 | $06:F56F-$06:F5E6 | `gfx_list_table`: 60 pointers to graphics lists | $00:B2EF, $00:C5B6 (DB $86) and $00:B395 (raw) |
 | $06:F5E7-$06:F6F6 | graphics lists | $00:B2F8, $00:B39E |
 | $06:F6F7-$06:FA43 | 169 decompression headers of 5 bytes (length, address, bank $9A-$AA) | $00:B275, $00:B284, $00:B289, raw |
@@ -52,7 +53,7 @@ The first level is typed too: `camera_region_table` is `{table: "$06:E4E2", coun
 
 `gfx_list_table` is read by the routine at $00:B2EB with Y = 2 × list number and DB $86 (its callers $00:C59B and $00:C5A3 run with $86), and by $00:C5B6 with DB $86. Each word is used with `LDA ($10),Y`, so the 60 words are bank $06 pointers; they are one `data_tables` entry. A list is an id byte (ended by $FF), then words that become a VRAM address and size in the queue at $0500; it holds no pointer into bank $06.
 
-The table at $F1B7 holds offsets, not pointers: $00:B171 reads the word and $00:B175 adds `#$F1B7`. The table and its records move together, so the offsets stay right for any insert outside $F1B7-$F56E. The decompression headers at $F6F7 hold long pointers into banks $9A-$AA, not into bank $06.
+The table at $F1B7 holds offsets, not pointers: $00:B171 reads the word and $00:B175 adds `#$F1B7`. The table and its records move together, so the offsets stay right for any insert outside $F1B7-$F52D. The decompression headers at $F6F7 hold long pointers into banks $9A-$AA, not into bank $06.
 
 ### Base pointer $07:F7E1
 
@@ -129,6 +130,10 @@ Hand-listed words, each with its reason in the list above: $06:8ADF and $06:8B5D
 
 `test_real_rom_forced_shift_bank_six` shifts $06:E3A0 in memory and runs the strict classifier: 157 operands and 238 data table words grew by one, 0 bad, 0 unexplained, 0 missed. It also pins the stale set, the references that point into the moved part and did not grow: the five raw data refs (`$00:B171`, `$00:B275`, `$00:B284`, `$00:B289`, `$00:B395`) and the base `ADC #$F1B7` at `$00:B175`. The test fails if the set grows or shrinks. No ROM is built, because it would be wrong at those six places.
 
+### The forced shift at $06:8000 as a test
+
+`test_real_rom_forced_shift_bank_six_at_its_start` inserts a `$00` byte at $06:8000 in memory (no ROM is written) and runs the strict classifier: 817 operands, 369 data table words and 1 `data_pointer_halves` pair grew by one, 0 bad, 0 unexplained, and the classifier's missed list is empty. Its stale set is pinned: all 22 raw data refs and the base `ADC #$F1B7` at $00:B175. A raw data ref counts as stale only if its target bank is the shifted bank; the test file maps each of the 22 raw refs to bank $06 (`RAW_REF_TARGET_BANKS`, from "Trace clears") and fails if the set of raw refs changes. The many untyped immediates that break this insert (see "Task 5b", "Still not growing at $06:8000") are not in either list, because the classifier cannot see an untyped immediate.
+
 ## Open blockers
 
 ### Trace clears
@@ -154,7 +159,7 @@ The yield-dependent refs are labels already, so they follow a shift; they are on
 Each of these holds a bank $06 address as a plain number.
 
 - Done: `camera_region_table` ($06:E4E2, 13 words) is typed. The $06:E3A0 insert is left with the 5 raw refs and the `ADC #$F1B7` base, all needing the Mesen trace.
-- Hitbox pointers: 376 immediates stored to +$20 (329 `STA $20`/`STX $20`, 7 `STA $0020,X`, of which 29 are an `ADC #base` before the store) and 2 to the player's +$20 at $0BC8 ($03:8664 `#$BB56`, $03:86B8 `#$A552`). `object_test_hitbox_overlap` ($04:9C0E) reads +$20 of both objects with DB $86. 293 distinct values from $A552 to $DE03, all below $06:E3A0. Typing them needs proof that D is an object slot at each store; the tracer does not track D.
+- Hitbox pointers: 378 immediates, 376 stored to +$20 (340 `LDA #`/`LDX #` straight before `STA $20`/`STX $20`, 29 `ADC #base` before `STA $20`, 7 `LDA #` before `STA $0020,X`) and 2 to the player's +$20 at $0BC8 ($03:8664 `#$BB56`, $03:86B8 `#$A552`). `object_test_hitbox_overlap` ($04:9C0E) reads +$20 of both objects with DB $86. 294 distinct values from $A552 to $DE03, all below $06:E3A0. Not counted: `ADC #$F000` before `STA $20` at $00:B7AC adds a step of -$1000, and two stores of small values ($10, $04). Recounted in the final fix wave (2026-12-17). Typing them needs proof that D is an object slot at each store; the tracer does not track D.
 - Other field pointers: +$27 at $01:E84B (`ADC #$D8CB`), $01:E8EC (`ADC #$D913`), $01:EDCE (`#$DBB6`), each read back with `LDA ($27)`; +$38 at $01:D866 and $01:D9FB (`#$C8E9`, no reader found); +$26 at $02:EA7C (`ADC #$DA5F`); table bases at $01:DEDE and $02:E369 (`LDX #$D8A5`), $01:F591 (`#$DE03`), $02:F834, $02:F849, $02:F8A2 (`#$DA3C`), $02:F875, $02:F88F (`#$DA1A`), $03:89F3 (`#$B800`), $03:E311 (`#$D156`), $07:9C90 (`#$CE16`), $07:B955 (`LDX #$D214`), $00:A478 (`ADC #$88E8`), $00:F2F5 (`ADC #$BD6F`), and the HDMA queue addresses at $00:C17E-$00:C1DD and $08:8D5B (`#$9BA3`, `#$9BA7`, `#$9BB7`, `ADC #$C7AF`). Each needs its reader checked. Done (Task 5b): the indirect-HDMA bases $00:C2F9 `ADC #$9EA2` and $00:C32E `ADC #$9FA2` are `data_pointers` (bank $06). See "Task 5b".
 - Pointer tables in bank $06 that are read with DB $86 and used as pointers: $86:8988 (HDMA table addresses, $00:A4FF; 20 words before its first target $89B0), $86:98C5 ($00:8A89), $86:9AB4 ($00:8BEB), $86:A116 ($00:CBB6; its records hold DMA source words for bank $86, see below) and $86:A6DE ($01:80F1). $86:910B and $86:A03F are typed (see "Task 5b"). $98C5 needs record-level work, not only the `table+offset` change: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, its words include byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start. The table counts are not proved yet.
 - `palette_load_set`'s table at $86:8133 (255 used words into the palette set records): typed only when its reads at $02:8021/$02:8026 get a bank.
@@ -206,7 +211,7 @@ Still not growing at $06:E3A0: the 5 raw data refs $00:B171, $00:B275, $00:B284,
 Still not growing at $06:8000:
 
 - all 22 raw data refs (the 6 above, $00:B0AE-$00:B0E4 into $ACEE, $00:B44D-$00:B4C8 into $A1D5, $02:8021/$02:8026 into $8133);
-- 379 immediates stored straight to +$20 or $0BC8 (the hitbox pointers);
+- 378 immediates stored straight to +$20 or $0BC8 (the hitbox pointers), and `ADC #$F000` at $00:B7AC;
 - 799 other untyped 16-bit immediates with a value from $8000 to $FA43. Most are constants that happen to be in range; the field and table bases listed in "Needs typing" are among them. They are not sorted yet;
 - the untyped pointer tables $86:8988, $86:98C5, $86:9AB4, $86:A116, $86:A6DE and $86:8133;
 - the relative offsets in $86:A260, $86:F1B7, $86:ACEE, $86:A1D5 and $86:EF37 (an insert at $06:8000 is before all five bases, so it moves each with its offsets; `shift_build` refuses only inserts inside them);
