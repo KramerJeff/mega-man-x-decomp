@@ -1,4 +1,4 @@
-- 2026-12-14 [open] shift_build: bank $0A needs a cascade into $0B to shift (tools/shift_build.py)
+- 2026-12-14 [fixed] shift_build: bank $0A needs a cascade into $0B to shift; `shift_build` cascades the last byte of `spc_music_1a` into $0B (Phase 2h Task 3) (tools/shift_build.py)
 - 2026-12-14 [open] shift_build: bank $06 is refused until the yield refs are verified by a trace (tools/shift_build.py)
 - 2026-12-14 [open] shift_build: shifted ROMs from Phases 2e and 2f have not been booted (build/shifted*.sfc)
 - 2026-12-14 [open] hints: data_pointer_pairs has no expected bank, so a mispaired pair is undetectable (config/hints.yaml)

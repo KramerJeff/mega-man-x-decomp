@@ -66,9 +66,9 @@ def test_per_bank_shift_assembles_only_one_bank(tmp_path, monkeypatch):
     seen = []
     real = module.assemble_lines
 
-    def spy(files, asm_dir):
+    def spy(files, asm_dir, assets=None):
         seen.append(set(files))
-        return real(files, asm_dir)
+        return real(files, asm_dir, assets)
 
     monkeypatch.setattr(module, "assemble_lines", spy)
     rom, result, out = _run(tmp_path)
@@ -300,6 +300,122 @@ def test_shift_keeps_assets_intact(tmp_path):
     assert out.read_bytes()[0x10000:] == rom[0x10000:]
 
 
+CROSS_HEADER = 0x01FF06
+CROSS_FILLER = 0x028014
+
+
+def _cascade_chunks(filler=True):
+    second = 0x028015 if filler else 0x028014
+    payload = bytes(i % 250 + 1 for i in range(262))
+    bank_two = payload[246:] + b"\x00\x00\x00\x00" + (b"\xFF" if filler else b"")
+    bank_two += b"\x04\x00\xB0\x0D" + b"\x11\x22\x33\x44" + b"\x00\x00\x00\x00"
+    bank_two += b"\x55" * (0x8000 - len(bank_two))
+    return {
+        0x018030: b"\xAF\x02\xFF\x01\x18\x69\x89\x60",
+        0x01FF00: b"\x06\x7F\x78" + (second & 0xFFFF & 0x7FFF).to_bytes(2, "little") + b"\x79",
+        CROSS_HEADER: b"\x06\x01\xB0\x0D" + payload[:246],
+        0x028000: bank_two,
+    }, second
+
+
+def _run_cascade(tmp_path, filler=True, at=DATA_AT):
+    root = _root(tmp_path)
+    chunks, second = _cascade_chunks(filler)
+    (tmp_path / "root" / "symbols").mkdir()
+    (tmp_path / "root" / "symbols" / "rom.txt").write_text("spc_upload_table = $01:FF00\n")
+    (tmp_path / "root" / "config" / "spc.yaml").write_text(
+        '- {name: x, rom: "$01:FF0A", aram: "$0DB0", length: 262, kind: music}\n'
+        f'- {{name: y, rom: "$02:{(second + 4) & 0xFFFF:04X}", aram: "$0DB0", length: 4, kind: music}}\n'
+    )
+    (tmp_path / "root" / "config" / "assets.yaml").write_text(
+        '- {name: x_a, start: "$01:FF0A", length: 246, kind: music}\n'
+        '- {name: x_b, start: "$02:8000", length: 16, kind: music}\n'
+        f'- {{name: y, start: "$02:{(second + 4) & 0xFFFF:04X}", length: 4, kind: music}}\n'
+    )
+    rom = make_rom(_data_chunks(chunks))
+    out = tmp_path / "out.sfc"
+    return rom, shift_build(rom, root, at, str(out)), out
+
+
+def test_cascade_moves_the_last_payload_byte_into_the_next_bank(tmp_path):
+    rom, result, out = _run_cascade(tmp_path)
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    pc = snes_to_pc(DATA_AT)
+    filler = snes_to_pc(CROSS_FILLER)
+    expected = bytearray(rom[:pc] + b"\x00" + rom[pc:filler] + rom[filler + 1:])
+    expected[snes_to_pc(0x018021)] = 0x51
+    expected[snes_to_pc(0x018031)] = 0x03
+    table = snes_to_pc(0x01FF00) + 1
+    expected[table:table + 2] = b"\x07\x7F"
+    expected[table + 3:table + 5] = b"\x15\x00"
+    assert len(built) == len(rom)
+    assert built[0x8000:] == bytes(expected[0x8000:])
+    next_bank_start = snes_to_pc(0x028000)
+    assert built[next_bank_start] == rom[next_bank_start - 1]
+
+
+def test_cascade_keeps_the_crossing_block_length(tmp_path):
+    rom, result, out = _run_cascade(tmp_path)
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    header = snes_to_pc(CROSS_HEADER)
+    assert built[header + 1:header + 3] == rom[header:header + 2] == b"\x06\x01"
+
+
+def test_cascade_refused_when_the_bank_ends_in_plain_data(tmp_path):
+    rom, result, out = _run_data(tmp_path, extra={0x01FFE0: b"\x55" * 32})
+    assert not result.ok and "not an upload payload that crosses into bank $02" in result.reason
+    assert "bank $01 has no free byte" in result.reason
+    assert not out.exists()
+
+
+def test_cascade_refused_when_the_next_bank_has_no_free_byte(tmp_path):
+    rom, result, out = _run_cascade(tmp_path, filler=False)
+    assert not result.ok and "found no free byte in bank $02" in result.reason
+    assert not out.exists()
+
+
+def _snapshot(directory):
+    return {p.name: p.read_bytes() for p in sorted(directory.iterdir())}
+
+
+def test_cascade_leaves_repo_assets_untouched(tmp_path):
+    from tools.shift_build import assemble_lines
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "x_a.bin").write_bytes(b"\x01\x02")
+    (assets / "x_b.bin").write_bytes(b"\x03")
+    (asm / "main.asm").write_text('lorom\nincsrc "bank_00.asm"\n')
+    lines = ["org $008000", 'incbin "../assets/x_a.bin"', 'incbin "../assets/x_b.bin"', "db $04"]
+    (asm / "bank_00.asm").write_text("\n".join(lines) + "\n")
+    before = _snapshot(assets)
+    built = assemble_lines({"bank_00.asm": lines}, str(asm), {"x_a": b"\x01", "x_b": b"\x02\x03"})
+    assert built[:4] == b"\x01\x02\x03\x04"
+    assert before == _snapshot(assets)
+
+
+def test_cascade_lines_moves_the_last_payload_byte_and_trims_the_next_bank():
+    from tools.shift_build import cascade_lines, crossing_payload
+    from tools.spc_trace import SpcBlock
+
+    lines = ["org $018000", "db $01", 'incbin "../assets/x_a.bin"']
+    next_lines = ["org $028000", 'incbin "../assets/x_b.bin"', "dw 0, $0000", "db $FF", "spc_upload_01:", "db $02"]
+    blocks = [SpcBlock("x", 0x01FFFE, 0x0DB0, 4, "music")]
+    assert crossing_payload(lines, next_lines, blocks) == ("x_a", "x_b")
+    assert crossing_payload(lines, next_lines, []) is None
+    cascade = cascade_lines(lines, next_lines, 1, b"\x0A\x0B", b"\x0C\x0D")
+    assert cascade.files == {
+        "bank_01.asm": ["org $018000", "db $00", "db $01", 'incbin "../assets/x_a.bin"'],
+        "bank_02.asm": ["org $028000", 'incbin "../assets/x_b.bin"', "dw 0, $0000", "spc_upload_01:", "db $02"],
+    }
+    assert cascade.assets == {"x_a": b"\x0A", "x_b": b"\x0B\x0C\x0D"}
+    assert cascade_lines(lines, next_lines[:3] + next_lines[4:], 1, b"\x0A\x0B", b"\x0C\x0D") is None
+
+
 def test_parse_address_canonicalises_mirror_banks():
     from tools.shift_build import parse_address
 
@@ -441,6 +557,7 @@ SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0
 FORCED_BANKS = [0x06]
 BANK_SIX_START_AT = 0x068000
 CHAIN_BANKS = (0x09, 0x0A, 0x0B, 0x0C)
+CASCADE_BANKS = [0x0A]
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
 
@@ -559,6 +676,8 @@ def _site(real_check, first_placed, bank):
     if bank not in CHAIN_BANKS:
         at = first_placed[bank]
         return at, _run_end(real_check, bank), NOP
+    if bank in CASCADE_BANKS:
+        return _chain_heads(real_check, bank)[0], _site(real_check, first_placed, bank + 1)[1], 0x00
     entries = _upload_entries(real_check)
     if bank == 9:
         at = next(a for a, n in real_check.symbols.rom.items() if n == "spc_upload_table")
@@ -588,13 +707,17 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
     pc = snes_to_pc(at)
     end = _run_end(real_check, bank) if end is None else end
     expected = rom[:pc] + bytes([insert]) + rom[pc:end - 1] + rom[end:]
-    low, high = at & 0xFFFF, (at & 0xFFFF) + (end - pc) - 1
 
     def moved(q):
         return q + 1 if pc <= q < end - 1 else q
 
     def inside(bank_of_target, low16):
-        return bank_of_target == bank and low <= low16 < high
+        if bank_of_target is None or bank_of_target >= 0x40:
+            return False
+        try:
+            return pc <= snes_to_pc(bank_of_target << 16 | low16) < end - 1
+        except ValueError:
+            return False
 
     explained = set()
     grown = {}
@@ -690,7 +813,25 @@ def build_shifted(real_check, real_asm_lines):
     from concurrent.futures import ThreadPoolExecutor
 
     from tools.check_build import ROOT
-    from tools.shift_build import assemble_lines, shift_lines
+    from tools.shift_build import assemble_lines, cascade_lines, crossing_payload, shift_lines
+    from tools.spc_trace import load_spc_blocks
+
+    def head_index(bank, lines):
+        first = _chain_heads(real_check, bank)[0]
+        name = next(i for i, e in enumerate(_upload_entries(real_check)) if e.used and e.header == first)
+        return lines.index(f"spc_upload_{name:02x}:")
+
+    def cascade(bank):
+        lines, next_lines = real_asm_lines(bank), real_asm_lines(bank + 1)
+        names = crossing_payload(lines, next_lines, load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml")))
+        assert names is not None
+        payloads = []
+        for name in names:
+            with open(os.path.join(ROOT, "assets", f"{name}.bin"), "rb") as f:
+                payloads.append(f.read())
+        found = cascade_lines(lines, next_lines, head_index(bank, lines), *payloads)
+        assert found is not None
+        return found
 
     def site(key):
         bank = key >> 16 if key > 0xFF else key
@@ -702,9 +843,7 @@ def build_shifted(real_check, real_asm_lines):
         elif bank == 9:
             index = lines.index("spc_upload_table:")
         elif bank in CHAIN_BANKS:
-            first = _chain_heads(real_check, bank)[0]
-            name = next(i for i, e in enumerate(_upload_entries(real_check)) if e.used and e.header == first)
-            index = lines.index(f"spc_upload_{name:02x}:")
+            index = head_index(bank, lines)
         else:
             index = 1
         trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS or key == BANK_SIX_START_AT)
@@ -713,10 +852,13 @@ def build_shifted(real_check, real_asm_lines):
 
     def build(key):
         bank = key >> 16 if key > 0xFF else key
+        if key in CASCADE_BANKS:
+            found = cascade(key)
+            return assemble_lines(found.files, os.path.join(ROOT, "asm"), found.assets)
         return assemble_lines({f"bank_{bank:02X}.asm": site(key)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        keys = SHIFTABLE_BANKS + FORCED_BANKS + [BANK_SIX_START_AT]
+        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + [BANK_SIX_START_AT]
         built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
 
@@ -775,16 +917,15 @@ def _end_to_end_worker(at):
 
 
 CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
-E2E_BANKS = [0, 5, 0x0B]
+E2E_BANKS = [0, 5, 0x0A, 0x0B]
 
 
-E2E_ATS = [0x008000, 0x058000, 0x0B8467, 0x0AB185, CHAIN_REFUSAL_ATS[0]]
+E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, CHAIN_REFUSAL_ATS[0]]
 
 
 @pytest.fixture(scope="module")
 def end_to_end_runs(real_check, first_placed, early_end_to_end):
     ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
-    ats += [_chain_heads(real_check, 0x0A)[0]]
     assert ats + CHAIN_REFUSAL_ATS[:1] == E2E_ATS
     return early_end_to_end
 
@@ -842,10 +983,16 @@ def test_real_rom_bank_six_is_refused_without_force(tmp_path, rom):
     assert not out.exists()
 
 
-def test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head(real_check, end_to_end):
-    ok, reason, data = end_to_end(_chain_heads(real_check, 0x0A)[0])
-    assert not ok and "bank $0A" in reason and "no $FF filler after a chain end header past the insert point" in reason
-    assert data is None
+def test_real_rom_shift_bank_0a_cascades_into_0b(rom, real_check, first_placed, shifted):
+    at, end, insert = _site(real_check, first_placed, 0x0A)
+    assert (at, end, insert) == (0x0AB185, snes_to_pc(0x0BFB71) + 1, 0x00)
+    built = shifted(0x0A)
+    assert len(built) == len(rom) and built[snes_to_pc(at)] == 0x00
+    grown, bad, unexplained, missed = _classify(real_check, rom, built, at, end, insert)
+    assert grown == {"upload_offset": 53} and not bad and not unexplained and not missed
+    assert built[snes_to_pc(0x0B8000)] == rom[snes_to_pc(0x0AFFFF)]
+    with open(os.path.join(ROOT, "assets", "spc_music_1a_a.bin"), "rb") as f:
+        assert f.read() == rom[snes_to_pc(0x0AFF09):snes_to_pc(0x0AFF09) + 247]
 
 
 def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):

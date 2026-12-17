@@ -28,12 +28,20 @@ CONTRADICTED = "holds data read after a task yield whose traced data bank contra
 BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
 UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
+PAYLOAD_PART = re.compile(r'incbin "\.\./assets/(\w+)_([ab])\.bin"$')
+BANK_ORG = re.compile(r"org \$([0-9A-Fa-f]{2})8000$")
 
 
 @dataclass
 class ShiftResult:
     ok: bool
     reason: str = ""
+
+
+@dataclass
+class Cascade:
+    files: dict[str, list[str]]
+    assets: dict[str, bytes]
 
 
 def _drop_last_byte(lines, index):
@@ -106,6 +114,57 @@ def shift_lines(lines, index, data):
     return trimmed
 
 
+def crossing_payload(lines, next_lines, spc_blocks):
+    if not lines or not next_lines or len(next_lines) < 2 or not BANK_ORG.match(next_lines[0]):
+        return None
+    last = PAYLOAD_PART.match(lines[-1])
+    first = PAYLOAD_PART.match(next_lines[1])
+    if not last or not first or last.group(2) != "a" or first.group(2) != "b" or last.group(1) != first.group(1):
+        return None
+    name = last.group(1)
+    if not any(b.name == name and b.kind != "driver" for b in spc_blocks):
+        return None
+    return f"{name}_a", f"{name}_b"
+
+
+def _bank_file(lines):
+    return f"bank_{BANK_ORG.match(lines[0]).group(1).upper()}.asm"
+
+
+def cascade_lines(lines, next_lines, index, payload_a, payload_b):
+    trimmed = _trim_padding(next_lines)
+    if trimmed is None:
+        trimmed = _trim_chain_filler(next_lines, 1)
+    if trimmed is None:
+        return None
+    name_a = PAYLOAD_PART.match(lines[-1]).group(1)
+    files = {
+        _bank_file(lines): lines[:index] + ["db $00"] + lines[index:],
+        _bank_file(next_lines): trimmed,
+    }
+    assets = {f"{name_a}_a": payload_a[:-1], f"{name_a}_b": payload_a[-1:] + payload_b}
+    return Cascade(files, assets)
+
+
+def _cascade(work, bank, lines, index, spc_blocks, detail):
+    next_path = os.path.join(work, f"bank_{bank + 1:02X}.asm")
+    next_lines = None
+    if os.path.exists(next_path):
+        with open(next_path, "r", encoding="utf-8") as f:
+            next_lines = f.read().splitlines()
+    names = crossing_payload(lines, next_lines, spc_blocks)
+    if names is None:
+        return ShiftResult(False, f"bank ${bank:02X} has no free byte and its last bytes are not an upload payload that crosses into bank ${bank + 1:02X} ({detail})")
+    payloads = []
+    for name in names:
+        with open(os.path.join(os.path.dirname(work), "assets", f"{name}.bin"), "rb") as f:
+            payloads.append(f.read())
+    found = cascade_lines(lines, next_lines, index, *payloads)
+    if found is None:
+        return ShiftResult(False, f"cascade into bank ${bank + 1:02X} found no free byte in bank ${bank + 1:02X}")
+    return found.files, found.assets
+
+
 def _refusal(bank, why):
     return ShiftResult(False, f"bank ${bank:02X} refused: {why}; use --force to build it anyway")
 
@@ -171,12 +230,17 @@ def _shift(rom, root, at, work, force=False):
         lines = f.read().splitlines()
     if f"{MARK}:" not in lines:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is not placed in the emitted bank")
-    trimmed = shift_lines(lines, lines.index(f"{MARK}:"), emitted.mark_data)
-    if trimmed is None and emitted.mark_data and any(UPLOAD_LABEL.match(line) for line in lines):
-        return ShiftResult(False, f"bank ${at >> 16:02X} has no $FF filler after a chain end header past the insert point")
-    if trimmed is None:
-        return ShiftResult(False, f"bank ${at >> 16:02X} has no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)")
-    return os.path.basename(path), trimmed
+    index = lines.index(f"{MARK}:")
+    trimmed = shift_lines(lines, index, emitted.mark_data)
+    if trimmed is not None:
+        return {os.path.basename(path): trimmed}, None
+    if any(UPLOAD_LABEL.match(line) for line in lines) and emitted.mark_data:
+        detail = "no $FF filler after a chain end header past the insert point"
+    else:
+        detail = f"no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)"
+    if not emitted.mark_data:
+        return ShiftResult(False, f"bank ${bank:02X} has {detail}")
+    return _cascade(work, bank, lines, index, spc_blocks, detail)
 
 
 INCSRC = re.compile(r'incsrc "([^"]+)"$')
@@ -195,14 +259,19 @@ def _overlay_main(asm_dir, names):
     return out
 
 
-def assemble_lines(files, asm_dir):
+def assemble_lines(files, asm_dir, assets=None):
     parent = tempfile.mkdtemp(prefix="mmx_asm_")
     try:
         work = os.path.join(parent, "asm")
         os.makedirs(work)
-        assets = os.path.join(os.path.dirname(os.path.abspath(asm_dir)), "assets")
-        if os.path.isdir(assets):
-            shutil.copytree(assets, os.path.join(parent, "assets"))
+        source = os.path.join(os.path.dirname(os.path.abspath(asm_dir)), "assets")
+        if os.path.isdir(source):
+            shutil.copytree(source, os.path.join(parent, "assets"))
+        if assets:
+            os.makedirs(os.path.join(parent, "assets"), exist_ok=True)
+        for name, data in (assets or {}).items():
+            with open(os.path.join(parent, "assets", f"{name}.bin"), "wb") as f:
+                f.write(data)
         contents = dict(files)
         contents["main.asm"] = _overlay_main(asm_dir, set(files))
         for name, lines in contents.items():
@@ -224,7 +293,7 @@ def shift_build(rom, root, at, out, force=False):
         if isinstance(shifted, ShiftResult):
             return shifted
         try:
-            data = assemble_lines({shifted[0]: shifted[1]}, work)
+            data = assemble_lines(shifted[0], work, shifted[1])
         except RuntimeError as error:
             return ShiftResult(False, str(error))
         if len(data) != len(rom):

@@ -14,7 +14,7 @@
 | $07 | shiftable | `build/shifted_07.sfc` |
 | $08 | shiftable | `build/shifted_08.sfc` |
 | $09 | shiftable (chains 00 and 01 and the table, see "Bank $09") | `build/shifted_09.sfc` |
-| $0A | refused: no free byte after its first upload chain head (see "Banks $0A, $0B and $0C") | none |
+| $0A | shiftable by cascade into $0B (a `$00` byte before chain 10 at $0A:B185; see "Bank $0A cascade") | `build/shifted_0A.sfc` |
 | $0B | shiftable (a `$00` byte before chain 1b at $0B:8467) | `build/shifted_0B.sfc` |
 | $0C | shiftable (a `$00` byte before chain 46 at $0C:8229) | `build/shifted_0C.sfc` |
 
@@ -152,10 +152,22 @@ All three banks start in the middle of a chain from the bank before. Chain 02 (c
 
 | Bank | Insert | Removed filler | Result |
 | --- | --- | --- | --- |
-| $0A | $0A:B185, head of chain 10 | none | refused |
+| $0A | $0A:B185, head of chain 10 | before chain 45 at $0B:FB72, by cascade | shiftable, `build/shifted_0A.sfc` |
 | $0B | $0B:8467, head of chain 1b | before chain 45 at $0B:FB72 | shiftable, `build/shifted_0B.sfc` |
 | $0C | $0C:8229, head of chain 46 | before chain 48 at $0C:86C4 | shiftable, `build/shifted_0C.sfc` |
 
-Bank $0A is refused with `bank $0A has no $FF filler after a chain end header past the insert point`. Its only `$FF` filler is the byte at $0A:B184, directly before the first head at $0A:B185, so there is no slack after the insert point, and its last chain (1a) crosses into bank $0B, so no byte can be taken from the end of the bank either. A $0A shift needs a cascade into $0B. The test `test_real_rom_bank_0a_has_no_free_byte_after_its_first_chain_head` pins the refusal.
+Bank $0A's only `$FF` filler is the byte at $0A:B184, directly before the first head at $0A:B185, so there is no slack after the insert point, and its last chain (1a) crosses into bank $0B, so no byte can be taken from the end of the bank either. Phase 2h Task 3 shifts it by a cascade into $0B (see "Bank $0A cascade").
 
-Strict classifier results: bank $0B 42 upload table offsets grew by one (chains 1b to 44 in the table), bank $0C 2 (chains 46 and 47); 0 bad, 0 unexplained bytes, 0 missed. Nothing in code points into these banks except through `spc_upload_table`, and that is typed, so no operand, table word or pair grew. Both builds are untested.
+### Bank $0A cascade (Phase 2h Task 3)
+
+`apu_upload` reads every header and payload byte with `lda [$10],y` / `iny` / `bpl`, and when Y overflows it does `ldy #0` / `inc $12` ($00:871B-$00:877F). A chain is a byte stream that crosses a bank anywhere, headers included. So a sound bank whose last bytes are a payload that already crosses into the next bank can push one more byte across.
+
+The rule in `shift_build`: when `shift_lines` finds no free byte for a data insert, `crossing_payload` checks that the bank's last line is `incbin "../assets/<X>_a.bin"`, the next bank's first line after `org` is `incbin "../assets/<X>_b.bin"`, and `<X>` is a non-driver block in `config/spc.yaml`. Then `cascade_lines` adds the `$00` byte to the bank with no trim, and trims the next bank with its end padding, else its last chain filler. The assets are overridden only in the temporary build copy: `<X>_a` loses its last byte and `<X>_b` gains it in front. `assets/` is never written. Refusals: `bank $BB has no free byte and its last bytes are not an upload payload that crosses into bank $CC` (with the old detail in brackets), and `cascade into bank $CC found no free byte in bank $CC`. A cascade never reaches a third bank.
+
+For $0A the insert is $0A:B185. Every byte from $0A:B185 to $0A:FFFE moves one later, the last byte of `spc_music_1a_a` becomes $0B:8000, and $0B removes its filler at $0B:FB71, so chains 1b-44 move one later and chain 45 stays put. The crossing block's length is `end-start-$8000*(bank difference)`, and both labels move by one, so it keeps its value. No head crosses a bank, so no bank byte changes.
+
+Strict classifier result for `build/shifted_0A.sfc`: 53 upload table offsets grew by one (chains 10 to 44, all in $09:8030-$09:80CC), and nothing else; 0 bad, 0 unexplained bytes, 0 missed. The only other changed bytes are the 4 header checksum bytes. `_classify` now judges "inside the moved range" by file offset, so a range over two banks works.
+
+The same move is unsound for the stage banks. Their structures are read with `[dp],y` and data-bank-relative addressing inside one bank, and $13:FFFF+1 is $14:0000, which is not ROM. So the cascade only accepts an upload payload that already crosses.
+
+Strict classifier results: bank $0A 53 upload table offsets (above), bank $0B 42 upload table offsets grew by one (chains 1b to 44 in the table), bank $0C 2 (chains 46 and 47); 0 bad, 0 unexplained bytes, 0 missed. Nothing in code points into these banks except through `spc_upload_table`, and that is typed, so no operand, table word or pair grew. Both builds are untested.
