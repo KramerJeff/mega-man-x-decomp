@@ -84,12 +84,12 @@ def _site(bank, word):
     return canonical((bank << 16) | ((word + 1) & 0xFFFF))
 
 
-def decode_frames(stack, rom):
+def decode_frames(stack, rom, pc):
     if not stack:
         return []
     width = 1 if stack[0] & INDEX_8BIT_FLAG else 2
     at = 1 + 2 * width
-    bank = 0
+    bank = pc >> 16
     frames = []
     while at + WORD <= len(stack):
         word = stack[at] | stack[at + 1] << 8
@@ -142,7 +142,7 @@ def import_log(path, rom_sha, existing=None, rom=None):
         if stack is not None:
             if rom is None:
                 raise ValueError(f"line {number}: a stack line needs the ROM to decode its frames")
-            frames = decode_frames(stack, rom)
+            frames = decode_frames(stack, rom, pc)
             if not frames or frames[0] != pc:
                 rejected += 1
                 continue

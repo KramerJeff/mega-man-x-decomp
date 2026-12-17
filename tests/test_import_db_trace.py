@@ -176,29 +176,37 @@ SHORT = "30112222A155"
 def _frame_rom():
     from tests.helpers import make_rom
 
-    return make_rom({0xA120: b"\x20\x00\x81", 0xC000: b"\x20\x00\x81", 0x02B452: b"\x22\x00\x81\x00", 0x02C000: b"\xFC\x00\x90"})
+    return make_rom({0xA120: b"\x20\x00\x81", 0xC000: b"\x20\x00\x81", 0x02B452: b"\x22\x00\x81\x00", 0x02C000: b"\xFC\x00\x90", 0x02D000: b"\x20\x00\x81"})
 
 
 def test_decode_frames_walks_jsr_then_jsl():
-    assert decode_frames(bytes.fromhex(STACK8), _frame_rom()) == [0x00A123, 0x02B456, 0x02C003]
+    assert decode_frames(bytes.fromhex(STACK8), _frame_rom(), 0x00A123) == [0x00A123, 0x02B456, 0x02C003]
 
 
 def test_decode_frames_skips_16_bit_index_registers():
-    assert decode_frames(bytes.fromhex(STACK16), _frame_rom()) == [0x00A123, 0x02B456, 0x02C003]
+    assert decode_frames(bytes.fromhex(STACK16), _frame_rom(), 0x00A123) == [0x00A123, 0x02B456, 0x02C003]
 
 
 @pytest.mark.parametrize("stack", [SHORT, "30112222A155B4", "30112222A1"])
 def test_decode_stops_at_short_or_inconsistent_frame(stack):
-    assert decode_frames(bytes.fromhex(stack), _frame_rom()) == [0x00A123]
+    assert decode_frames(bytes.fromhex(stack), _frame_rom(), 0x00A123) == [0x00A123]
+
+
+def test_decode_frames_seeds_the_bank_from_a_bank_80_pc():
+    assert decode_frames(bytes.fromhex(STACK8), _frame_rom(), 0x80A123) == [0x00A123, 0x02B456, 0x02C003]
+
+
+def test_decode_frames_seeds_the_bank_from_the_pc_bank():
+    assert decode_frames(bytes.fromhex("30112202D0"), _frame_rom(), 0x82D003) == [0x02D003]
 
 
 def test_decode_stops_at_a_word_that_is_not_a_return_site_without_sliding():
-    assert decode_frames(bytes.fromhex("30112222A1FF02C0"), _frame_rom()) == [0x00A123]
+    assert decode_frames(bytes.fromhex("30112222A1FF02C0"), _frame_rom(), 0x00A123) == [0x00A123]
 
 
 def test_decode_of_a_stack_too_short_for_the_innermost_frame_is_empty():
-    assert decode_frames(bytes.fromhex("201111222222"), _frame_rom()) == []
-    assert decode_frames(b"", _frame_rom()) == []
+    assert decode_frames(bytes.fromhex("201111222222"), _frame_rom(), 0x00A123) == []
+    assert decode_frames(b"", _frame_rom(), 0x00A123) == []
 
 
 def test_import_rejects_a_line_whose_innermost_frame_is_not_the_pc(tmp_path):
