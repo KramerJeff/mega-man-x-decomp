@@ -1406,3 +1406,39 @@ def test_data_pointer_pair_unused_when_bank_site_is_not_eight_bit_immediate():
 
 def test_data_pointer_pair_unused_when_never_reached():
     assert unused({0x8000: b"\x60"}, _pair()) == [("data_pointer_pairs", "$00:8000")]
+
+
+DATA_HALVES_CHUNKS = {0x8000: b"\xA9\x89\xA9\xB0\x60"}
+
+
+def _data_halves(hi=0x8000, lo=0x8002, bank=0x06):
+    from tools.hints import DataPointerHalves
+
+    return Hints(data_pointer_halves=[DataPointerHalves(hi, lo, bank)])
+
+
+def test_data_pointer_halves_record_both_sites():
+    cm = run(DATA_HALVES_CHUNKS, _data_halves())
+    assert cm.data_pointer_half_sites == {0x8000: (0x0689B0, "hi"), 0x8002: (0x0689B0, "lo")}
+    assert 0x0689B0 not in cm.instrs and 0x0689B0 not in cm.labels
+    assert cm.unused_hints == []
+
+
+def test_data_pointer_halves_accept_index_loads_with_x8():
+    cm = run({0x8000: b"\xA2\x89\xA0\xB0\x60"}, _data_halves(), m8=False)
+    assert cm.data_pointer_half_sites == {0x8000: (0x0689B0, "hi"), 0x8002: (0x0689B0, "lo")}
+
+
+def test_data_pointer_halves_ignore_the_mirror_bit():
+    cm = run(DATA_HALVES_CHUNKS, _data_halves(bank=0x86))
+    assert cm.data_pointer_half_sites[0x8000] == (0x0689B0, "hi")
+
+
+def test_data_pointer_halves_unused_for_sixteen_bit_immediate():
+    cm = run({0x8000: b"\xA9\x89\x00\xA9\xB0\x00\x60"}, _data_halves(lo=0x8003), m8=False)
+    assert cm.data_pointer_half_sites == {}
+    assert cm.unused_hints == [("data_pointer_halves", "$00:8000")]
+
+
+def test_data_pointer_halves_unused_when_never_reached():
+    assert unused({0x8000: b"\x60"}, _data_halves()) == [("data_pointer_halves", "$00:8000")]

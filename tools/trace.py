@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, expand_record_pointers, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, Hints, JumpTable, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
@@ -47,6 +47,7 @@ class CodeMap:
     code_pointer_half_sites: dict = field(default_factory=dict)
     data_pointer_sites: dict = field(default_factory=dict)
     data_pointer_pair_sites: dict = field(default_factory=dict)
+    data_pointer_half_sites: dict = field(default_factory=dict)
     data_tables: list = field(default_factory=list)
     data_bank: dict = field(default_factory=dict)
     indirect_targets: dict = field(default_factory=dict)
@@ -132,6 +133,9 @@ def _guess_table(rom, instr):
     return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
 
 
+DATA_HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
+
+
 def trace(rom, entries, hints, auto_tables=True, db_trace=None):
     cm = CodeMap.empty()
     tables = {canonical(t.at): t for t in hints.jump_tables}
@@ -148,6 +152,11 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
         pair_sites[canonical(pair.lo)] = (pair, "lo")
         pair_sites[canonical(pair.bank_at)] = (pair, "bank")
     pair_values = {}
+    data_half_sites = {}
+    for dh in hints.data_pointer_halves:
+        data_half_sites[canonical(dh.hi)] = (dh, "hi")
+        data_half_sites[canonical(dh.lo)] = (dh, "lo")
+    data_half_values = {}
     returns = {canonical(k): v for k, v in hints.returns.items()}
     inline_args = {canonical(k): v for k, v in hints.inline_args.items()}
     seen_conflicts = set()
@@ -329,6 +338,20 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
                     dest = canonical(((bank[1] & 0x7F) << 16) | lo[1])
                     cm.data_pointer_pair_sites[lo[0]] = (dest, "lo")
                     cm.data_pointer_pair_sites[bank[0]] = (dest, "bank")
+
+            data_half = data_half_sites.get(addr)
+            if data_half is not None and size == 2 and (instr.mnemonic, instr.mode) in DATA_HALF_LOADS:
+                hint, part = data_half
+                key = canonical(hint.hi)
+                data_half_values[(key, part)] = (addr, instr.operand)
+                hi = data_half_values.get((key, "hi"))
+                lo = data_half_values.get((key, "lo"))
+                if hi is not None and lo is not None and (key, "done") not in data_half_values:
+                    data_half_values[(key, "done")] = True
+                    used.add(("data_pointer_halves", key))
+                    dest = canonical(((hint.bank & 0x7F) << 16) | (hi[1] << 8) | lo[1])
+                    cm.data_pointer_half_sites[hi[0]] = (dest, "hi")
+                    cm.data_pointer_half_sites[lo[0]] = (dest, "lo")
 
             half = half_sites.get(addr)
             if half is not None and size == 2 and instr.mode == "immediate_m":
@@ -810,6 +833,7 @@ def _unused_hints(hints, used, cm):
     declared |= {("record_pointers", canonical(r.start)) for r in hints.record_pointers}
     declared |= {("data_pointer", canonical(p.at)) for p in hints.data_pointers}
     declared |= {("data_pointer_pairs", canonical(p.lo)) for p in hints.data_pointer_pairs}
+    declared |= {("data_pointer_halves", canonical(h.hi)) for h in hints.data_pointer_halves}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
     for a in hints.data_banks:

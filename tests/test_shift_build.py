@@ -483,10 +483,17 @@ def _word_items(real_check):
 
 
 def _half_items(real_check):
-    return [
-        (snes_to_pc(h.hi) + 1, snes_to_pc(h.lo) + 1, h.bank & 0x7F)
+    placed = real_check.codemap.placed_instrs()
+    items = [
+        ("halves", snes_to_pc(h.hi) + 1, snes_to_pc(h.lo) + 1, h.bank & 0x7F)
         for h in real_check.hints.code_pointer_halves
     ]
+    items += [
+        ("data_pointer_halves", snes_to_pc(h.hi) + 1, snes_to_pc(h.lo) + 1, h.bank & 0x7F)
+        for h in real_check.hints.data_pointer_halves
+        if canonical(h.hi) in placed and canonical(h.lo) in placed
+    ]
+    return items
 
 
 def _pair_items(real_check):
@@ -577,18 +584,18 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
                 bad.append((kind, q))
         elif hit:
             missed.append((kind, q))
-    for hi, lo, half_bank in _half_items(real_check):
+    for kind, hi, lo, half_bank in _half_items(real_check):
         old = rom[hi] << 8 | rom[lo]
         new = built[moved(hi)] << 8 | built[moved(lo)]
         hit = inside(half_bank, old)
         if new != old:
             if new == old + 1 and hit:
                 explained.update((moved(hi), moved(lo)))
-                grown["halves"] = grown.get("halves", 0) + 1
+                grown[kind] = grown.get(kind, 0) + 1
             else:
-                bad.append(("halves", hi))
+                bad.append((kind, hi))
         elif hit:
-            missed.append(("halves", hi))
+            missed.append((kind, hi))
     for lo, bank_q in _pair_items(real_check):
         old_lo = int.from_bytes(rom[lo:lo + 2], "little")
         new_lo = int.from_bytes(built[moved(lo):moved(lo) + 2], "little")
@@ -847,6 +854,7 @@ def _synthetic(code, sites, pairs=(), m8=False, x8=False):
     hints = SimpleNamespace(
         code_pointer_halves=[],
         data_pointer_pairs=[DataPointerPair(lo, bank_at) for lo, bank_at in pairs],
+        data_pointer_halves=[],
     )
     return SimpleNamespace(codemap=codemap, hints=hints, symbols=SimpleNamespace(rom={})), bytes(rom)
 
@@ -1046,3 +1054,59 @@ def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(real_check
     found = {(kind, a) for kind, a, value in _untyped_words(real_check) if value in starts}
     assert found - ALLOWED_SET_START_COINCIDENCES == set()
     assert ALLOWED_SET_START_COINCIDENCES - found == set()
+
+
+def _data_halves_fake(hi, lo):
+    from types import SimpleNamespace
+
+    from tools.decode import decode
+    from tools.hints import DataPointerHalves
+
+    rom = bytearray(0x30000)
+    base = snes_to_pc(0x058000)
+    rom[base:base + 4] = bytes([0xA9, hi, 0xA9, lo])
+    instrs = {a: decode(bytes(rom), snes_to_pc(a), a, True, True) for a in (0x058000, 0x058002)}
+    codemap = SimpleNamespace(
+        placed_instrs=lambda: instrs,
+        tables={},
+        data_tables=[],
+        code_pointer_sites={},
+        data_pointer_sites={},
+        data_pointer_pair_sites={},
+        label_db=lambda addr: None,
+    )
+    hints = SimpleNamespace(
+        code_pointer_halves=[],
+        data_pointer_pairs=[],
+        data_pointer_halves=[DataPointerHalves(0x058000, 0x058002, 0x85)],
+    )
+    return SimpleNamespace(codemap=codemap, hints=hints, symbols=SimpleNamespace(rom={})), bytes(rom)
+
+
+def test_classifier_explains_grown_data_pointer_halves():
+    fake, rom = _data_halves_fake(0x80, 0x2F)
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058003): 0x30})
+    grown, bad, unexplained, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert grown == {"data_pointer_halves": 1} and not bad and not unexplained and not missed
+
+
+def test_classifier_explains_data_pointer_halves_with_a_carry():
+    fake, rom = _data_halves_fake(0x80, 0xFF)
+    at, end = 0x0580F0, snes_to_pc(0x0580F0) + 0x30
+    built = _shifted_bytes(rom, at, end, {snes_to_pc(0x058001): 0x81, snes_to_pc(0x058003): 0x00})
+    grown, bad, unexplained, missed = _classify(fake, rom, built, at, end)
+    assert grown == {"data_pointer_halves": 1} and not bad and not unexplained and not missed
+
+
+def test_classifier_flags_data_pointer_halves_that_did_not_follow():
+    fake, rom = _data_halves_fake(0x80, 0x2F)
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {})
+    _, bad, _, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("data_pointer_halves", snes_to_pc(0x058001)) in missed and not bad
+
+
+def test_classifier_flags_data_pointer_halves_that_grew_too_much():
+    fake, rom = _data_halves_fake(0x80, 0x2F)
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058003): 0x31})
+    _, bad, unexplained, _ = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("data_pointer_halves", snes_to_pc(0x058001)) in bad

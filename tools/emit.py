@@ -562,6 +562,10 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
         if part == "bank":
             expr = f"({text}>>16)|$80" if instr.operand & 0x80 else f"{text}>>16"
             overrides[a] = f"{mn}.b #{expr}"
+        elif part in ("hi_byte", "lo_byte"):
+            whole = f"({text})" if offset else text
+            expr = f"({whole}>>8)&$FF" if part == "hi_byte" else f"{whole}&$FF"
+            overrides[a] = f"{mn}.b #{expr}"
         elif mn == "pea":
             overrides[a] = f"pea.w {text}&$FFFF"
         else:

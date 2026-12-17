@@ -12,6 +12,7 @@ ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
 LOOKAHEAD = 6
 POINTER_MNEMONICS = {"LDA", "LDX", "LDY", "ADC", "CMP", "CPX", "CPY", "PEA"}
 IMMEDIATE_MODES = ("immediate_m", "immediate_x")
+HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
 
 
 @dataclass
@@ -185,6 +186,9 @@ def _duplicate_site_problems(hints):
     for p in hints.data_pointer_pairs:
         sites.append(("data_pointer_pairs", canonical(p.lo)))
         sites.append(("data_pointer_pairs", canonical(p.bank_at)))
+    for h in hints.data_pointer_halves:
+        sites.append(("data_pointer_halves", canonical(h.hi)))
+        sites.append(("data_pointer_halves", canonical(h.lo)))
     if not sites:
         return []
     sites += [("code_pointers", canonical(p.at)) for p in hints.code_pointers]
@@ -238,6 +242,25 @@ def _data_pointer_problems(rom, hints, cm, placed, inside):
         if len(found) == 2:
             target = canonical(((found["bank"] & 0x7F) << 16) | found["lo"])
             bad = _pointer_target_problem(rom, canonical(pair.lo), target, inside)
+            if bad:
+                problems.append(bad)
+    for halves in hints.data_pointer_halves:
+        found = {}
+        for part, site in (("hi", halves.hi), ("lo", halves.lo)):
+            at = canonical(site)
+            instr = cm.instrs.get(at)
+            if instr is None:
+                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                continue
+            if (instr.mnemonic, instr.mode) not in HALF_LOADS or instr.size != 2:
+                problems.append(
+                    Problem("data_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not an 8-bit immediate load")
+                )
+                continue
+            found[part] = instr.operand
+        if len(found) == 2:
+            target = canonical(((halves.bank & 0x7F) << 16) | (found["hi"] << 8) | found["lo"])
+            bad = _pointer_target_problem(rom, canonical(halves.hi), target, inside)
             if bad:
                 problems.append(bad)
     return problems

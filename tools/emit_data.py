@@ -145,6 +145,8 @@ def plan_data_pointers(rom, cm, placed, tables, assets, wanted):
         sites[addr] = (target, "lo")
     for addr, (target, part) in cm.data_pointer_pair_sites.items():
         sites[addr] = (target, part)
+    for addr, (target, part) in cm.data_pointer_half_sites.items():
+        sites[addr] = (target, f"{part}_byte")
     plan = {}
     labels = set()
     for addr in sorted(sites):

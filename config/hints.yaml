@@ -489,3 +489,5 @@ data_pointers:
   - {at: "$08:D5AE", bank: "$06"}
   - {at: "$08:E1A3", bank: "$06"}
   - {at: "$08:E1AF", bank: "$06"}
+data_pointer_halves:
+  - {hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}

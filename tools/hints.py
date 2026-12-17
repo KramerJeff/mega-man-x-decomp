@@ -52,6 +52,13 @@ class DataPointerPair:
 
 
 @dataclass
+class DataPointerHalves:
+    hi: int
+    lo: int
+    bank: int
+
+
+@dataclass
 class DataTable:
     table: int
     count: int
@@ -99,6 +106,7 @@ class Hints:
     record_pointers: list = field(default_factory=list)
     data_pointers: list = field(default_factory=list)
     data_pointer_pairs: list = field(default_factory=list)
+    data_pointer_halves: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -127,6 +135,7 @@ SECTIONS = {
     "record_pointers",
     "data_pointers",
     "data_pointer_pairs",
+    "data_pointer_halves",
 }
 
 ITEM_KEYS = {
@@ -138,6 +147,7 @@ ITEM_KEYS = {
     "record_pointers": ("start", "stride", "offset", "bank"),
     "data_pointers": ("at", "bank"),
     "data_pointer_pairs": ("lo", "bank_at"),
+    "data_pointer_halves": ("hi", "lo", "bank"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
 }
 OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("count", "end", "end_byte")}
@@ -393,6 +403,10 @@ def load_hints(path):
         DataPointerPair(_addr(where, "lo", p["lo"]), _addr(where, "bank_at", p["bank_at"]))
         for _, where, p in _items(raw, "data_pointer_pairs")
     ]
+    data_pointer_halves = [
+        DataPointerHalves(_addr(where, "hi", h["hi"]), _addr(where, "lo", h["lo"]), _addr(where, "bank", h["bank"]))
+        for _, where, h in _items(raw, "data_pointer_halves")
+    ]
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -424,9 +438,17 @@ def load_hints(path):
         + [p.at for p in pointers]
         + [a for h in halves for a in (h.hi, h.lo)],
     )
+    _check_unique(
+        "data_pointer_halves",
+        [a for h in data_pointer_halves for a in (h.hi, h.lo)]
+        + [p.at for p in data_pointers]
+        + [a for p in data_pointer_pairs for a in (p.lo, p.bank_at)]
+        + [p.at for p in pointers]
+        + [a for h in halves for a in (h.hi, h.lo)],
+    )
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
-        record_pointers, data_pointers, data_pointer_pairs,
+        record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves,
     )
 
 
@@ -452,6 +474,9 @@ def _keyed(hints):
     for p in hints.data_pointer_pairs:
         keyed[("data_pointer_pairs", canonical(p.lo))] = p
         keyed[("data_pointer_pairs", canonical(p.bank_at))] = p
+    for h in hints.data_pointer_halves:
+        keyed[("data_pointer_halves", canonical(h.hi))] = h
+        keyed[("data_pointer_halves", canonical(h.lo))] = h
     for a, v in hints.returns.items():
         keyed[("returns", canonical(a))] = v
     for a, v in hints.inline_args.items():
@@ -482,6 +507,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.record_pointers + second.record_pointers,
         first.data_pointers + second.data_pointers,
         first.data_pointer_pairs + second.data_pointer_pairs,
+        first.data_pointer_halves + second.data_pointer_halves,
     )
 
 

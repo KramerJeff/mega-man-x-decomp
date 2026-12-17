@@ -497,3 +497,56 @@ def test_record_pointer_sites_start_outside_rom_refused():
     rp = hints_module.RecordPointers(0x058022, 3, 1, 5, end_byte=0)
     with pytest.raises(ValueError, match=r"\$05:8022.*start outside the ROM"):
         hints_module.record_pointer_sites(rom, rp)
+
+
+DATA_HALVES = "data_pointer_halves:\n- {hi: $05:8040, lo: $05:8044, bank: $06}\n"
+
+
+def test_load_hints_reads_data_pointer_halves(tmp_path):
+    h = load_hints(write(tmp_path, DATA_HALVES))
+    assert h.data_pointer_halves == [hints_module.DataPointerHalves(0x058040, 0x058044, 6)]
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("data_pointer_halves:\n- {hi: 1, bank: 0}\n", r"data_pointer_halves\[0\]: missing lo"),
+        ("data_pointer_halves:\n- {hi: 1, lo: 2, bank: 0, m8: true}\n", r"data_pointer_halves\[0\].*m8"),
+        ("data_pointer_halves:\n- {hi: 'zz', lo: 2, bank: 0}\n", r"data_pointer_halves\[0\].*zz.*hi"),
+    ],
+)
+def test_data_pointer_halves_errors(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        DATA_HALVES + "- {hi: $05:8044, lo: $05:8050, bank: $06}\n",
+        "data_pointer_halves:\n- {hi: $05:8040, lo: $05:8040, bank: $06}\n",
+        DATA_HALVES + "data_pointers:\n- {at: $05:8040, bank: $05}\n",
+        DATA_HALVES + "data_pointer_pairs:\n- {lo: $05:8000, bank_at: $05:8044}\n",
+        DATA_HALVES + "code_pointers:\n- {at: $05:8044, bank: 5, m8: true, x8: true}\n",
+        DATA_HALVES + "code_pointer_halves:\n- {hi: $05:8040, lo: $05:8030, bank: 5, m8: true, x8: true}\n",
+    ],
+)
+def test_data_pointer_halves_duplicate_sites_error(tmp_path, text):
+    with pytest.raises(ValueError, match=r"\$05:80"):
+        load_hints(write(tmp_path, text))
+
+
+def test_data_pointer_halves_clash_between_files(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(DATA_HALVES)
+    (tmp_path / "config" / "hints_generated.yaml").write_text(DATA_HALVES)
+    with pytest.raises(ValueError, match=r"data_pointer_halves \$05:8040.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
+def test_data_pointer_halves_merge(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(DATA_HALVES)
+    (tmp_path / "config" / "hints_generated.yaml").write_text("data_pointer_halves:\n- {hi: $05:8050, lo: $05:8054, bank: $06}\n")
+    merged = hints_module.load_project_hints(str(tmp_path))
+    assert [h.hi for h in merged.data_pointer_halves] == [0x058040, 0x058050]

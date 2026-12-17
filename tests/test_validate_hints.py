@@ -473,3 +473,68 @@ def test_record_pointer_run_without_terminator_reported():
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     problems = validate(rom, hints, cm)
     assert problems[0].kind == "bad_record_run" and "no terminator" in problems[0].detail
+
+
+HALF_CHUNKS = {0x8000: b"\xA9\x81\xA9\x23\x60", 0x068123: b"\x01\x02"}
+
+
+def _dh(hi=0x8000, lo=0x8002, bank=6):
+    from tools.hints import DataPointerHalves
+
+    return Hints(data_pointer_halves=[DataPointerHalves(hi, lo, bank)])
+
+
+def test_good_data_pointer_halves_are_clean():
+    assert _pointer_case(HALF_CHUNKS, _dh()) == []
+
+
+def test_data_pointer_halves_on_index_loads_are_clean():
+    chunks = {**HALF_CHUNKS, 0x8000: b"\xA2\x81\xA0\x23\x60"}
+    assert _pointer_case(chunks, _dh(), m8=False) == []
+
+
+def test_data_pointer_halves_untraced_site_flagged():
+    assert _pointer_case(HALF_CHUNKS, _dh(lo=0x9000))[0].kind == "at_not_traced"
+
+
+def test_data_pointer_halves_sixteen_bit_flagged():
+    chunks = {**HALF_CHUNKS, 0x8000: b"\xA9\x81\x00\xA9\x23\x00\x60"}
+    assert _pointer_case(chunks, _dh(lo=0x8003), m8=False)[0].kind == "data_pointer_mismatch"
+
+
+def test_data_pointer_halves_non_load_flagged():
+    chunks = {**HALF_CHUNKS, 0x8000: b"\x69\x81\xA9\x23\x60"}
+    assert _pointer_case(chunks, _dh())[0].kind == "data_pointer_mismatch"
+
+
+def test_data_pointer_halves_below_8000_flagged():
+    chunks = {0x8000: b"\xA9\x01\xA9\x23\x60"}
+    assert _pointer_case(chunks, _dh())[0].kind == "data_pointer_target"
+
+
+def test_data_pointer_halves_outside_rom_flagged():
+    assert _pointer_case(HALF_CHUNKS, _dh(bank=0x7E))[0].kind == "data_pointer_target"
+
+
+def test_data_pointer_halves_into_an_instruction_flagged():
+    chunks = {0x8000: b"\xA9\x80\xA9\x03\x60"}
+    assert _pointer_case(chunks, _dh(bank=0))[0].kind == "data_pointer_target"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"data_pointers": [DataPointer(0x8000, 6)]},
+        {"code_pointers": [CodePointer(0x8002, 0, True, True)]},
+        {"code_pointer_halves": [CodePointerHalves(0x8000, 0x9000, 0, True, True)]},
+    ],
+)
+def test_data_pointer_halves_duplicate_sites_flagged(extra):
+    from dataclasses import replace
+
+    hints = replace(_dh(), **extra)
+    assert "duplicate_hint_site" in [p.kind for p in _pointer_case(HALF_CHUNKS, hints)]
+
+
+def test_data_pointer_halves_same_site_twice_flagged():
+    assert "duplicate_hint_site" in [p.kind for p in _pointer_case(HALF_CHUNKS, _dh(lo=0x8000))]

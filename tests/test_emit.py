@@ -1500,3 +1500,59 @@ def test_record_pointers_without_terminator_in_bank_refused():
     with pytest.raises(ValueError) as err:
         trace(rom, [Entry(0x058000, True, True)], hints)
     assert "no terminator" in str(err.value) and "$05:8022" in str(err.value)
+
+
+DH_CHUNKS = {0x058000: b"\xA9\x80\xA9\xFF\x60", 0x0580FF: b"\x01\x02"}
+
+
+def _data_halves_emit(tmp_path, chunks=DH_CHUNKS, entry=(0x058000, True, True)):
+    from tools.hints import DataPointerHalves
+
+    hints = Hints(data_pointer_halves=[DataPointerHalves(0x058000, 0x058002, 0x05)])
+    return _data_pointer_emit(tmp_path, chunks, hints, entry=entry)
+
+
+def test_data_pointer_halves_use_labels(tmp_path):
+    rom, result, out = _data_halves_emit(tmp_path)
+    text = (out / "bank_05.asm").read_text()
+    assert "lda.b #(data_0580FF>>8)&$FF" in text
+    assert "lda.b #data_0580FF&$FF" in text
+    assert "data_0580FF:" in text
+    assert result.data_pointer_immediates == 2
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_halves_on_index_loads(tmp_path):
+    chunks = {**DH_CHUNKS, 0x058000: b"\xA2\x80\xA0\xFF\x60"}
+    rom, _, out = _data_halves_emit(tmp_path, chunks, entry=(0x058000, False, True))
+    text = (out / "bank_05.asm").read_text()
+    assert "ldx.b #(data_0580FF>>8)&$FF" in text and "ldy.b #data_0580FF&$FF" in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_halves_follow_the_target_across_a_page(tmp_path):
+    rom, _, out = _data_halves_emit(tmp_path)
+    path = out / "bank_05.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_0580FF:"), "nop")
+    last = lines.pop()
+    if "," in last:
+        lines.append(last[: last.rindex(",")])
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(out / "main.asm")
+    assert built[0x28001] == 0x81 and built[0x28003] == 0x00
+
+
+def test_data_pointer_halves_into_a_table_use_an_offset(tmp_path):
+    from tools.hints import DataPointerHalves
+
+    chunks = {
+        0x008000: b"\xA9\x80\xA9\x11\x60",
+        0x008010: b"\x20\x80\x22\x80\x20\x80",
+        0x008020: b"\x01\x02\x03\x04",
+    }
+    hints = Hints(data_pointer_halves=[DataPointerHalves(0x8000, 0x8002, 0)], data_tables=[DataTable(0x8010, 3, 0)])
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints, entry=(0x8000, True, True))
+    text = (out / "bank_00.asm").read_text()
+    assert "lda.b #((data_008010+1)>>8)&$FF" in text and "lda.b #(data_008010+1)&$FF" in text
+    assert assemble(out / "main.asm") == rom
