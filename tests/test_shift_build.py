@@ -778,14 +778,14 @@ CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
 E2E_BANKS = [0, 5, 0x0B]
 
 
-E2E_ATS = [0x008000, 0x058000, 0x0B8467, 0x0AB185]
+E2E_ATS = [0x008000, 0x058000, 0x0B8467, 0x0AB185, CHAIN_REFUSAL_ATS[0]]
 
 
 @pytest.fixture(scope="module")
 def end_to_end_runs(real_check, first_placed, early_end_to_end):
     ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
     ats += [_chain_heads(real_check, 0x0A)[0]]
-    assert ats == E2E_ATS
+    assert ats + CHAIN_REFUSAL_ATS[:1] == E2E_ATS
     return early_end_to_end
 
 
@@ -869,6 +869,12 @@ def mark_check(real_check):
         load_assets(os.path.join(ROOT, "config", "assets.yaml")),
         load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml")),
     )
+
+
+def test_real_rom_upload_chain_refusal_goes_through_shift_build(end_to_end):
+    ok, reason, data = end_to_end(CHAIN_REFUSAL_ATS[0])
+    assert not ok and "inside spc upload chain spc_upload_00" in reason
+    assert data is None
 
 
 @pytest.mark.parametrize("at", CHAIN_REFUSAL_ATS)

@@ -105,6 +105,7 @@ class Emitted(list):
     spc_headers_typed = 0
     vectors_labelled = 0
     mark_error = None
+    mark = None
     mark_data = False
 
 
@@ -564,6 +565,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}
     mark_data = False
+    written.mark = mark
     if mark is not None:
         written.mark_error = _mark_error(mark[0], written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
         mark_data = written.mark_error is None and mark[0] not in placed.starts
@@ -571,8 +573,8 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     return written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, tables, drivers
 
 
-def plan_mark(rom, cm, symbols, assets, spc_blocks, at):
-    return _plan(rom, cm, symbols, assets, spc_blocks, (at, "m"))
+def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m"):
+    return _plan(rom, cm, symbols, assets, spc_blocks, (at, label))
 
 
 def mark_checker(rom, cm, symbols, assets, spc_blocks):
@@ -590,6 +592,7 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=No
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
     written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, _, _ = plan or _plan(rom, cm, symbols, assets, spc_blocks, mark)
+    mark = written.mark
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
         if offset_from is None:

@@ -159,13 +159,13 @@ def _shift(rom, root, at, work, force=False):
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
     spc_blocks = load_spc_blocks(os.path.join(root, "config", "spc.yaml"))
-    plan = plan_mark(rom, codemap, base, assets, spc_blocks, at)
+    plan = plan_mark(rom, codemap, base, assets, spc_blocks, at, MARK)
     refused = refused_banks(plan[0], db_trace)
     if bank in refused and not force:
         return _refusal(bank, refused[bank])
     if plan[0].mark_error:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {plan[0].mark_error}")
-    emitted = emit(rom, codemap, base, work, assets, spc_blocks, (at, MARK), plan)
+    emitted = emit(rom, codemap, base, work, assets, spc_blocks, None, plan)
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()

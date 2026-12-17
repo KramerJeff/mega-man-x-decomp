@@ -66,11 +66,15 @@ def _prefetch(checked):
 
     threads = ThreadPoolExecutor(max_workers=2)
     EARLY["threads"] = threads
-    EARLY["shifted"] = threads.submit(build_shifted, checked, asm_lines)
-    EARLY["untyped_words"] = threads.submit(_untyped_words, checked)
+    if "shifted" in EARLY["want"]:
+        EARLY["shifted"] = threads.submit(build_shifted, checked, asm_lines)
+    if "untyped_words" in EARLY["want"]:
+        EARLY["untyped_words"] = threads.submit(_untyped_words, checked)
 
 
 def pytest_collection_finish(session):
+    if session.config.option.collectonly:
+        return
     if not any("end_to_end_runs" in item.fixturenames for item in session.items):
         return
     if not os.path.exists(rom_path()):
@@ -79,6 +83,7 @@ def pytest_collection_finish(session):
 
     from tests.test_shift_build import E2E_ATS, _end_to_end_worker
 
+    EARLY["want"] = {name for item in session.items for name in ("shifted", "untyped_words") if name in item.fixturenames}
     pool = ProcessPoolExecutor()
     EARLY["pool"] = pool
     EARLY["runs"] = {at: pool.submit(_end_to_end_worker, at) for at in E2E_ATS}
@@ -95,7 +100,18 @@ def pytest_sessionfinish(session, exitstatus):
 
 @pytest.fixture(scope="session")
 def early_end_to_end():
-    return EARLY["runs"]
+    if "runs" in EARLY:
+        return EARLY["runs"]
+    from concurrent.futures import Future
+
+    from tests.test_shift_build import E2E_ATS, _end_to_end_worker
+
+    runs = {}
+    for at in E2E_ATS:
+        future = Future()
+        future.set_result(_end_to_end_worker(at))
+        runs[at] = future
+    return runs
 
 
 def pytest_collection_modifyitems(items):

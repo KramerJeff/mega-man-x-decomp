@@ -1671,3 +1671,12 @@ def test_mark_checker_answers_many_addresses_from_one_plan():
     check = mark_checker(rom, cm, Symbols(), (), ())
     for at in (0x8000, 0x8001, 0x8004, 0x8011):
         assert check(at) == mark_problem(rom, cm, Symbols(), (), (), at)
+
+
+def test_emit_with_a_plan_takes_the_mark_from_the_plan(tmp_path):
+    from tools.emit import plan_mark
+
+    rom, cm = _mark_case()
+    plan = plan_mark(rom, cm, Symbols(), (), (), 0x8010)
+    emit(rom, cm, Symbols(), tmp_path, (), (), None, plan)
+    assert "m:" in (tmp_path / "bank_00.asm").read_text().splitlines()
