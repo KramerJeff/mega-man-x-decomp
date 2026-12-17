@@ -318,7 +318,7 @@ def _cascade_chunks(filler=True):
     }, second
 
 
-def _run_cascade(tmp_path, filler=True, at=DATA_AT):
+def _run_cascade(tmp_path, filler=True, at=DATA_AT, force=False):
     root = _root(tmp_path)
     chunks, second = _cascade_chunks(filler)
     (tmp_path / "root" / "symbols").mkdir()
@@ -334,7 +334,7 @@ def _run_cascade(tmp_path, filler=True, at=DATA_AT):
     )
     rom = make_rom(_data_chunks(chunks))
     out = tmp_path / "out.sfc"
-    return rom, shift_build(rom, root, at, str(out)), out
+    return rom, shift_build(rom, root, at, str(out), force), out
 
 
 def test_cascade_moves_the_last_payload_byte_into_the_next_bank(tmp_path):
@@ -376,6 +376,61 @@ def test_cascade_refused_when_the_next_bank_has_no_free_byte(tmp_path):
     assert not out.exists()
 
 
+def test_cascade_refused_when_the_next_bank_is_wholly_payload():
+    from tools.shift_build import cascade_lines, crossing_payload
+    from tools.spc_trace import SpcBlock
+
+    lines = ["org $018000", "db $01", 'incbin "../assets/x_a.bin"']
+    next_lines = ["org $028000", 'incbin "../assets/x_b.bin"']
+    blocks = [SpcBlock("x", 0x01FFFE, 0x0DB0, 0x8002, "music")]
+    assert crossing_payload(lines, next_lines, blocks) == ("x_a", "x_b")
+    assert cascade_lines(lines, next_lines, 1, b"\x0A\x0B", b"\x0C" * 0x8000) is None
+
+
+def test_cascade_lines_refuses_to_empty_the_first_part():
+    from tools.shift_build import cascade_lines
+
+    lines = ["org $018000", "db $01", 'incbin "../assets/x_a.bin"']
+    next_lines = ["org $028000", 'incbin "../assets/x_b.bin"', "dw 0, $0000", "db $FF", "spc_upload_01:", "db $02"]
+    assert cascade_lines(lines, next_lines, 1, b"\x0A", b"\x0C\x0D") is None
+    assert cascade_lines(lines, next_lines, 1, b"", b"\x0C\x0D") is None
+
+
+def test_cascade_refused_when_the_next_bank_is_refused(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "UNTYPED_POINTER_BANKS", {0x02: "demo pointers"})
+    rom, result, out = _run_cascade(tmp_path)
+    assert not result.ok and "bank $02 refused: demo pointers" in result.reason and "--force" in result.reason
+    assert not out.exists()
+
+
+def test_cascade_into_a_refused_bank_builds_with_force(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "UNTYPED_POINTER_BANKS", {0x02: "demo pointers"})
+    root = tmp_path / "forced"
+    root.mkdir()
+    rom, result, out = _run_cascade(root, force=True)
+    assert result.ok, result.reason
+
+
+def test_cascade_refused_when_the_next_bank_start_is_inside_an_offset_table(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    seen = []
+
+    def inside(hints, at):
+        seen.append(at)
+        return "inside offset table demo" if at == 0x028000 else None
+
+    monkeypatch.setattr(module, "offset_table_refusal", inside)
+    rom, result, out = _run_cascade(tmp_path)
+    assert 0x028000 in seen
+    assert not result.ok and "bank $02 refused: inside offset table demo" in result.reason
+    assert not out.exists()
+
+
 def _snapshot(directory):
     return {p.name: p.read_bytes() for p in sorted(directory.iterdir())}
 
@@ -393,8 +448,8 @@ def test_cascade_leaves_repo_assets_untouched(tmp_path):
     lines = ["org $008000", 'incbin "../assets/x_a.bin"', 'incbin "../assets/x_b.bin"', "db $04"]
     (asm / "bank_00.asm").write_text("\n".join(lines) + "\n")
     before = _snapshot(assets)
-    built = assemble_lines({"bank_00.asm": lines}, str(asm), {"x_a": b"\x01", "x_b": b"\x02\x03"})
-    assert built[:4] == b"\x01\x02\x03\x04"
+    built = assemble_lines({"bank_00.asm": lines}, str(asm), {"x_a": b"\x09", "x_b": b"\x08\x07"})
+    assert built[:4] == b"\x09\x08\x07\x04"
     assert before == _snapshot(assets)
 
 
@@ -1024,10 +1079,13 @@ def test_real_rom_upload_chain_refusal_goes_through_shift_build(end_to_end):
     assert data is None
 
 
-@pytest.mark.parametrize("at", CHAIN_REFUSAL_ATS)
-def test_real_rom_insert_inside_an_upload_chain_is_refused(mark_check, at):
+CHAIN_REFUSALS = [(at, "spc_upload_00") for at in CHAIN_REFUSAL_ATS] + [(0x0AFF06, "spc_upload_1a")]
+
+
+@pytest.mark.parametrize("at,chain", CHAIN_REFUSALS)
+def test_real_rom_insert_inside_an_upload_chain_is_refused(mark_check, at, chain):
     problem = mark_check(at)
-    assert problem is not None and "inside spc upload chain spc_upload_00" in problem
+    assert problem is not None and f"inside spc upload chain {chain}" in problem
 
 
 def _synthetic(code, sites, pairs=(), m8=False, x8=False):

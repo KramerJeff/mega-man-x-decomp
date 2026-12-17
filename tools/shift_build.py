@@ -132,6 +132,8 @@ def _bank_file(lines):
 
 
 def cascade_lines(lines, next_lines, index, payload_a, payload_b):
+    if len(payload_a) < 2:
+        return None
     trimmed = _trim_padding(next_lines)
     if trimmed is None:
         trimmed = _trim_chain_filler(next_lines, 1)
@@ -146,7 +148,16 @@ def cascade_lines(lines, next_lines, index, payload_a, payload_b):
     return Cascade(files, assets)
 
 
-def _cascade(work, bank, lines, index, spc_blocks, detail):
+def _cascade_refusal(root, bank, refused, force):
+    if force:
+        return None
+    if bank in refused:
+        return _refusal(bank, refused[bank])
+    inside = offset_table_refusal(load_project_hints(root), bank << 16 | 0x8000)
+    return _refusal(bank, inside) if inside else None
+
+
+def _cascade(work, bank, lines, index, spc_blocks, detail, blocked):
     next_path = os.path.join(work, f"bank_{bank + 1:02X}.asm")
     next_lines = None
     if os.path.exists(next_path):
@@ -155,10 +166,14 @@ def _cascade(work, bank, lines, index, spc_blocks, detail):
     names = crossing_payload(lines, next_lines, spc_blocks)
     if names is None:
         return ShiftResult(False, f"bank ${bank:02X} has no free byte and its last bytes are not an upload payload that crosses into bank ${bank + 1:02X} ({detail})")
+    if blocked is not None:
+        return blocked
     payloads = []
     for name in names:
         with open(os.path.join(os.path.dirname(work), "assets", f"{name}.bin"), "rb") as f:
             payloads.append(f.read())
+    if len(payloads[0]) < 2:
+        return ShiftResult(False, f"cascade from bank ${bank:02X} would leave {names[0]} empty")
     found = cascade_lines(lines, next_lines, index, *payloads)
     if found is None:
         return ShiftResult(False, f"cascade into bank ${bank + 1:02X} found no free byte in bank ${bank + 1:02X}")
@@ -240,7 +255,8 @@ def _shift(rom, root, at, work, force=False):
         detail = f"no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)"
     if not emitted.mark_data:
         return ShiftResult(False, f"bank ${bank:02X} has {detail}")
-    return _cascade(work, bank, lines, index, spc_blocks, detail)
+    blocked = _cascade_refusal(root, bank + 1, refused, force)
+    return _cascade(work, bank, lines, index, spc_blocks, detail, blocked)
 
 
 INCSRC = re.compile(r'incsrc "([^"]+)"$')
