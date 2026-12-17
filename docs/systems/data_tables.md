@@ -174,3 +174,11 @@ The game checks its own code bytes in four places in bank $01: `cmp.l code_01854
 - A table whose targets fail these checks stays numeric and counts under `tables skipped`.
 
 The nine stage tables at $06:8D24-$06:910A are the first user: 9 × 37 entries, `long data table words: 333` (Phase 2h Task 5, `stage_banks.md`).
+
+## Long record pointers
+
+`record_pointers` with `long: true` types a 24-bit pointer inside fixed-stride records. It takes no `bank`; the pointer is three bytes at `offset`, so `offset + 3` must fit inside `stride` and inside the bank. The emitter writes the pointer as `dl label`, or `dl label|$800000` when the mirror bit is set, and the other record bytes as `db`. A target at the exact start of another table or asset gets that label.
+
+The tracer expands each record into a one-word long data table marked as a record. `validate_hints` checks it like a `long_data_tables` word: `bad_target` below $8000 or outside the ROM, `target_in_code`, `target_in_table` with the same start-of-table exemption, and `table_overlap` with kind `record`. Long record words count in `long data table words`.
+
+`shift_build` lists each one as a `long_record_pointer` item and judges it by file offset, so a target moved from $BB:FFFF to the next bank at $8000 counts as grown by one.

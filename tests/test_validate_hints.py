@@ -762,3 +762,44 @@ def test_long_table_overlapping_a_jump_table_is_reported():
 def test_long_tables_that_only_touch_are_not_an_overlap():
     hints = Hints(long_data_tables=[LongDataTable(0x8100, 2), LongDataTable(0x8106, 2)])
     assert _overlaps(_overlap_case(hints)) == []
+
+
+LR_CHUNKS = {0x8000: b"\x60", 0x8010: b"\x05\x20\x80\x00\x06\x30\x80\x00", 0x8020: b"\x01", 0x8030: b"\x02"}
+
+
+def _long_record_case(chunks, records=None, extra=None):
+    rom = make_rom(chunks)
+    hints = Hints(record_pointers=records or [RecordPointers(0x8010, 4, 1, None, count=2, long=True)], **(extra or {}))
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    return validate(rom, hints, cm)
+
+
+def test_good_long_record_pointers_are_clean():
+    assert _long_record_case(LR_CHUNKS) == []
+
+
+def test_long_record_pointer_into_code_is_reported():
+    chunks = {**LR_CHUNKS, 0x8010: b"\x05\x00\x80\x00\x06\x30\x80\x00"}
+    assert [p.kind for p in _long_record_case(chunks)] == ["target_in_code"]
+
+
+def test_long_record_pointer_below_8000_is_a_bad_target():
+    chunks = {**LR_CHUNKS, 0x8010: b"\x05\x20\x10\x00\x06\x30\x80\x00"}
+    assert [p.kind for p in _long_record_case(chunks)] == ["bad_target"]
+
+
+def test_long_record_pointer_inside_a_data_table_is_reported():
+    chunks = {**LR_CHUNKS, 0x8010: b"\x05\x21\x80\x00\x06\x30\x80\x00", 0x8020: b"\x40\x80\x40\x80", 0x8040: b"\x01"}
+    extra = {"data_tables": [DataTable(0x8020, 2, 0)]}
+    assert [p.kind for p in _long_record_case(chunks, extra=extra)] == ["target_in_table"]
+
+
+def test_long_record_overlapping_a_jump_table_is_reported_as_a_record():
+    rom = make_rom({0x8000: b"\x7C\x00\x81\x7C\x04\x81", 0x8100: b"\x20\x80" * 8, 0x8020: b"\x60"})
+    hints = Hints(
+        jump_tables=[JumpTable(0x8000, 0x8100, 2, 0)],
+        record_pointers=[RecordPointers(0x8100, 5, 2, None, count=1, long=True)],
+    )
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    found = [p for p in validate(rom, hints, cm) if p.kind == "table_overlap"]
+    assert len(found) == 1 and "record table at $00:8102" in found[0].detail

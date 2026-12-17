@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_record_pointers, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
@@ -184,10 +184,12 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
             table_bytes.update(range(canonical(jt.table), canonical(jt.table) + 2 * jt.count))
 
     record_tables = []
+    long_record_tables = []
     for rp in hints.record_pointers:
         used.add(("record_pointers", canonical(rp.start)))
         try:
             record_tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
+            long_record_tables.extend(expand_long_record_pointers(rom, Hints(record_pointers=[rp])))
         except ValueError:
             cm.stops.append(Stop(canonical(rp.start), "bad_hint"))
     for dt in list(hints.data_tables) + record_tables:
@@ -199,7 +201,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
         cm.data_tables.append(dt)
         table_bytes.update(range(canonical(dt.table), canonical(dt.table) + 2 * dt.count))
 
-    for lt in hints.long_data_tables:
+    for lt in list(hints.long_data_tables) + long_record_tables:
         lpc = pc_or_none(rom, lt.table)
         if lpc is None or lpc + 3 * lt.count > len(rom):
             cm.stops.append(Stop(canonical(lt.table), "bad_hint"))

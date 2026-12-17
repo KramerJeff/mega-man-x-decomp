@@ -1729,3 +1729,30 @@ def test_long_data_table_with_a_code_target_stays_numeric(tmp_path):
     assert "dl data_" not in text
     assert result.long_data_table_words == 0 and result.tables_skipped == 1
     assert assemble(tmp_path / "main.asm") == rom
+
+
+LR_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x05\x00\x80\x02\x92\x06\x00\x80\x82\x12",
+    0x028000: b"\x01\x02\x03\x04",
+}
+
+
+def _long_record_build(tmp_path, chunks=LR_CHUNKS):
+    rom = make_rom(chunks)
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 5, 1, None, count=2, long=True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    return rom, emit(rom, cm, Symbols(), tmp_path)
+
+
+def test_long_record_pointer_emits_dl_and_keeps_the_mirror_bit(tmp_path):
+    rom, result = _long_record_build(tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dl data_028000|$800000" in text and "dl data_028000\n" in text
+    assert "$05\ndata_008011:\ndl" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_record_words_count_as_long_data_table_words(tmp_path):
+    _, result = _long_record_build(tmp_path)
+    assert result.long_data_table_words == 2 and result.data_table_words == 0

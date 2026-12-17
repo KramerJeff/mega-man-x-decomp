@@ -3,7 +3,7 @@ import sys
 from dataclasses import dataclass
 
 from tools.decode import decode, instr_size
-from tools.hints import HALF_LOADS, Hints, expand_record_pointers, load_project_hints, record_pointer_span
+from tools.hints import HALF_LOADS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.trace import trace_project
 
@@ -97,11 +97,13 @@ def _table_problems(rom, at, start, stride, count, targets, inside, m8, x8):
 def _record_problems(rom, hints):
     problems = []
     tables = []
+    long_tables = []
     spans = []
     for rp in hints.record_pointers:
         try:
             spans.append(record_pointer_span(rom, rp) + (canonical(rp.start),))
             tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
+            long_tables.extend(expand_long_record_pointers(rom, Hints(record_pointers=[rp])))
         except ValueError as err:
             problems.append(Problem("bad_record_run", canonical(rp.start), str(err)))
     spans.sort()
@@ -110,10 +112,10 @@ def _record_problems(rom, hints):
             problems.append(
                 Problem("record_overlap", second_at, f"run overlaps the run at {fmt_addr(first_at)}")
             )
-    return problems, tables
+    return problems, tables, long_tables
 
 
-def _table_cover(hints, data_tables):
+def _table_cover(hints, data_tables, long_records):
     cover = {}
 
     def own(owner, start, size):
@@ -130,6 +132,8 @@ def _table_cover(hints, data_tables):
         own(("data", index), canonical(t.table), 2 * t.count)
     for index, t in enumerate(hints.long_data_tables):
         own(("long", index), canonical(t.table), 3 * t.count)
+    for index, t in enumerate(long_records):
+        own(("record", index), canonical(t.table), 3)
     return cover
 
 
@@ -159,14 +163,16 @@ def _overlap_problems(cover):
 
 
 def _data_table_problems(rom, hints, placed, inside):
-    problems, expanded = _record_problems(rom, hints)
+    problems, expanded, long_records = _record_problems(rom, hints)
     starts = {canonical(t.table) for t in hints.data_tables} | {canonical(rp.start) for rp in hints.record_pointers}
     starts |= {canonical(t.table) for t in hints.long_data_tables}
+    starts |= {canonical(t.table) for t in long_records}
     data_tables = list(hints.data_tables) + expanded
-    cover = _table_cover(hints, data_tables)
+    cover = _table_cover(hints, data_tables, long_records)
     problems.extend(_overlap_problems(cover))
     declared = [(("data", i), t, 2, t.bank) for i, t in enumerate(data_tables)]
     declared += [(("long", i), t, 3, None) for i, t in enumerate(hints.long_data_tables)]
+    declared += [(("record", i), t, 3, None) for i, t in enumerate(long_records)]
     for own_key, table, size, bank in declared:
         at = canonical(table.table)
         own = {own_key}

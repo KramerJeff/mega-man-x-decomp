@@ -70,6 +70,7 @@ class DataTable:
 class LongDataTable:
     table: int
     count: int
+    record: bool = False
 
 
 @dataclass
@@ -81,6 +82,7 @@ class RecordPointers:
     count: int = None
     end: int = None
     end_byte: int = None
+    long: bool = False
 
 
 @dataclass
@@ -162,7 +164,7 @@ ITEM_KEYS = {
     "code_pointers": ("at", "bank", "m8", "x8"),
     "code_pointer_halves": ("hi", "lo", "bank", "m8", "x8"),
     "data_tables": ("table", "count", "bank"),
-    "record_pointers": ("start", "stride", "offset", "bank"),
+    "record_pointers": ("start", "stride", "offset"),
     "data_pointers": ("at", "bank"),
     "data_pointer_pairs": ("lo", "bank_at"),
     "data_pointer_halves": ("hi", "lo", "bank"),
@@ -170,7 +172,7 @@ ITEM_KEYS = {
     "offset_tables": ("base", "end", "note"),
     "long_data_tables": ("table", "count"),
 }
-OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("count", "end", "end_byte")}
+OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("bank", "count", "end", "end_byte", "long")}
 
 
 def _addr(where, key, value):
@@ -234,16 +236,23 @@ def _record_pointers(where, r):
     offset = r["offset"]
     if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
         raise ValueError(f"{where}: offset must be a non-negative integer")
-    if offset + 2 > stride:
+    long = _flag(where, "long", r["long"]) if "long" in r else False
+    if long and "bank" in r:
+        raise ValueError(f"{where}: long record_pointers take no bank")
+    if not long and "bank" not in r:
+        raise ValueError(f"{where}: missing bank")
+    width = 3 if long else 2
+    if offset + width > stride:
         raise ValueError(f"{where}: offset {offset} leaves no room for a word inside stride {stride}")
     return RecordPointers(
         _addr(where, "start", r["start"]),
         stride,
         offset,
-        _addr(where, "bank", r["bank"]),
+        None if long else _addr(where, "bank", r["bank"]),
         _positive(where, r, "count") if "count" in r else None,
         _bounded(where, "end", r["end"], 0xFFFF) if "end" in r else None,
         _bounded(where, "end_byte", r["end_byte"], 0xFF) if "end_byte" in r else None,
+        long,
     )
 
 
@@ -290,7 +299,7 @@ def record_pointer_sites(rom, rp):
             pc = pc_or_none(rom, at)
             if int.from_bytes(rom[pc:pc + width], "little") == (rp.end if rp.end is not None else rp.end_byte):
                 break
-        if not _in_bank(rom, at + rp.offset, 2):
+        if not _in_bank(rom, at + rp.offset, 3 if rp.long else 2):
             if rp.count is None:
                 raise ValueError(f"record_pointers {fmt_addr(start)}: no terminator before the end of the bank")
             raise ValueError(f"record_pointers {fmt_addr(start)}: record {len(sites)} runs past the bank")
@@ -306,7 +315,16 @@ def record_pointer_span(rom, rp):
 def expand_record_pointers(rom, hints):
     tables = []
     for rp in hints.record_pointers:
-        tables.extend(DataTable(site, 1, rp.bank) for site in record_pointer_sites(rom, rp))
+        if not rp.long:
+            tables.extend(DataTable(site, 1, rp.bank) for site in record_pointer_sites(rom, rp))
+    return tables
+
+
+def expand_long_record_pointers(rom, hints):
+    tables = []
+    for rp in hints.record_pointers:
+        if rp.long:
+            tables.extend(LongDataTable(site, 1, record=True) for site in record_pointer_sites(rom, rp))
     return tables
 
 

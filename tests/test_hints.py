@@ -642,3 +642,44 @@ def test_half_load_set_is_defined_once():
     assert trace_module.HALF_LOADS is hints_module.HALF_LOADS
     assert validate_module.HALF_LOADS is hints_module.HALF_LOADS
     assert not hasattr(trace_module, "DATA_HALF_LOADS")
+
+
+LONG_RECORDS = "record_pointers:\n- {start: $06:8000, stride: 5, offset: 2, long: true, count: 2}\n"
+
+
+def test_long_record_pointers_parse(tmp_path):
+    h = load_hints(write(tmp_path, LONG_RECORDS))
+    assert h.record_pointers == [hints_module.RecordPointers(0x068000, 5, 2, None, count=2, long=True)]
+
+
+@pytest.mark.parametrize(
+    "item, message",
+    [
+        ("{start: $06:8000, stride: 5, offset: 2, bank: $06, long: true, count: 2}", r"long record_pointers take no bank"),
+        ("{start: $06:8000, stride: 5, offset: 3, long: true, count: 2}", r"record_pointers\[0\].*offset.*stride"),
+        ("{start: $06:8000, stride: 5, offset: 2, long: 1, count: 2}", r"record_pointers\[0\].*long.*boolean"),
+    ],
+)
+def test_long_record_pointers_errors(tmp_path, item, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, f"record_pointers:\n- {item}\n"))
+
+
+def test_long_record_pointer_sites_need_three_bytes_inside_the_bank():
+    rom = make_rom({0x058000: b"\x01" * 0x8000}, fill=0x01)
+    rp = hints_module.RecordPointers(0x05FFF8, 5, 2, None, count=1, long=True)
+    assert hints_module.record_pointer_sites(rom, rp) == [0x05FFFA]
+    with pytest.raises(ValueError, match=r"\$05:FFF8.*bank"):
+        hints_module.record_pointer_sites(rom, hints_module.RecordPointers(0x05FFF8, 5, 2, None, count=2, long=True))
+    with pytest.raises(ValueError, match=r"\$05:FFFE.*bank"):
+        hints_module.record_pointer_sites(rom, hints_module.RecordPointers(0x05FFFE, 5, 0, None, count=1, long=True))
+
+
+def test_long_record_pointers_expand_to_long_tables_marked_as_records():
+    rom = make_rom({0x068000: bytes(range(1, 20))})
+    rp = hints_module.RecordPointers(0x068000, 5, 2, None, count=2, long=True)
+    assert hints_module.expand_long_record_pointers(rom, hints_module.Hints(record_pointers=[rp])) == [
+        hints_module.LongDataTable(0x068002, 1, record=True),
+        hints_module.LongDataTable(0x068007, 1, record=True),
+    ]
+    assert hints_module.expand_record_pointers(rom, hints_module.Hints(record_pointers=[rp])) == []
