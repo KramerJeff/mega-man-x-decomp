@@ -5,6 +5,7 @@ from tools.emit_data import (
     ABSOLUTE_DATA_MODES,
     ABSOLUTE_JUMPS,
     LONG_DATA_MODES,
+    DataUse,
     LONG_JUMPS,
     data_label_names,
     plan_data,
@@ -268,15 +269,6 @@ def _select_tables(rom, cm, placed):
             covered.update((b, (at, sz)) for b in range(at, at + sz))
             tables.items[at] = (use, sz, target, mirror)
     return tables
-
-
-@dataclass
-class DataUse:
-    table: int
-    count: int
-    bank: int
-    long: bool = False
-    stride: int = 2
 
 
 def _inside_table(target, placed, covered, declared, declared_starts, span):
@@ -584,7 +576,8 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
         if offset_from is None:
             text = names[target] if target in names else data_names[target]
         else:
-            text = f"{names[offset_from]}+{target - offset_from}"
+            base = names[offset_from] if offset_from in names else data_names[offset_from]
+            text = f"{base}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
     ctx = BankContext(rom, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at, overrides, mark if mark is not None and written.mark_error is None else None)
     for bank in range(banks):

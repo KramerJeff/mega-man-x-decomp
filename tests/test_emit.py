@@ -1556,3 +1556,71 @@ def test_data_pointer_halves_into_a_table_use_an_offset(tmp_path):
     text = (out / "bank_00.asm").read_text()
     assert "lda.b #((data_008010+1)>>8)&$FF" in text and "lda.b #(data_008010+1)&$FF" in text
     assert assemble(out / "main.asm") == rom
+
+
+INTERIOR_CHUNKS = {
+    0x8000: b"\xB9\x10\x80\xB9\x11\x80\x60",
+    0x8010: b"\x20\x80\x22\x80\x20\x80",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def _interior_build(tmp_path, db=0x00, chunks=INTERIOR_CHUNKS):
+    return _data_build(tmp_path, chunks, db, hints=Hints(data_tables=[DataTable(0x8010, 3, 0)]))
+
+
+def test_read_inside_a_data_table_entry_uses_the_table_label(tmp_path):
+    rom, result, text = _interior_build(tmp_path)
+    assert "lda.w data_008010,y" in text
+    assert "lda.w data_008010+1,y" in text
+    assert "data_008011" not in text
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_a_later_data_table_entry_uses_the_table_offset(tmp_path):
+    chunks = {**INTERIOR_CHUNKS, 0x8000: b"\xB9\x13\x80\x60"}
+    rom, result, text = _interior_build(tmp_path, chunks=chunks)
+    assert "lda.w data_008010+3,y" in text and result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_a_data_table_follows_a_shifted_table(tmp_path):
+    rom, _, text = _interior_build(tmp_path)
+    path = tmp_path / "bank_00.asm"
+    lines = text.splitlines()
+    lines.insert(lines.index("data_008010:"), "nop")
+    last = lines.pop()
+    if "," in last:
+        lines.append(last[: last.rindex(",")])
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(tmp_path / "main.asm")
+    assert built[1:3] == b"\x11\x80" and built[4:6] == b"\x12\x80"
+
+
+def test_read_inside_a_data_table_with_unknown_bank_stays_numeric(tmp_path):
+    rom, result, text = _interior_build(tmp_path, db=None)
+    assert "lda.w $8011,y" in text and result.raw_data_refs == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_an_untyped_region_gets_no_table_offset(tmp_path):
+    chunks = {**INTERIOR_CHUNKS, 0x8000: b"\xB9\x21\x80\x60"}
+    rom, result, text = _interior_build(tmp_path, chunks=chunks)
+    assert "lda.w data_008021,y" in text and "+" not in text.split("data_008021", 1)[0].splitlines()[-1]
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_a_data_table_from_another_bank_is_masked(tmp_path):
+    chunks = {
+        0x8000: b"\xB9\x11\x80\x60",
+        0x018010: b"\x20\x80\x22\x80",
+        0x018020: b"\x01\x02\x03\x04",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(data_tables=[DataTable(0x018010, 2, 1)]))
+    cm.data_bank = {a: 0x81 for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "lda.w data_018010+1&$FFFF,y" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom

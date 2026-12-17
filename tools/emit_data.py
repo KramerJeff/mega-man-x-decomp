@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from tools.rom import canonical, pc_or_none
 
 ABSOLUTE_JUMPS = (0x20, 0x4C)
@@ -9,6 +11,15 @@ WRAM_BANKS = (0x7E, 0x7F)
 MIRROR_BANKS = (0x40, 0x70)
 BANK_MASK = 0x7F
 YIELD_CLASSES = ("verified", "unverified", "contradicted")
+
+
+@dataclass
+class DataUse:
+    table: int
+    count: int
+    bank: int
+    long: bool = False
+    stride: int = 2
 
 
 def split_mirror(operand):
@@ -102,8 +113,13 @@ def plan_data(rom, cm, placed, tables, wanted, written):
             plan[instr.addr] = (target, start, mirror)
             written.data_refs_code_offset += 1
         elif table_cover.get(target, target) != target:
-            sites.append(instr.addr)
-            continue
+            use = tables.items[table_cover[target]][0]
+            if indirect or not isinstance(use, DataUse):
+                sites.append(instr.addr)
+                continue
+            targets.add(use.table)
+            direct_targets.add(use.table)
+            plan[instr.addr] = (target, use.table, mirror)
         else:
             targets.add(target)
             if not indirect:
