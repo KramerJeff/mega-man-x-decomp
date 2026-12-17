@@ -89,7 +89,7 @@ What the loader does with them, read from the code:
 - Graphics ($00:B6F7): `ASL` three times on 16 bits drops the top three bits, then $8000 is added with the carry lost. 12 of the 42 high words ($8D26-$8DF6) land at $98:E930-$98:EFB7, inside the level 4 block table; the other 30 land at $98:0EB0-$98:7DB7, which is not ROM. $03EE-$07DE land at $98:9F70-$98:BEF7, inside the level 3 and level 8 block tables.
 - Collision: Y is the whole word. $03EE-$07DE read $95:DBEE-$95:DFDE, inside the level 3 and 4 collision tables. $8D26-$9FB6 read $96:6526-$96:77B6, which is not ROM.
 
-They do not change any length: the lengths come from the next structure starts, which match the largest in-range number. Whether the game ever shows or touches these chunks is open (`docs/ISSUES.md`). An insert at the start of bank $15 or $18 moves those reads with their base, so the shift does not change them either.
+They do not change any length: the lengths come from the next structure starts, which match the largest in-range number. Whether the game ever shows or touches these chunks is open (`docs/ISSUES.md`). An insert at the start of bank $15 or $18 moves the reads that land in ROM with their base. The reads that land outside ROM ($98:0EB0-$98:7DB7 and $96:6526-$96:77B6) do not move with it, and a shifted base moves where they land by one byte, into the WRAM mirror, the I/O area or unmapped space; whether that changes anything is unproved (`docs/ISSUES.md`, the open line on the level 2 chunk words).
 
 ## Map
 
@@ -283,6 +283,7 @@ Each possible way to name an address in $12-$19 was checked. None is used beside
 
 - Five 16-bit immediates in $0092-$0099 are constants, not pointers: $02:EC30 and $08:BF8B `#$0098` stored to camera $1E90, $08:BF7B `#$0098` stored to object +$14, $04:8134 `ADC #$0098`, and $04:B70A `LDX #$0092`.
 
+- Wider scan: the bank bytes $12-$19 and their $5x/$Dx mirrors were scanned for as well and found six chance matches: $00:8B29, $00:CF8F and $02:C674 (untraced fragments) and $06:E871, $06:EC12 and $06:EC1C (camera region records). None is a reference.
 - Untyped 3-byte values: a scan of every untyped `db` byte in banks $00-$0F (all offsets) finds 628 windows of the form $92xxxx-$99xxxx with a middle byte of $80 or more, outside the nine tables (bank $00 4, $01 1, $04 12, $05 125, $06 145, $0C 25, $0D 182, $0E 36, $0F 98). They are constants, because no reader above can take a bank byte from them. Ten of them equal a structure start, each by chance inside a structure with another layout: $05:853F, $05:8980, $05:90DF and $05:9482 (stage object list entries, 7 bytes each), $06:A746 (records of a $1Exx RAM address and a value, in the $86:A6DE records) and $06:E154-$06:E174 (five windows over 4-byte records of two bytes and a word, $948B being the word).
 
 ## Shift verdicts

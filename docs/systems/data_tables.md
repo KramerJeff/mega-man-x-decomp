@@ -168,7 +168,7 @@ The game checks its own code bytes in four places in bank $01: `cmp.l code_01854
 - An entry is emitted `dl label`, or `dl label|$800000` when bit 7 of the bank byte is set, so the mirror bit survives a rebuild.
 - Each target gets one shared label. A label also goes at the table start.
 - A read inside an entry is emitted `table+offset`, as for `data_tables`.
-- `validate_hints` reports `bad_target` (outside the ROM, or below $8000), `target_in_code`, and `target_in_table` (inside any table, unless it is the exact start of a data or long table). Overlap with any other table is `table_overlap`.
+- `validate_hints` reports `bad_target` (outside the ROM, or below $8000), `target_in_code`, and `target_in_table` (inside any table, unless it is the exact start of a data or long table). Overlap with any other table is `table_overlap`. Owners are keyed by table, count and stride, so two jump hints on one table with different counts are reported as an overlap; two with the same count are one owner.
 - `check_build` prints `long data table words: N`.
 - `shift_build` tests judge each entry by the folded bank of its own value.
 - A table whose targets fail these checks stays numeric and counts under `tables skipped`.

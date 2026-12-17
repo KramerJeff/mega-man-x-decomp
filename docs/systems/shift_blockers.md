@@ -1,6 +1,6 @@
-# Shift blockers in banks $00 and $02-$0C
+# Shift blockers in banks $00 to $19
 
-## Status after Phase 2f Task 6
+## Status after Phase 2h Task 6
 
 | Bank | Status | Build |
 | --- | --- | --- |
@@ -21,9 +21,9 @@
 | $13, $14 | not shiftable: no free byte, and a cascade would push a screen table across a bank, which `[$18],Y` cannot read | refused |
 | $15-$19 | shiftable: a `$00` byte at $BB:8000, the last byte of the end $FF run goes (Phase 2h Task 5, `stage_banks.md`) | `build/shifted_15.sfc` to `build/shifted_19.sfc` |
 
-The test `test_real_rom_shift_each_bank` builds each shiftable bank with the nop at its first instruction and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
+The test `test_real_rom_shift_each_bank` builds each shiftable bank with a `nop` at its first instruction, or a `$00` data byte where the site is data, and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
 
-Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Bank $06 is proved only among known references at $06:E3A0 (`test_real_rom_forced_shift_bank_six`, see `bank_06.md`); it still waits for the trace (6 references) and more typing. Still not covered: banks $0D and up.
+Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs, plus the 6 sprite set half pairs typed in Phase 2h Task 5d. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Bank $06 is proved only among known references at $06:E3A0 (`test_real_rom_forced_shift_bank_six`, see `bank_06.md`); it still waits for the trace (6 references) and more typing. Banks $12-$19 are covered by the stage bank proof (see "Stage banks $12-$19"); banks $0D-$11 are not covered.
 
 What changed in the tools: `shift_build` trims the $FF run before a labelled tail (bank $00), `code_pointer_halves` types the two split task addresses, `data_tables` types the two bank $04 pointer tables, and `shift_build` refuses bank $06 (and any bank with yield-dependent refs) unless `--force`.
 
@@ -121,7 +121,7 @@ Blockers the Mesen trace clears (data bank unknown, so no label yet):
 Blockers that need more typing:
 
 - In the $06:E3A0 moved part: none left. `camera_region_table` ($06:E4E2, 13 words) is typed since a data table word may point at the exact start of another data table.
-- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 5 pointer tables ($86:8988, $86:98C5, $86:9AB4, $86:A116, $86:A6DE; $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 other than the typed `$86:89B0` halves, and the relative offsets in `weapon_palette_offsets` ($86:A260-$86:A551), the graphics sets ($86:F1B7-$86:F52D), the stage graphics table ($86:ACEE-$86:B9B0), the VRAM upload table ($86:A1D5-$86:A25F) and the damage table ($86:EF37-$86:F1B6). These are listed under `offset_tables` in `config/hints.yaml`, and `shift_build` refuses an insert after a base and up to its end unless `--force` is given (Task 5c, `bank_06.md`). No key rewrites them yet. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five.
+- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 5 pointer tables ($86:8988, $86:98C5, $86:9AB4, $86:A116, $86:A6DE; $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 other than the typed `$86:89B0` halves, and the relative offsets in `weapon_palette_offsets` ($86:A260-$86:A551), the graphics sets ($86:F1B7-$86:F52D), the stage graphics table ($86:ACEE-$86:B9B0), the VRAM upload table ($86:A1D5-$86:A25F) and the damage table ($86:EF37-$86:F1B6). These are listed under `offset_tables` in `config/hints.yaml`, and `shift_build` refuses an insert after a base and up to its end unless `--force` is given (Task 5c, `bank_06.md`). No key rewrites them yet. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five. Also below $06:E3A0: 29 hitbox pointers stored as 8-bit halves (`LDA #lo`/`STA $20`, `LDA #hi`/`STA $21`), which no hint key types yet (`bank_06.md`, "Hitbox pointers stored as halves", a bullet in the Task 5 notes).
 
 Verdict: still blocked. `shift_build` keeps refusing bank $06 without `--force`. The $06:E3A0 insert needs the trace (6 refs); a whole-bank insert needs the rest as well.
 
