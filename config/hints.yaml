@@ -495,3 +495,10 @@ data_pointers:
   - {at: "$08:E1AF", bank: "$06"}
 data_pointer_halves:
   - {hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}
+
+offset_tables:
+  - {base: "$06:A1D5", end: "$06:A25F", note: stage_vram_upload_offsets}
+  - {base: "$06:A260", end: "$06:A551", note: weapon_palette_offsets}
+  - {base: "$06:ACEE", end: "$06:B9B0", note: stage_gfx_load_offsets}
+  - {base: "$06:EF37", end: "$06:F1B6", note: damage_table_offsets}
+  - {base: "$06:F1B7", end: "$06:F52D", note: graphics_set_offsets}

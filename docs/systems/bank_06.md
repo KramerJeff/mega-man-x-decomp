@@ -141,7 +141,7 @@ Each of these holds a bank $06 address as a plain number.
 - Pointer tables in bank $06 that are read with DB $86 and used as pointers: $86:8988 (HDMA table addresses, $00:A4FF; 20 words before its first target $89B0), $86:98C5 ($00:8A89), $86:9AB4 ($00:8BEB), $86:A116 ($00:CBB6; its records hold DMA source words for bank $86, see below) and $86:A6DE ($01:80F1). $86:910B and $86:A03F are typed (see "Task 5b"). $98C5 needs record-level work, not only the `table+offset` change: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, its words include byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start. The table counts are not proved yet.
 - `palette_load_set`'s table at $86:8133 (255 used words into the palette set records): typed only when its reads at $02:8021/$02:8026 get a bank.
 - DMA and HDMA sources in bank $86: the HDMA queue entry at $00:A4E6/$00:A4EB (`$86:89B0`) is typed (see "Task 5b"); `tilemap` DMA at $00:CBC0 takes its source from records reached from $86:A116 with bank `#$86` at $00:CBD1; `$0505` sprite-queue sources at $00:8ACC, $02:F086, $07:F0DB, $07:FB2B and the DMA at $00:CDDB/$00:CE0E (`#$A400`) need their bank byte checked.
-- Relative offsets: `weapon_palette_offsets` ($86:A260-$86:A551), the graphics set offsets ($86:F1B7-$86:F56E), the stage graphics table read by `stage_gfx_load_task` ($86:ACEE), the VRAM upload table read by `stage_vram_upload_task` ($86:A1D5) and the damage table ($86:EF37, offsets from $EF37 read back with `LDA $EF37,Y`). No key expresses "offset from a base"; an insert inside any of them breaks them. The trace can give the 16 raw refs into $ACEE and $A1D5 a bank, but that only fixes the operands; the offsets inside these structures still break on an insert inside them. The $06:E3A0 and $06:8000 inserts are outside all five.
+- Relative offsets: `weapon_palette_offsets` ($86:A260-$86:A551), the graphics set offsets ($86:F1B7-$86:F52D), the stage graphics table read by `stage_gfx_load_task` ($86:ACEE-$86:B9B0), the VRAM upload table read by `stage_vram_upload_task` ($86:A1D5-$86:A25F) and the damage table ($86:EF37-$86:F1B6, offsets from $EF37 read back with `LDA $EF37,Y`). No hint key rewrites an "offset from a base"; `shift_build` refuses an insert inside any of them (see "Task 5c"), and a relative-offset key is still open. The trace can give the 16 raw refs into $ACEE and $A1D5 a bank, but that only fixes the operands. The $06:E3A0 and $06:8000 inserts are outside all five.
 
 ## Task 5b
 
@@ -191,8 +191,28 @@ Still not growing at $06:8000:
 - 379 immediates stored straight to +$20 or $0BC8 (the hitbox pointers);
 - 799 other untyped 16-bit immediates with a value from $8000 to $FA43. Most are constants that happen to be in range; the field and table bases listed in "Needs typing" are among them. They are not sorted yet;
 - the untyped pointer tables $86:8988, $86:98C5, $86:9AB4, $86:A116, $86:A6DE and $86:8133;
-- the relative offsets in $86:A260, $86:F1B7, $86:ACEE, $86:A1D5 and $86:EF37;
+- the relative offsets in $86:A260, $86:F1B7, $86:ACEE, $86:A1D5 and $86:EF37 (an insert at $06:8000 is before all five bases, so it moves each with its offsets; `shift_build` refuses only inserts inside them);
 - the DMA sources in bank $86 listed in "Needs typing".
+
+## Task 5c
+
+### Offset tables
+
+Five structures hold words that are offsets from their own start. An insert after the base and up to the last byte changes what the offsets reach, so `config/hints.yaml` lists them under `offset_tables` (base, end, note) and `shift_build` refuses such an insert unless `--force` is given. An insert at or before the base moves the whole structure and its offsets together, so it is allowed; an insert after the end is allowed too. The key only guards inserts; it does not type anything, and a hint that rewrites the offsets (a relative-offset key) is still open.
+
+Each end is the last byte any offset can reach, found by walking every record from the ROM bytes with the reader's own rules. In all five the records run back to back with no gap, from the first record the lists point at to the end.
+
+| Note | Base | End | Reader | Structure |
+| --- | --- | --- | --- | --- |
+| `stage_vram_upload_offsets` | $06:A1D5 | $06:A25F | `stage_vram_upload_task` $00:B44D | 13 first-level words (indexed by `wram_level_id`), 13 second-level words from $A1EF (indexed by $1F09), then 9-byte records (size word, VRAM word, source word, bank byte, palette set word) ended by a zero size word. 12 distinct records from $A209; the last ends at $A25F, the byte before $A260. |
+| `weapon_palette_offsets` | $06:A260 | $06:A551 | $00:B4F2 | 13 first-level words, 56 second-level words from $A27A, then 50 distinct records of 3-byte entries ended by $FFFF. The last record starts at $A547 and its $FFFF ends at $A551. |
+| `stage_gfx_load_offsets` | $06:ACEE | $06:B9B0 | `stage_gfx_load_task` $00:B0AE | 36 first-level words ($00-$47; word 0 is $48, the size of the table), lists of record offsets from $AD36 to $AE3B, then 6-byte records ended by $FF from $AE3C. 131 list words, all distinct, give 131 records back to back to the last $FF at $B9B0. |
+| `damage_table_offsets` | $06:EF37 | $06:F1B6 | $04:9E15 | 20 first-level words, then 30-byte rows (one byte per object type in +$0A). The 19 row starts $46, $64, ... $262 are 30 apart, and the last row ends at $F1B6, the byte before the next structure. The end rests on the row length, not on a proved range of +$0A. |
+| `graphics_set_offsets` | $06:F1B7 | $06:F52D | $00:B15B | 169 words, 126 distinct records from $F309 made of 2-byte entries (size, flag; a $FF before an entry is skipped), ended by a zero size byte or an entry with bit 7 set in the flag. The last record is the single byte $00 at $F52D. The bytes $F52E-$F56E are not records: they are a separate rising byte table (0, 3, 6, 9, ...) that no offset reaches. |
+
+`weapon_palette_offsets` was written as $A260-$A551 before; the range is the same. The old text gave $F1B7-$F56E for the graphics sets, which included that byte table.
+
+The five do not overlap: $A25F and $A260 touch, and `shift_build` allows an insert at $A260 (the base of the next one).
 
 ## Not moved by the $06:E3A0 insert
 

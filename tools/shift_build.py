@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from tools.check_build import ROOT, run_asar
 from tools.emit import emit
 from tools.extract_assets import extract, load_assets
-from tools.rom import fmt_addr, load_rom, parse_snes_addr, rom_path
+from tools.hints import load_project_hints
+from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path
 from tools.spc_trace import load_spc_blocks
 from tools.symbols import load_symbols
 from tools.trace import project_db_trace, trace_project
@@ -136,8 +137,19 @@ def refused_banks(emitted, db_trace):
     return refused
 
 
+def offset_table_refusal(hints, at):
+    for table in hints.offset_tables:
+        if canonical(table.base) < canonical(at) <= canonical(table.end):
+            return f"${at >> 16 & 0x7F:02X}:{at & 0xFFFF:04X} is inside offset table {table.note} ({fmt_addr(canonical(table.base))}-{fmt_addr(canonical(table.end))})"
+    return None
+
+
 def _shift(rom, root, at, work, force=False):
     bank = at >> 16
+    if not force:
+        inside = offset_table_refusal(load_project_hints(root), at)
+        if inside:
+            return _refusal(bank, inside)
     db_trace = project_db_trace(rom, root)
     early = refused_banks(None, db_trace)
     if bank in early and not force:

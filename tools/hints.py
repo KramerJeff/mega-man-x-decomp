@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass, field
 
 import yaml
@@ -92,6 +93,13 @@ class CodeTable:
 
 
 @dataclass
+class OffsetTable:
+    base: int
+    end: int
+    note: str
+
+
+@dataclass
 class Hints:
     jump_tables: list = field(default_factory=list)
     returns: dict = field(default_factory=dict)
@@ -107,6 +115,7 @@ class Hints:
     data_pointers: list = field(default_factory=list)
     data_pointer_pairs: list = field(default_factory=list)
     data_pointer_halves: list = field(default_factory=list)
+    offset_tables: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -136,6 +145,7 @@ SECTIONS = {
     "data_pointers",
     "data_pointer_pairs",
     "data_pointer_halves",
+    "offset_tables",
 }
 
 ITEM_KEYS = {
@@ -149,6 +159,7 @@ ITEM_KEYS = {
     "data_pointer_pairs": ("lo", "bank_at"),
     "data_pointer_halves": ("hi", "lo", "bank"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
+    "offset_tables": ("base", "end", "note"),
 }
 OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("count", "end", "end_byte")}
 
@@ -225,6 +236,29 @@ def _record_pointers(where, r):
         _bounded(where, "end", r["end"], 0xFFFF) if "end" in r else None,
         _bounded(where, "end_byte", r["end_byte"], 0xFF) if "end_byte" in r else None,
     )
+
+
+SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+
+
+def _offset_table(where, o):
+    base = _addr(where, "base", o["base"])
+    end = _addr(where, "end", o["end"])
+    note = o["note"]
+    if not isinstance(note, str) or not SNAKE_CASE.match(note):
+        raise ValueError(f"{where}: note {note!r} must be snake_case")
+    if canonical(base) >> 16 != canonical(end) >> 16:
+        raise ValueError(f"{where}: base and end must be in the same bank")
+    if canonical(base) >= canonical(end):
+        raise ValueError(f"{where}: base {fmt_addr(canonical(base))} must be before end {fmt_addr(canonical(end))}")
+    return OffsetTable(base, end, note)
+
+
+def check_offset_overlaps(tables):
+    ordered = sorted(tables, key=lambda t: canonical(t.base))
+    for first, second in zip(ordered, ordered[1:]):
+        if canonical(second.base) <= canonical(first.end):
+            raise ValueError(f"offset_tables {first.note} and {second.note} overlap")
 
 
 def _in_bank(rom, at, width):
@@ -407,6 +441,8 @@ def load_hints(path):
         DataPointerHalves(_addr(where, "hi", h["hi"]), _addr(where, "lo", h["lo"]), _addr(where, "bank", h["bank"]))
         for _, where, h in _items(raw, "data_pointer_halves")
     ]
+    offset_tables = [_offset_table(where, o) for _, where, o in _items(raw, "offset_tables")]
+    check_offset_overlaps(offset_tables)
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -448,7 +484,7 @@ def load_hints(path):
     )
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
-        record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves,
+        record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
     )
 
 
@@ -493,6 +529,8 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
     if clash:
         section, addr = clash[0]
         raise ValueError(f"{section} {fmt_addr(addr)} is in both {first_name} and {second_name}")
+    offset_tables = first.offset_tables + second.offset_tables
+    check_offset_overlaps(offset_tables)
     return Hints(
         first.jump_tables + second.jump_tables,
         {**first.returns, **second.returns},
@@ -508,6 +546,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.data_pointers + second.data_pointers,
         first.data_pointer_pairs + second.data_pointer_pairs,
         first.data_pointer_halves + second.data_pointer_halves,
+        offset_tables,
     )
 
 

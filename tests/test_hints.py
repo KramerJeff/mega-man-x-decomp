@@ -550,3 +550,63 @@ def test_data_pointer_halves_merge(tmp_path):
     (tmp_path / "config" / "hints_generated.yaml").write_text("data_pointer_halves:\n- {hi: $05:8050, lo: $05:8054, bank: $06}\n")
     merged = hints_module.load_project_hints(str(tmp_path))
     assert [h.hi for h in merged.data_pointer_halves] == [0x058040, 0x058050]
+
+
+OFFSETS = "offset_tables:\n- {base: $06:A260, end: $06:A551, note: weapon_palette_offsets}\n"
+
+
+def test_load_hints_reads_offset_tables(tmp_path):
+    h = load_hints(write(tmp_path, OFFSETS))
+    assert h.offset_tables == [hints_module.OffsetTable(0x06A260, 0x06A551, "weapon_palette_offsets")]
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("offset_tables:\n- {base: $06:A260, end: $06:A551}\n", r"offset_tables\[0\]: missing note"),
+        ("offset_tables:\n- {end: $06:A551, note: a}\n", r"offset_tables\[0\]: missing base"),
+        ("offset_tables:\n- {base: $06:A260, end: $06:A551, note: a, m8: true}\n", r"offset_tables\[0\].*m8"),
+        ("offset_tables:\n- {base: $06:A551, end: $06:A260, note: a}\n", r"offset_tables\[0\].*base.*before end"),
+        ("offset_tables:\n- {base: $06:A260, end: $06:A260, note: a}\n", r"offset_tables\[0\].*base.*before end"),
+        ("offset_tables:\n- {base: $06:A260, end: $07:A551, note: a}\n", r"offset_tables\[0\].*same bank"),
+        ("offset_tables:\n- {base: $06:A260, end: $06:A551, note: Bad Name}\n", r"offset_tables\[0\].*note.*snake_case"),
+        ("offset_tables:\n- {base: $06:A260, end: $06:A551, note: 5}\n", r"offset_tables\[0\].*note.*snake_case"),
+        ("offset_tables:\n- {base: 'zz', end: $06:A551, note: a}\n", r"offset_tables\[0\].*zz.*base"),
+    ],
+)
+def test_offset_tables_errors(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_hints(write(tmp_path, text))
+
+
+def test_offset_tables_overlap_error(tmp_path):
+    text = OFFSETS + "- {base: $06:A551, end: $06:A600, note: other}\n"
+    with pytest.raises(ValueError, match=r"offset_tables.*weapon_palette_offsets.*other.*overlap"):
+        load_hints(write(tmp_path, text))
+
+
+def test_offset_tables_adjacent_ranges_are_allowed(tmp_path):
+    text = OFFSETS + "- {base: $06:A552, end: $06:A600, note: other}\n"
+    assert len(load_hints(write(tmp_path, text)).offset_tables) == 2
+
+
+def test_offset_tables_mirror_bank_overlap_error(tmp_path):
+    text = OFFSETS + "- {base: $86:A300, end: $86:A400, note: other}\n"
+    with pytest.raises(ValueError, match="overlap"):
+        load_hints(write(tmp_path, text))
+
+
+def test_offset_tables_merge(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(OFFSETS)
+    (tmp_path / "config" / "hints_generated.yaml").write_text("offset_tables:\n- {base: $06:B000, end: $06:B010, note: other}\n")
+    merged = hints_module.load_project_hints(str(tmp_path))
+    assert [t.note for t in merged.offset_tables] == ["weapon_palette_offsets", "other"]
+
+
+def test_offset_tables_overlap_between_files_errors(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(OFFSETS)
+    (tmp_path / "config" / "hints_generated.yaml").write_text("offset_tables:\n- {base: $06:A300, end: $06:A310, note: other}\n")
+    with pytest.raises(ValueError, match="overlap"):
+        hints_module.load_project_hints(str(tmp_path))

@@ -1110,3 +1110,91 @@ def test_classifier_flags_data_pointer_halves_that_grew_too_much():
     built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058003): 0x31})
     _, bad, unexplained, _ = _classify(fake, rom, built, SITE_AT, SITE_END)
     assert ("data_pointer_halves", snes_to_pc(0x058001)) in bad
+
+
+def _offset_root(tmp_path, offsets):
+    root = tmp_path / "root"
+    _root(tmp_path)
+    with open(root / "config" / "hints.yaml", "a", encoding="utf-8") as f:
+        f.write(offsets)
+    return str(root)
+
+
+OFFSET_RANGE = 'offset_tables:\n  - {base: "$01:8000", end: "$01:8004", note: demo_offsets}\n'
+
+
+def _run_offsets(tmp_path, at, force=False):
+    rom = make_rom(_chunks())
+    out = tmp_path / "out.sfc"
+    root = _offset_root(tmp_path, OFFSET_RANGE)
+    return shift_build(rom, root, at, str(out), force), out
+
+
+def test_insert_inside_offset_table_is_refused(tmp_path):
+    result, out = _run_offsets(tmp_path, 0x018004)
+    assert not result.ok and "inside offset table demo_offsets ($01:8000-$01:8004)" in result.reason
+    assert "--force" in result.reason and not out.exists()
+
+
+def test_insert_just_after_base_is_refused(tmp_path):
+    result, out = _run_offsets(tmp_path, 0x018001)
+    assert not result.ok and "inside offset table demo_offsets" in result.reason
+
+
+def test_insert_at_base_is_allowed(tmp_path):
+    result, out = _run_offsets(tmp_path, 0x018000)
+    assert result.ok, result.reason
+
+
+def test_insert_after_end_is_allowed(tmp_path):
+    result, out = _run_offsets(tmp_path, 0x018006)
+    assert result.ok, result.reason
+
+
+def test_insert_inside_offset_table_before_tracing(tmp_path, monkeypatch):
+    monkeypatch.setattr("tools.shift_build.trace_project", lambda *a: (_ for _ in ()).throw(AssertionError("traced")))
+    result, out = _run_offsets(tmp_path, 0x018004)
+    assert not result.ok and "offset table" in result.reason
+
+
+def test_force_overrides_offset_table_refusal(tmp_path):
+    result, out = _run_offsets(tmp_path, 0x018004, force=True)
+    assert result.ok, result.reason
+
+
+def test_mirror_bank_address_is_refused_inside_offset_table(tmp_path):
+    result, out = _run_offsets(tmp_path, 0x818004 & 0x7FFFFF)
+    assert not result.ok and "offset table" in result.reason
+
+
+def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, rom):
+    from tools.hints import load_project_hints
+
+    tables = load_project_hints(ROOT).offset_tables
+    assert {t.note for t in tables} == {
+        "stage_vram_upload_offsets",
+        "weapon_palette_offsets",
+        "stage_gfx_load_offsets",
+        "damage_table_offsets",
+        "graphics_set_offsets",
+    }
+    for table in tables:
+        out = tmp_path / f"{table.note}.sfc"
+        result = shift_build(rom, ROOT, canonical(table.base) + 1, str(out))
+        assert not result.ok and f"inside offset table {table.note}" in result.reason
+        assert not out.exists()
+        allowed = shift_build(rom, ROOT, canonical(table.end) + 1, str(out))
+        assert "inside offset table" not in allowed.reason
+
+
+def test_real_rom_offset_table_ends_are_the_documented_ends(rom):
+    from tools.hints import load_project_hints
+
+    ends = {t.note: (canonical(t.base), canonical(t.end)) for t in load_project_hints(ROOT).offset_tables}
+    assert ends == {
+        "stage_vram_upload_offsets": (0x06A1D5, 0x06A25F),
+        "weapon_palette_offsets": (0x06A260, 0x06A551),
+        "stage_gfx_load_offsets": (0x06ACEE, 0x06B9B0),
+        "damage_table_offsets": (0x06EF37, 0x06F1B6),
+        "graphics_set_offsets": (0x06F1B7, 0x06F52D),
+    }
