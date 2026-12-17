@@ -1,6 +1,6 @@
 import os
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from tools.decode import decode, instr_size
 from tools.hints import HALF_LOADS, Hints, expand_record_pointers, load_project_hints, record_pointer_span
@@ -113,36 +113,39 @@ def _record_problems(rom, hints):
     return problems, tables
 
 
-def _table_cover(hints):
+def _table_cover(hints, data_tables):
     cover = {}
+
+    def own(owner, start, size):
+        for b in range(start, start + size):
+            cover.setdefault(b, set()).add(owner)
+
     for t in hints.jump_tables:
-        for b in range(canonical(t.table), canonical(t.table) + 2 * t.count):
-            cover.setdefault(b, canonical(t.table))
+        own(("jump", canonical(t.table)), canonical(t.table), 2 * t.count)
     for t in hints.code_tables:
         size = 3 if t.long else 2
         for i in range(t.count):
-            for b in range(canonical(t.table) + i * t.stride, canonical(t.table) + i * t.stride + size):
-                cover.setdefault(b, canonical(t.table))
-    for t in hints.data_tables:
-        for b in range(canonical(t.table), canonical(t.table) + 2 * t.count):
-            cover.setdefault(b, canonical(t.table))
+            own(("code", canonical(t.table)), canonical(t.table) + i * t.stride, size)
+    for index, t in enumerate(data_tables):
+        own(("data", index), canonical(t.table), 2 * t.count)
     return cover
 
 
 def _data_table_problems(rom, hints, placed, inside):
     problems, expanded = _record_problems(rom, hints)
-    hints = replace(hints, data_tables=list(hints.data_tables) + expanded)
-    cover = _table_cover(hints)
-    starts = {canonical(t.table) for t in hints.data_tables}
-    for table in hints.data_tables:
+    starts = {canonical(t.table) for t in hints.data_tables} | {canonical(rp.start) for rp in hints.record_pointers}
+    data_tables = list(hints.data_tables) + expanded
+    cover = _table_cover(hints, data_tables)
+    for index, table in enumerate(data_tables):
         at = canonical(table.table)
+        own = {("data", index)}
         tpc = pc_or_none(rom, at)
         if tpc is None or tpc + 2 * table.count > len(rom):
             problems.append(Problem("bad_table", at, f"{table.count} words run outside the ROM"))
             continue
         if any(b in placed or b in inside for b in range(at, at + 2 * table.count)):
             problems.append(Problem("table_in_code", at, "table bytes are placed code"))
-        if any(cover.get(b, at) != at for b in range(at, at + 2 * table.count)):
+        if any(cover.get(b, own) - own for b in range(at, at + 2 * table.count)):
             problems.append(Problem("table_overlap", at, "table bytes overlap another table"))
         for i in range(table.count):
             word = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
@@ -153,7 +156,7 @@ def _data_table_problems(rom, hints, placed, inside):
                 problems.append(Problem("target_in_code", at, f"target {fmt_addr(target)} is placed code"))
             elif at <= target < at + 2 * table.count:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside its own table"))
-            elif cover.get(target, at) != at and target not in starts:
+            elif cover.get(target, own) - own and target not in starts:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside another table"))
     return problems
 
@@ -343,6 +346,12 @@ def validate(rom, hints, cm):
                 )
     problems.extend(_data_table_problems(rom, hints, placed, inside))
     problems.extend(_data_pointer_problems(rom, hints, cm, placed, inside))
+    for table in hints.offset_tables:
+        for part, site in (("base", table.base), ("end", table.end)):
+            at = canonical(site)
+            if (at & 0xFFFF) < 0x8000 or pc_or_none(rom, at) is None:
+                problems.append(Problem("bad_offset_table", canonical(table.base), f"{table.note} {part} {fmt_addr(at)} is not in the ROM"))
+                break
     for site in hints.data_banks:
         at = canonical(site)
         if at not in cm.instrs:

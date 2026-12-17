@@ -1442,3 +1442,17 @@ def test_data_pointer_halves_unused_for_sixteen_bit_immediate():
 
 def test_data_pointer_halves_unused_when_never_reached():
     assert unused({0x8000: b"\x60"}, _data_halves()) == [("data_pointer_halves", "$00:8000")]
+
+
+UNTERMINATED_RUN = 'record_pointers:\n  - {start: "$00:8023", stride: 3, offset: 1, bank: "$00", end_byte: "$00"}\n'
+
+
+def test_trace_project_stops_at_an_unterminated_record_run(tmp_path):
+    import tools.trace as tr
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(UNTERMINATED_RUN)
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60"}, fill=0x01)
+    cm = tr.trace_project(rom, str(tmp_path))
+    assert Stop(0x8023, "bad_hint") in cm.stops
+    assert not cm.data_tables

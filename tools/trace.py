@@ -182,9 +182,14 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
         if jt.count >= 1 and jpc is not None and jpc + 2 * jt.count <= len(rom):
             table_bytes.update(range(canonical(jt.table), canonical(jt.table) + 2 * jt.count))
 
+    record_tables = []
     for rp in hints.record_pointers:
         used.add(("record_pointers", canonical(rp.start)))
-    for dt in list(hints.data_tables) + expand_record_pointers(rom, hints):
+        try:
+            record_tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
+        except ValueError:
+            cm.stops.append(Stop(canonical(rp.start), "bad_hint"))
+    for dt in list(hints.data_tables) + record_tables:
         dpc = pc_or_none(rom, dt.table)
         if dpc is None or dpc + 2 * dt.count > len(rom):
             cm.stops.append(Stop(canonical(dt.table), "bad_hint"))

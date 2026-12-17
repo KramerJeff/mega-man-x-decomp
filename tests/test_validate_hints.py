@@ -538,3 +538,79 @@ def test_data_pointer_halves_duplicate_sites_flagged(extra):
 
 def test_data_pointer_halves_same_site_twice_flagged():
     assert "duplicate_hint_site" in [p.kind for p in _pointer_case(HALF_CHUNKS, _dh(lo=0x8000))]
+
+
+RECORD_RUN = RecordPointers(0x8010, 3, 1, 0, end_byte=0)
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_data_table_at_a_record_site_flagged(count):
+    hints = Hints(record_pointers=[RECORD_RUN], data_tables=[DataTable(0x8011, count, 0)])
+    assert "table_overlap" in [p.kind for p in _data_case(RECORD_CHUNKS, hints=hints)]
+
+
+def test_record_run_at_a_data_table_start_flagged():
+    hints = Hints(data_tables=[DataTable(0x8010, 2, 0)], record_pointers=[RecordPointers(0x8010, 2, 0, 0, count=1)])
+    assert "table_overlap" in [p.kind for p in _data_case(DATA_CHUNKS, hints=hints)]
+
+
+def test_jump_table_at_a_data_table_start_flagged():
+    chunks = {0x8000: b"\x7C\x10\x80", 0x8010: b"\x20\x80\x22\x80", 0x8020: b"\x60\x60\x60"}
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8010, 2, 0)], data_tables=[DataTable(0x8010, 2, 0)])
+    assert "table_overlap" in [p.kind for p in _data_case(chunks, hints=hints)]
+
+
+def test_code_table_at_a_data_table_start_flagged():
+    chunks = {0x8000: b"\x60", 0x8010: b"\x20\x80\x22\x80", 0x8020: b"\x60\x60\x60"}
+    hints = Hints(code_tables=[CodeTable(0x8010, 2, 0, True, True)], data_tables=[DataTable(0x8010, 2, 0)])
+    assert "table_overlap" in [p.kind for p in _data_case(chunks, hints=hints)]
+
+
+def test_data_table_target_at_a_record_interior_pointer_word_flagged():
+    chunks = {**RECORD_CHUNKS, 0x8030: b"\x14\x80"}
+    hints = Hints(record_pointers=[RECORD_RUN], data_tables=[DataTable(0x8030, 1, 0)])
+    assert "target_in_table" in [p.kind for p in _data_case(chunks, hints=hints)]
+
+
+def test_data_table_target_at_a_record_run_start_is_clean():
+    chunks = {**RECORD_CHUNKS, 0x8010: b"\x20\x80\x05\x22\x80\x00", 0x8030: b"\x10\x80"}
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 3, 0, 0, end_byte=0)], data_tables=[DataTable(0x8030, 1, 0)])
+    assert _data_case(chunks, hints=hints) == []
+
+
+def test_main_reports_an_unterminated_record_run(tmp_path, monkeypatch, capsys):
+    import tools.validate_hints as vh
+    from tools.hints import load_project_hints
+    from tools.trace import trace_project
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(
+        'record_pointers:\n  - {start: "$00:8023", stride: 3, offset: 1, bank: "$00", end_byte: "$00"}\n'
+    )
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60"}, fill=0x01)
+    monkeypatch.setattr(vh, "load_rom", lambda path: rom)
+    monkeypatch.setattr(vh, "load_project_hints", lambda root: load_project_hints(str(tmp_path)))
+    monkeypatch.setattr(vh, "trace_project", lambda rom, root: trace_project(rom, str(tmp_path)))
+    with pytest.raises(SystemExit) as exit_info:
+        vh.main()
+    assert exit_info.value.code == 1
+    assert "bad_record_run $00:8023" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("base,end", [(0x7000, 0x7004), (0x7FFE, 0x8004), (0x3F8000, 0x3F8004)])
+def test_offset_table_outside_the_rom_flagged(base, end):
+    from tools.hints import OffsetTable
+
+    rom = make_rom({0x8000: b"\x60"})
+    hints = Hints(offset_tables=[OffsetTable(base, end, "demo_offsets")])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert [p.kind for p in validate(rom, hints, cm)] == ["bad_offset_table"]
+
+
+def test_offset_table_in_the_rom_is_clean():
+    from tools.hints import OffsetTable
+
+    rom = make_rom({0x8000: b"\x60"})
+    hints = Hints(offset_tables=[OffsetTable(0x8010, 0x8014, "demo_offsets")])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    assert validate(rom, hints, cm) == []
