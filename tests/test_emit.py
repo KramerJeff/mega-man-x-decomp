@@ -1494,12 +1494,13 @@ def test_record_pointers_emit_dw_inside_records(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
-def test_record_pointers_without_terminator_in_bank_refused():
+def test_record_pointers_without_terminator_in_bank_is_a_bad_hint_stop():
+    from tools.trace import Stop
+
     rom = make_rom({0x058000: b"\x01" * 0x8000}, fill=0x01)
     hints = Hints(record_pointers=[RecordPointers(0x058022, 3, 1, 5, end_byte=0)])
-    with pytest.raises(ValueError) as err:
-        trace(rom, [Entry(0x058000, True, True)], hints)
-    assert "no terminator" in str(err.value) and "$05:8022" in str(err.value)
+    cm = trace(rom, [Entry(0x058000, True, True)], hints)
+    assert Stop(0x058022, "bad_hint") in cm.stops and not cm.data_tables
 
 
 DH_CHUNKS = {0x058000: b"\xA9\x80\xA9\xFF\x60", 0x0580FF: b"\x01\x02"}
