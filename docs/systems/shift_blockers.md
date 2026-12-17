@@ -115,10 +115,10 @@ Blockers the Mesen trace clears (data bank unknown, so no label yet):
 
 Blockers that need more typing:
 
-- In the $06:E3A0 moved part: the 13 words of `camera_region_table` ($06:E4E2). Each points at the start of a second-level list, and `validate_hints` refuses a data table word that points at the start of another data table, so they need that tool rule relaxed first.
-- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 7 pointer tables ($86:8988, $86:910B, $86:98C5, $86:9AB4, $86:A116, $86:A6DE, $86:A03F; $910B also hits the table-start rule and $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 (including one built from two 8-bit halves at $00:A4E6/$00:A4EB), and the relative offsets in `weapon_palette_offsets` ($86:A260), the graphics sets ($86:F1B7), the stage graphics table ($86:ACEE), the VRAM upload table ($86:A1D5) and the damage table ($86:EF37), which no key can express. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five.
+- In the $06:E3A0 moved part: none left. `camera_region_table` ($06:E4E2, 13 words) is typed since a data table word may point at the exact start of another data table.
+- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 7 pointer tables ($86:8988, $86:910B, $86:98C5, $86:9AB4, $86:A116, $86:A6DE, $86:A03F; $910B validates as 117 words but its interior read `lda $910C,y` would become a raw ref, and $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 (including one built from two 8-bit halves at $00:A4E6/$00:A4EB), and the relative offsets in `weapon_palette_offsets` ($86:A260), the graphics sets ($86:F1B7), the stage graphics table ($86:ACEE), the VRAM upload table ($86:A1D5) and the damage table ($86:EF37), which no key can express. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five.
 
-Verdict: still blocked. `shift_build` keeps refusing bank $06 without `--force`. The $06:E3A0 insert needs the trace (6 refs) and the table-start rule (13 words); a whole-bank insert needs the rest as well.
+Verdict: still blocked. `shift_build` keeps refusing bank $06 without `--force`. The $06:E3A0 insert needs the trace (6 refs); a whole-bank insert needs the rest as well.
 
 ## Which banks the raw data refs could hit
 

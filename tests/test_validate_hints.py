@@ -247,6 +247,29 @@ def test_data_table_target_inside_another_table_flagged():
     assert any(p.kind == "target_in_table" for p in _data_case(chunks, hints=hints))
 
 
+def test_data_table_target_at_another_table_start_is_clean():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x40\x80", 0x8040: b"\x20\x80\x20\x80"}
+    hints = Hints(data_tables=[DataTable(0x8010, 2, 0), DataTable(0x8040, 2, 0)])
+    assert _data_case(chunks, hints=hints) == []
+
+
+def test_data_table_target_at_another_table_start_is_order_free():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x40\x80", 0x8040: b"\x20\x80\x20\x80"}
+    hints = Hints(data_tables=[DataTable(0x8040, 2, 0), DataTable(0x8010, 2, 0)])
+    assert _data_case(chunks, hints=hints) == []
+
+
+def test_data_table_target_in_the_middle_of_another_table_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x42\x80", 0x8040: b"\x20\x80\x20\x80"}
+    hints = Hints(data_tables=[DataTable(0x8010, 2, 0), DataTable(0x8040, 2, 0)])
+    assert any(p.kind == "target_in_table" for p in _data_case(chunks, hints=hints))
+
+
+def test_data_table_target_at_its_own_start_flagged():
+    chunks = {**DATA_CHUNKS, 0x8010: b"\x20\x80\x10\x80"}
+    assert any(p.kind == "target_in_table" for p in _data_case(chunks))
+
+
 def test_data_table_over_code_flagged():
     chunks = {0x8000: b"\xEA\xEA\xEA\xEA\x60", **{k: v for k, v in DATA_CHUNKS.items() if k != 0x8000}}
     rom = make_rom(chunks)

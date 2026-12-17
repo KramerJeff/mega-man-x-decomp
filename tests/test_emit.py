@@ -1240,6 +1240,41 @@ def test_data_table_with_a_code_target_stays_numeric(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
+TOT_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x40\x80\x40\x80",
+    0x8040: b"\x20\x80\x22\x80",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def _table_of_tables_emit(tmp_path, order, chunks=None):
+    rom = make_rom(chunks or TOT_CHUNKS)
+    tables = {0x8010: DataTable(0x8010, 2, 0), 0x8040: DataTable(0x8040, 2, 0)}
+    hints = Hints(data_tables=[tables[a] for a in order])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result
+
+
+@pytest.mark.parametrize("order", [(0x8010, 0x8040), (0x8040, 0x8010)])
+def test_data_table_word_names_another_table(tmp_path, order):
+    rom, result = _table_of_tables_emit(tmp_path, order)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert text.count("dw data_008040") == 2
+    assert result.data_table_words == 4
+    assert result.tables_skipped == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+@pytest.mark.parametrize("order", [(0x8010, 0x8040), (0x8040, 0x8010)])
+def test_data_table_word_inside_another_table_stays_numeric(tmp_path, order):
+    chunks = {**TOT_CHUNKS, 0x8010: b"\x42\x80\x42\x80"}
+    rom, result = _table_of_tables_emit(tmp_path, order, chunks)
+    assert result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
 YIELD_READ_CHUNKS = {
     0x8000: SET_DB_80 + b"\x20\x20\x80" + SET_DB_80 + b"\x20\x40\x80\xAD\x00\xA0\xAD\x00\x10\x60",
     0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",

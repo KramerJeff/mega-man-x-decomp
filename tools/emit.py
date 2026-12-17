@@ -279,10 +279,24 @@ class DataUse:
     stride: int = 2
 
 
+def _inside_table(target, placed, covered, declared, declared_starts, span):
+    if target in placed.covered or target in span:
+        return True
+    if declared.get(target, target) != target:
+        return True
+    return target in covered and target not in declared_starts
+
+
 def _select_data_tables(rom, cm, placed, tables):
     targets = set()
     starts = set()
     covered = {b: at for at, (_, sz, _, _) in tables.items.items() for b in range(at, at + sz)}
+    declared = {}
+    for dt in cm.data_tables:
+        first = canonical(dt.table)
+        for b in range(first, first + 2 * dt.count):
+            declared.setdefault(b, first)
+    declared_starts = set(declared.values())
     for dt in cm.data_tables:
         table = canonical(dt.table)
         tpc = snes_to_pc(table)
@@ -295,7 +309,7 @@ def _select_data_tables(rom, cm, placed, tables):
             or (table & 0xFFFF) + 2 * dt.count > 0x10000
             or any(b in placed.covered or b in covered for b in span)
             or any(w < 0x8000 or pc_or_none(rom, t) is None for w, t in zip(words, found))
-            or any(t in placed.covered or t in covered or t in span for t in found)
+            or any(_inside_table(t, placed, covered, declared, declared_starts, span) for t in found)
         )
         if bad:
             tables.skipped += 1

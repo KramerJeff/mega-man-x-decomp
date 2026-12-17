@@ -133,6 +133,7 @@ def _data_table_problems(rom, hints, placed, inside):
     problems, expanded = _record_problems(rom, hints)
     hints = replace(hints, data_tables=list(hints.data_tables) + expanded)
     cover = _table_cover(hints)
+    starts = {canonical(t.table) for t in hints.data_tables}
     for table in hints.data_tables:
         at = canonical(table.table)
         tpc = pc_or_none(rom, at)
@@ -152,7 +153,7 @@ def _data_table_problems(rom, hints, placed, inside):
                 problems.append(Problem("target_in_code", at, f"target {fmt_addr(target)} is placed code"))
             elif at <= target < at + 2 * table.count:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside its own table"))
-            elif cover.get(target, at) != at:
+            elif cover.get(target, at) != at and target not in starts:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside another table"))
     return problems
 
