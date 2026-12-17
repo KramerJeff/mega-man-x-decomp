@@ -437,6 +437,7 @@ JUMP_OPCODES = {0x4C, 0x20, 0x7C, 0xFC}
 LONG_MODES = {"long", "long_x"}
 ABSOLUTE_MODES = {"absolute", "absolute_x", "absolute_y", "absolute_x_indirect"}
 SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0x0C]
+FORCED_BANKS = [0x06]
 CHAIN_BANKS = (0x09, 0x0A, 0x0B, 0x0C)
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
@@ -670,7 +671,9 @@ def shifted(real_check, real_asm_lines, end_to_end_runs):
 
     def site(bank):
         lines = real_asm_lines(bank)
-        if bank == 9:
+        if bank == 6:
+            index = lines.index("code_06E3A0:")
+        elif bank == 9:
             index = lines.index("spc_upload_table:")
         elif bank in CHAIN_BANKS:
             first = _chain_heads(real_check, bank)[0]
@@ -686,7 +689,8 @@ def shifted(real_check, real_asm_lines, end_to_end_runs):
         return assemble_lines({f"bank_{bank:02X}.asm": site(bank)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        built = dict(zip(SHIFTABLE_BANKS, pool.map(build, SHIFTABLE_BANKS)))
+        banks = SHIFTABLE_BANKS + FORCED_BANKS
+        built = dict(zip(banks, pool.map(build, banks)))
     return built.__getitem__
 
 
@@ -1061,17 +1065,6 @@ BANK_SIX_STALE = (0x00B171, 0x00B175, 0x00B275, 0x00B284, 0x00B289, 0x00B395)
 BANK_SIX_BASE_IMMEDIATE = 0x00B175
 
 
-@pytest.fixture(scope="module")
-def bank_six_shifted(real_check, real_asm_lines):
-    from tools.check_build import ROOT
-    from tools.shift_build import assemble_lines, shift_lines
-
-    lines = real_asm_lines(6)
-    trimmed = shift_lines(lines, lines.index("code_06E3A0:"), False)
-    assert trimmed is not None
-    return assemble_lines({"bank_06.asm": trimmed}, os.path.join(ROOT, "asm"))
-
-
 def _stale_references(real_check, rom, built, at):
     pc = snes_to_pc(at)
     end = _run_end(real_check, at >> 16)
@@ -1095,8 +1088,8 @@ def _stale_references(real_check, rom, built, at):
     return stale
 
 
-def test_real_rom_forced_shift_bank_six(rom, real_check, bank_six_shifted):
-    built = bank_six_shifted
+def test_real_rom_forced_shift_bank_six(rom, real_check, shifted):
+    built = shifted(6)
     assert len(built) == len(rom)
     assert built[snes_to_pc(BANK_SIX_AT)] == NOP
     grown, bad, unexplained, missed = _classify(real_check, rom, built, BANK_SIX_AT)
@@ -1108,8 +1101,8 @@ def test_real_rom_forced_shift_bank_six(rom, real_check, bank_six_shifted):
     assert sorted(stale) == list(BANK_SIX_STALE)
 
 
-def test_stale_references_notice_a_raw_ref_that_followed_the_insert(real_check, rom, bank_six_shifted):
-    built = bytearray(bank_six_shifted)
+def test_stale_references_notice_a_raw_ref_that_followed_the_insert(real_check, rom, shifted):
+    built = bytearray(shifted(6))
     site = snes_to_pc(0x00B395) + 1
     built[site:site + 2] = (int.from_bytes(rom[site:site + 2], "little") + 1).to_bytes(2, "little")
     stale = _stale_references(real_check, rom, bytes(built), BANK_SIX_AT)
@@ -1175,6 +1168,7 @@ def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, 
     assert open_words == BANK_SIX_OPEN_BLOCKERS
     assert all(used.values()), used
     assert used["word"] == len(BANK_SIX_ALLOWED_WORDS)
+
 
 def _data_halves_fake(hi, lo):
     from types import SimpleNamespace

@@ -81,7 +81,7 @@ Names added to `symbols/rom.txt`: `camera_region_table` ($06:E4E2), `camera_regi
 
 ## Shift check
 
-Both builds were made with `python -m tools.shift_build --force` and checked with a scratch copy of the strict classifier in `tests/test_shift_build.py`.
+Both builds were made with `python -m tools.shift_build --force` and checked with the strict classifier in `tests/test_shift_build.py` (`test_real_rom_forced_shift_bank_six` for $06:E3A0).
 
 | Insert | Grew by one | Bad | Unexplained | Missed |
 | --- | --- | --- | --- | --- |
@@ -92,9 +92,9 @@ The classifier only judges typed or labelled references. A second check looked a
 
 ## Untyped word scan ($06:E3A0 insert)
 
-Like the bank $05 scan, this takes every untyped 16-bit word in banks $00-$0F (two bytes in one untyped `db` run, at any offset, and every 16-bit immediate or `PEA` of a traced instruction with no hint) and keeps those equal to a structure start in the moved part. The starts are the 55 places code reaches directly: every data label from $06:E3A0 up to $06:F6FB that an instruction reads, $E41A, $F1B7, $F6F7, $F6F9, $F6FB and the 13 list starts. Records reached only through a typed table are left out, as palettes were for bank $05.
+Like the bank $05 scan, this takes every untyped 16-bit word in banks $00-$0F (two bytes in one untyped `db` run, at any offset, and every 16-bit immediate or `PEA` of a traced instruction with no hint) and keeps those equal to a structure start in the moved part. The scratch scan's starts were the 55 places code reaches directly: every data label from $06:E3A0 up to $06:F6FB that an instruction reads, $E41A, $F1B7, $F6F7, $F6F9, $F6FB and the 13 list starts. Records reached only through a typed table are left out, as palettes were for bank $05.
 
-Result: 166 words. 19 are the known blockers (`ADC #$F1B7` at $00:B175 and the 13 words of `camera_region_table`, plus the raw operands, which the scan does not list because they are operands of absolute reads, not immediates). The rest are not pointers:
+Result of the first scratch scan: 166 words. The test in "The scan as a test" uses a stricter start definition (59 starts, 157 words), so its numbers differ. 19 are the known blockers (`ADC #$F1B7` at $00:B175 and the 13 words of `camera_region_table`, plus the raw operands, which the scan does not list because they are operands of absolute reads, not immediates). The rest are not pointers:
 
 - Banks $0D-$0F (115 words). The only code that reads these banks is the sprite builder at $00:D582-$00:D7CD, which runs with DB $8D, and its long reads of `$8D:8000`/`$8D:8002`; it reads metasprite entries and 3-byte long pointers. No value read from these banks is used as an address with DB $86.
 - Bank $0C (7 words: $D0B4, $DBAE, $DD2A, $DD39, $DE19, $FD7B, $FD9A). Bank $0C after the sound sample sets is read only as a source with bank $8C: sprite frame entries name bank $8C for their tile DMA, and the `MVN` at $00:9038 copies from $8C to $7F. These bytes are tiles.
@@ -107,7 +107,7 @@ Result: 166 words. 19 are the known blockers (`ADC #$F1B7` at $00:B175 and the 1
 - $06:99F4: the source address word of a 7-byte DMA record (size, VRAM address, source address, source bank $AE) reached from `$86:98C5` and read by $00:8A87. It is an address in bank $AE.
 - $06:CCD2: bytes of the signed byte table at $86:CCD0; $02:C610 reads it with `LDA $CCD0,X` and `ORA #$FF00`, so only the low byte is used.
 - $06:CD5B: bytes of the table at $86:CD37, read 8-bit by $02:D17C.
-- $06:CFCC: the x and y bytes of a 4-byte hitbox record at $86:CFCC; $08:9D9E sets +$20 to `#$CF94` plus 4 × n.
+- $06:CFCC: the x and y bytes of a 5-byte hitbox record at $86:CFCC (the bytes repeat every 5); $08:9D9E sets +$20 to `#$CF94` plus a record offset.
 
 So no pointer into the moved part was found beyond the 19 blockers. The scan only finds words that equal a start; a pointer to the middle of a structure, or one built by arithmetic, would not show.
 

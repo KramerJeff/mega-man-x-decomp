@@ -26,6 +26,5 @@
 - 2026-12-17 [open] emit: a read inside a jump or code table entry, or inside a structure that a `data_pointers` target starts, is still a raw number (or its own label); only typed data tables get `table+offset` (tools/emit_data.py)
 - 2026-12-17 [open] hints: `$86:910B` is typed with its structural count 117 (word 0 is $91F5 = base + 234, word 117 is $2002 and not a pointer); the checked `$1F7A` writes plus $37 stay at $5D or below, but not all 25 writes were checked (docs/systems/bank_06.md)
 - 2026-12-17 [open] shift_build: at $06:8000, 799 untyped 16-bit immediates other than the 379 hitbox stores have a value in the moved part and are not sorted into pointers and constants (docs/systems/bank_06.md)
-
 - 2026-12-17 [open] tests: the full suite takes about 82 s, over the 70 s target; the real-ROM shift tests dominate (tests/test_shift_build.py)
 - 2026-12-17 [fixed] shift_build: an insert at $06:E3A0 is proved among known references by `test_real_rom_forced_shift_bank_six` (157 operands and 238 data table words grew, 0 bad, 0 unexplained, 0 missed) and the six trace-dependent references are pinned as stale; no ROM is built (Phase 2g Task 5) (tests/test_shift_build.py)

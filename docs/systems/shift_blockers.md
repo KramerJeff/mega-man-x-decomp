@@ -20,7 +20,7 @@
 
 The test `test_real_rom_shift_each_bank` builds each shiftable bank with the nop at its first instruction and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
 
-Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Still not covered: bank $06, the stage banks and banks $0D and up.
+Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Bank $06 is proved only among known references at $06:E3A0 (`test_real_rom_forced_shift_bank_six`, see `bank_06.md`); it still waits for the trace (6 references) and more typing. Still not covered: the stage banks and banks $0D and up.
 
 What changed in the tools: `shift_build` trims the $FF run before a labelled tail (bank $00), `code_pointer_halves` types the two split task addresses, `data_tables` types the two bank $04 pointer tables, and `shift_build` refuses bank $06 (and any bank with yield-dependent refs) unless `--force`.
 

@@ -63,7 +63,7 @@ This checks that nothing in the game depends on a fixed address inside a bank. E
 | `build/shifted_05.sfc` | `python -m tools.shift_build --at '$05:8000' --out build/shifted_05.sfc` | $05 (a `$00` data byte at the start of the bank; every reference is typed) |
 | `build/shifted_0B.sfc` | `python -m tools.shift_build --at '$0B:8467' --out build/shifted_0B.sfc` | $0B (a `$00` data byte before the first upload chain head; chains 1b-44 move) |
 | `build/shifted_0C.sfc` | `python -m tools.shift_build --at '$0C:8229' --out build/shifted_0C.sfc` | $0C (a `$00` data byte before the first upload chain head; chains 46 and 47 move) |
-| none | `test_real_rom_forced_shift_bank_six` shifts $06:E3A0 in memory | $06: proved among known references at $06:E3A0; waits for the trace (6 references) and more typing; no ROM built |
+| none | `test_real_rom_forced_shift_bank_six` shifts $06:E3A0 in memory | $06: proved among known references at $06:E3A0; waits for the trace (6 references) and more typing; no ROM built, because a build would be wrong at those 6 references |
 
 Bank $0A has no row: `--at '$0A:B185'` is refused because the bank has no free byte after its first upload chain head (`docs/systems/shift_blockers.md`).
 
