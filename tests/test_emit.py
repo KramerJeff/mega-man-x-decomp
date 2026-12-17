@@ -1624,3 +1624,18 @@ def test_read_inside_a_data_table_from_another_bank_is_masked(tmp_path):
     assert "lda.w data_018010+1&$FFFF,y" in (tmp_path / "bank_00.asm").read_text()
     assert result.raw_data_refs == 0
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_read_inside_a_data_table_entry_uses_the_table_offset(tmp_path):
+    chunks = {
+        0x8000: b"\xAF\x11\x80\x81\x60",
+        0x018010: b"\x20\x80\x22\x80",
+        0x018020: b"\x01\x02\x03\x04",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(data_tables=[DataTable(0x018010, 2, 1)]))
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "lda.l data_018010+1|$800000" in text
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom

@@ -147,7 +147,7 @@ Each of these holds a bank $06 address as a plain number.
 
 ### `data_pointer_halves` at $00:A4E6/$00:A4EB
 
-The routine at $00:A4C9 finds a free 7-byte slot in the HDMA queue at $0AA1 and fills it: mode $00, register $32 (colour data), then `LDA #$B0` at $00:A4E6 to +3, `LDA #$89` at $00:A4EB to +4 and `#$86` to +5 and +6. So $00:A4EB is the high byte and $00:A4E6 the low byte of `$86:89B0`, the first HDMA table that `$86:8988` points at. The new key `data_pointer_halves` (`{hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}`) emits `lda.b #(data_0689B0>>8)&$FF` and `lda.b #data_0689B0&$FF`.
+The routine at $00:A4C9 finds a free 7-byte slot in the HDMA queue at $0AA1 and fills it: mode $00, register $32 (colour data), then `LDA #$B0` at $00:A4E6 to +3, `LDA #$89` at $00:A4EB to +4 and `#$86` to +5 and +6. So $00:A4EB is the high byte and $00:A4E6 the low byte of `$86:89B0`, the target of word 0 of `$86:8988`. The new key `data_pointer_halves` (`{hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}`) emits `lda.b #(data_0689B0>>8)&$FF` and `lda.b #data_0689B0&$FF`.
 
 ### Reads inside a typed data table
 
@@ -160,9 +160,9 @@ $00:89E1 masks A with $7F, doubles it and reads the word with `lda $910B,y` and 
 - the immediates $01, $04, $05, $06, $10, $15, $16, $1C, $20, $35, $36, $40, $41, $42 and $43;
 - `$3C`+$10, where $3C is a menu cursor wrapped to 0-2 at $00:9277-$00:928D (so $10-$12);
 - the 10 bytes of `data_06BCDB` ($1F, $1D, $2D, $21, $23, $25, $40, $29, $2B, $27) in the loop at $00:EA37;
-- `wram_level_id`+$37 at $00:9846, in stage play. There the level id is a stage number, 0-12 (the 13-entry `camera_region_table` is indexed by it, and the `+$0D`/`-$0D` pairs at $00:9622-$00:968D put it back after loading), so this gives $37-$43. $1F7A has 25 writes and not all were checked; the one from the title screen at $00:86BB is cleared at $00:86A6 before a stage starts.
+- `wram_level_id`+$37 at $00:9846. The other writes to $1F7A that were checked store $23 ($00:A690, $00:A6DD) and $24 ($00:A881), add or subtract $1A ($00:AC0E, $00:AC1A, $00:AC85, $00:AC99), or load it from $7F:840B ($00:9065, $00:E3D9). $1F7A has 25 writes and not all were checked; the one from the title screen at $00:86BB is cleared at $00:86A6 before a stage starts.
 
-So the largest id is $43 and every read stays in words 0-67. Even a level id up to $3D would keep the id under 117. The table itself is 117 words: word 0 points at $91F5, right after word 116, and words 68-116 (and word 15) all hold $98C5, the first byte after the lists, as the filler for unused ids. 117 covers every word that can be read and stops at the first target, so it is the count in `hints.yaml`. After the change above, `lda $910C,y` is `data_06910B+1` and raw data refs stay at 22.
+The count 117 rests on the structure, not on a proved range of ids. Word 0 is $91F5, which is base + 234 = $910B + 2 x 117, so the table ends right before the first list, and word 117 ($2002) is not a pointer. Words 68-116 (and word 15) all hold $98C5, the first byte after the lists, as the filler for unused ids. All the known values plus $37 stay at $5D (word 93) or below, so every read that was checked lands inside the 117 words, and 117 is the count in `hints.yaml`. After the change above, `lda $910C,y` is `data_06910B+1` and raw data refs stay at 22.
 
 ### `$86:A03F`: 14 words
 
@@ -170,7 +170,7 @@ $00:C770 reads `data_06A03F` with X = 2 × $0A and stores the word to $0AA4, the
 
 ### Indirect-HDMA bases
 
-$00:C2E9 sets DB $7F and writes `A × 32 + $9EA2` ($00:C2F9) to 14 HDMA lines at $7F:D001-$7F:D028 and `A × 16 + $9FA2` ($00:C32E) to 14 lines at $7F:D101-$7F:D128. The `MVN` records at $86:A022-$86:A039 make the HDMA queue entries for those tables: mode $42 (indirect), source $7F:D000 or $7F:D100, indirect bank $86. So both bases are bank $06 addresses; they are `data_pointers` and emit `adc.w #data_069EA2&$FFFF` and `adc.w #data_069FA2&$FFFF`.
+$00:C2E9 sets DB $7F and writes `A × 32 + $9EA2` ($00:C2F9) to 14 HDMA lines at $7F:D001-$7F:D028 and `A × 16 + $9FA2` ($00:C32E) to 14 lines at $7F:D101-$7F:D128. The HDMA channel setup records at $86:A022-$86:A039 (not `MVN` records) make the HDMA queue entries for those tables: mode $42 (indirect), source $7F:D000 or $7F:D100, indirect bank $86. So both bases are bank $06 addresses; they are `data_pointers` and emit `adc.w #data_069EA2&$FFFF` and `adc.w #data_069FA2&$FFFF`.
 
 ### Counts
 

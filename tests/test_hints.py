@@ -610,3 +610,11 @@ def test_offset_tables_overlap_between_files_errors(tmp_path):
     (tmp_path / "config" / "hints_generated.yaml").write_text("offset_tables:\n- {base: $06:A300, end: $06:A310, note: other}\n")
     with pytest.raises(ValueError, match="overlap"):
         hints_module.load_project_hints(str(tmp_path))
+
+
+def test_half_load_set_is_defined_once():
+    import tools.validate_hints as validate_module
+
+    assert trace_module.HALF_LOADS is hints_module.HALF_LOADS
+    assert validate_module.HALF_LOADS is hints_module.HALF_LOADS
+    assert not hasattr(trace_module, "DATA_HALF_LOADS")

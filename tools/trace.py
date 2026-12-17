@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, Hints, JumpTable, expand_record_pointers, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 
@@ -131,9 +131,6 @@ def _guess_table(rom, instr):
     if count == 0:
         return None
     return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
-
-
-DATA_HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
 
 
 def trace(rom, entries, hints, auto_tables=True, db_trace=None):
@@ -340,7 +337,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
                     cm.data_pointer_pair_sites[bank[0]] = (dest, "bank")
 
             data_half = data_half_sites.get(addr)
-            if data_half is not None and size == 2 and (instr.mnemonic, instr.mode) in DATA_HALF_LOADS:
+            if data_half is not None and size == 2 and (instr.mnemonic, instr.mode) in HALF_LOADS:
                 hint, part = data_half
                 key = canonical(hint.hi)
                 data_half_values[(key, part)] = (addr, instr.operand)

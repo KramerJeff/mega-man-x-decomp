@@ -3,7 +3,7 @@ import sys
 from dataclasses import dataclass, replace
 
 from tools.decode import decode, instr_size
-from tools.hints import Hints, expand_record_pointers, load_project_hints, record_pointer_span
+from tools.hints import HALF_LOADS, Hints, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.trace import trace_project
 
@@ -12,7 +12,6 @@ ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
 LOOKAHEAD = 6
 POINTER_MNEMONICS = {"LDA", "LDX", "LDY", "ADC", "CMP", "CPX", "CPY", "PEA"}
 IMMEDIATE_MODES = ("immediate_m", "immediate_x")
-HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
 
 
 @dataclass
