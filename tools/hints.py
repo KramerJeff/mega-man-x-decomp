@@ -67,6 +67,12 @@ class DataTable:
 
 
 @dataclass
+class LongDataTable:
+    table: int
+    count: int
+
+
+@dataclass
 class RecordPointers:
     start: int
     stride: int
@@ -116,6 +122,7 @@ class Hints:
     data_pointer_pairs: list = field(default_factory=list)
     data_pointer_halves: list = field(default_factory=list)
     offset_tables: list = field(default_factory=list)
+    long_data_tables: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -146,6 +153,7 @@ SECTIONS = {
     "data_pointer_pairs",
     "data_pointer_halves",
     "offset_tables",
+    "long_data_tables",
 }
 
 ITEM_KEYS = {
@@ -160,6 +168,7 @@ ITEM_KEYS = {
     "data_pointer_halves": ("hi", "lo", "bank"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
     "offset_tables": ("base", "end", "note"),
+    "long_data_tables": ("table", "count"),
 }
 OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("count", "end", "end_byte")}
 
@@ -429,6 +438,10 @@ def load_hints(path):
         )
         for _, where, t in _items(raw, "data_tables")
     ]
+    long_data_tables = [
+        LongDataTable(_addr(where, "table", t["table"]), _positive(where, t, "count"))
+        for _, where, t in _items(raw, "long_data_tables")
+    ]
     record_pointers = [_record_pointers(where, r) for _, where, r in _items(raw, "record_pointers")]
     data_pointers = [
         DataPointer(_addr(where, "at", p["at"]), _addr(where, "bank", p["bank"]))
@@ -467,6 +480,7 @@ def load_hints(path):
         [a for h in halves for a in (h.hi, h.lo)] + [p.at for p in pointers],
     )
     _check_unique("data_tables", (t.table for t in data_tables))
+    _check_unique("long_data_tables", (t.table for t in long_data_tables))
     _check_unique("record_pointers", (r.start for r in record_pointers))
     _check_unique(
         "data_pointers",
@@ -486,6 +500,7 @@ def load_hints(path):
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
         record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
+        long_data_tables,
     )
 
 
@@ -501,6 +516,8 @@ def _keyed(hints):
         keyed[("code_tables", canonical(t.table))] = t
     for t in hints.data_tables:
         keyed[("data_tables", canonical(t.table))] = t
+    for t in hints.long_data_tables:
+        keyed[("long_data_tables", canonical(t.table))] = t
     for r in hints.record_pointers:
         keyed[("record_pointers", canonical(r.start))] = r
     for h in hints.code_pointer_halves:
@@ -548,6 +565,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.data_pointer_pairs + second.data_pointer_pairs,
         first.data_pointer_halves + second.data_pointer_halves,
         offset_tables,
+        first.long_data_tables + second.long_data_tables,
     )
 
 

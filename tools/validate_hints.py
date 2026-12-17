@@ -128,6 +128,8 @@ def _table_cover(hints, data_tables):
             own(("code", canonical(t.table), t.count, t.stride, t.long), canonical(t.table) + i * t.stride, size)
     for index, t in enumerate(data_tables):
         own(("data", index), canonical(t.table), 2 * t.count)
+    for index, t in enumerate(hints.long_data_tables):
+        own(("long", index), canonical(t.table), 3 * t.count)
     return cover
 
 
@@ -159,26 +161,30 @@ def _overlap_problems(cover):
 def _data_table_problems(rom, hints, placed, inside):
     problems, expanded = _record_problems(rom, hints)
     starts = {canonical(t.table) for t in hints.data_tables} | {canonical(rp.start) for rp in hints.record_pointers}
+    starts |= {canonical(t.table) for t in hints.long_data_tables}
     data_tables = list(hints.data_tables) + expanded
     cover = _table_cover(hints, data_tables)
     problems.extend(_overlap_problems(cover))
-    for index, table in enumerate(data_tables):
+    declared = [(("data", i), t, 2, t.bank) for i, t in enumerate(data_tables)]
+    declared += [(("long", i), t, 3, None) for i, t in enumerate(hints.long_data_tables)]
+    for own_key, table, size, bank in declared:
         at = canonical(table.table)
-        own = {("data", index)}
+        own = {own_key}
+        length = size * table.count
         tpc = pc_or_none(rom, at)
-        if tpc is None or tpc + 2 * table.count > len(rom):
+        if tpc is None or tpc + length > len(rom):
             problems.append(Problem("bad_table", at, f"{table.count} words run outside the ROM"))
             continue
-        if any(b in placed or b in inside for b in range(at, at + 2 * table.count)):
+        if any(b in placed or b in inside for b in range(at, at + length)):
             problems.append(Problem("table_in_code", at, "table bytes are placed code"))
         for i in range(table.count):
-            word = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
-            target = canonical((table.bank << 16) | word)
-            if word < 0x8000 or pc_or_none(rom, target) is None:
+            word = int.from_bytes(rom[tpc + size * i:tpc + size * i + size], "little")
+            target = canonical((bank << 16) | word) if bank is not None else canonical(word)
+            if (word & 0xFFFF) < 0x8000 or pc_or_none(rom, target) is None:
                 problems.append(Problem("bad_target", at, f"target {fmt_addr(target)} is not in the bank"))
             elif target in placed or target in inside:
                 problems.append(Problem("target_in_code", at, f"target {fmt_addr(target)} is placed code"))
-            elif at <= target < at + 2 * table.count:
+            elif at <= target < at + length:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside its own table"))
             elif cover.get(target, own) - own and target not in starts:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside another table"))

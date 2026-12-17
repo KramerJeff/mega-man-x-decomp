@@ -81,6 +81,7 @@ class Emitted(list):
     code_pointer_halves_labelled = 0
     data_pointer_immediates = 0
     data_table_words = 0
+    long_data_table_words = 0
     raw_data_refs = 0
     raw_indirect = 0
     indirect_labelled = 0
@@ -210,6 +211,7 @@ class Tables:
     skipped: int = 0
     skipped_entries: int = 0
     data_words: int = 0
+    long_words: int = 0
 
 
 def _place(rom, cm, symbols):
@@ -285,38 +287,48 @@ def _select_data_tables(rom, cm, placed, tables):
     starts = set()
     covered = {b: at for at, (_, sz, _, _) in tables.items.items() for b in range(at, at + sz)}
     declared = {}
-    for dt in cm.data_tables:
-        first = canonical(dt.table)
-        for b in range(first, first + 2 * dt.count):
+    declared_tables = [(dt.table, dt.count, 2, dt.bank) for dt in cm.data_tables]
+    declared_tables += [(lt.table, lt.count, 3, None) for lt in cm.long_data_tables]
+    for raw_table, count, size, _ in declared_tables:
+        first = canonical(raw_table)
+        for b in range(first, first + size * count):
             declared.setdefault(b, first)
     declared_starts = set(declared.values())
-    for dt in cm.data_tables:
-        table = canonical(dt.table)
+    for raw_table, count, size, bank in declared_tables:
+        table = canonical(raw_table)
         tpc = snes_to_pc(table)
-        span = range(table, table + 2 * dt.count)
-        words = [int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little") for i in range(dt.count)]
-        found = [canonical((dt.bank << 16) | w) for w in words]
+        span = range(table, table + size * count)
+        words = [int.from_bytes(rom[tpc + size * i:tpc + size * i + size], "little") for i in range(count)]
+        if bank is None:
+            found = [canonical(w) for w in words]
+            mirrors = [w & 0x800000 for w in words]
+        else:
+            found = [canonical((bank << 16) | w) for w in words]
+            mirrors = [0] * count
         bad = (
-            tpc + 2 * dt.count > len(rom)
+            tpc + size * count > len(rom)
             or (table & 0xFFFF) < 0x8000
-            or (table & 0xFFFF) + 2 * dt.count > 0x10000
+            or (table & 0xFFFF) + size * count > 0x10000
             or any(b in placed.covered or b in covered for b in span)
-            or any(w < 0x8000 or pc_or_none(rom, t) is None for w, t in zip(words, found))
+            or any((w & 0xFFFF) < 0x8000 or pc_or_none(rom, t) is None for w, t in zip(words, found))
             or any(_inside_table(t, placed, covered, declared, declared_starts, span) for t in found)
         )
         if bad:
             tables.skipped += 1
-            tables.skipped_entries += dt.count
+            tables.skipped_entries += count
             continue
         tables.written += 1
-        use = DataUse(table, dt.count, dt.bank)
+        use = DataUse(table, count, bank if bank is not None else table >> 16, bank is None, size)
         starts.add(table)
-        for i, target in enumerate(found):
-            at = table + 2 * i
-            covered.update((b, at) for b in (at, at + 1))
-            tables.items[at] = (use, 2, target, 0)
+        for i, (target, mirror) in enumerate(zip(found, mirrors)):
+            at = table + size * i
+            covered.update((b, at) for b in range(at, at + size))
+            tables.items[at] = (use, size, target, mirror)
             targets.add(target)
-            tables.data_words += 1
+            if bank is None:
+                tables.long_words += 1
+            else:
+                tables.data_words += 1
     return targets, starts
 
 
@@ -479,6 +491,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     tables = _select_tables(rom, cm, placed)
     data_table_targets, data_table_starts = _select_data_tables(rom, cm, placed, tables)
     written.data_table_words = tables.data_words
+    written.long_data_table_words = tables.long_words
     written.tables_written = tables.written
     written.tables_skipped = tables.skipped
     written.raw_table_words += tables.skipped_entries
@@ -524,7 +537,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     )
     for at, (use, sz, target, mirror) in tables.items.items():
         if isinstance(use, DataUse):
-            table_lines[at] = (sz, _entry_line(False, data_names[target], target, 0, use.table >> 16))
+            table_lines[at] = (sz, _entry_line(use.long, data_names[target], target, mirror, use.table >> 16))
     if len(rom) >= 0x8000 and HEADER_AT not in placed.covered and HEADER_AT not in tables.items:
         data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)

@@ -666,6 +666,9 @@ def _word_items(real_check):
     for table in cm.data_tables:
         for i in range(table.count):
             items.append(("data_table", snes_to_pc(table.table + 2 * i), 2, table.bank & 0x7F))
+    for table in cm.long_data_tables:
+        for i in range(table.count):
+            items.append(("long_data_table", snes_to_pc(table.table + 3 * i), 3, None))
     for at in range(0xFFE4, 0x10000, 2):
         items.append(("vector", snes_to_pc(at), 2, 0))
     return items
@@ -1108,6 +1111,7 @@ def _synthetic(code, sites, pairs=(), m8=False, x8=False):
         placed_instrs=lambda: instrs,
         tables={},
         data_tables=[],
+        long_data_tables=[],
         code_pointer_sites={},
         data_pointer_sites=dict(sites),
         data_pointer_pair_sites={a: (0, "pair") for pair in pairs for a in pair},
@@ -1143,6 +1147,49 @@ def test_classifier_explains_a_grown_data_pointer_immediate():
     built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058001): 0x21})
     grown, bad, unexplained, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
     assert grown == {"operand": 1} and not bad and not unexplained and not missed
+
+
+def _long_table_fake(raw):
+    from types import SimpleNamespace
+
+    from tools.hints import LongDataTable
+
+    rom = bytearray(0x30000)
+    base = snes_to_pc(0x058000)
+    rom[base:base + len(raw)] = raw
+    codemap = SimpleNamespace(
+        placed_instrs=lambda: {},
+        tables={},
+        data_tables=[],
+        long_data_tables=[LongDataTable(0x058000, len(raw) // 3)],
+        code_pointer_sites={},
+        data_pointer_sites={},
+        data_pointer_pair_sites={},
+        label_db=lambda addr: None,
+    )
+    hints = SimpleNamespace(code_pointer_halves=[], data_pointer_pairs=[], data_pointer_halves=[])
+    return SimpleNamespace(codemap=codemap, hints=hints, symbols=SimpleNamespace(rom={})), bytes(rom)
+
+
+def test_classifier_explains_a_grown_long_table_word():
+    fake, rom = _long_table_fake(b"\x20\x80\x85\x00\x90\x05")
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058000): 0x21})
+    grown, bad, unexplained, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert grown == {"long_data_table": 1} and not bad and not unexplained and not missed
+
+
+def test_classifier_flags_a_long_table_word_that_did_not_follow():
+    fake, rom = _long_table_fake(b"\x20\x80\x85")
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {})
+    _, bad, _, missed = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("long_data_table", snes_to_pc(0x058000)) in missed and not bad
+
+
+def test_classifier_flags_a_long_table_word_that_grew_too_much():
+    fake, rom = _long_table_fake(b"\x20\x80\x85")
+    built = _shifted_bytes(rom, SITE_AT, SITE_END, {snes_to_pc(0x058000): 0x22})
+    _, bad, _, _ = _classify(fake, rom, built, SITE_AT, SITE_END)
+    assert ("long_data_table", snes_to_pc(0x058000)) in bad
 
 
 def test_classifier_flags_a_data_pointer_that_did_not_follow_the_insert():
@@ -1481,6 +1528,7 @@ def _data_halves_fake(hi, lo):
         placed_instrs=lambda: instrs,
         tables={},
         data_tables=[],
+        long_data_tables=[],
         code_pointer_sites={},
         data_pointer_sites={},
         data_pointer_pair_sites={},

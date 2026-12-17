@@ -3,7 +3,7 @@ import os
 import pytest
 
 from tests.helpers import make_rom
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, RecordPointers
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, Entry, Hints, JumpTable, LongDataTable, RecordPointers
 from tools.trace import trace
 from tools.validate_hints import Problem, validate
 
@@ -695,3 +695,70 @@ def test_two_jump_hints_at_one_address_with_different_counts_are_reported():
 def test_overlap_detail_names_both_starts():
     hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 3, 0), JumpTable(0x8003, 0x8104, 3, 0)])
     assert "$00:8100" in _overlaps(_overlap_case(hints))[0].detail
+
+
+LONG_CHUNKS = {0x8000: b"\x60", 0x8010: b"\x20\x80\x00\x22\x80\x80", 0x8020: b"\x01\x02\x03"}
+
+
+def _long_case(chunks, table=None, hints=None):
+    rom = make_rom(chunks)
+    hints = hints or Hints(long_data_tables=[table or LongDataTable(0x8010, 2)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    return validate(rom, hints, cm)
+
+
+def test_good_long_data_table_is_clean():
+    assert _long_case(LONG_CHUNKS) == []
+
+
+def test_long_table_target_in_code_is_reported():
+    chunks = {**LONG_CHUNKS, 0x8010: b"\x00\x80\x00\x22\x80\x80"}
+    assert [p.kind for p in _long_case(chunks)] == ["target_in_code"]
+
+
+def test_long_table_target_below_8000_or_outside_the_rom_is_reported():
+    below = {**LONG_CHUNKS, 0x8010: b"\x20\x10\x00\x22\x80\x80"}
+    outside = {**LONG_CHUNKS, 0x8010: b"\x20\x80\x20\x22\x80\x80"}
+    assert [p.kind for p in _long_case(below)] == ["bad_target"]
+    assert [p.kind for p in _long_case(outside)] == ["bad_target"]
+
+
+def test_long_table_outside_the_rom_is_reported():
+    assert _long_case(LONG_CHUNKS, LongDataTable(0x8010, 100000))[0].kind == "bad_table"
+
+
+def test_long_table_over_code_is_reported():
+    rom = make_rom({0x8000: b"\xEA\xEA\xEA\xEA\x60", 0x8020: b"\x01"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    problems = validate(rom, Hints(long_data_tables=[LongDataTable(0x8002, 1)]), cm)
+    assert "table_in_code" in {p.kind for p in problems}
+
+
+def test_long_table_target_inside_a_data_table_is_reported_unless_at_its_start():
+    inside = Hints(long_data_tables=[LongDataTable(0x8010, 2)], data_tables=[DataTable(0x8020, 2, 0)])
+    base = {**LONG_CHUNKS, 0x8020: b"\x30\x80\x30\x80", 0x8030: b"\x01"}
+    at_start = {**base, 0x8010: b"\x20\x80\x00\x20\x80\x00"}
+    assert _long_case({**base, 0x8010: b"\x21\x80\x00\x20\x80\x00"}, hints=inside)[0].kind == "target_in_table"
+    assert _long_case(at_start, hints=inside) == []
+
+
+def test_long_table_target_at_another_long_table_start_is_clean():
+    chunks = {**LONG_CHUNKS, 0x8010: b"\x20\x80\x00", 0x8020: b"\x30\x80\x00", 0x8030: b"\x01"}
+    hints = Hints(long_data_tables=[LongDataTable(0x8010, 1), LongDataTable(0x8020, 1)])
+    assert _long_case(chunks, hints=hints) == []
+
+
+def test_long_table_overlapping_a_data_table_is_reported():
+    hints = Hints(long_data_tables=[LongDataTable(0x8100, 2)], data_tables=[DataTable(0x8104, 2, 0)])
+    found = _overlaps(_overlap_case(hints))
+    assert len(found) == 1 and "long table at $00:8100" in found[0].detail and "data table at $00:8104" in found[0].detail
+
+
+def test_long_table_overlapping_a_jump_table_is_reported():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 2, 0)], long_data_tables=[LongDataTable(0x8102, 2)])
+    assert len(_overlaps(_overlap_case(hints))) == 1
+
+
+def test_long_tables_that_only_touch_are_not_an_overlap():
+    hints = Hints(long_data_tables=[LongDataTable(0x8100, 2), LongDataTable(0x8106, 2)])
+    assert _overlaps(_overlap_case(hints)) == []

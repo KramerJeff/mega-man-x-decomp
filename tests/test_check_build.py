@@ -30,6 +30,7 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     out = capsys.readouterr().out
     assert "raw data refs:" in out and "raw jumps:" in out and "raw table words:" in out and "tables skipped:" in out
     assert out.index("raw table words:") < out.index("MATCH")
+    assert out.index("data table words:") < out.index("long data table words:") < out.index("data pointer immediates:")
     assert "spc code bytes: 2518" in out and "spc raw branches: 0" in out
     assert "spc upload entries typed: 60, numeric: 13" in out and "spc headers typed: 139" in out
     assert f"yield-dependent refs: {real_check.emitted.yield_dependent_refs}" in out
@@ -44,6 +45,7 @@ def test_check_build_prints_raw_counts(real_check, capsys):
         "raw indirect: 0",
         "tables skipped: 0",
         "data table words: 1100",
+        "long data table words: 0",
         "data pointer immediates: 75",
     ):
         assert f"\n{line}\n" in out, line

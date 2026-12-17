@@ -321,6 +321,30 @@ def test_data_tables_clash_between_files(tmp_path):
         hints_module.load_project_hints(str(tmp_path))
 
 
+LONG_TABLE = "long_data_tables:\n- {table: $06:8D24, count: 37}\n"
+
+
+def test_long_data_tables_parse_and_reject_unknown_fields(tmp_path):
+    assert load_hints(write(tmp_path, LONG_TABLE)).long_data_tables == [hints_module.LongDataTable(0x068D24, 37)]
+    with pytest.raises(ValueError, match=r"long_data_tables\[0\].*bank"):
+        load_hints(write(tmp_path, "long_data_tables:\n- {table: $06:8D24, count: 37, bank: 6}\n"))
+
+
+def test_long_data_tables_duplicate_and_bad_count_error(tmp_path):
+    with pytest.raises(ValueError, match=r"long_data_tables \$06:8D24"):
+        load_hints(write(tmp_path, LONG_TABLE + "- {table: $06:8D24, count: 2}\n"))
+    with pytest.raises(ValueError, match=r"long_data_tables\[0\].*count.*positive"):
+        load_hints(write(tmp_path, "long_data_tables:\n- {table: $06:8D24, count: 0}\n"))
+
+
+def test_long_data_tables_clash_between_files(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(LONG_TABLE)
+    (tmp_path / "config" / "hints_generated.yaml").write_text(LONG_TABLE)
+    with pytest.raises(ValueError, match=r"long_data_tables \$06:8D24.*hints\.yaml.*hints_generated\.yaml"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
 DATA_POINTER = "data_pointers:\n- {at: $05:8000, bank: $05}\n"
 DATA_PAIR = "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8013}\n"
 

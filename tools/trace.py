@@ -49,6 +49,7 @@ class CodeMap:
     data_pointer_pair_sites: dict = field(default_factory=dict)
     data_pointer_half_sites: dict = field(default_factory=dict)
     data_tables: list = field(default_factory=list)
+    long_data_tables: list = field(default_factory=list)
     data_bank: dict = field(default_factory=dict)
     indirect_targets: dict = field(default_factory=dict)
     seeds: set = field(default_factory=set)
@@ -197,6 +198,15 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
         used.add(("data_table", canonical(dt.table)))
         cm.data_tables.append(dt)
         table_bytes.update(range(canonical(dt.table), canonical(dt.table) + 2 * dt.count))
+
+    for lt in hints.long_data_tables:
+        lpc = pc_or_none(rom, lt.table)
+        if lpc is None or lpc + 3 * lt.count > len(rom):
+            cm.stops.append(Stop(canonical(lt.table), "bad_hint"))
+            continue
+        used.add(("long_data_table", canonical(lt.table)))
+        cm.long_data_tables.append(lt)
+        table_bytes.update(range(canonical(lt.table), canonical(lt.table) + 3 * lt.count))
 
     for ct in hints.code_tables:
         size = 3 if ct.long else 2
@@ -832,6 +842,7 @@ def _unused_hints(hints, used, cm):
     declared |= {("code_table", canonical(t.table)) for t in hints.code_tables}
     declared |= {("code_pointer_halves", canonical(h.hi)) for h in hints.code_pointer_halves}
     declared |= {("data_table", canonical(t.table)) for t in hints.data_tables}
+    declared |= {("long_data_table", canonical(t.table)) for t in hints.long_data_tables}
     declared |= {("record_pointers", canonical(r.start)) for r in hints.record_pointers}
     declared |= {("data_pointer", canonical(p.at)) for p in hints.data_pointers}
     declared |= {("data_pointer_pairs", canonical(p.lo)) for p in hints.data_pointer_pairs}

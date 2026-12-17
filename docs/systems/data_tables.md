@@ -160,3 +160,15 @@ A data table word may point at the exact first byte of another data table, in `v
 | $00:FFDC-$00:FFDF | Header checksum | `check_build` assembles with `--fix-checksum=off` to match the ROM; `shift_build` assembles with the checksum fixed | None |
 
 The game checks its own code bytes in four places in bank $01: `cmp.l code_018544` at $01:943C, `lda.l code_018544+1` at $01:960C (the operand of `INC $1F9E`, compared with `#$1F9E`), `lda.l code_01853D` at $01:995A and `cmp.l code_019674` at $01:995E. Each sets bit $80 of $1F9E on a mismatch. $04:9F9C-$04:9FA6 compare code bytes in bank $04 with each other. All are labels, so they still match after a shift.
+
+## Long data tables
+
+`long_data_tables: [{table: "$BB:AAAA", count: N}]` types a run of N 3-byte entries, each a 24-bit data address. The stage banks hold their pointers this way, as long pointers in bank $06.
+
+- An entry is emitted `dl label`, or `dl label|$800000` when bit 7 of the bank byte is set, so the mirror bit survives a rebuild.
+- Each target gets one shared label. A label also goes at the table start.
+- A read inside an entry is emitted `table+offset`, as for `data_tables`.
+- `validate_hints` reports `bad_target` (outside the ROM, or below $8000), `target_in_code`, and `target_in_table` (inside any table, unless it is the exact start of a data or long table). Overlap with any other table is `table_overlap`.
+- `check_build` prints `long data table words: N`.
+- `shift_build` tests judge each entry by the folded bank of its own value.
+- A table whose targets fail these checks stays numeric and counts under `tables skipped`.

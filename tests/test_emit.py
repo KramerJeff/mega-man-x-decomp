@@ -7,7 +7,7 @@ from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
 from tools.rom import snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable, RecordPointers
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable, LongDataTable, RecordPointers
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -1680,3 +1680,45 @@ def test_emit_with_a_plan_takes_the_mark_from_the_plan(tmp_path):
     plan = plan_mark(rom, cm, Symbols(), (), (), 0x8010)
     emit(rom, cm, Symbols(), tmp_path, (), (), None, plan)
     assert "m:" in (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+LONG_CHUNKS = {
+    0x8000: b"\xB9\x12\x80\x60",
+    0x018010: b"\x00\x80\x92\x00\x80\x12\x00\x80\x92",
+    0x128000: b"\x01\x02\x03",
+}
+
+
+def _long_build(tmp_path, chunks=LONG_CHUNKS, db=0x81, table=None):
+    rom = make_rom(chunks)
+    hints = Hints(long_data_tables=[table or LongDataTable(0x018010, 3)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    cm.data_bank = {a: db for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result, (tmp_path / "bank_01.asm").read_text()
+
+
+def test_long_data_table_emits_dl_with_mirror_bit(tmp_path):
+    rom, result, text = _long_build(tmp_path)
+    lines = text.splitlines()
+    assert lines.count("dl data_128000|$800000") == 2
+    assert lines.count("dl data_128000") == 1
+    assert "data_018010:" in lines and lines.count("data_128000:") == 0
+    assert result.long_data_table_words == 3 and result.data_table_words == 0
+    assert result.raw_table_words == 0 and result.tables_skipped == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_of_the_bank_byte_inside_a_long_entry_uses_table_offset(tmp_path):
+    rom, result, _ = _long_build(tmp_path)
+    assert "lda.w data_018010+2&$FFFF,y" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_data_table_with_a_code_target_stays_numeric(tmp_path):
+    chunks = {**LONG_CHUNKS, 0x018010: b"\x00\x80\x80\x00\x80\x12\x00\x80\x92"}
+    rom, result, text = _long_build(tmp_path, chunks)
+    assert "dl data_" not in text
+    assert result.long_data_table_words == 0 and result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
