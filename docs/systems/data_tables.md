@@ -127,9 +127,9 @@ These tables hold 24-bit pointers read with `[dp]` addressing. None of them poin
 
 | Table | Entries | Points into | Read by |
 | --- | --- | --- | --- |
-| $86:8D24, then every $6F bytes up to $86:909C | 9 tables of 37 three-byte entries, one per stage | banks $92-$99 | stage setup at $00:BAD4-$00:BB4C, into $10/$18/$20/$0B92/$0B95/$0B98 |
+| $86:8D24, then every $6F bytes up to $86:909C | 9 tables of 37 three-byte entries, indexed by `wram_level_id` × 3; typed with `long_data_tables` since Phase 2h Task 5 (`stage_banks.md`) | banks $92-$99 | stage setup at $00:BAD4-$00:BB4C, into $10/$18/$20/$0B92/$0B95/$0B98 |
 | $AF:A000 | 176 three-byte entries, indexed by +$16 | bank $AF | $04:8F07 (animation start), which also loads DB from the bank byte |
-| $86:F6F7 | headers for `decompress_task`, bank byte at +4 | banks $9A-$A4 | $00:B275-$00:B289 |
+| $86:F6F7 | headers for `decompress_task`, bank byte at +4 | banks $9A-$AA | $00:B275-$00:B289 |
 | $89:8000 | three-byte entries, bank byte relative to $89 | bank $89 | $00:86D3-$00:86E9 |
 | $8D:8000 | three-byte entries | bank $8D | $00:D6E2-$00:D6EC |
 
@@ -172,3 +172,5 @@ The game checks its own code bytes in four places in bank $01: `cmp.l code_01854
 - `check_build` prints `long data table words: N`.
 - `shift_build` tests judge each entry by the folded bank of its own value.
 - A table whose targets fail these checks stays numeric and counts under `tables skipped`.
+
+The nine stage tables at $06:8D24-$06:910A are the first user: 9 × 37 entries, `long data table words: 333` (Phase 2h Task 5, `stage_banks.md`).

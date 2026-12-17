@@ -17,6 +17,9 @@
 | $0A | shiftable by cascade into $0B (a `$00` byte before chain 10 at $0A:B185; see "Bank $0A cascade") | `build/shifted_0A.sfc` |
 | $0B | shiftable (a `$00` byte before chain 1b at $0B:8467) | `build/shifted_0B.sfc` |
 | $0C | shiftable (a `$00` byte before chain 46 at $0C:8229) | `build/shifted_0C.sfc` |
+| $12 | shiftable before the screens: a `$00` byte at $12:8000 moves the layouts, the last $FF of the gap at $12:8FFF goes (Phase 2h Task 5, `stage_banks.md`) | none kept; checked in the scratchpad |
+| $13, $14 | not shiftable: no free byte, and a cascade would push a screen table across a bank, which `[$18],Y` cannot read | refused |
+| $15-$19 | shiftable: a `$00` byte at $BB:8000, the last byte of the end $FF run goes (Phase 2h Task 5, `stage_banks.md`) | none kept; checked in the scratchpad |
 
 The test `test_real_rom_shift_each_bank` builds each shiftable bank with the nop at its first instruction and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
 
@@ -171,3 +174,11 @@ Strict classifier result for `build/shifted_0A.sfc`: 53 upload table offsets gre
 The same move is unsound for the stage banks. Their structures are read with `[dp],y` and data-bank-relative addressing inside one bank, and $13:FFFF+1 is $14:0000, which is not ROM. So the cascade only accepts an upload payload that already crosses.
 
 Strict classifier results: bank $0A 53 upload table offsets (above), bank $0B 42 upload table offsets grew by one (chains 1b to 44 in the table), bank $0C 2 (chains 46 and 47); 0 bad, 0 unexplained bytes, 0 missed. Nothing in code points into these banks except through `spc_upload_table`, and that is typed, so no operand, table word or pair grew. Both builds are untested.
+
+## Stage banks $12-$19 (Phase 2h Task 5)
+
+The nine long pointer tables at $06:8D24-$06:910A (333 words) are the only references into banks $12-$19, and they are typed with `long_data_tables`; each structure is an asset. `stage_banks.md` has the proof, the bank map and the check of every other kind of reference.
+
+`shift_build --at '$BB:8000'` builds $12 and $15-$19 and refuses $13 and $14. In each build the bank's bytes from the insert to the removed byte move one later, every table entry into that range grows by exactly one (74, 78, 61, 13, 38 and 31 entries), and nothing else changes besides the header checksum. Bank $12 removes the last $FF before its screens at $12:9000, so the screens stay; $15-$19 remove the last byte of their end runs, which `stage_banks.md` proves are padding.
+
+$13 and $14 are full of screens. The cascade used for bank $0A does not apply: screen tables are read with `LDA [$18],Y`, and a table pushed past $FFFF would continue at $xx:0000 of the next bank, which is not ROM.

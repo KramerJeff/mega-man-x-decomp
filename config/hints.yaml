@@ -94,6 +94,16 @@ data_tables:
   - {table: "$06:E622", count: 17, bank: "$06"}
   - {table: "$06:E644", count: 1, bank: "$06"}
   - {table: "$06:F56F", count: 60, bank: "$06"}
+long_data_tables:
+  - {table: "$06:8D24", count: 37}
+  - {table: "$06:8D93", count: 37}
+  - {table: "$06:8E02", count: 37}
+  - {table: "$06:8E71", count: 37}
+  - {table: "$06:8EE0", count: 37}
+  - {table: "$06:8F4F", count: 37}
+  - {table: "$06:8FBE", count: 37}
+  - {table: "$06:902D", count: 37}
+  - {table: "$06:909C", count: 37}
 record_pointers:
   - {start: "$05:805F", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
   - {start: "$05:8087", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
