@@ -73,9 +73,11 @@ The set addresses are 16-bit immediates stored to +$31 (`LDA #imm`/`STA $31`, 16
 
 One handler loads +$31 from a table: $07:D05F does `LDA sprite_sets_by_param,X` / `STA $31` with X = 2 × +$0B (the spawn parameter) and DB $86, and the same handler calls `object_queue_sprite_tiles` at $07:D07A. `sprite_sets_by_param` ($86:D3C5) holds 4 words, `sprite_set_param_0` to `sprite_set_param_3` ($05:B19C, $05:B1ED, $05:B23E, $05:B28F); the next word, $1C1E, is not a pointer. It is typed with `data_tables` (count 4, bank $05).
 
-So 23 sets are referenced. Each one parses as a set whose frames have source banks $AD, $AE, $AF, $8C or $7F.
+Six more pointers are pairs of 8-bit immediates, `LDA #lo`/`STA $31` then `LDA #hi`/`STA $32`, typed with `data_pointer_halves`: $01:8EB5/$01:8EB9 ($A597), $01:8EE8/$01:8EEC and $01:8F3C/$01:8F40 ($A886), $03:8C6C/$03:8C70 ($AB9A), $03:9C86/$03:9C8A ($AFB9) and $03:A5C4/$03:A5C8 ($AB50). The set at $AB50 ends at $AB99 and a separate set starts at $AB9A.
 
-Other writes to +$31 do not hold a bank $05 address: the 8-bit stores belong to handlers that use +$31 as a counter; `ADC $31` at $01:B02C/$01:B04E adds a step to a set address already there (relative, so it still lands right); $01:AED2, $02:A3E5 and $02:B948 store a position or a camera limit. $07:D062 is the table-fed store above.
+So 27 sets are referenced. Each one parses as a set whose frames have source banks $AD, $AE, $AF, $8C or $7F.
+
+Other writes to +$31 do not hold a bank $05 address: the other 8-bit stores belong to handlers that use +$31 as a counter, and the six pairs of 8-bit immediates listed above are pointer halves, not counters; `ADC $31` at $01:B02C/$01:B04E adds a step to a set address already there (relative, so it still lands right); $01:AED2, $02:A3E5 and $02:B948 store a position or a camera limit. $07:D062 is the table-fed store above.
 
 ## Hints added
 
@@ -114,10 +116,10 @@ The run starts come from the three tables that point at the records: the 30 word
 
 These parts of the bank are not reached by any reference found. They move with the bank and need nothing.
 
-- Sprite sets with no store of their address: the data at $05:A886-$05:A8A4, $05:A929-$05:A956, $05:AAC7-$05:AAF2, $05:AB50-$05:ABE4, $05:AD65-$05:AD89, $05:AF18-$05:AF86, $05:AFB9-$05:AFFF, $05:B020-$05:B048 and $05:B075-$05:B0F4. No immediate, table or data word in banks $00-$08 holds their start, and no handler builds it.
+- Sprite sets with no store of their address: the data at $05:A929-$05:A956, $05:AAC7-$05:AAF2, $05:AD65-$05:AD89, $05:AF18-$05:AF86, $05:B020-$05:B048 and $05:B075-$05:B0F4 (the starts $A886, $AB50 and $AFB9 are referenced by the half pairs under "What the bank holds"). No immediate, table or data word in banks $00-$08 holds their start, and no handler builds it.
 - Palettes at $05:C0E0-$05:C11F, $05:C620, $05:CB60, $05:DEC0 and $05:F2C0-$05:F2FF, and the last 24 bytes of the palette at $05:FF80.
 
-How this was checked: a script marks every byte reached from the references above (table words, cycle records and their palettes, palette set and weapon palette records with their colour counts, stage lists, the 23 sprite sets and their frames). 1,896 bytes stay unmarked: the parts listed here (906 bytes), the padding at $05:B382 (894) and the padding at the bank end (96). A search of every 16-bit immediate and every code-free word in banks $00-$08 for the start of each part found nothing but values that are not pointers.
+How this was checked: a script marks every byte reached from the references above (table words, cycle records and their palettes, palette set and weapon palette records with their colour counts, stage lists, the sprite sets and their frames). 1,896 bytes stay unmarked: the parts listed here (906 bytes), the padding at $05:B382 (894) and the padding at the bank end (96). A search of every 16-bit immediate and every code-free word in banks $00-$08 for the start of each part found nothing but values that are not pointers.
 
 Tables with DB $86 that feed +$31 were checked too: every `STA $31` in traced code, and every raw `LDA abs`, `LDA abs,X`, `LDA abs,Y`, `LDA long` or `LDA long,X` followed by `STA $31` in banks $00-$0F. $07:D05F is the only store fed by a table; the other raw match, $02:B945, loads $1E60 from RAM.
 
@@ -138,7 +140,7 @@ Two kinds of structure in the bank hold offsets, not addresses, so an insert ins
 - Sprite sets ($05:A597-$05:B381): the frame offsets are relative to the set's start.
 - Palette cycle records ($05:805E-$05:81F5): the end entry's offset is relative to the address of the offset word.
 
-Both are `offset_tables` entries in `config/hints.yaml`: 31 for the sprite sets and one for the 24 palette cycle records, which run back to back. `shift_build` refuses an insert after a base and up to its end unless `--force` is given; an insert at a base, or anywhere else in the bank such as $05:8000, is allowed.
+Both are `offset_tables` entries in `config/hints.yaml`: 32 for the sprite sets and one for the 24 palette cycle records, which run back to back. `shift_build` refuses an insert after a base and up to its end unless `--force` is given; an insert at a base, or anywhere else in the bank such as $05:8000, is allowed.
 
 How each end is found, by `test_real_rom_offset_table_ends_are_walked_from_the_rom`:
 
@@ -149,11 +151,13 @@ How each end is found, by `test_real_rom_offset_table_ends_are_walked_from_the_r
 
 ## Untyped word scan
 
-The strict classifier cannot see a reference nobody typed, so `test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start` looks for one. It takes every untyped 16-bit word in banks $00-$0F (two bytes in the same untyped `db` run, at an even or odd offset, and every 16-bit immediate or `PEA` operand of a traced instruction with no hint) and fails on any whose value equals the start of one of the 32 sprite sets: the 23 referenced ones, found from the `data_pointers` hints and the `sprite_set_*` symbols, and the 9 range starts listed under "Not referenced".
+The strict classifier cannot see a reference nobody typed, so `test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start` looks for one. It takes every untyped 16-bit word in banks $00-$0F (two bytes in the same untyped `db` run, at an even or odd offset, and every 16-bit immediate or `PEA` operand of a traced instruction with no hint) and fails on any whose value equals the start of one of the 33 sprite sets: the 27 referenced ones, found from the `data_pointers` and `data_pointer_halves` hints and the `sprite_set_*` symbols, and the 6 range starts listed under "Not referenced".
+
+`test_real_rom_every_bank_five_sprite_set_half_pair_is_typed` closes the gap the scan leaves for pairs: it finds every pair of 8-bit immediates stored to N and N+1 (load then store of the same register, or `LDA #`/`XBA`/`LDA #`) whose joined value is a sprite set start and fails unless it is a `data_pointer_halves` hint.
 
 Why only sprite sets: a scan against all 640 bank $05 labels finds 13,382 words (a pointer to a palette or a cycle record can be any value in $8000-$FFFF, and about 2 words in 100 match by chance), and against the 39 starts of structures with a named table, a long-read base or a sprite set it finds 300. The sprite set addresses are the ones code stores as immediates into RAM fields, which is the kind of reference a missed hint would leave behind. The wider scans stay a research check, not a test.
 
-Result: 34 words found, 34 allowed, none missing from the list. Why each is not a pointer:
+Result: 35 words found, 35 allowed, none missing from the list. Why each is not a pointer:
 
 - $04:84B6 is instruction bytes (`STZ $29`, `LDA #$30`, `STA $2B`) in the unreached block $04:833D-$04:8EE9.
 - $04:8A50 joins the end of a jump-table-like run to an `AD B2 00` opcode in the same block.
@@ -161,6 +165,7 @@ Result: 34 words found, 34 allowed, none missing from the list. Why each is not 
 - $05:A819: the tile offset field of one frame entry of the player set, a distance from $7F:8000.
 - $05:C0A5, $05:C35F, $05:C43F, $05:CC25, $05:D8B3 and $05:EEC9: odd addresses inside the 32-byte-aligned palettes from $05:B700, so each word straddles two colours.
 - $06:82EC: read one byte later, the same bytes are the run $878B, $8794, $879D, $87A6, $87AF, $87B8, $87C1, a table of bank $06 addresses with a step of 9. The hit is the high byte of one entry joined to the low byte of the next.
+- $06:992E is the high byte of one entry joined to the low byte of the next in a run of bank $06 words with a step of 8 ($9A8B, $9A93, $9A9B, $9AA3, $9AAB, $9AB3).
 - $06:BBFE is a straddle inside a numeric pair table at $06:BBD7 (values $10xx-$1Bxx).
 - $06:FA3D is the middle and bank bytes of a long pointer, in records of a size byte and a long pointer (this one leads to $AA:F31A).
 - $0D:8C1E, $0D:8C27, $0D:9464 and $0D:9CE6: the low two bytes of a 3-byte pointer whose bank byte is $8E, $8F or $90 (a table of long pointers into banks $0E-$10), not a bank $05 address.

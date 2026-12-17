@@ -505,6 +505,12 @@ data_pointers:
   - {at: "$08:E1AF", bank: "$06"}
 data_pointer_halves:
   - {hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}
+  - {hi: "$01:8EB9", lo: "$01:8EB5", bank: "$05"}
+  - {hi: "$01:8EEC", lo: "$01:8EE8", bank: "$05"}
+  - {hi: "$01:8F40", lo: "$01:8F3C", bank: "$05"}
+  - {hi: "$03:8C70", lo: "$03:8C6C", bank: "$05"}
+  - {hi: "$03:9C8A", lo: "$03:9C86", bank: "$05"}
+  - {hi: "$03:A5C8", lo: "$03:A5C4", bank: "$05"}
 
 offset_tables:
   - {base: "$05:805E", end: "$05:81F5", note: palette_cycle_records}
@@ -518,7 +524,8 @@ offset_tables:
   - {base: "$05:AA2D", end: "$05:AAC6", note: sprite_set_aa2d}
   - {base: "$05:AAC7", end: "$05:AAF2", note: sprite_set_aac7}
   - {base: "$05:AAF3", end: "$05:AB4F", note: sprite_set_aaf3}
-  - {base: "$05:AB50", end: "$05:ABE4", note: sprite_set_ab50}
+  - {base: "$05:AB50", end: "$05:AB99", note: sprite_set_ab50}
+  - {base: "$05:AB9A", end: "$05:ABE4", note: sprite_set_ab9a}
   - {base: "$05:ABE5", end: "$05:ACA4", note: sprite_set_abe5}
   - {base: "$05:ACA5", end: "$05:AD64", note: sprite_set_aca5}
   - {base: "$05:AD65", end: "$05:AD89", note: sprite_set_ad65}

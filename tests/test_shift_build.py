@@ -951,6 +951,7 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert grown["operand"] == 36
         assert grown["data_table"] == 600
         assert grown["data_pointer_pair"] == 2
+        assert grown["data_pointer_halves"] == 6
     if bank == 9:
         assert grown["upload_offset"] == 2
         assert grown["operand"] >= 2
@@ -1260,13 +1261,13 @@ def test_pair_outcome_covers_the_carry_at_a_bank_boundary():
     assert _pair_outcome(0x8020, 0x85, 0x8021, 0x85, False) == "bad"
 
 
-UNREFERENCED_SET_STARTS = (0xA886, 0xA929, 0xAAC7, 0xAB50, 0xAD65, 0xAF18, 0xAFB9, 0xB020, 0xB075)
+UNREFERENCED_SET_STARTS = (0xA929, 0xAAC7, 0xAD65, 0xAF18, 0xB020, 0xB075)
 ALLOWED_SET_START_COINCIDENCES = frozenset(
     ("db", a)
     for a in (
         0x0484B6, 0x048A50, 0x05A671, 0x05A819, 0x05AB2F, 0x05AB34, 0x05ACDB, 0x05ACE0, 0x05ACE5,
         0x05ACEA, 0x05AD2B, 0x05AD30, 0x05AD35, 0x05AD3A, 0x05C0A5, 0x05C35F, 0x05C43F, 0x05CC25,
-        0x05D8B3, 0x05EEC9, 0x0682EC, 0x06BBFE, 0x06FA3D, 0x0D8C1E, 0x0D8C27, 0x0D92A1, 0x0D9464,
+        0x05D8B3, 0x05EEC9, 0x0682EC, 0x06992E, 0x06BBFE, 0x06FA3D, 0x0D8C1E, 0x0D8C27, 0x0D92A1, 0x0D9464,
         0x0D9CE6, 0x0DC935, 0x0DC9CE, 0x0EB206, 0x0EB20A, 0x0FAD2D, 0x0FADF6,
     )
 )
@@ -1354,6 +1355,9 @@ def _sprite_set_starts(real_check):
             continue
         pc = snes_to_pc(site.at)
         starts.add(real_check.rom[pc + 1] | real_check.rom[pc + 2] << 8)
+    for half in real_check.hints.data_pointer_halves:
+        if half.bank & 0x7F == 5:
+            starts.add(real_check.rom[snes_to_pc(half.hi) + 1] << 8 | real_check.rom[snes_to_pc(half.lo) + 1])
     return starts
 
 
@@ -1370,10 +1374,71 @@ def sprite_set_starts(real_check):
 
 def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(sprite_set_starts, untyped_words):
     starts = sprite_set_starts
-    assert len(starts) == 32
+    assert len(starts) == 33
     found = {(kind, a) for kind, a, value in untyped_words if value in starts}
     assert found - ALLOWED_SET_START_COINCIDENCES == set()
     assert ALLOWED_SET_START_COINCIDENCES - found == set()
+
+
+HALF_LOADS = {"LDA": "A", "LDX": "X", "LDY": "Y"}
+HALF_STORES = {"STA": "A", "STX": "X", "STY": "Y"}
+HALF_LOOKAHEAD = 6
+HALF_SPAN = 40
+
+
+def _immediate_half_stores(placed, bank_instrs):
+    stores = []
+    for k, a in enumerate(bank_instrs):
+        instr = placed[a]
+        register = HALF_LOADS.get(instr.mnemonic)
+        if register is None or instr.size != 2 or not instr.mode.startswith("immediate"):
+            continue
+        for b in bank_instrs[k + 1:k + 1 + HALF_LOOKAHEAD]:
+            nxt = placed[b]
+            if HALF_STORES.get(nxt.mnemonic) == register and nxt.operand is not None and "immediate" not in nxt.mode:
+                stores.append((a, instr.operand, nxt.mode, nxt.operand))
+                break
+            if HALF_LOADS.get(nxt.mnemonic) == register or nxt.mnemonic in ("JSR", "JSL", "RTS", "RTL", "JMP", "BRA"):
+                break
+    return stores
+
+
+def _xba_halves(placed, bank_instrs):
+    pairs = []
+    for k in range(len(bank_instrs) - 2):
+        first, mid, second = (placed[a] for a in bank_instrs[k:k + 3])
+        if (
+            first.mnemonic == "LDA" and first.size == 2 and first.mode.startswith("immediate")
+            and mid.mnemonic == "XBA"
+            and second.mnemonic == "LDA" and second.size == 2 and second.mode.startswith("immediate")
+        ):
+            pairs.append((bank_instrs[k], bank_instrs[k + 2], first.operand << 8 | second.operand))
+    return pairs
+
+
+def _half_pairs(real_check, starts):
+    placed = real_check.codemap.placed_instrs()
+    by_bank = {}
+    for a in sorted(placed):
+        by_bank.setdefault(a >> 16, []).append(a)
+    found = set()
+    for bank, instrs in by_bank.items():
+        stores = _immediate_half_stores(placed, instrs)
+        for lo, lo_value, mode, dst in stores:
+            for hi, hi_value, mode2, dst2 in stores:
+                if hi != lo and abs(hi - lo) < HALF_SPAN and mode2 == mode and dst2 == dst + 1:
+                    if (hi_value << 8 | lo_value) in starts:
+                        found.add((hi, lo))
+        for hi, lo, value in _xba_halves(placed, instrs):
+            if value in starts:
+                found.add((hi, lo))
+    return found
+
+
+def test_real_rom_every_bank_five_sprite_set_half_pair_is_typed(real_check, sprite_set_starts):
+    typed = {(canonical(h.hi), canonical(h.lo)) for h in real_check.hints.data_pointer_halves if h.bank & 0x7F == 5}
+    found = _half_pairs(real_check, sprite_set_starts)
+    assert found == typed, sorted(f"{hi:06X}/{lo:06X}" for hi, lo in found ^ typed)
 
 
 BANK_SIX_AT = 0x06E3A0
@@ -1751,7 +1816,8 @@ def _bank_five_offset_ends(rom, starts):
         base = 0x050000 | low
         end = sprite_set(base)
         if low in referenced:
-            assert end is not None and end < (0x050000 | high if high else 0x05B382)
+            following = min((v for v in referenced if v > low), default=None)
+            assert end is not None and end < (0x050000 | following if following else 0x05B382)
         else:
             end = max(end or 0, (0x050000 | high) - 1)
         if last and base <= ends[last][1]:
@@ -1776,7 +1842,7 @@ def test_real_rom_offset_table_ends_are_walked_from_the_rom(rom, real_check, spr
 
     hinted = {t.note: (canonical(t.base), canonical(t.end)) for t in load_project_hints(ROOT).offset_tables}
     walked = _bank_six_offset_ends(rom) | _bank_five_offset_ends(rom, sprite_set_starts)
-    assert len(walked) == 37
+    assert len(walked) == 38
     assert hinted == walked
 
 
