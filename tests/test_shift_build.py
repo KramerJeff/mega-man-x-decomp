@@ -6,7 +6,7 @@ import pytest
 from tests.helpers import make_rom
 from tools.check_build import ROOT
 from tools.rom import canonical, snes_to_pc
-from tools.shift_build import ShiftResult, shift_build
+from tools.shift_build import ShiftResult, offset_table_refusal, shift_build
 
 AT = 0x018004
 
@@ -1163,14 +1163,15 @@ def test_force_overrides_offset_table_refusal(tmp_path):
 
 
 def test_mirror_bank_address_is_refused_inside_offset_table(tmp_path):
-    result, out = _run_offsets(tmp_path, 0x818004 & 0x7FFFFF)
+    result, out = _run_offsets(tmp_path, 0x818004)
     assert not result.ok and "offset table" in result.reason
 
 
 def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, rom):
     from tools.hints import load_project_hints
 
-    tables = load_project_hints(ROOT).offset_tables
+    hints = load_project_hints(ROOT)
+    tables = hints.offset_tables
     assert {t.note for t in tables} == {
         "stage_vram_upload_offsets",
         "weapon_palette_offsets",
@@ -1183,8 +1184,7 @@ def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, 
         result = shift_build(rom, ROOT, canonical(table.base) + 1, str(out))
         assert not result.ok and f"inside offset table {table.note}" in result.reason
         assert not out.exists()
-        allowed = shift_build(rom, ROOT, canonical(table.end) + 1, str(out))
-        assert "inside offset table" not in allowed.reason
+        assert offset_table_refusal(hints, canonical(table.end) + 1) is None
 
 
 def test_real_rom_offset_table_ends_are_the_documented_ends(rom):
