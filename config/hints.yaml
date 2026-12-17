@@ -78,6 +78,7 @@ data_tables:
   - {table: "$05:82C2", count: 16, bank: "$05"}
   - {table: "$06:D3C5", count: 4, bank: "$05"}
   - {table: "$06:910B", count: 117, bank: "$06"}
+  - {table: "$06:A03F", count: 14, bank: "$06"}
   - {table: "$06:E4E2", count: 13, bank: "$06"}
   - {table: "$06:E4FC", count: 4, bank: "$06"}
   - {table: "$06:E504", count: 8, bank: "$06"}
@@ -455,6 +456,8 @@ data_pointers:
   - {at: "$08:A7F2", bank: "$05"}
   - {at: "$08:D1F5", bank: "$05"}
   - {at: "$07:F7E1", bank: "$06"}
+  - {at: "$00:C2F9", bank: "$06"}
+  - {at: "$00:C32E", bank: "$06"}
   - {at: "$00:8F18", bank: "$06"}
   - {at: "$00:8F24", bank: "$06"}
   - {at: "$00:C37F", bank: "$06"}

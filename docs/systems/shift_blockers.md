@@ -107,6 +107,8 @@ Bank $06 is data with one object handler at $06:E3A0-$06:E3E9. A shift at $06:E3
 
 Typed (Task 4): the 13 second-level camera region lists ($06:E4FC, 165 words) and `gfx_list_table` ($06:F56F, 60 words) as `data_tables`; the base `ADC #$E41A` at $07:F7E1 and the 35 `MVN` sources with bank $86 as `data_pointers`. With these, the strict classifier finds 0 bad, 0 unexplained and 0 missed bytes for forced inserts at both $06:E3A0 and $06:8000. It only judges typed and labelled references.
 
+Typed (Task 5b): `data_pointer_halves` types the HDMA source `$86:89B0` built at $00:A4E6/$00:A4EB; `$86:910B` (117 words) and `$86:A03F` (14 words) are `data_tables`; the indirect-HDMA bases `ADC #$9EA2` ($00:C2F9) and `ADC #$9FA2` ($00:C32E) are `data_pointers`. A read inside a typed data table entry is now emitted as `table+offset`, so $00:89E1's `lda $910C,y` is `data_06910B+1`. The forced inserts again give 0 bad, 0 unexplained and 0 missed bytes: at $06:E3A0, 157 operands and 238 data table words grew; at $06:8000, 817 operands, 369 data table words and 1 `data_pointer_halves` pair grew.
+
 Blockers the Mesen trace clears (data bank unknown, so no label yet):
 
 - In the $06:E3A0 moved part: $00:B171 and the base `ADC #$F1B7` at $00:B175 (graphics set offsets at $06:F1B7), $00:B275, $00:B284 and $00:B289 (decompression headers at $06:F6F7), and $00:B395 (`gfx_list_table`). They run in the graphics tasks with whatever bank the scheduler had at task start.
@@ -116,7 +118,7 @@ Blockers the Mesen trace clears (data bank unknown, so no label yet):
 Blockers that need more typing:
 
 - In the $06:E3A0 moved part: none left. `camera_region_table` ($06:E4E2, 13 words) is typed since a data table word may point at the exact start of another data table.
-- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 7 pointer tables ($86:8988, $86:910B, $86:98C5, $86:9AB4, $86:A116, $86:A6DE, $86:A03F; $910B validates as 117 words but its interior read `lda $910C,y` would become a raw ref, and $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 (including one built from two 8-bit halves at $00:A4E6/$00:A4EB), and the relative offsets in `weapon_palette_offsets` ($86:A260), the graphics sets ($86:F1B7), the stage graphics table ($86:ACEE), the VRAM upload table ($86:A1D5) and the damage table ($86:EF37), which no key can express. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five.
+- Below $06:E3A0 (only a whole-bank insert): 378 hitbox immediates (+$20 and the player's $0BC8), about 25 other field and table-base immediates, at least 5 pointer tables ($86:8988, $86:98C5, $86:9AB4, $86:A116, $86:A6DE; $98C5 needs record-level work), the table at $86:8133, DMA sources in bank $86 other than the typed `$86:89B0` halves, and the relative offsets in `weapon_palette_offsets` ($86:A260), the graphics sets ($86:F1B7), the stage graphics table ($86:ACEE), the VRAM upload table ($86:A1D5) and the damage table ($86:EF37), which no key can express. The trace gives the 16 raw refs into $ACEE and $A1D5 a bank, but these structures still break on an insert inside them. Neither insert point is inside any of the five.
 
 Verdict: still blocked. `shift_build` keeps refusing bank $06 without `--force`. The $06:E3A0 insert needs the trace (6 refs); a whole-bank insert needs the rest as well.
 

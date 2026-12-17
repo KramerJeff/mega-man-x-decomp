@@ -13,9 +13,9 @@ Verdict: not shiftable yet. The insert the plan uses, at $06:E3A0, still has 6 r
 | Long reads `$86:xxxx` / `$06:xxxx` | all | labels |
 | Absolute reads with unknown DB (raw data refs) | 22 | numbers; see "Raw data refs" |
 | `MVN` with source bank $86 | 35 | the `LDX #imm` source is now a `data_pointers` hint |
-| 16-bit immediates used as a bank $06 address | about 400 | 1 typed ($07:F7E1); the rest open |
-| Pointer tables inside bank $06 | 15 typed, at least 9 open | see below |
-| DMA sources in bank $86 | 4 sites | open |
+| 16-bit immediates used as a bank $06 address | about 400 | 3 typed ($07:F7E1, $00:C2F9, $00:C32E); the rest open |
+| Pointer tables inside bank $06 | 17 typed, at least 7 open | see below |
+| DMA and HDMA sources in bank $86 | 5 sites | 1 typed (`$86:89B0` halves); the rest open |
 
 ## The moved part of an insert at $06:E3A0
 
@@ -137,11 +137,62 @@ Each of these holds a bank $06 address as a plain number.
 
 - Done: `camera_region_table` ($06:E4E2, 13 words) is typed. The $06:E3A0 insert is left with the 5 raw refs and the `ADC #$F1B7` base, all needing the Mesen trace.
 - Hitbox pointers: 376 immediates stored to +$20 (329 `STA $20`/`STX $20`, 7 `STA $0020,X`, of which 29 are an `ADC #base` before the store) and 2 to the player's +$20 at $0BC8 ($03:8664 `#$BB56`, $03:86B8 `#$A552`). `object_test_hitbox_overlap` ($04:9C0E) reads +$20 of both objects with DB $86. 293 distinct values from $A552 to $DE03, all below $06:E3A0. Typing them needs proof that D is an object slot at each store; the tracer does not track D.
-- Other field pointers: +$27 at $01:E84B (`ADC #$D8CB`), $01:E8EC (`ADC #$D913`), $01:EDCE (`#$DBB6`), each read back with `LDA ($27)`; +$38 at $01:D866 and $01:D9FB (`#$C8E9`, no reader found); +$26 at $02:EA7C (`ADC #$DA5F`); table bases at $01:DEDE and $02:E369 (`LDX #$D8A5`), $01:F591 (`#$DE03`), $02:F834, $02:F849, $02:F8A2 (`#$DA3C`), $02:F875, $02:F88F (`#$DA1A`), $03:89F3 (`#$B800`), $03:E311 (`#$D156`), $07:9C90 (`#$CE16`), $07:B955 (`LDX #$D214`), $00:A478 (`ADC #$88E8`), $00:F2F5 (`ADC #$BD6F`), and the HDMA queue addresses at $00:C17E-$00:C1DD and $08:8D5B (`#$9BA3`, `#$9BA7`, `#$9BB7`, `ADC #$C7AF`). Each needs its reader checked. Two can be typed now as `data_pointers` (bank $06): the indirect-HDMA bases $00:C2F9 `ADC #$9EA2` and $00:C32E `ADC #$9FA2`, which are written to the indirect HDMA tables at $7F:D0xx/$7F:D1xx, whose indirect bank is set to $86 by the `MVN` records at $86:A022-$86:A039.
-- Pointer tables in bank $06 that are read with DB $86 and used as pointers: $86:8988 (HDMA table addresses, $00:A4FF), $86:910B ($00:89E9), $86:98C5 ($00:8A89), $86:9AB4 ($00:8BEB), $86:A116 ($00:CBB6; its records hold DMA source words for bank $86, see below), $86:A6DE ($01:80F1), and $86:A03F (14 HDMA table addresses, $A05B-$A0E6, read at $00:C770 and stored to $0AA4 with bank $86). $910B was tried after the table-start change as `{table: "$06:910B", count: 117, bank: "$06"}`. It validates: 117 words end at $91F4 and word 0 points at $91F5, and the callers of $00:89E1 pass immediates $01-$16 or computed ids (`$1F7A`+$37, `$3C`+$10), so the mask $7F is not proved to stay under 117. It was not kept, because the reader's second byte read `lda $910C,y` is an interior reference to the table and became a raw data ref (23, over the limit of 22). $910B stays untyped until interior reads of a table can be labelled. $98C5 needs record-level work, not only that change: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, its words include byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start. The table counts are not proved yet.
+- Other field pointers: +$27 at $01:E84B (`ADC #$D8CB`), $01:E8EC (`ADC #$D913`), $01:EDCE (`#$DBB6`), each read back with `LDA ($27)`; +$38 at $01:D866 and $01:D9FB (`#$C8E9`, no reader found); +$26 at $02:EA7C (`ADC #$DA5F`); table bases at $01:DEDE and $02:E369 (`LDX #$D8A5`), $01:F591 (`#$DE03`), $02:F834, $02:F849, $02:F8A2 (`#$DA3C`), $02:F875, $02:F88F (`#$DA1A`), $03:89F3 (`#$B800`), $03:E311 (`#$D156`), $07:9C90 (`#$CE16`), $07:B955 (`LDX #$D214`), $00:A478 (`ADC #$88E8`), $00:F2F5 (`ADC #$BD6F`), and the HDMA queue addresses at $00:C17E-$00:C1DD and $08:8D5B (`#$9BA3`, `#$9BA7`, `#$9BB7`, `ADC #$C7AF`). Each needs its reader checked. Done (Task 5b): the indirect-HDMA bases $00:C2F9 `ADC #$9EA2` and $00:C32E `ADC #$9FA2` are `data_pointers` (bank $06). See "Task 5b".
+- Pointer tables in bank $06 that are read with DB $86 and used as pointers: $86:8988 (HDMA table addresses, $00:A4FF; 20 words before its first target $89B0), $86:98C5 ($00:8A89), $86:9AB4 ($00:8BEB), $86:A116 ($00:CBB6; its records hold DMA source words for bank $86, see below) and $86:A6DE ($01:80F1). $86:910B and $86:A03F are typed (see "Task 5b"). $98C5 needs record-level work, not only the `table+offset` change: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, its words include byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start. The table counts are not proved yet.
 - `palette_load_set`'s table at $86:8133 (255 used words into the palette set records): typed only when its reads at $02:8021/$02:8026 get a bank.
-- DMA and HDMA sources in bank $86: the HDMA queue entry at $00:A4E6/$00:A4EB builds `$86:89B0` from two 8-bit immediates (`#$B0`, `#$89`), which no hint key expresses; `tilemap` DMA at $00:CBC0 takes its source from records reached from $86:A116 with bank `#$86` at $00:CBD1; `$0505` sprite-queue sources at $00:8ACC, $02:F086, $07:F0DB, $07:FB2B and the DMA at $00:CDDB/$00:CE0E (`#$A400`) need their bank byte checked.
+- DMA and HDMA sources in bank $86: the HDMA queue entry at $00:A4E6/$00:A4EB (`$86:89B0`) is typed (see "Task 5b"); `tilemap` DMA at $00:CBC0 takes its source from records reached from $86:A116 with bank `#$86` at $00:CBD1; `$0505` sprite-queue sources at $00:8ACC, $02:F086, $07:F0DB, $07:FB2B and the DMA at $00:CDDB/$00:CE0E (`#$A400`) need their bank byte checked.
 - Relative offsets: `weapon_palette_offsets` ($86:A260-$86:A551), the graphics set offsets ($86:F1B7-$86:F56E), the stage graphics table read by `stage_gfx_load_task` ($86:ACEE), the VRAM upload table read by `stage_vram_upload_task` ($86:A1D5) and the damage table ($86:EF37, offsets from $EF37 read back with `LDA $EF37,Y`). No key expresses "offset from a base"; an insert inside any of them breaks them. The trace can give the 16 raw refs into $ACEE and $A1D5 a bank, but that only fixes the operands; the offsets inside these structures still break on an insert inside them. The $06:E3A0 and $06:8000 inserts are outside all five.
+
+## Task 5b
+
+### `data_pointer_halves` at $00:A4E6/$00:A4EB
+
+The routine at $00:A4C9 finds a free 7-byte slot in the HDMA queue at $0AA1 and fills it: mode $00, register $32 (colour data), then `LDA #$B0` at $00:A4E6 to +3, `LDA #$89` at $00:A4EB to +4 and `#$86` to +5 and +6. So $00:A4EB is the high byte and $00:A4E6 the low byte of `$86:89B0`, the first HDMA table that `$86:8988` points at. The new key `data_pointer_halves` (`{hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}`) emits `lda.b #(data_0689B0>>8)&$FF` and `lda.b #data_0689B0&$FF`.
+
+### Reads inside a typed data table
+
+An absolute or long read with a known bank that lands inside an entry of a typed data table (not on an entry's first byte) is emitted as `label+N`, with `label` the table start and `N` the byte offset. Before, it was a raw data ref. Reads into jump and code table entries still stay numbers. Reads at an entry's first byte keep their own label, as before.
+
+### `$86:910B`: 117 words
+
+$00:89E1 masks A with $7F, doubles it and reads the word with `lda $910B,y` and `lda $910C,y` (8-bit). Its 19 callers, all `JSR` in bank $00, pass:
+
+- the immediates $01, $04, $05, $06, $10, $15, $16, $1C, $20, $35, $36, $40, $41, $42 and $43;
+- `$3C`+$10, where $3C is a menu cursor wrapped to 0-2 at $00:9277-$00:928D (so $10-$12);
+- the 10 bytes of `data_06BCDB` ($1F, $1D, $2D, $21, $23, $25, $40, $29, $2B, $27) in the loop at $00:EA37;
+- `wram_level_id`+$37 at $00:9846, in stage play. There the level id is a stage number, 0-12 (the 13-entry `camera_region_table` is indexed by it, and the `+$0D`/`-$0D` pairs at $00:9622-$00:968D put it back after loading), so this gives $37-$43. $1F7A has 25 writes and not all were checked; the one from the title screen at $00:86BB is cleared at $00:86A6 before a stage starts.
+
+So the largest id is $43 and every read stays in words 0-67. Even a level id up to $3D would keep the id under 117. The table itself is 117 words: word 0 points at $91F5, right after word 116, and words 68-116 (and word 15) all hold $98C5, the first byte after the lists, as the filler for unused ids. 117 covers every word that can be read and stops at the first target, so it is the count in `hints.yaml`. After the change above, `lda $910C,y` is `data_06910B+1` and raw data refs stay at 22.
+
+### `$86:A03F`: 14 words
+
+$00:C770 reads `data_06A03F` with X = 2 × $0A and stores the word to $0AA4, then `#$86` to $0AA6 and $0AA7. The 14 words point at HDMA tables $A05B-$A0E6, and the first target $A05B is $A03F + 28, so the table has exactly 14 words. $0A is the weapon menu cursor: it starts as `wram_selected_weapon`/2 and the cursor routines $00:C787, $00:C7F6 and $00:C856 only store values 0-13 (`CMP #$0E` wraps to 0; the fixed values are $0B, $0C and $0D).
+
+### Indirect-HDMA bases
+
+$00:C2E9 sets DB $7F and writes `A × 32 + $9EA2` ($00:C2F9) to 14 HDMA lines at $7F:D001-$7F:D028 and `A × 16 + $9FA2` ($00:C32E) to 14 lines at $7F:D101-$7F:D128. The `MVN` records at $86:A022-$86:A039 make the HDMA queue entries for those tables: mode $42 (indirect), source $7F:D000 or $7F:D100, indirect bank $86. So both bases are bank $06 addresses; they are `data_pointers` and emit `adc.w #data_069EA2&$FFFF` and `adc.w #data_069FA2&$FFFF`.
+
+### Counts
+
+`check_build`: raw data refs 22, data table words 1,100 (969 before), data pointer immediates 75 (71 before).
+
+### Forced shifts
+
+| Insert | Grew by one | Bad | Unexplained | Missed |
+| --- | --- | --- | --- | --- |
+| $06:E3A0 (`nop`) | 157 operands, 238 data table words | 0 | 0 | 0 |
+| $06:8000 (`$00`) | 817 operands, 369 data table words, 1 `data_pointer_halves` pair | 0 | 0 | 0 |
+
+Still not growing at $06:E3A0: the 5 raw data refs $00:B171, $00:B275, $00:B284, $00:B289, $00:B395 and the base `ADC #$F1B7` at $00:B175. Nothing typed in this task is in that moved part.
+
+Still not growing at $06:8000:
+
+- all 22 raw data refs (the 6 above, $00:B0AE-$00:B0E4 into $ACEE, $00:B44D-$00:B4C8 into $A1D5, $02:8021/$02:8026 into $8133);
+- 379 immediates stored straight to +$20 or $0BC8 (the hitbox pointers);
+- 799 other untyped 16-bit immediates with a value from $8000 to $FA43. Most are constants that happen to be in range; the field and table bases listed in "Needs typing" are among them. They are not sorted yet;
+- the untyped pointer tables $86:8988, $86:98C5, $86:9AB4, $86:A116, $86:A6DE and $86:8133;
+- the relative offsets in $86:A260, $86:F1B7, $86:ACEE, $86:A1D5 and $86:EF37;
+- the DMA sources in bank $86 listed in "Needs typing".
 
 ## Not moved by the $06:E3A0 insert
 
