@@ -300,4 +300,4 @@ Each possible way to name an address in $12-$19 was checked. None is used beside
 | $18 | built | $18:FFFF | 38 | shiftable |
 | $19 | built | $19:FFFF | 31 | shiftable |
 
-0 bad and 0 missed entries in every build. Banks $13 and $14 have no free byte. A cascade would push the last byte of a screen table into the next bank, but the screens are read with `LDA [$18],Y` and a 16-bit Y: past $FFFF the read goes to $xx:0000 of the next bank, which is not ROM. So the cascade that works for the sound banks is unsound here. The builds have not been booted.
+0 bad and 0 missed entries in every build. Banks $13 and $14 have no free byte. A cascade would push the last byte of a screen table into the next bank, but the screens are read with `LDA [$18],Y` and a 16-bit Y: past $FFFF the read goes to $xx:0000 of the next bank, which is not ROM. So the cascade that works for the sound banks is unsound here. The builds have not been booted. Task 6 proves each shift with the strict classifier in `tests/test_shift_build.py` and keeps the six ROMs as `build/shifted_BB.sfc`.

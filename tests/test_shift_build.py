@@ -613,6 +613,10 @@ FORCED_BANKS = [0x06]
 BANK_SIX_START_AT = 0x068000
 CHAIN_BANKS = (0x09, 0x0A, 0x0B, 0x0C)
 CASCADE_BANKS = [0x0A]
+STAGE_BANKS = [0x12, 0x15, 0x16, 0x17, 0x18, 0x19]
+REFUSED_STAGE_BANKS = [0x13, 0x14]
+LONG_WORDS_INTO = {0x12: 74, 0x15: 78, 0x16: 61, 0x17: 13, 0x18: 38, 0x19: 31}
+BANK_12_ZEROS = (0x12FFCF, 0x12FFFF)
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
 
@@ -728,7 +732,20 @@ def _chain_heads(real_check, bank):
     return sorted({e.header for e in _upload_entries(real_check) if e.used and e.header >> 16 & 0x7F == bank})
 
 
+def _stage_end(real_check, bank):
+    if bank != 0x12:
+        return _run_end(real_check, bank)
+    from tools.extract_assets import load_assets
+
+    assets = load_assets(os.path.join(ROOT, "config", "assets.yaml"))
+    screens = min(snes_to_pc(a.start) for a in assets if a.start >> 16 == 0x12 and "screens" in a.name)
+    assert real_check.rom[screens - 1] == 0xFF
+    return screens
+
+
 def _site(real_check, first_placed, bank):
+    if bank in STAGE_BANKS:
+        return bank << 16 | 0x8000, _stage_end(real_check, bank), 0x00
     if bank == 5:
         return 0x058000, _run_end(real_check, bank), 0x00
     if bank not in CHAIN_BANKS:
@@ -904,7 +921,7 @@ def build_shifted(real_check, real_asm_lines):
             index = head_index(bank, lines)
         else:
             index = 1
-        trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS or key == BANK_SIX_START_AT)
+        trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS or bank in STAGE_BANKS or key == BANK_SIX_START_AT)
         assert trimmed is not None
         return trimmed
 
@@ -916,7 +933,7 @@ def build_shifted(real_check, real_asm_lines):
         return assemble_lines({f"bank_{bank:02X}.asm": site(key)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + [BANK_SIX_START_AT]
+        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + STAGE_BANKS + [BANK_SIX_START_AT]
         built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
 
@@ -959,6 +976,25 @@ def test_real_rom_shift_each_bank(rom, real_check, first_placed, shifted, bank):
         assert built[q:q + 3] == rom[q - 1:q + 2]
 
 
+@pytest.mark.parametrize("bank", STAGE_BANKS)
+def test_real_rom_shift_each_stage_bank(rom, real_check, first_placed, shifted, bank):
+    at, end, insert = _site(real_check, first_placed, bank)
+    built = shifted(bank)
+    assert len(built) == len(rom)
+    assert built[snes_to_pc(at)] == insert == 0
+    grown, bad, unexplained, missed = _classify(real_check, rom, built, at, end, insert)
+    assert not bad, bad[:10]
+    assert not unexplained, [hex(p) for p in unexplained[:20]]
+    assert not missed, [(k, hex(q)) for k, q in missed[:10]]
+    assert grown == {"long_data_table": LONG_WORDS_INTO[bank]}
+
+
+def test_real_rom_bank_12_end_zeros_are_not_padding(rom, shifted):
+    low, high = (snes_to_pc(a) for a in BANK_12_ZEROS)
+    assert rom[low:high + 1] == bytes(high + 1 - low)
+    assert shifted(0x12)[low:high + 1] == rom[low:high + 1]
+
+
 def _end_to_end_worker(at):
     import tempfile
 
@@ -979,13 +1015,14 @@ CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
 E2E_BANKS = [0, 5, 0x0A, 0x0B]
 
 
-E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, CHAIN_REFUSAL_ATS[0]]
+STAGE_REFUSAL_ATS = [bank << 16 | 0x8000 for bank in REFUSED_STAGE_BANKS]
+E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, CHAIN_REFUSAL_ATS[0]] + STAGE_REFUSAL_ATS
 
 
 @pytest.fixture(scope="module")
 def end_to_end_runs(real_check, first_placed, early_end_to_end):
     ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
-    assert ats + CHAIN_REFUSAL_ATS[:1] == E2E_ATS
+    assert ats + CHAIN_REFUSAL_ATS[:1] + STAGE_REFUSAL_ATS == E2E_ATS
     return early_end_to_end
 
 
@@ -1031,6 +1068,13 @@ def test_classifier_flags_a_word_that_grew_toward_another_bank(rom, real_check, 
     built[item[1]] += 1
     _, bad, _, _ = _classify(real_check, rom, bytes(built), first_placed[2])
     assert ("operand", item[1]) in bad
+
+
+@pytest.mark.parametrize("bank", REFUSED_STAGE_BANKS)
+def test_real_rom_stage_bank_without_free_space_is_refused(real_check, end_to_end, bank):
+    ok, reason, data = end_to_end(bank << 16 | 0x8000)
+    assert not ok and "free space" in reason
+    assert data is None
 
 
 def test_real_rom_bank_six_is_refused_without_force(tmp_path, rom):
