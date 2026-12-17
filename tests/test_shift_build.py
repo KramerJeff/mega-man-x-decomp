@@ -815,7 +815,7 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
         known = _fold(old >> 16) if size == 3 else target_bank
         hit = known is not None and inside(known, old & 0xFFFF)
         if new != old:
-            if hit and (new == old + 1 or (size == 3 and _grown_across_banks(old, new))):
+            if hit and (_grown_across_banks(old, new) if size == 3 else new == old + 1):
                 explained.update(range(moved(q), moved(q) + size))
                 grown[kind] = grown.get(kind, 0) + 1
             else:
@@ -1946,3 +1946,11 @@ def test_real_rom_insert_after_the_removed_padding_byte_is_refused(real_check, r
     lines = real_asm_lines(0x12)
     index = lines.index("stage_02_layer2_screens:")
     assert shift_lines(lines, index, True) is None
+
+
+def test_classifier_refuses_a_three_byte_word_that_would_wrap_into_a_bank_start_at_zero():
+    fake, rom = _long_table_fake(b"\xFF\xFF\x05", record=True, size=0x40000)
+    new = {snes_to_pc(0x058000): 0x00, snes_to_pc(0x058001): 0x00, snes_to_pc(0x058002): 0x06}
+    built = _shifted_bytes(rom, SITE_AT, SITE_PC + 0x9000, new)
+    _, bad, _, _ = _classify(fake, rom, built, SITE_AT, SITE_PC + 0x9000)
+    assert ("long_record_pointer", snes_to_pc(0x058000)) in bad

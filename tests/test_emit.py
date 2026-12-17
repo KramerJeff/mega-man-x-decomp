@@ -1756,3 +1756,14 @@ def test_long_record_pointer_emits_dl_and_keeps_the_mirror_bit(tmp_path):
 def test_long_record_words_count_as_long_data_table_words(tmp_path):
     _, result = _long_record_build(tmp_path)
     assert result.long_data_table_words == 2 and result.data_table_words == 0
+
+
+def test_interior_read_of_a_long_record_pointer_uses_its_label_offset(tmp_path):
+    rom = make_rom({**LR_CHUNKS, 0x8000: b"\xB9\x12\x80\x60"})
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 5, 1, None, count=2, long=True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    cm.data_bank = {a: 0x80 for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "lda.w data_008011+1,y" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
