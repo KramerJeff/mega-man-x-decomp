@@ -37,6 +37,16 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert "yield-dependent refs verified: 0\n" in out and "yield-dependent refs unverified: 767\n" in out
     assert "contradicted" not in out and "db trace sites" not in out
     assert real_check.emitted.raw_data_refs == 22 and real_check.emitted.unplaced == 0
+    for line in (
+        "raw data refs: 22",
+        "raw table words: 0",
+        "raw jumps: 0",
+        "raw indirect: 0",
+        "tables skipped: 0",
+        "data table words: 1100",
+        "data pointer immediates: 75",
+    ):
+        assert f"\n{line}\n" in out, line
 
 
 def test_check_build_extracts_missing_assets(tmp_path, monkeypatch):
