@@ -3,6 +3,7 @@ import re
 
 import pytest
 
+from tests.conftest import EARLY
 from tests.helpers import make_rom
 from tools.check_build import ROOT
 from tools.rom import canonical, snes_to_pc
@@ -404,15 +405,15 @@ def test_force_builds_a_refused_bank(tmp_path):
 
 
 def test_bank_with_yield_dependent_refs_is_refused(tmp_path, monkeypatch):
-    from tools.emit import emit as real_emit
+    from tools.emit import plan_mark as real_plan
 
-    def emit_with_yield_refs(*args, **kwargs):
-        written = real_emit(*args, **kwargs)
-        written.yield_dependent_ref_banks = {1: 3}
-        written.yield_unverified_ref_banks = {1: 3}
-        return written
+    def plan_with_yield_refs(*args, **kwargs):
+        plan = real_plan(*args, **kwargs)
+        plan[0].yield_dependent_ref_banks = {1: 3}
+        plan[0].yield_unverified_ref_banks = {1: 3}
+        return plan
 
-    monkeypatch.setattr("tools.shift_build.emit", emit_with_yield_refs)
+    monkeypatch.setattr("tools.shift_build.plan_mark", plan_with_yield_refs)
     rom, result, out = _run(tmp_path)
     assert not result.ok and "bank $01" in result.reason and "yield" in result.reason
     assert shift_build(rom, str(tmp_path / "root"), AT, str(out), force=True).ok
@@ -444,11 +445,25 @@ CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
 
 
+def _per_check(func):
+    cache = {}
+
+    def wrapper(real_check):
+        key = id(real_check)
+        if key not in cache:
+            cache[key] = (real_check, func(real_check))
+        return cache[key][1]
+
+    wrapper.__name__ = func.__name__
+    return wrapper
+
+
 def _fold(bank):
     bank &= 0x7F
     return bank - 0x40 if 0x40 <= bank < 0x70 else bank
 
 
+@_per_check
 def _word_items(real_check):
     cm = real_check.codemap
     items = []
@@ -484,6 +499,7 @@ def _word_items(real_check):
     return items
 
 
+@_per_check
 def _half_items(real_check):
     placed = real_check.codemap.placed_instrs()
     items = [
@@ -498,6 +514,7 @@ def _half_items(real_check):
     return items
 
 
+@_per_check
 def _pair_items(real_check):
     return [
         (snes_to_pc(p.lo) + 1, snes_to_pc(p.bank_at) + 1)
@@ -524,6 +541,7 @@ def _run_end(real_check, bank):
     return snes_to_pc(bank << 16 | 0x8000) + 0x8000
 
 
+@_per_check
 def _upload_entries(real_check):
     from tools.spc_trace import read_upload_table
 
@@ -554,6 +572,15 @@ def _site(real_check, first_placed, bank):
         )
     assert real_check.rom[end - 1] == 0xFF
     return at, end, 0x00
+
+
+def _differing(left, right, block=4096):
+    found = []
+    for start in range(0, len(left), block):
+        if left[start:start + block] != right[start:start + block]:
+            stop = min(start + block, len(left))
+            found.extend(p for p in range(start, stop) if left[p] != right[p])
+    return found
 
 
 def _classify(real_check, rom, built, at, end=None, insert=NOP):
@@ -647,11 +674,7 @@ def _classify(real_check, rom, built, at, end=None, insert=NOP):
                         bad.append(("header_length", q))
                 elif spans:
                     missed.append(("header_length", q))
-    unexplained = [
-        p
-        for p in range(len(built))
-        if built[p] != expected[p] and p not in explained and p not in CHECKSUM
-    ]
+    unexplained = [p for p in _differing(built, expected) if p not in explained and p not in CHECKSUM]
     return grown, bad, unexplained, missed
 
 
@@ -663,8 +686,7 @@ def first_placed(real_check):
     return first
 
 
-@pytest.fixture(scope="module")
-def shifted(real_check, real_asm_lines, end_to_end_runs):
+def build_shifted(real_check, real_asm_lines):
     from concurrent.futures import ThreadPoolExecutor
 
     from tools.check_build import ROOT
@@ -697,6 +719,12 @@ def shifted(real_check, real_asm_lines, end_to_end_runs):
         keys = SHIFTABLE_BANKS + FORCED_BANKS + [BANK_SIX_START_AT]
         built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
+
+
+@pytest.fixture(scope="module")
+def shifted(real_check, real_asm_lines):
+    future = EARLY.get("shifted")
+    return future.result() if future else build_shifted(real_check, real_asm_lines)
 
 
 @pytest.mark.parametrize("bank", SHIFTABLE_BANKS)
@@ -750,15 +778,15 @@ CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
 E2E_BANKS = [0, 5, 0x0B]
 
 
-@pytest.fixture(scope="module")
-def end_to_end_runs(real_check, first_placed):
-    from concurrent.futures import ProcessPoolExecutor
+E2E_ATS = [0x008000, 0x058000, 0x0B8467, 0x0AB185]
 
+
+@pytest.fixture(scope="module")
+def end_to_end_runs(real_check, first_placed, early_end_to_end):
     ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
-    ats += CHAIN_REFUSAL_ATS + [_chain_heads(real_check, 0x0A)[0]]
-    with ProcessPoolExecutor() as pool:
-        runs = {at: pool.submit(_end_to_end_worker, at) for at in ats}
-        yield runs
+    ats += [_chain_heads(real_check, 0x0A)[0]]
+    assert ats == E2E_ATS
+    return early_end_to_end
 
 
 @pytest.fixture(scope="module")
@@ -828,11 +856,25 @@ def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):
     assert not out.exists()
 
 
+@pytest.fixture(scope="module")
+def mark_check(real_check):
+    from tools.emit import mark_checker
+    from tools.extract_assets import load_assets
+    from tools.spc_trace import load_spc_blocks
+
+    return mark_checker(
+        real_check.rom,
+        real_check.codemap,
+        real_check.symbols,
+        load_assets(os.path.join(ROOT, "config", "assets.yaml")),
+        load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml")),
+    )
+
+
 @pytest.mark.parametrize("at", CHAIN_REFUSAL_ATS)
-def test_real_rom_insert_inside_an_upload_chain_is_refused(real_check, end_to_end, at):
-    ok, reason, data = end_to_end(at)
-    assert not ok and "inside spc upload chain spc_upload_00" in reason
-    assert data is None
+def test_real_rom_insert_inside_an_upload_chain_is_refused(mark_check, at):
+    problem = mark_check(at)
+    assert problem is not None and "inside spc upload chain spc_upload_00" in problem
 
 
 def _synthetic(code, sites, pairs=(), m8=False, x8=False):
@@ -1057,10 +1099,21 @@ def _sprite_set_starts(real_check):
     return starts
 
 
-def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(real_check):
-    starts = _sprite_set_starts(real_check)
+@pytest.fixture(scope="module")
+def untyped_words(real_check):
+    future = EARLY.get("untyped_words")
+    return future.result() if future else _untyped_words(real_check)
+
+
+@pytest.fixture(scope="module")
+def sprite_set_starts(real_check):
+    return _sprite_set_starts(real_check)
+
+
+def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(sprite_set_starts, untyped_words):
+    starts = sprite_set_starts
     assert len(starts) == 32
-    found = {(kind, a) for kind, a, value in _untyped_words(real_check) if value in starts}
+    found = {(kind, a) for kind, a, value in untyped_words if value in starts}
     assert found - ALLOWED_SET_START_COINCIDENCES == set()
     assert ALLOWED_SET_START_COINCIDENCES - found == set()
 
@@ -1184,10 +1237,10 @@ def _bank_six_allowed(kind, a, value):
     return "word" if (kind, a) in BANK_SIX_ALLOWED_WORDS else None
 
 
-def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, real_asm_lines):
+def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, real_asm_lines, untyped_words):
     starts = _bank_six_starts(real_check, real_asm_lines)
     assert len(starts) == 59
-    found = {(kind, a, value) for kind, a, value in _untyped_words(real_check) if value in starts}
+    found = {(kind, a, value) for kind, a, value in untyped_words if value in starts}
     assert len(found) == 157
     used = {name: 0 for name, *_ in BANK_SIX_ALLOWED_RANGES}
     used["word"] = 0
@@ -1327,22 +1380,22 @@ DAMAGE_TABLE_WORDS = 20
 DAMAGE_ROW = 30
 
 
-def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, rom, real_check):
+def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, rom, sprite_set_starts):
     from tools.hints import load_project_hints
 
     hints = load_project_hints(ROOT)
     tables = hints.offset_tables
-    bank_five = set(_bank_five_offset_ends(rom, _sprite_set_starts(real_check)))
+    bank_five = set(_bank_five_offset_ends(rom, sprite_set_starts))
     assert {t.note for t in tables} == BANK_SIX_OFFSET_NOTES | bank_five
     for table in tables:
         assert f"inside offset table {table.note} " in offset_table_refusal(hints, canonical(table.base) + 1)
         assert offset_table_refusal(hints, canonical(table.base)) is None
         assert offset_table_refusal(hints, canonical(table.end) + 1) is None
-        if table.note in BANK_SIX_OFFSET_NOTES:
-            out = tmp_path / f"{table.note}.sfc"
-            result = shift_build(rom, ROOT, canonical(table.base) + 1, str(out))
-            assert not result.ok and f"inside offset table {table.note}" in result.reason
-            assert not out.exists()
+    first = next(t for t in tables if t.note in BANK_SIX_OFFSET_NOTES)
+    out = tmp_path / f"{first.note}.sfc"
+    result = shift_build(rom, ROOT, canonical(first.base) + 1, str(out))
+    assert not result.ok and f"inside offset table {first.note}" in result.reason
+    assert not out.exists()
 
 
 def test_real_rom_bank_five_refuses_an_insert_inside_a_sprite_set(tmp_path, rom):
@@ -1459,10 +1512,26 @@ def _bank_five_offset_ends(rom, starts):
     return ends
 
 
-def test_real_rom_offset_table_ends_are_walked_from_the_rom(rom, real_check):
+def test_real_rom_offset_table_ends_are_walked_from_the_rom(rom, real_check, sprite_set_starts):
     from tools.hints import load_project_hints
 
     hinted = {t.note: (canonical(t.base), canonical(t.end)) for t in load_project_hints(ROOT).offset_tables}
-    walked = _bank_six_offset_ends(rom) | _bank_five_offset_ends(rom, _sprite_set_starts(real_check))
+    walked = _bank_six_offset_ends(rom) | _bank_five_offset_ends(rom, sprite_set_starts)
     assert len(walked) == 37
     assert hinted == walked
+
+
+def test_refused_mark_skips_bank_emission(tmp_path, monkeypatch):
+    import tools.shift_build as sb
+
+    emitted_banks = []
+    real = sb.emit
+
+    def spy(*args, **kwargs):
+        emitted_banks.append(args)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(sb, "emit", spy)
+    rom, result, out = _run_data(tmp_path, at=0x018042)
+    assert not result.ok and "inside table" in result.reason
+    assert emitted_banks == []

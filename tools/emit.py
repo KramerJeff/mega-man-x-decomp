@@ -454,10 +454,7 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
     return None
 
 
-def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
-    out_dir = str(out_dir)
-    os.makedirs(out_dir, exist_ok=True)
-    banks = len(rom) // 0x8000
+def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     written = Emitted()
     placed = _place(rom, cm, symbols)
     written.skipped = placed.skipped
@@ -571,6 +568,28 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None):
         written.mark_error = _mark_error(mark[0], written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
         mark_data = written.mark_error is None and mark[0] not in placed.starts
         written.mark_data = mark_data
+    return written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, tables, drivers
+
+
+def plan_mark(rom, cm, symbols, assets, spc_blocks, at):
+    return _plan(rom, cm, symbols, assets, spc_blocks, (at, "m"))
+
+
+def mark_checker(rom, cm, symbols, assets, spc_blocks):
+    plan = _plan(rom, cm, symbols, assets, spc_blocks, None)
+    written, placed, names, _, table_lines, data_names, _, _, spc_at, _, _, tables, drivers = plan
+    return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
+
+
+def mark_problem(rom, cm, symbols, assets, spc_blocks, at):
+    return mark_checker(rom, cm, symbols, assets, spc_blocks)(at)
+
+
+def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=None):
+    out_dir = str(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    banks = len(rom) // 0x8000
+    written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, _, _ = plan or _plan(rom, cm, symbols, assets, spc_blocks, mark)
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
         if offset_from is None:

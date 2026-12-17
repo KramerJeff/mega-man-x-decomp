@@ -7,7 +7,7 @@ import tempfile
 from dataclasses import dataclass
 
 from tools.check_build import ROOT, run_asar
-from tools.emit import emit
+from tools.emit import emit, plan_mark
 from tools.extract_assets import extract, load_assets
 from tools.hints import load_project_hints
 from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path
@@ -158,12 +158,14 @@ def _shift(rom, root, at, work, force=False):
     base = load_symbols(os.path.join(root, "symbols"))
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
-    emitted = emit(rom, codemap, base, work, assets, load_spc_blocks(os.path.join(root, "config", "spc.yaml")), (at, MARK))
-    refused = refused_banks(emitted, db_trace)
+    spc_blocks = load_spc_blocks(os.path.join(root, "config", "spc.yaml"))
+    plan = plan_mark(rom, codemap, base, assets, spc_blocks, at)
+    refused = refused_banks(plan[0], db_trace)
     if bank in refused and not force:
         return _refusal(bank, refused[bank])
-    if emitted.mark_error:
-        return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {emitted.mark_error}")
+    if plan[0].mark_error:
+        return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {plan[0].mark_error}")
+    emitted = emit(rom, codemap, base, work, assets, spc_blocks, (at, MARK), plan)
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
