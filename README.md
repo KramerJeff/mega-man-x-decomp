@@ -79,5 +79,16 @@ Bank $0A has no free byte of its own, so its shift is a cascade: the last byte o
 Some banks are refused unless `--force` is given, and the reason names the rule: bank $06 for its untyped data pointers (Phase 2g); any bank read by a yield-dependent reference that `config/db_trace.yaml` does not verify, or whose traced bank contradicts the keep view; and any bank other than $06 that a traced data bank points into at a resume site that yield-dependent references read after. With the committed empty trace the only refused bank is $06.
 2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.
 3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway. For $00 also watch the fade in and fade out between screens, and for $04 the stage tile patches and the text boxes.
+   For the stage ROMs, play the level in the last column (levels from `docs/systems/stage_banks.md`, "Map"). Level 0 is the intro stage; 1-8 are the stage select slots.
+
+| File | Play this | Bank structures it reads |
+| --- | --- | --- |
+| `build/shifted_12.sfc` | the intro stage (level 0) | layout $12:8140, layer 1 screens $12:E180 |
+| `build/shifted_15.sfc` | the intro stage, then any boss intro room | collision $15:E1E1; boss intro screens $15:8D80 |
+| `build/shifted_16.sfc` | the intro stage (level 0) | chunks $16:C428 and $16:CF78 |
+| `build/shifted_17.sfc` | stage select level 1, or level 5 | layer 2 chunks $17:8000 (level 1), $17:8410 and $17:9320 (level 5) |
+| `build/shifted_18.sfc` | stage select level 2, 3, 4, 5 or 8, plus any boss intro room | blocks $18:8000 (level 2), $18:FCC0 (boss intro room) |
+| `build/shifted_19.sfc` | the intro stage (level 0) | blocks $19:8000 |
+
 4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.
 Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works. The `build/shifted_05.sfc` built before Phase 2h Task 5d was wrong (six sprite set pointers were stale) and must be rebuilt and re-booted. The other seventeen files, including the rebuilt `build/shifted_05.sfc`, `build/shifted_09.sfc`, `build/shifted_0A.sfc`, `build/shifted_0B.sfc` and `build/shifted_0C.sfc` and the six stage bank files, are untested.
