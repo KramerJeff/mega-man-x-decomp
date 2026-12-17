@@ -38,6 +38,11 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - Recomp code is PolyForm Noncommercial. Read it and compare against it, never copy its code into this repo.
 - Names are `snake_case` for routines and RAM (`player_dash_update`, `wram_player_x_pos`), `UPPER_SNAKE` for constants.
 
+## C port rules
+- No inline assembly and no `__asm__` blocks in the C port.
+- No code whose only purpose is to make the RAM comparison pass. If the C and the original disagree, fix the C to do what the original does.
+- Keep an original-game bug only when the disassembly shows it. Write each one up in `docs/systems/bugs.md` with the routine and what it does wrong.
+
 ## Research loop
 1. `python -m tools.report` and `python -m tools.suggest` list stops, candidates and unused hints.
 2. Trace a system by hand, then add hints to `config/hints.yaml`. Script-generated jump tables live in `config/hints_generated.yaml`; an address may not appear in both files.
