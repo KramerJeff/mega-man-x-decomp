@@ -1698,22 +1698,29 @@ def _long_build(tmp_path, chunks=LONG_CHUNKS, db=0x81, table=None):
     return rom, result, (tmp_path / "bank_01.asm").read_text()
 
 
-def test_long_data_table_emits_dl_with_mirror_bit(tmp_path):
-    rom, result, text = _long_build(tmp_path)
+@pytest.fixture(scope="module")
+def long_built(tmp_path_factory):
+    out = tmp_path_factory.mktemp("long_built")
+    rom, result, text = _long_build(out)
+    return rom, result, text, out, assemble(out / "main.asm")
+
+
+def test_long_data_table_emits_dl_with_mirror_bit(long_built):
+    rom, result, text, _, built = long_built
     lines = text.splitlines()
     assert lines.count("dl data_128000|$800000") == 2
     assert lines.count("dl data_128000") == 1
     assert "data_018010:" in lines and lines.count("data_128000:") == 0
     assert result.long_data_table_words == 3 and result.data_table_words == 0
     assert result.raw_table_words == 0 and result.tables_skipped == 0
-    assert assemble(tmp_path / "main.asm") == rom
+    assert built == rom
 
 
-def test_read_of_the_bank_byte_inside_a_long_entry_uses_table_offset(tmp_path):
-    rom, result, _ = _long_build(tmp_path)
-    assert "lda.w data_018010+2&$FFFF,y" in (tmp_path / "bank_00.asm").read_text()
+def test_read_of_the_bank_byte_inside_a_long_entry_uses_table_offset(long_built):
+    rom, result, _, out, built = long_built
+    assert "lda.w data_018010+2&$FFFF,y" in (out / "bank_00.asm").read_text()
     assert result.raw_data_refs == 0
-    assert assemble(tmp_path / "main.asm") == rom
+    assert built == rom
 
 
 def test_long_data_table_with_a_code_target_stays_numeric(tmp_path):
