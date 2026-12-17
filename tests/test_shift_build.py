@@ -1056,6 +1056,126 @@ def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(real_check
     assert ALLOWED_SET_START_COINCIDENCES - found == set()
 
 
+BANK_SIX_AT = 0x06E3A0
+BANK_SIX_STALE = (0x00B171, 0x00B175, 0x00B275, 0x00B284, 0x00B289, 0x00B395)
+BANK_SIX_BASE_IMMEDIATE = 0x00B175
+
+
+@pytest.fixture(scope="module")
+def bank_six_shifted(real_check, real_asm_lines):
+    from tools.check_build import ROOT
+    from tools.shift_build import assemble_lines, shift_lines
+
+    lines = real_asm_lines(6)
+    trimmed = shift_lines(lines, lines.index("code_06E3A0:"), False)
+    assert trimmed is not None
+    return assemble_lines({"bank_06.asm": trimmed}, os.path.join(ROOT, "asm"))
+
+
+def _stale_references(real_check, rom, built, at):
+    pc = snes_to_pc(at)
+    end = _run_end(real_check, at >> 16)
+    low = at & 0xFFFF
+    placed = real_check.codemap.placed_instrs()
+
+    def moved(q):
+        return q + 1 if pc <= q < end - 1 else q
+
+    stale = set()
+    for site in real_check.emitted.raw_data_ref_sites:
+        q = snes_to_pc(site) + 1
+        value = int.from_bytes(rom[q:q + 2], "little")
+        if value >= low and built[moved(q):moved(q) + 2] == rom[q:q + 2]:
+            stale.add(site)
+    q = snes_to_pc(BANK_SIX_BASE_IMMEDIATE) + 1
+    assert placed[BANK_SIX_BASE_IMMEDIATE].mode == "immediate_m"
+    assert int.from_bytes(rom[q:q + 2], "little") == 0xF1B7
+    assert built[moved(q):moved(q) + 2] == rom[q:q + 2]
+    stale.add(BANK_SIX_BASE_IMMEDIATE)
+    return stale
+
+
+def test_real_rom_forced_shift_bank_six(rom, real_check, bank_six_shifted):
+    built = bank_six_shifted
+    assert len(built) == len(rom)
+    assert built[snes_to_pc(BANK_SIX_AT)] == NOP
+    grown, bad, unexplained, missed = _classify(real_check, rom, built, BANK_SIX_AT)
+    assert not bad, bad[:10]
+    assert not unexplained, [hex(p) for p in unexplained[:20]]
+    assert not missed, [(k, hex(q)) for k, q in missed[:10]]
+    assert grown == {"operand": 157, "data_table": 238}
+    stale = _stale_references(real_check, rom, built, BANK_SIX_AT)
+    assert sorted(stale) == list(BANK_SIX_STALE)
+
+
+def test_stale_references_notice_a_raw_ref_that_followed_the_insert(real_check, rom, bank_six_shifted):
+    built = bytearray(bank_six_shifted)
+    site = snes_to_pc(0x00B395) + 1
+    built[site:site + 2] = (int.from_bytes(rom[site:site + 2], "little") + 1).to_bytes(2, "little")
+    stale = _stale_references(real_check, rom, bytes(built), BANK_SIX_AT)
+    assert 0x00B395 not in stale
+
+
+BANK_SIX_LOW = 0xE3A0
+BANK_SIX_LAST_START = 0xF6FB
+BANK_SIX_EXTRA_STARTS = (0xF1B7, 0xF6F7, 0xF6F9, 0xF6FB)
+BANK_SIX_REFERENCE = re.compile(r"(?:data|code)_06([0-9A-F]{4})")
+BANK_SIX_ALLOWED_RANGES = (
+    ("sprite builder banks", 0x0D0000, 0x100000, None),
+    ("sample bank", 0x0C0000, 0x0D0000, None),
+    ("bank 5 palettes", 0x05B700, 0x05FFA0, None),
+    ("bank 5 frame bank and last bytes", 0x05A597, 0x05B382, 0xE47F),
+    ("unreached fragment $00:E2CB", 0x00E2CB, 0x00E3A8, None),
+    ("dead code $02:FCED", 0x02FCED, 0x02FD09, None),
+    ("dead code $02:FD92", 0x02FD92, 0x02FD9F, None),
+    ("unreached block $04:833D", 0x04833D, 0x048EEA, None),
+)
+BANK_SIX_ALLOWED_WORDS = frozenset(
+    ("db", a) for a in (0x068ADF, 0x068B5D, 0x0699F4, 0x06CCD2, 0x06CD5B, 0x06CFCC)
+)
+BANK_SIX_OPEN_BLOCKERS = frozenset({("imm", 0x00B175)})
+
+
+def _bank_six_starts(real_check, real_asm_lines):
+    found = set()
+    for bank in range(0x10):
+        for line in real_asm_lines(bank):
+            if line.startswith(("dw ", "dl ", "db ")) or line.endswith(":"):
+                continue
+            for match in BANK_SIX_REFERENCE.finditer(line):
+                found.add(int(match.group(1), 16))
+    found.update(a & 0xFFFF for a, n in real_check.symbols.rom.items() if a >> 16 == 6)
+    q = snes_to_pc(0x06E4E2)
+    found.update(real_check.rom[q + 2 * i] | real_check.rom[q + 2 * i + 1] << 8 for i in range(13))
+    found.update(BANK_SIX_EXTRA_STARTS)
+    return {a for a in found if BANK_SIX_LOW <= a <= BANK_SIX_LAST_START}
+
+
+def _bank_six_allowed(kind, a, value):
+    for name, lo, hi, only in BANK_SIX_ALLOWED_RANGES:
+        if lo <= a < hi and (only is None or value == only):
+            return name
+    return "word" if (kind, a) in BANK_SIX_ALLOWED_WORDS else None
+
+
+def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, real_asm_lines):
+    starts = _bank_six_starts(real_check, real_asm_lines)
+    assert len(starts) == 59
+    found = {(kind, a, value) for kind, a, value in _untyped_words(real_check) if value in starts}
+    assert len(found) == 157
+    used = {name: 0 for name, *_ in BANK_SIX_ALLOWED_RANGES}
+    used["word"] = 0
+    open_words = set()
+    for kind, a, value in found:
+        name = _bank_six_allowed(kind, a, value)
+        if name is None:
+            open_words.add((kind, a))
+        else:
+            used[name] += 1
+    assert open_words == BANK_SIX_OPEN_BLOCKERS
+    assert all(used.values()), used
+    assert used["word"] == len(BANK_SIX_ALLOWED_WORDS)
+
 def _data_halves_fake(hi, lo):
     from types import SimpleNamespace
 

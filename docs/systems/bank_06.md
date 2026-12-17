@@ -85,7 +85,7 @@ Both builds were made with `python -m tools.shift_build --force` and checked wit
 
 | Insert | Grew by one | Bad | Unexplained | Missed |
 | --- | --- | --- | --- | --- |
-| $06:E3A0 (`nop`) | 157 operands, 225 data table words | 0 | 0 | 0 |
+| $06:E3A0 (`nop`) | 157 operands, 238 data table words | 0 | 0 | 0 |
 | $06:8000 (`$00`) | 815 operands, 225 data table words | 0 | 0 | 0 |
 
 The classifier only judges typed or labelled references. A second check looked at the 19 known untyped references into the moved part of the $06:E3A0 insert: all 19 point into the moved part and did not grow, so both builds are wrong at those places. For the $06:8000 insert the untyped references in "Open blockers" break it too.
@@ -110,6 +110,24 @@ Result: 166 words. 19 are the known blockers (`ADC #$F1B7` at $00:B175 and the 1
 - $06:CFCC: the x and y bytes of a 4-byte hitbox record at $86:CFCC; $08:9D9E sets +$20 to `#$CF94` plus 4 × n.
 
 So no pointer into the moved part was found beyond the 19 blockers. The scan only finds words that equal a start; a pointer to the middle of a structure, or one built by arithmetic, would not show.
+
+### The scan as a test
+
+`test_real_rom_no_untyped_word_equals_a_bank_six_structure_start` runs the scan on every build. It uses 59 starts (every `data_06xxxx`/`code_06xxxx` label that an instruction operand names in the range $E3A0-$F6FB, the three named tables, the 13 camera list starts, $F1B7, $F6F7, $F6F9, $F6FB) and finds 157 untyped words. Each is allowed by a region rule or a hand-listed word; the test fails on any other word and on any rule that matches nothing. The one word left open is the blocker `ADC #$F1B7` at $00:B175.
+
+Region rules (the readers decide the region, not the value, except the frame rule):
+
+- $0D-$0F: read only by the sprite builder under DB $8D and by long reads; no value is used as a DB $86 address.
+- $0C: after the sample sets, read only as a source with bank $8C.
+- $05:B700-$05:FF9F: palettes.
+- $05:A597-$05:B382, value $E47F only: the bank byte $7F and last byte $E4 of a 5-byte frame entry.
+- $00:E2CB-$00:E3A7, $02:FCED-$02:FD08, $02:FD92-$02:FD9E, $04:833D-$04:8EE9: unreached or dead code.
+
+Hand-listed words, each with its reason in the list above: $06:8ADF and $06:8B5D (HDMA line count and value), $06:99F4 (a bank $AE source address), $06:CCD2, $06:CD5B (bytes of byte tables) and $06:CFCC (hitbox x and y bytes).
+
+### The forced shift as a test
+
+`test_real_rom_forced_shift_bank_six` shifts $06:E3A0 in memory and runs the strict classifier: 157 operands and 238 data table words grew by one, 0 bad, 0 unexplained, 0 missed. It also pins the stale set, the references that point into the moved part and did not grow: the five raw data refs (`$00:B171`, `$00:B275`, `$00:B284`, `$00:B289`, `$00:B395`) and the base `ADC #$F1B7` at `$00:B175`. The test fails if the set grows or shrinks. No ROM is built, because it would be wrong at those six places.
 
 ## Open blockers
 

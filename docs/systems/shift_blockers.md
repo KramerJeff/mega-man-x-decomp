@@ -10,7 +10,7 @@
 | $03 | shiftable | `build/shifted_03.sfc` |
 | $04 | shiftable (blockers fixed) | `build/shifted_04.sfc` |
 | $05 | shiftable: every reference typed (Phase 2f Task 5, see `bank_05.md`), passes the strict check with a `$00` data byte at $05:8000 | `build/shifted_05.sfc` |
-| $06 | blocked: raw data refs with an unknown data bank, 767 yield-dependent refs | refused without `--force` |
+| $06 | blocked: an insert at $06:E3A0 is proved among known references (157 operands and 238 data table words follow it, 0 bad, 0 unexplained, 0 missed), but 6 references wait for the Mesen trace ($00:B171, $00:B175, $00:B275, $00:B284, $00:B289, $00:B395) and the hitbox immediates and pointer tables are untyped; 767 yield-dependent refs | refused without `--force`; no ROM built, because it would be wrong at those 6 places |
 | $07 | shiftable | `build/shifted_07.sfc` |
 | $08 | shiftable | `build/shifted_08.sfc` |
 | $09 | shiftable (chains 00 and 01 and the table, see "Bank $09") | `build/shifted_09.sfc` |
