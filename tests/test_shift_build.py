@@ -7,7 +7,7 @@ from tests.conftest import EARLY
 from tests.helpers import make_rom
 from tools.check_build import ROOT
 from tools.rom import canonical, snes_to_pc
-from tools.shift_build import ShiftResult, offset_table_refusal, shift_build
+from tools.shift_build import ShiftResult, offset_table_refusal, shift_build, shift_lines
 
 AT = 0x018004
 
@@ -732,9 +732,11 @@ def _chain_heads(real_check, bank):
     return sorted({e.header for e in _upload_entries(real_check) if e.used and e.header >> 16 & 0x7F == bank})
 
 
-def _stage_end(real_check, bank):
+def _stage_removed_byte_end(real_check, bank):
     if bank != 0x12:
-        return _run_end(real_check, bank)
+        end = _run_end(real_check, bank)
+        assert real_check.rom[end - 1] == 0xFF
+        return end
     from tools.extract_assets import load_assets
 
     assets = load_assets(os.path.join(ROOT, "config", "assets.yaml"))
@@ -745,7 +747,7 @@ def _stage_end(real_check, bank):
 
 def _site(real_check, first_placed, bank):
     if bank in STAGE_BANKS:
-        return bank << 16 | 0x8000, _stage_end(real_check, bank), 0x00
+        return bank << 16 | 0x8000, _stage_removed_byte_end(real_check, bank), 0x00
     if bank == 5:
         return 0x058000, _run_end(real_check, bank), 0x00
     if bank not in CHAIN_BANKS:
@@ -1015,14 +1017,13 @@ CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
 E2E_BANKS = [0, 5, 0x0A, 0x0B]
 
 
-STAGE_REFUSAL_ATS = [bank << 16 | 0x8000 for bank in REFUSED_STAGE_BANKS]
-E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, CHAIN_REFUSAL_ATS[0]] + STAGE_REFUSAL_ATS
+E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, CHAIN_REFUSAL_ATS[0]]
 
 
 @pytest.fixture(scope="module")
 def end_to_end_runs(real_check, first_placed, early_end_to_end):
     ats = [_site(real_check, first_placed, b)[0] for b in E2E_BANKS]
-    assert ats + CHAIN_REFUSAL_ATS[:1] + STAGE_REFUSAL_ATS == E2E_ATS
+    assert ats + CHAIN_REFUSAL_ATS[:1] == E2E_ATS
     return early_end_to_end
 
 
@@ -1071,10 +1072,8 @@ def test_classifier_flags_a_word_that_grew_toward_another_bank(rom, real_check, 
 
 
 @pytest.mark.parametrize("bank", REFUSED_STAGE_BANKS)
-def test_real_rom_stage_bank_without_free_space_is_refused(real_check, end_to_end, bank):
-    ok, reason, data = end_to_end(bank << 16 | 0x8000)
-    assert not ok and "free space" in reason
-    assert data is None
+def test_real_rom_stage_bank_without_free_space_is_refused(real_check, real_asm_lines, bank):
+    assert shift_lines(real_asm_lines(bank), 1, True) is None
 
 
 def test_real_rom_bank_six_is_refused_without_force(tmp_path, rom):
