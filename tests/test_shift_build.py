@@ -438,6 +438,7 @@ LONG_MODES = {"long", "long_x"}
 ABSOLUTE_MODES = {"absolute", "absolute_x", "absolute_y", "absolute_x_indirect"}
 SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0x0C]
 FORCED_BANKS = [0x06]
+BANK_SIX_START_AT = 0x068000
 CHAIN_BANKS = (0x09, 0x0A, 0x0B, 0x0C)
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
@@ -669,9 +670,12 @@ def shifted(real_check, real_asm_lines, end_to_end_runs):
     from tools.check_build import ROOT
     from tools.shift_build import assemble_lines, shift_lines
 
-    def site(bank):
+    def site(key):
+        bank = key >> 16 if key > 0xFF else key
         lines = real_asm_lines(bank)
-        if bank == 6:
+        if key == BANK_SIX_START_AT:
+            index = 1
+        elif bank == 6:
             index = lines.index("code_06E3A0:")
         elif bank == 9:
             index = lines.index("spc_upload_table:")
@@ -681,16 +685,17 @@ def shifted(real_check, real_asm_lines, end_to_end_runs):
             index = lines.index(f"spc_upload_{name:02x}:")
         else:
             index = 1
-        trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS)
+        trimmed = shift_lines(lines, index, bank == 5 or bank in CHAIN_BANKS or key == BANK_SIX_START_AT)
         assert trimmed is not None
         return trimmed
 
-    def build(bank):
-        return assemble_lines({f"bank_{bank:02X}.asm": site(bank)}, os.path.join(ROOT, "asm"))
+    def build(key):
+        bank = key >> 16 if key > 0xFF else key
+        return assemble_lines({f"bank_{bank:02X}.asm": site(key)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        banks = SHIFTABLE_BANKS + FORCED_BANKS
-        built = dict(zip(banks, pool.map(build, banks)))
+        keys = SHIFTABLE_BANKS + FORCED_BANKS + [BANK_SIX_START_AT]
+        built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
 
 
@@ -1063,9 +1068,16 @@ def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(real_check
 BANK_SIX_AT = 0x06E3A0
 BANK_SIX_STALE = (0x00B171, 0x00B175, 0x00B275, 0x00B284, 0x00B289, 0x00B395)
 BANK_SIX_BASE_IMMEDIATE = 0x00B175
+RAW_REF_TARGET_BANKS = {
+    site: 0x06
+    for site in (
+        0x00B0AE, 0x00B0B5, 0x00B0BB, 0x00B0CE, 0x00B0D3, 0x00B0DB, 0x00B0DF, 0x00B0E4, 0x00B171, 0x00B275, 0x00B284,
+        0x00B289, 0x00B395, 0x00B44D, 0x00B454, 0x00B458, 0x00B498, 0x00B49E, 0x00B4B1, 0x00B4C8, 0x028021, 0x028026,
+    )
+}
 
 
-def _stale_references(real_check, rom, built, at):
+def _stale_references(real_check, rom, built, at, banks=RAW_REF_TARGET_BANKS):
     pc = snes_to_pc(at)
     end = _run_end(real_check, at >> 16)
     low = at & 0xFFFF
@@ -1078,7 +1090,7 @@ def _stale_references(real_check, rom, built, at):
     for site in real_check.emitted.raw_data_ref_sites:
         q = snes_to_pc(site) + 1
         value = int.from_bytes(rom[q:q + 2], "little")
-        if value >= low and built[moved(q):moved(q) + 2] == rom[q:q + 2]:
+        if banks.get(site) == at >> 16 and value >= low and built[moved(q):moved(q) + 2] == rom[q:q + 2]:
             stale.add(site)
     q = snes_to_pc(BANK_SIX_BASE_IMMEDIATE) + 1
     assert placed[BANK_SIX_BASE_IMMEDIATE].mode == "immediate_m"
@@ -1097,8 +1109,22 @@ def test_real_rom_forced_shift_bank_six(rom, real_check, shifted):
     assert not unexplained, [hex(p) for p in unexplained[:20]]
     assert not missed, [(k, hex(q)) for k, q in missed[:10]]
     assert grown == {"operand": 157, "data_table": 238}
+    assert set(real_check.emitted.raw_data_ref_sites) == set(RAW_REF_TARGET_BANKS)
     stale = _stale_references(real_check, rom, built, BANK_SIX_AT)
     assert sorted(stale) == list(BANK_SIX_STALE)
+
+
+def test_real_rom_forced_shift_bank_six_at_its_start(rom, real_check, shifted):
+    built = shifted(BANK_SIX_START_AT)
+    assert len(built) == len(rom)
+    assert built[snes_to_pc(BANK_SIX_START_AT)] == 0x00
+    grown, bad, unexplained, missed = _classify(real_check, rom, built, BANK_SIX_START_AT, insert=0x00)
+    assert not bad, bad[:10]
+    assert not unexplained, [hex(p) for p in unexplained[:20]]
+    assert grown == {"operand": 817, "data_table": 369, "data_pointer_halves": 1}
+    assert missed == []
+    stale = _stale_references(real_check, rom, built, BANK_SIX_START_AT)
+    assert stale == set(RAW_REF_TARGET_BANKS) | {BANK_SIX_BASE_IMMEDIATE}
 
 
 def test_stale_references_notice_a_raw_ref_that_followed_the_insert(real_check, rom, shifted):
@@ -1107,6 +1133,13 @@ def test_stale_references_notice_a_raw_ref_that_followed_the_insert(real_check, 
     built[site:site + 2] = (int.from_bytes(rom[site:site + 2], "little") + 1).to_bytes(2, "little")
     stale = _stale_references(real_check, rom, bytes(built), BANK_SIX_AT)
     assert 0x00B395 not in stale
+
+
+def test_stale_references_skip_a_raw_ref_into_another_bank(real_check, rom, shifted):
+    banks = dict(RAW_REF_TARGET_BANKS)
+    banks[0x00B395] = 0x07
+    stale = _stale_references(real_check, rom, shifted(6), BANK_SIX_AT, banks)
+    assert 0x00B395 not in stale and 0x00B171 in stale
 
 
 BANK_SIX_LOW = 0xE3A0
