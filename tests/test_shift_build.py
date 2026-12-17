@@ -1281,34 +1281,155 @@ def test_mirror_bank_address_is_refused_inside_offset_table(tmp_path):
     assert not result.ok and "offset table" in result.reason
 
 
-def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, rom):
+BANK_SIX_OFFSET_NOTES = {
+    "stage_vram_upload_offsets",
+    "weapon_palette_offsets",
+    "stage_gfx_load_offsets",
+    "damage_table_offsets",
+    "graphics_set_offsets",
+}
+PALETTE_CYCLE_TABLE = 0x058022
+PALETTE_CYCLE_COUNT = 30
+DAMAGE_TABLE_WORDS = 20
+DAMAGE_ROW = 30
+
+
+def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, rom, real_check):
     from tools.hints import load_project_hints
 
     hints = load_project_hints(ROOT)
     tables = hints.offset_tables
-    assert {t.note for t in tables} == {
-        "stage_vram_upload_offsets",
-        "weapon_palette_offsets",
-        "stage_gfx_load_offsets",
-        "damage_table_offsets",
-        "graphics_set_offsets",
-    }
+    bank_five = set(_bank_five_offset_ends(rom, _sprite_set_starts(real_check)))
+    assert {t.note for t in tables} == BANK_SIX_OFFSET_NOTES | bank_five
     for table in tables:
-        out = tmp_path / f"{table.note}.sfc"
-        result = shift_build(rom, ROOT, canonical(table.base) + 1, str(out))
-        assert not result.ok and f"inside offset table {table.note}" in result.reason
-        assert not out.exists()
+        assert f"inside offset table {table.note} " in offset_table_refusal(hints, canonical(table.base) + 1)
+        assert offset_table_refusal(hints, canonical(table.base)) is None
         assert offset_table_refusal(hints, canonical(table.end) + 1) is None
+        if table.note in BANK_SIX_OFFSET_NOTES:
+            out = tmp_path / f"{table.note}.sfc"
+            result = shift_build(rom, ROOT, canonical(table.base) + 1, str(out))
+            assert not result.ok and f"inside offset table {table.note}" in result.reason
+            assert not out.exists()
 
 
-def test_real_rom_offset_table_ends_are_the_documented_ends(rom):
+def test_real_rom_bank_five_refuses_an_insert_inside_a_sprite_set(tmp_path, rom):
+    out = tmp_path / "a600.sfc"
+    result = shift_build(rom, ROOT, 0x05A600, str(out))
+    assert not result.ok and "inside offset table sprite_set_a597" in result.reason
+    assert not out.exists()
+
+
+def _walker(rom):
+    def byte(a):
+        return rom[snes_to_pc(a)]
+
+    def word(a):
+        return byte(a) | byte(a + 1) << 8
+
+    def offsets(base, at, count=None):
+        values = []
+        limit = None
+        while (len(values) < count) if count else (limit is None or at + 2 * len(values) < limit):
+            values.append(word(at + 2 * len(values)))
+            limit = base + min(values)
+        return values
+
+    return byte, word, offsets
+
+
+def _bank_six_offset_ends(rom):
+    byte, word, offsets = _walker(rom)
+
+    def zero_size_word(a):
+        while word(a):
+            a += 9
+        return a + 1
+
+    def ffff_end(a):
+        while word(a) != 0xFFFF:
+            a += 3
+        return a + 1
+
+    def ff_end(a):
+        while byte(a) != 0xFF:
+            a += 6
+        return a
+
+    def graphics_set(a):
+        while True:
+            if byte(a) == 0xFF:
+                a += 1
+            elif byte(a) == 0 or byte(a + 1) & 0x80:
+                return a + (byte(a) != 0)
+            else:
+                a += 2
+
+    def two_levels(base, record):
+        first = offsets(base, base)
+        second = offsets(base, base + min(first))
+        return base, max(record(base + v) for v in second)
+
+    damage = 0x06EF37
+    return {
+        "stage_vram_upload_offsets": two_levels(0x06A1D5, zero_size_word),
+        "weapon_palette_offsets": two_levels(0x06A260, ffff_end),
+        "stage_gfx_load_offsets": two_levels(0x06ACEE, ff_end),
+        "damage_table_offsets": (damage, damage + max(offsets(damage, damage, DAMAGE_TABLE_WORDS)) + DAMAGE_ROW - 1),
+        "graphics_set_offsets": (0x06F1B7, max(graphics_set(0x06F1B7 + v) for v in offsets(0x06F1B7, 0x06F1B7))),
+    }
+
+
+def _bank_five_offset_ends(rom, starts):
+    byte, word, offsets = _walker(rom)
+
+    def frame(a):
+        if byte(a) == 0:
+            return a
+        while not byte(a + 4) & 0x80:
+            a += 5
+            if a > 0x05FFFA:
+                return None
+        return a + 4
+
+    def sprite_set(base):
+        frames = [base + v for v in offsets(base, base)]
+        if max(frames) > 0x05FFFF:
+            return None
+        lasts = [frame(f) for f in frames]
+        return None if None in lasts else max(lasts)
+
+    ends = {}
+    referenced = starts - set(UNREFERENCED_SET_STARTS)
+    ordered = sorted(starts)
+    last = None
+    for low, high in zip(ordered, ordered[1:] + [None]):
+        base = 0x050000 | low
+        end = sprite_set(base)
+        if low in referenced:
+            assert end is not None and end < (0x050000 | high if high else 0x05B382)
+        else:
+            end = max(end or 0, (0x050000 | high) - 1)
+        if last and base <= ends[last][1]:
+            ends[last] = (ends[last][0], max(ends[last][1], end))
+            continue
+        last = f"sprite_set_{low:04x}"
+        ends[last] = (base, end)
+    records = {0x050000 | word(PALETTE_CYCLE_TABLE + 2 * i) for i in range(PALETTE_CYCLE_COUNT)}
+    lasts = []
+    for record in records:
+        a = record + 1
+        while byte(a):
+            a += 3
+        assert record < 0x050000 | (a + 1 + word(a + 1)) & 0xFFFF <= a
+        lasts.append(a + 2)
+    ends["palette_cycle_records"] = (min(records), max(lasts))
+    return ends
+
+
+def test_real_rom_offset_table_ends_are_walked_from_the_rom(rom, real_check):
     from tools.hints import load_project_hints
 
-    ends = {t.note: (canonical(t.base), canonical(t.end)) for t in load_project_hints(ROOT).offset_tables}
-    assert ends == {
-        "stage_vram_upload_offsets": (0x06A1D5, 0x06A25F),
-        "weapon_palette_offsets": (0x06A260, 0x06A551),
-        "stage_gfx_load_offsets": (0x06ACEE, 0x06B9B0),
-        "damage_table_offsets": (0x06EF37, 0x06F1B6),
-        "graphics_set_offsets": (0x06F1B7, 0x06F52D),
-    }
+    hinted = {t.note: (canonical(t.base), canonical(t.end)) for t in load_project_hints(ROOT).offset_tables}
+    walked = _bank_six_offset_ends(rom) | _bank_five_offset_ends(rom, _sprite_set_starts(real_check))
+    assert len(walked) == 37
+    assert hinted == walked

@@ -9,7 +9,7 @@
 | $02 | shiftable | `build/shifted_02.sfc` |
 | $03 | shiftable | `build/shifted_03.sfc` |
 | $04 | shiftable (blockers fixed) | `build/shifted_04.sfc` |
-| $05 | shiftable: every reference typed (Phase 2f Task 5, see `bank_05.md`), passes the strict check with a `$00` data byte at $05:8000 | `build/shifted_05.sfc` |
+| $05 | shiftable outside its relative structures: every reference typed (Phase 2f Task 5, see `bank_05.md`), passes the strict check with a `$00` data byte at $05:8000; `shift_build` refuses an insert inside a sprite set or the palette cycle records | `build/shifted_05.sfc` |
 | $06 | blocked: an insert at $06:E3A0 is proved among known references (157 operands and 238 data table words follow it, 0 bad, 0 unexplained, 0 missed), but 6 references wait for the Mesen trace ($00:B171, $00:B175, $00:B275, $00:B284, $00:B289, $00:B395) and the hitbox immediates and pointer tables are untyped; 767 yield-dependent refs | refused without `--force`; no ROM built, because it would be wrong at those 6 places |
 | $07 | shiftable | `build/shifted_07.sfc` |
 | $08 | shiftable | `build/shifted_08.sfc` |
@@ -97,7 +97,7 @@ No code. Research wave 8 (Phase 2f Task 5, 2026-12-14) found every reference int
 
 `shift_build --at '$05:8000' --force` (a `$00` byte at $05:8000, the last $FF at $05:FFFF removed), judged with the strict classifier: 36 operands, 600 data table words and 2 pairs grew by exactly one; 0 bad, 0 unexplained bytes, and 0 missed among the references the classifier knows. It only judges typed or labelled references and cannot see an untyped one, so the list in `bank_05.md` rests on the research, not on the classifier. Open blockers: none known.
 
-Verdict: shiftable. Phase 2f Task 6 removed $05 from `UNTYPED_POINTER_BANKS` after `test_real_rom_shift_each_bank` passed for it, and built `build/shifted_05.sfc` (insert at $05:8000, last $FF of the bank removed) without `--force`. Built, not played.
+Verdict: $05 shiftable outside its relative structures. The sprite sets ($05:A597-$05:B381) hold frame offsets relative to each set's start, and the end entry of each palette cycle record ($05:805E-$05:81F5) holds an offset relative to its own address; an insert inside one of them would break those offsets. They are 32 `offset_tables` entries (31 for the sprite sets, one for the cycle records), so `shift_build` refuses such an insert unless `--force` is given (final fix wave, see `bank_05.md`, "Relative structures"). Phase 2f Task 6 removed $05 from `UNTYPED_POINTER_BANKS` after `test_real_rom_shift_each_bank` passed for it, and built `build/shifted_05.sfc` (insert at $05:8000, last $FF of the bank removed) without `--force`. Built, not played.
 
 The classifier cannot see an untyped reference, so `test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start` scans every untyped 16-bit word in banks $00-$0F (bytes in untyped `db` runs at any offset, and 16-bit immediates and `PEA` operands of traced instructions that carry no hint) for a value equal to a sprite set start. It found 34 and all 34 are in its allow-list, each with a reason in `bank_05.md`, "Untyped word scan". The scan covers sprite set starts only: a scan against every bank $05 label (640) found 13,382 coincidences and against the 39 structure starts 300, and those cannot be listed one by one.
 

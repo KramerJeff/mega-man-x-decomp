@@ -131,6 +131,22 @@ Tables with DB $86 that feed +$31 were checked too: every `STA $31` in traced co
 
 Verdict: bank $05 can move. Phase 2f Task 6 put it in `test_real_rom_shift_each_bank`, removed it from `UNTYPED_POINTER_BANKS` and built `build/shifted_05.sfc` with `shift_build` and no `--force`. The build has not been run on hardware or in an emulator.
 
+## Relative structures
+
+Two kinds of structure in the bank hold offsets, not addresses, so an insert inside one breaks it even though every pointer to it follows:
+
+- Sprite sets ($05:A597-$05:B381): the frame offsets are relative to the set's start.
+- Palette cycle records ($05:805E-$05:81F5): the end entry's offset is relative to the address of the offset word.
+
+Both are `offset_tables` entries in `config/hints.yaml`: 31 for the sprite sets and one for the 24 palette cycle records, which run back to back. `shift_build` refuses an insert after a base and up to its end unless `--force` is given; an insert at a base, or anywhere else in the bank such as $05:8000, is allowed.
+
+How each end is found, by `test_real_rom_offset_table_ends_are_walked_from_the_rom`:
+
+- The 32 sprite set starts are the 23 referenced ones and the 9 unreferenced range starts in "Not referenced".
+- A referenced set: the offset table runs from the set start to the smallest offset; each offset leads to a frame of 5-byte entries ended by bit 7 of the fifth byte (or a single $00 byte for an empty frame). The end is the last byte any frame reaches. Each of the 23 ends exactly one byte before the next start.
+- An unreferenced start: the end is the byte before the next start, or the walk's end if the walk parses and reaches further. $A929 and $B020 do not parse as sets (offsets $FE8B and $F880). The walk from $AFB9 parses and reaches $B02E, past $B020, so $B020 is not a set start but part of the $AFB9 data, and $AFB9-$B048 is one entry. So 32 starts give 31 entries, and they cover $05:A597-$05:B381 with no gap. (The bytes $B000-$B01F, left out of both ranges in "Not referenced", are frames of the $AFB9 data.)
+- Palette cycle records: the 24 distinct records that `palette_cycle_table` points at, each walked to its $00 end entry; every end offset leads back into its own record. The first record starts at $05:805E and the last ends at $05:81F5.
+
 ## Untyped word scan
 
 The strict classifier cannot see a reference nobody typed, so `test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start` looks for one. It takes every untyped 16-bit word in banks $00-$0F (two bytes in the same untyped `db` run, at an even or odd offset, and every 16-bit immediate or `PEA` operand of a traced instruction with no hint) and fails on any whose value equals the start of one of the 32 sprite sets: the 23 referenced ones, found from the `data_pointers` hints and the `sprite_set_*` symbols, and the 9 range starts listed under "Not referenced".

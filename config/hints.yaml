@@ -497,6 +497,38 @@ data_pointer_halves:
   - {hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}
 
 offset_tables:
+  - {base: "$05:805E", end: "$05:81F5", note: palette_cycle_records}
+  - {base: "$05:A597", end: "$05:A885", note: sprite_set_a597}
+  - {base: "$05:A886", end: "$05:A8A4", note: sprite_set_a886}
+  - {base: "$05:A8A5", end: "$05:A8E7", note: sprite_set_a8a5}
+  - {base: "$05:A8E8", end: "$05:A928", note: sprite_set_a8e8}
+  - {base: "$05:A929", end: "$05:A956", note: sprite_set_a929}
+  - {base: "$05:A957", end: "$05:A96D", note: sprite_set_a957}
+  - {base: "$05:A96E", end: "$05:AA2C", note: sprite_set_a96e}
+  - {base: "$05:AA2D", end: "$05:AAC6", note: sprite_set_aa2d}
+  - {base: "$05:AAC7", end: "$05:AAF2", note: sprite_set_aac7}
+  - {base: "$05:AAF3", end: "$05:AB4F", note: sprite_set_aaf3}
+  - {base: "$05:AB50", end: "$05:ABE4", note: sprite_set_ab50}
+  - {base: "$05:ABE5", end: "$05:ACA4", note: sprite_set_abe5}
+  - {base: "$05:ACA5", end: "$05:AD64", note: sprite_set_aca5}
+  - {base: "$05:AD65", end: "$05:AD89", note: sprite_set_ad65}
+  - {base: "$05:AD8A", end: "$05:ADA6", note: sprite_set_ad8a}
+  - {base: "$05:ADA7", end: "$05:AE66", note: sprite_set_ada7}
+  - {base: "$05:AE67", end: "$05:AECE", note: sprite_set_ae67}
+  - {base: "$05:AECF", end: "$05:AF17", note: sprite_set_aecf}
+  - {base: "$05:AF18", end: "$05:AF86", note: sprite_set_af18}
+  - {base: "$05:AF87", end: "$05:AFB8", note: sprite_set_af87}
+  - {base: "$05:AFB9", end: "$05:B048", note: sprite_set_afb9}
+  - {base: "$05:B049", end: "$05:B074", note: sprite_set_b049}
+  - {base: "$05:B075", end: "$05:B0F4", note: sprite_set_b075}
+  - {base: "$05:B0F5", end: "$05:B19B", note: sprite_set_b0f5}
+  - {base: "$05:B19C", end: "$05:B1EC", note: sprite_set_b19c}
+  - {base: "$05:B1ED", end: "$05:B23D", note: sprite_set_b1ed}
+  - {base: "$05:B23E", end: "$05:B28E", note: sprite_set_b23e}
+  - {base: "$05:B28F", end: "$05:B2DF", note: sprite_set_b28f}
+  - {base: "$05:B2E0", end: "$05:B306", note: sprite_set_b2e0}
+  - {base: "$05:B307", end: "$05:B32D", note: sprite_set_b307}
+  - {base: "$05:B32E", end: "$05:B381", note: sprite_set_b32e}
   - {base: "$06:A1D5", end: "$06:A25F", note: stage_vram_upload_offsets}
   - {base: "$06:A260", end: "$06:A551", note: weapon_palette_offsets}
   - {base: "$06:ACEE", end: "$06:B9B0", note: stage_gfx_load_offsets}
