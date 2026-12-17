@@ -22,10 +22,16 @@ def read_headers(rom, table, count):
     return headers
 
 
+def _groups(length):
+    if length == 0 or length > 0xFFF8:
+        raise ValueError(f"header length {length:#06x} is not a valid stream length")
+    return (length + 7) >> 3
+
+
 def decompress(rom, start, length):
     pos = snes_to_pc(start)
     out = bytearray()
-    for _ in range((length + 7) >> 3):
+    for _ in range(_groups(length)):
         control = rom[pos]
         fill = rom[pos + 1]
         pos += 2
@@ -40,6 +46,6 @@ def decompress(rom, start, length):
 
 def stream_end(rom, start, length):
     pos = snes_to_pc(start)
-    for _ in range((length + 7) >> 3):
+    for _ in range(_groups(length)):
         pos += 2 + rom[pos].bit_count()
     return pc_to_snes(pos)

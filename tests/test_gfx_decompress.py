@@ -1,3 +1,5 @@
+import pytest
+
 from tools.gfx_decompress import GfxHeader, decompress, read_headers, stream_end
 from tools.rom import snes_to_pc
 
@@ -51,3 +53,21 @@ def test_real_rom_streams_tile_banks_1a_to_2a(rom):
     assert spans[0][0] == 0x1A8000 and all(a[1] == b[0] for a, b in zip(spans, spans[1:]))
     assert spans[-1][1] == 0x2AF909 and len(spans) == 169 and len(crossing) == 16
     assert rom[snes_to_pc(0x2AF909):snes_to_pc(0x2AFFFF) + 1] == b"\xFF" * 1783
+
+
+def test_control_at_fffe_puts_the_fill_at_ffff_and_the_literal_in_the_next_bank():
+    rom = bytearray(0x10000)
+    pc = snes_to_pc(0x00FFFE)
+    rom[pc] = 0x80
+    rom[pc + 1] = 0xBB
+    rom[pc + 2] = 0x55
+    assert decompress(bytes(rom), 0x00FFFE, 8) == (b"\x55" + b"\xBB" * 7, 0x018001)
+
+
+def test_a_zero_or_oversized_header_length_is_refused():
+    rom = _rom(b"\x00\xAA")
+    for length in (0, 0xFFF9, 0xFFFF):
+        with pytest.raises(ValueError, match="header length"):
+            decompress(rom, 0x008000, length)
+        with pytest.raises(ValueError, match="header length"):
+            stream_end(rom, 0x008000, length)
