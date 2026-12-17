@@ -52,7 +52,7 @@ def _drop_last_byte(lines, index):
     return kept + lines[index + 1:]
 
 
-def _trim_tail_padding(lines):
+def _trim_tail_padding(lines, index):
     for j in range(len(lines) - 2, max(len(lines) - TAIL_LINES, 0), -1):
         if not (lines[j].startswith("db ") and lines[j + 1].endswith(":")):
             continue
@@ -65,6 +65,8 @@ def _trim_tail_padding(lines):
             run += len(values)
             k -= 1
         if run >= MIN_PADDING and not _run_after(lines, j + 1):
+            if j < index:
+                return None
             return _drop_last_byte(lines, j)
     return None
 
@@ -82,10 +84,10 @@ def _run_after(lines, start):
     return False
 
 
-def _trim_padding(lines):
+def _trim_padding(lines, index):
     if lines[-1].startswith("db "):
         return _trim_end_padding(lines)
-    return _trim_tail_padding(lines)
+    return _trim_tail_padding(lines, index)
 
 
 def _trim_end_padding(lines):
@@ -108,7 +110,7 @@ def _trim_chain_filler(lines, start):
 
 def shift_lines(lines, index, data):
     inserted = lines[:index] + ["db $00" if data else "nop"] + lines[index:]
-    trimmed = _trim_padding(inserted)
+    trimmed = _trim_padding(inserted, index)
     if trimmed is None and data:
         trimmed = _trim_chain_filler(inserted, index)
     return trimmed
@@ -134,7 +136,7 @@ def _bank_file(lines):
 def cascade_lines(lines, next_lines, index, payload_a, payload_b):
     if len(payload_a) < 2:
         return None
-    trimmed = _trim_padding(next_lines)
+    trimmed = _trim_padding(next_lines, 0)
     if trimmed is None:
         trimmed = _trim_chain_filler(next_lines, 1)
     if trimmed is None:

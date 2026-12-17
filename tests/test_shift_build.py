@@ -1014,10 +1014,10 @@ def _end_to_end_worker(at):
 
 
 CHAIN_REFUSAL_ATS = [0x0980DF, 0x0980F7, 0x098BBC, 0x0980DC]
-E2E_BANKS = [0, 5, 0x0A, 0x0B]
+E2E_BANKS = [0, 5, 0x0A, 0x0B, 0x12]
 
 
-E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, CHAIN_REFUSAL_ATS[0]]
+E2E_ATS = [0x008000, 0x058000, 0x0AB185, 0x0B8467, 0x128000, CHAIN_REFUSAL_ATS[0]]
 
 
 @pytest.fixture(scope="module")
@@ -1917,3 +1917,9 @@ def test_refused_mark_skips_bank_emission(tmp_path, monkeypatch):
     rom, result, out = _run_data(tmp_path, at=0x018042)
     assert not result.ok and "inside table" in result.reason
     assert emitted_banks == []
+
+
+def test_real_rom_insert_after_the_removed_padding_byte_is_refused(real_check, real_asm_lines):
+    lines = real_asm_lines(0x12)
+    index = lines.index("stage_02_layer2_screens:")
+    assert shift_lines(lines, index, True) is None
