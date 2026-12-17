@@ -121,11 +121,11 @@ def _table_cover(hints, data_tables):
             cover.setdefault(b, set()).add(owner)
 
     for t in hints.jump_tables:
-        own(("jump", canonical(t.table)), canonical(t.table), 2 * t.count)
+        own(("jump", canonical(t.table), t.count), canonical(t.table), 2 * t.count)
     for t in hints.code_tables:
         size = 3 if t.long else 2
         for i in range(t.count):
-            own(("code", canonical(t.table)), canonical(t.table) + i * t.stride, size)
+            own(("code", canonical(t.table), t.count, t.stride, t.long), canonical(t.table) + i * t.stride, size)
     for index, t in enumerate(data_tables):
         own(("data", index), canonical(t.table), 2 * t.count)
     return cover
@@ -144,11 +144,13 @@ def _overlap_problems(cover):
     problems = []
     for first, second in pairs:
         later = max((first, second), key=lambda o: (starts[o], o))
+        other = second if later == first else first
         problems.append(
             Problem(
                 "table_overlap",
                 starts[later],
-                f"table bytes overlap {later[0]} table at {fmt_addr(starts[later])}",
+                f"table bytes overlap {later[0]} table at {fmt_addr(starts[later])}"
+                f" and {other[0]} table at {fmt_addr(starts[other])}",
             )
         )
     return sorted(problems, key=lambda p: (p.at, p.detail))

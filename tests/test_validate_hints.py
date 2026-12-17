@@ -665,3 +665,33 @@ def test_tables_that_only_touch_are_not_an_overlap():
         code_tables=[CodeTable(0x8104, 2, 0, True, True)],
     )
     assert _overlaps(_overlap_case(hints)) == []
+
+
+def test_jump_table_overlapping_a_data_table_is_reported():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 2, 0)], data_tables=[DataTable(0x8102, 2, 0)])
+    found = _overlaps(_overlap_case(hints))
+    assert len(found) == 1 and "data table at $00:8102" in found[0].detail and "jump table at $00:8100" in found[0].detail
+
+
+def test_code_table_overlapping_a_data_table_is_reported():
+    hints = Hints(code_tables=[CodeTable(0x8100, 2, 0, True, True)], data_tables=[DataTable(0x8102, 2, 0)])
+    found = _overlaps(_overlap_case(hints))
+    assert len(found) == 1 and "code table at $00:8100" in found[0].detail
+
+
+def test_record_expansion_overlapping_a_jump_table_is_reported():
+    hints = Hints(
+        jump_tables=[JumpTable(0x8000, 0x8100, 2, 0)],
+        record_pointers=[RecordPointers(0x8100, 4, 2, 0, count=2)],
+    )
+    assert len(_overlaps(_overlap_case(hints))) >= 1
+
+
+def test_two_jump_hints_at_one_address_with_different_counts_are_reported():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 2, 0), JumpTable(0x8003, 0x8100, 3, 0)])
+    assert len(_overlaps(_overlap_case(hints))) == 1
+
+
+def test_overlap_detail_names_both_starts():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 3, 0), JumpTable(0x8003, 0x8104, 3, 0)])
+    assert "$00:8100" in _overlaps(_overlap_case(hints))[0].detail
