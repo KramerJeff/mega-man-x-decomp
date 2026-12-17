@@ -1435,9 +1435,20 @@ def _half_pairs(real_check, starts):
     return found
 
 
+def _offset_table_set_starts(real_check):
+    return {
+        canonical(t.base) & 0xFFFF
+        for t in real_check.hints.offset_tables
+        if t.note.startswith("sprite_set_") and canonical(t.base) >> 16 == 5
+    }
+
+
 def test_real_rom_every_bank_five_sprite_set_half_pair_is_typed(real_check, sprite_set_starts):
     typed = {(canonical(h.hi), canonical(h.lo)) for h in real_check.hints.data_pointer_halves if h.bank & 0x7F == 5}
-    found = _half_pairs(real_check, sprite_set_starts)
+    table_starts = _offset_table_set_starts(real_check)
+    assert len(table_starts) == 32
+    found = _half_pairs(real_check, table_starts | sprite_set_starts)
+    assert len(found) == 6
     assert found == typed, sorted(f"{hi:06X}/{lo:06X}" for hi, lo in found ^ typed)
 
 
@@ -1816,7 +1827,10 @@ def _bank_five_offset_ends(rom, starts):
         base = 0x050000 | low
         end = sprite_set(base)
         if low in referenced:
-            following = min((v for v in referenced if v > low), default=None)
+            following = min(
+                (v for v in starts if v > low and (v in referenced or sprite_set(0x050000 | v) is not None)),
+                default=None,
+            )
             assert end is not None and end < (0x050000 | following if following else 0x05B382)
         else:
             end = max(end or 0, (0x050000 | high) - 1)
