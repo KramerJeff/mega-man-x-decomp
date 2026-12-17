@@ -131,11 +131,35 @@ def _table_cover(hints, data_tables):
     return cover
 
 
+def _overlap_problems(cover):
+    starts = {}
+    pairs = set()
+    for byte in sorted(cover):
+        owners = sorted(cover[byte])
+        for owner in owners:
+            starts.setdefault(owner, byte)
+        for i, first in enumerate(owners):
+            for second in owners[i + 1:]:
+                pairs.add((first, second))
+    problems = []
+    for first, second in pairs:
+        later = max((first, second), key=lambda o: (starts[o], o))
+        problems.append(
+            Problem(
+                "table_overlap",
+                starts[later],
+                f"table bytes overlap {later[0]} table at {fmt_addr(starts[later])}",
+            )
+        )
+    return sorted(problems, key=lambda p: (p.at, p.detail))
+
+
 def _data_table_problems(rom, hints, placed, inside):
     problems, expanded = _record_problems(rom, hints)
     starts = {canonical(t.table) for t in hints.data_tables} | {canonical(rp.start) for rp in hints.record_pointers}
     data_tables = list(hints.data_tables) + expanded
     cover = _table_cover(hints, data_tables)
+    problems.extend(_overlap_problems(cover))
     for index, table in enumerate(data_tables):
         at = canonical(table.table)
         own = {("data", index)}
@@ -145,8 +169,6 @@ def _data_table_problems(rom, hints, placed, inside):
             continue
         if any(b in placed or b in inside for b in range(at, at + 2 * table.count)):
             problems.append(Problem("table_in_code", at, "table bytes are placed code"))
-        if any(cover.get(b, own) - own for b in range(at, at + 2 * table.count)):
-            problems.append(Problem("table_overlap", at, "table bytes overlap another table"))
         for i in range(table.count):
             word = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
             target = canonical((table.bank << 16) | word)

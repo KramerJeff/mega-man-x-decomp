@@ -614,3 +614,54 @@ def test_offset_table_in_the_rom_is_clean():
     hints = Hints(offset_tables=[OffsetTable(0x8010, 0x8014, "demo_offsets")])
     cm = trace(rom, [Entry(0x8000, True, True)], hints)
     assert validate(rom, hints, cm) == []
+
+
+def _overlap_case(hints, chunks=None):
+    chunks = chunks or {0x8000: b"\x7C\x00\x81\x7C\x04\x81", 0x8100: b"\x20\x80" * 8, 0x8020: b"\x60"}
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    return validate(rom, hints, cm)
+
+
+def _overlaps(problems):
+    return [p for p in problems if p.kind == "table_overlap"]
+
+
+def test_jump_table_overlapping_a_code_table_is_reported():
+    hints = Hints(
+        jump_tables=[JumpTable(0x8000, 0x8100, 2, 0)],
+        code_tables=[CodeTable(0x8102, 2, 0, True, True)],
+    )
+    found = _overlaps(_overlap_case(hints))
+    assert len(found) == 1 and "code table at $00:8102" in found[0].detail
+
+
+def test_two_jump_tables_with_different_starts_that_overlap_are_reported():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 3, 0), JumpTable(0x8003, 0x8104, 3, 0)])
+    assert [p.at for p in _overlaps(_overlap_case(hints))] == [0x008104]
+
+
+def test_two_code_tables_with_different_starts_that_overlap_are_reported():
+    hints = Hints(
+        code_tables=[CodeTable(0x8100, 3, 0, True, True), CodeTable(0x8104, 2, 0, True, True)]
+    )
+    found = _overlaps(_overlap_case(hints))
+    assert [p.at for p in found] == [0x008104]
+
+
+def test_two_jump_hints_sharing_one_table_are_not_an_overlap():
+    hints = Hints(jump_tables=[JumpTable(0x8000, 0x8100, 2, 0), JumpTable(0x8003, 0x8100, 2, 0)])
+    assert _overlaps(_overlap_case(hints)) == []
+
+
+def test_data_table_overlap_is_reported_once():
+    hints = Hints(data_tables=[DataTable(0x8100, 3, 0), DataTable(0x8102, 3, 0)])
+    assert len(_overlaps(_overlap_case(hints))) == 1
+
+
+def test_tables_that_only_touch_are_not_an_overlap():
+    hints = Hints(
+        jump_tables=[JumpTable(0x8000, 0x8100, 2, 0)],
+        code_tables=[CodeTable(0x8104, 2, 0, True, True)],
+    )
+    assert _overlaps(_overlap_case(hints)) == []
