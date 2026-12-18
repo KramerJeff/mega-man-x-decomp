@@ -2702,3 +2702,14 @@ def test_assemble_lines_never_reads_assets_outside_the_tree(tmp_path):
     built = assemble_lines({"bank_00.asm": ["org $008000", 'incsrc "engine/part.asm"', "db $02"]}, str(asm), {"payload_a": b"\x09"})
     assert built[:3] == b"\x07\x09\x02"
     assert built[0x8000] == 0x08
+
+
+def test_incbin_pinning_accepts_extra_whitespace(tmp_path):
+    from tools.shift_build import _copy_tree
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    (asm / "bank_00.asm").write_text('org $008000\n  incbin   "../assets/x.bin"  \nincbin "../assets/y.bin"\n')
+    work = tmp_path / "work"
+    _copy_tree(str(asm), str(work), set(), "/src", {"y": b""})
+    assert (work / "bank_00.asm").read_text().splitlines() == ['org $008000', '  incbin "/src/x.bin"', 'incbin "../assets/y.bin"']

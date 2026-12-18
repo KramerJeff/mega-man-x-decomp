@@ -10,7 +10,7 @@ from tools.check_build import ROOT, run_asar
 from tools.emit import emit, plan_mark
 from tools.extract_assets import extract, load_assets
 from tools.hints import load_project_hints, record_pointer_sites
-from tools.layout import bank_view, project_layout
+from tools.layout import bank_view, project_layout, write_lines
 from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc
 from tools.spc_trace import load_spc_blocks
 from tools.structs import load_project_structs
@@ -404,15 +404,15 @@ def _incbin_names(files):
     return {found.group(1) for lines in files.values() for line in lines for found in [INCBIN_ASSET.match(line)] if found}
 
 
-INCBIN_LINE = re.compile(r'^incbin "(?:\.\./)+assets/([^"]+)\.bin"$', re.M)
+INCBIN_LINE = re.compile(r'^([ \t]*)incbin[ \t]+"(?:\.\./)+assets/([^"]+)\.bin"[ \t]*$', re.M)
 
 
 def _copy_tree(asm_dir, work, skip, source, overrides):
     def pin(found):
-        name = found.group(1)
+        name = found.group(2)
         if name in overrides:
             return found.group(0)
-        return f'incbin "{source}/{name}.bin"'
+        return f'{found.group(1)}incbin "{source}/{name}.bin"'
 
     for folder, _, names in os.walk(asm_dir):
         target = os.path.join(work, os.path.relpath(folder, asm_dir))
@@ -445,10 +445,7 @@ def assemble_lines(files, asm_dir, assets=None):
             with open(os.path.join(parent, "assets", f"{name}.bin"), "wb") as f:
                 f.write(data)
         for name, lines in files.items():
-            path = os.path.join(work, *name.split("/"))
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8", newline="\n") as f:
-                f.write("\n".join(lines) + "\n")
+            write_lines(os.path.join(work, *name.split("/")), lines)
         built = os.path.join(parent, "shifted.sfc")
         run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True)
         with open(built, "rb") as f:

@@ -2292,5 +2292,5 @@ def test_layout_piece_past_the_rom_is_refused(tmp_path):
     from tools.layout import Piece
 
     rom, cm, symbols = _split_rom()
-    with pytest.raises(ValueError, match=r"\$05"):
+    with pytest.raises(ValueError, match=r"bank \$05, past the end of the ROM"):
         emit(rom, cm, symbols, tmp_path, layout=[Piece("engine/far.asm", 5, 0x058000, 0x058010, None, None)])

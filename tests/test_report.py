@@ -218,7 +218,11 @@ def test_report_takes_the_layout():
 
     rom = make_rom({0x8000: b"\xEA\x60"}, size=0x20000)
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
-    pieces = [Piece("engine/x.asm", 0, 0x008000, 0x008001, None, None)]
+    pieces = [Piece("engine/x.asm", 0, 0x008000, 0x008001, "first", "second")]
     with tempfile.TemporaryDirectory() as d:
         emitted = emit(rom, cm, Symbols(), d)
-    assert report(rom, cm, Symbols(), emitted, layout=pieces)["layout"] == pieces
+    result = report(rom, cm, Symbols(), emitted, layout=pieces)
+    assert result["layout"] == pieces
+    text = render_markdown(result)
+    assert "| engine/x.asm | $00 | first ($00:8000) | second ($00:8001) | 1 |\n" in text
+    assert "| none | | | | |" not in text

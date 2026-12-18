@@ -14,7 +14,7 @@ from tools.emit_data import (
     split_mirror,
 )
 from tools.hardware import HARDWARE
-from tools.layout import split_bank
+from tools.layout import split_bank, write_lines
 from tools.emit_spc import BIAS_DEFINE, TABLE_SYMBOL, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
 from tools.rom import canonical, pc_or_none, snes_to_pc
 
@@ -853,12 +853,6 @@ def _remove_stale_pieces(out_dir, keep):
             os.rmdir(folder)
 
 
-def _write_lines(path, lines):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
-
-
 def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=None, structs=None, layout=()):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
@@ -881,11 +875,11 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=No
     for bank in range(banks):
         lines, pieces = split_bank(bank, _render_bank(ctx, bank), layout)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
-        _write_lines(path, lines)
+        write_lines(path, lines)
         written.append(path)
         for name, piece_lines in pieces.items():
             piece_path = os.path.join(out_dir, *name.split("/"))
-            _write_lines(piece_path, piece_lines)
+            write_lines(piece_path, piece_lines)
             written.append(piece_path)
     _write_or_remove(
         os.path.join(out_dir, "hardware.asm"),

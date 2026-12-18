@@ -140,6 +140,12 @@ def split_bank(bank, lines, pieces):
     return out, files
 
 
+def write_lines(path, lines):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def _read(path):
     with open(path, "r", encoding="utf-8") as f:
         return f.read().splitlines()
