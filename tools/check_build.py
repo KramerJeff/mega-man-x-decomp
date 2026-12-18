@@ -50,6 +50,7 @@ class BuildResult:
 def build(no_emit=False, rom=None, root=None):
     from tools.emit import emit
     from tools.rom import load_rom, rom_path, verify_rom
+    from tools.structs import load_project_structs
     from tools.symbols import load_symbols
     from tools.trace import trace_project
     from tools.extract_assets import extract, load_assets
@@ -65,14 +66,19 @@ def build(no_emit=False, rom=None, root=None):
     codemap = None
     emitted = None
     if not no_emit:
+        from tools.layout import project_layout
+
         codemap = trace_project(rom, root)
+        symbols = load_symbols(os.path.join(root, "symbols"))
         emitted = emit(
             rom,
             codemap,
-            load_symbols(os.path.join(root, "symbols")),
+            symbols,
             asm_dir,
             assets,
             load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
+            structs=load_project_structs(root),
+            layout=project_layout(root, symbols),
         )
     out = os.path.join(root, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -104,6 +110,11 @@ def check(no_emit=False, result=None, root=None):
         print(f"raw table words: {result.emitted.raw_table_words}")
         print(f"data table words: {result.emitted.data_table_words}")
         print(f"long data table words: {result.emitted.long_data_table_words}")
+        print(f"ram operands named: {result.emitted.ram_operands}")
+        print(f"hardware operands named: {result.emitted.hardware_operands}")
+        print(f"ram operands yield-dependent: {result.emitted.ram_operands_yield}")
+        print(f"hardware operands yield-dependent: {result.emitted.hardware_operands_yield}")
+        print(f"struct operands named: {result.emitted.struct_operands}")
         print(f"data pointer immediates: {result.emitted.data_pointer_immediates}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")

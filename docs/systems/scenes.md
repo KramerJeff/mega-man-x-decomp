@@ -1,0 +1,43 @@
+# Scripted scenes
+
+The opening, the weapon get screen, the scene after the last Sigma stage and the ending each run their own loop with their own state table. Their code is in `engine/scenes.asm` ($A028-$B070). `game_modes.md` says where each is entered.
+
+## The opening (`opening_scene_run`, $A638)
+
+D is the object at $0E68. States, table $A652:
+
+| State | Routine | What it does |
+| --- | --- | --- |
+| 0 | `opening_scene_setup` ($A658) | BG mode 1, $1F11/$1F12 = 4, palettes $174 and $12, graphics lists $20 and $58 (`gfx_list_load_inline`), level $23 (the scene room) and `stage_layout_load`, then more set-up. |
+| 2 | `opening_scene_state_play` $A703 | Saves the camera position as last frame's, runs the scene's sub-state (14 sub-states, table $A72F). Any button held skips to state 4 and queues sound command $F6. |
+| 4 | `opening_scene_finish` ($A905) | Sets the object's +$35 (which ends the loop), fades out, sets `wram_game_submode` to 4 (the title screen) and kills task 3 (the text box). |
+
+`opening_scene_yield` ($A930) is the loop's yield: it sets D to 0 around `task_yield`, because the scheduler's slot code reads the task slots in direct page.
+
+`obj_1928_type_3d` ($A94B) is the handler of $1928-list type $3D (stub $F566). It takes its tile and palette numbers from `wram_gfx_set_vram`+$9C and `wram_gfx_set_attr`+$9C (graphics set $9C, `gfx_load.md`), then waits until $1F3C reaches 7 (the opening counts steps in $1F3C) before it moves to X $148, Y $2A, plays sound $88 and starts animation 0.
+
+## The weapon get screen (`weapon_get_scene`, $AB9A)
+
+D is the object at $0E68. States, table $ABB4:
+
+| State | Routine | What it does |
+| --- | --- | --- |
+| 0 | `weapon_get_scene_setup` ($ABBA) | BG mode 1, main screen BG1, BG2 and objects ($13), $1F11/$1F12 = 4, song $27, palette $170, then more set-up. |
+| 2 | `weapon_get_scene_state_play` $ACA4 | Saves the camera and BG2 positions, runs the sub-state (16 sub-states, table $ACDC), skips to state 4 on a held button (also queuing sound command $F6), then ends with `weapon_get_scene_objects_update`. |
+| 4 | `weapon_get_scene_finish` ($AF05) | Sets +$35, fades out and kills task 3. |
+
+`weapon_get_scene_objects_update` ($AF49) runs the player shots, the $1928 list, `camera_update`, `bg2_scroll_update`, the $0C38 and $0C98 lists, then `oam_build` with D = 0, and clears $1F0D.
+
+`weapon_get_scene_yield` ($AF3F) is the same D = 0 yield as `opening_scene_yield`; the two routines are byte-for-byte copies.
+
+`obj_1928_type_40` ($AB42), the handler of $1928-list type $40 (stub $F575), takes its tiles and palette from graphics set $9B the same way, starts animation $0E, and sets its X and Y speeds from `data_06EEB7`/`data_06EEB9` (the sine table area, `bank_06.md`) picked through `data_068D14` by its parameter. Its next state moves it each frame and goes to state 4 when it leaves the screen; state 4 jumps to $02:8398. Which scene spawns it was not checked.
+
+## After the last Sigma stage (`final_stage_clear_scene`, $A028)
+
+`stage_clear` runs this when `wram_sigma_progress` is 4 (`stage_banks.md`). It points D at the camera object $1E48 and each frame runs its state from the table at $A075, then five object steps ($A1B4, $A242, $A2B7, $A35B, $A42B), builds OAM and yields, until $1E48 becomes 0. Then it fades out, forces blank and clears everything (`object_ram_clear`, `hdma_channels_clear`, `screen_clear_and_yield`, `screen_registers_reset`).
+
+`final_stage_clear_scene_setup` ($A083), state 0, clears the object RAM and the HDMA channels, resets the screen registers, sets $1F11/$1F12 to 4, loads graphics lists $6A, $6C, $6E and $70, palettes $1F6, $1F2 (at $40) and 0, and starts `fade_in_task`. A later state ($A0EB) calls `hdma_channel_add_coldata` (`screen.md`).
+
+## The ending (`ending_loop`, $A50A)
+
+`ending_setup` ($A538) is state 0 of the 8-state table at $A528: brightness 0, graphics lists $72, $74, $76 and $20, DMA list $6A (`vram_dma_list_queue`), palettes $12 and $1F4, then more set-up.

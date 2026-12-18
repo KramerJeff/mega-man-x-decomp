@@ -915,3 +915,14 @@ offset_tables:
   - {base: "$2F:E88C", end: "$2F:E93C", note: sprite_anim_e88c}
   - {base: "$2F:E93D", end: "$2F:E96D", note: sprite_anim_e93d}
   - {base: "$2F:E96E", end: "$2F:E990", note: sprite_anim_e96e}
+direct_pages:
+  - {at: "$00:D53A", struct: obj}
+  - {at: "$00:D2CD", struct: obj}
+  - {at: "$00:D342", struct: obj}
+  - {at: "$00:D359", struct: obj}
+  - {at: "$00:D380", struct: obj}
+  - {at: "$00:D3AB", struct: obj}
+  - {at: "$00:D3CC", struct: obj}
+  - {at: "$00:D437", struct: obj}
+  - {at: "$00:D48A", struct: obj}
+  - {at: "$00:D4E7", struct: obj}

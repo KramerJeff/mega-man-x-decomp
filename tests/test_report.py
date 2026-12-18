@@ -195,3 +195,34 @@ def test_report_separates_waiting_for_callers(tmp_path):
     text = render_markdown(r)
     assert "## Waiting for callers" in text
     assert "| returns | $00:8100 |" in text
+
+
+def test_markdown_lists_the_file_layout():
+    from tools.layout import Piece
+
+    r = build({0x8000: b"\xEA\x60"})
+    assert r["layout"] == []
+    text = render_markdown(r)
+    assert "## File layout\n\n| Path | Bank | Start | End | Bytes |\n| --- | --- | --- | --- | --- |\n| none | | | | |\n" in text
+    r["layout"] = [Piece("engine/task_scheduler.asm", 0, 0x008099, 0x0080DA, "task_scheduler", "task_scheduler_start_task")]
+    text = render_markdown(r)
+    assert "| engine/task_scheduler.asm | $00 | task_scheduler ($00:8099) | task_scheduler_start_task ($00:80DA) | 65 |" in text
+
+
+def test_report_takes_the_layout():
+    from tools.layout import Piece
+
+    import tempfile
+
+    from tools.emit import emit
+
+    rom = make_rom({0x8000: b"\xEA\x60"}, size=0x20000)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    pieces = [Piece("engine/x.asm", 0, 0x008000, 0x008001, "first", "second")]
+    with tempfile.TemporaryDirectory() as d:
+        emitted = emit(rom, cm, Symbols(), d)
+    result = report(rom, cm, Symbols(), emitted, layout=pieces)
+    assert result["layout"] == pieces
+    text = render_markdown(result)
+    assert "| engine/x.asm | $00 | first ($00:8000) | second ($00:8001) | 1 |\n" in text
+    assert "| none | | | | |" not in text

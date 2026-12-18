@@ -14,7 +14,7 @@ Every object has a sprite number at +$16 and a frame number at +$17.
 
 `metasprite_table` ($0D:8000): 176 entries of 3 bytes. The hint is `{table: "$0D:8000", count: 176}` under `long_data_tables`, and the entries are emitted `dl metasprite_list_NN|$800000`.
 
-The reader is the sprite builder. `$00:D57E` pushes `#$8D` as the data bank. For each drawn object, the routine at $00:D6A7 does:
+The reader is the sprite builder. `$00:D57E` pushes `#$8D` as the data bank. For each drawn object, `oam_draw_object` ($00:D6A7) does:
 
 1. `LDA $16,X` / `AND #$FF`, times 3, into X. `LDA $8D8000,X` / `STA $1C` and `LDA $8D8002,X` / `STA $1E` ($00:D6E2, $00:D6E8) load the list pointer. These two reads are now `metasprite_table` and `metasprite_table+2`.
 2. `LDA $17,X` / `AND #$7F`, times 3, into Y. `LDA [$1C],Y` twice ($00:D6FB, $00:D700) loads the frame pointer into $18-$1A.

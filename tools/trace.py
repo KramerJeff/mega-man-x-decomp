@@ -63,6 +63,7 @@ class CodeMap:
     traced_data_bank: dict = field(default_factory=dict)
     db_trace_split: dict = field(default_factory=dict)
     db_trace_origins: dict = field(default_factory=dict)
+    direct_page: dict = field(default_factory=dict)
 
     def strict_db(self, addr):
         if addr in self.traced_data_bank:
@@ -96,7 +97,7 @@ ENDS_PATH = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL", "BRK", "COP", "STP
 INDIRECT_MODES = {"absolute_indirect", "absolute_indirect_long", "absolute_x_indirect"}
 
 
-def _jump_target(instr):
+def jump_target(instr):
     if instr.mode == "long":
         return canonical(instr.operand)
     if instr.mode == "absolute":
@@ -311,7 +312,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
                             if target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ()):
                                 cm.indirect_targets.setdefault(addr, []).append(dest)
             elif mn in ("JSR", "JSL", "JMP", "JML"):
-                dest = _jump_target(instr)
+                dest = jump_target(instr)
                 ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
                 if mn in ("JSR", "JSL") and ok and dest in returns:
                     m8, x8 = returns[dest]
@@ -405,6 +406,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
     }
     cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     _apply_db_trace(cm, hints, db_trace)
+    cm.direct_page = track_direct_page(cm, hints)
     return cm
 
 
@@ -456,7 +458,7 @@ def _db_trace_origins(cm, values, callers):
             work.append(after)
     while work:
         addr = work.pop()
-        for dest, _ in _successors(cm, cm.instrs[addr]):
+        for dest, _ in successors(cm, cm.instrs[addr]):
             if dest not in cm.instrs or cm.data_bank.get(dest) is not None:
                 continue
             merged = origins.get(dest, frozenset()) | origins[addr]
@@ -492,6 +494,22 @@ def _meet(old, new):
     return db, _meet_stack(old[1], new[1]), imm
 
 
+class _Flow:
+    def __init__(self, instrs, meet):
+        self.instrs = instrs
+        self.meet = meet
+        self.states = {}
+        self.work = []
+
+    def join(self, addr, state):
+        if addr not in self.instrs:
+            return
+        merged = self.meet(self.states.get(addr), state)
+        if merged != self.states.get(addr):
+            self.states[addr] = merged
+            self.work.append(addr)
+
+
 def _push(stack, items):
     return (stack + tuple(items))[-STACK_CAP:]
 
@@ -500,48 +518,52 @@ def _pop(stack, count):
     return stack[:-count] if count <= len(stack) else ()
 
 
-def _step(instr, m8, x8, db, stack, imm):
+PUSH_UNKNOWN = {"PHB": 1, "PHP": 1, "PHD": 2, "PEI": 2, "PER": 2}
+PULL_FIXED = {"PLB": 1, "PLP": 1, "PLD": 2}
+
+
+def _stack_step(instr, m8, x8, stack, imm, pushed=None):
     mn = instr.mnemonic
-    new_imm = None
+    if pushed is not None:
+        return _push(stack, pushed), None
     if mn == "PHK":
-        stack = _push(stack, [MIRROR_BIT | (instr.addr >> 16)])
-    elif mn == "PHB":
-        stack = _push(stack, [db])
-    elif mn == "PEA":
-        stack = _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF])
-    elif mn in ("PHA", "PHX", "PHY"):
+        return _push(stack, [MIRROR_BIT | (instr.addr >> 16)]), None
+    if mn == "PEA":
+        return _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF]), None
+    if mn in ("PHA", "PHX", "PHY"):
         reg = mn[2]
         wide = not (m8 if reg == "A" else x8)
         if imm is not None and imm[0] == reg and imm[2] == wide:
             value = imm[1]
-            stack = _push(stack, [value >> 8, value & 0xFF] if wide else [value])
-        else:
-            stack = _push(stack, [None] * (2 if wide else 1))
-    elif mn == "PLB":
+            return _push(stack, [value >> 8, value & 0xFF] if wide else [value]), None
+        return _push(stack, [None] * (2 if wide else 1)), None
+    if mn in PUSH_UNKNOWN:
+        return _push(stack, [None] * PUSH_UNKNOWN[mn]), None
+    if mn in PULL_FIXED:
+        return _pop(stack, PULL_FIXED[mn]), None
+    if mn == "PLA":
+        return _pop(stack, 1 if m8 else 2), None
+    if mn in ("PLX", "PLY"):
+        return _pop(stack, 1 if x8 else 2), None
+    if mn in ("TCS", "TXS"):
+        return (), None
+    if mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
+        return stack, (mn[2], instr.operand, instr.size == 3)
+    return stack, None
+
+
+def _step(instr, m8, x8, db, stack, imm):
+    mn = instr.mnemonic
+    pushed = [db] if mn == "PHB" else None
+    if mn == "PLB":
         db = stack[-1] if stack else None
-        stack = _pop(stack, 1)
-    elif mn == "PHP":
-        stack = _push(stack, [None])
-    elif mn == "PLP":
-        stack = _pop(stack, 1)
-    elif mn == "PLA":
-        stack = _pop(stack, 1 if m8 else 2)
-    elif mn in ("PLX", "PLY"):
-        stack = _pop(stack, 1 if x8 else 2)
-    elif mn in ("PHD", "PEI", "PER"):
-        stack = _push(stack, [None, None])
-    elif mn == "PLD":
-        stack = _pop(stack, 2)
-    elif mn in ("TCS", "TXS"):
-        stack = ()
     elif mn in ("MVN", "MVP"):
         db = instr.operand & 0xFF
-    elif mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
-        new_imm = (mn[2], instr.operand, instr.size == 3)
+    stack, new_imm = _stack_step(instr, m8, x8, stack, imm, pushed)
     return db, stack, new_imm
 
 
-def _successors(cm, instr):
+def successors(cm, instr):
     mn = instr.mnemonic
     after = instr.addr + instr.size
     after += cm.inline_data.get(after, 0)
@@ -549,12 +571,12 @@ def _successors(cm, instr):
     if mn in ("JSR", "JSL"):
         callees = cm.indirect_targets.get(instr.addr)
         if callees is None:
-            callees = [] if instr.mode in INDIRECT_MODES else [_jump_target(instr)]
+            callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
         return [(c, True) for c in callees] + [(after, False)]
     if mn in ("JMP", "JML"):
         if instr.mode in INDIRECT_MODES:
             return [(c, False) for c in cm.indirect_targets.get(instr.addr, [])]
-        return [(_jump_target(instr), False)]
+        return [(jump_target(instr), False)]
     if mn in ("BRA", "BRL"):
         return [(canonical(instr.operand), False)]
     if mn in ENDS_PATH:
@@ -586,7 +608,7 @@ def _edge_targets(cm, instr, db):
 def _call_targets(cm, instr):
     callees = cm.indirect_targets.get(instr.addr)
     if callees is None:
-        callees = [] if instr.mode in INDIRECT_MODES else [_jump_target(instr)]
+        callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
     return callees
 
 
@@ -656,17 +678,9 @@ def _with_resume(values, resume, after):
 
 
 def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True, view=None):
-    states = {}
-    work = []
+    flow = _Flow(cm.instrs, _meet_sets)
+    states, work, join = flow.states, flow.work, flow.join
     exits = set()
-
-    def join(addr, state):
-        if addr not in cm.instrs:
-            return
-        merged = _meet_sets(states.get(addr), state)
-        if merged != states.get(addr):
-            states[addr] = merged
-            work.append(addr)
 
     join(entry, (frozenset({ENTRY_DB}), (), None))
     while work:
@@ -708,7 +722,7 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             if instr.mode in INDIRECT_MODES:
                 targets = cm.indirect_targets.get(instr.addr, [])
             else:
-                targets = [_jump_target(instr)]
+                targets = [jump_target(instr)]
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
@@ -719,7 +733,7 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
                 else:
                     join(dest, (out_db, out_stack, out_imm))
         else:
-            for dest, _ in _successors(cm, instr):
+            for dest, _ in successors(cm, instr):
                 join(dest, (out_db, out_stack, out_imm))
     return exits
 
@@ -770,8 +784,8 @@ def _keep_rule_data_bank(cm, hints):
 
 def _track(cm, hints, summaries, view=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
-    states = {}
-    work = []
+    flow = _Flow(cm.instrs, _meet)
+    states, work, join = flow.states, flow.work, flow.join
     site_values = set()
     yield_returns = set()
     yield_db = [YIELD_DB]
@@ -792,14 +806,6 @@ def _track(cm, hints, summaries, view=None):
             for dest, stack in yield_returns:
                 join(dest, (new, stack, None))
 
-    def join(addr, state):
-        if addr not in cm.instrs:
-            return
-        merged = _meet(states.get(addr), state)
-        if merged != states.get(addr):
-            states[addr] = merged
-            work.append(addr)
-
     for addr in cm.seeds:
         join(addr, (None, (), None))
     while work:
@@ -812,7 +818,7 @@ def _track(cm, hints, summaries, view=None):
         out_db, out_stack, out_imm = _step(instr, m8, x8, db, stack, imm)
         for dest in _edge_targets(cm, instr, db):
             join(dest, (db, (), None))
-        for dest, is_call in _successors(cm, instr):
+        for dest, is_call in successors(cm, instr):
             if is_call:
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
@@ -838,6 +844,152 @@ def _track(cm, hints, summaries, view=None):
     return result, None if yield_db[0] == YIELD_DB else yield_db[0]
 
 
+ENTRY_D = ("entry_d",)
+
+
+def _forced_direct_pages(hints):
+    return {canonical(d.at): d.value if d.struct is None else d.struct for d in hints.direct_pages}
+
+
+def _d_bytes(d):
+    if isinstance(d, int):
+        return [d >> 8, d & 0xFF]
+    if d is None:
+        return [None, None]
+    return [("d", d, "hi"), ("d", d, "lo")]
+
+
+def _d_pull(stack):
+    if len(stack) < 2:
+        return None
+    hi, lo = stack[-2], stack[-1]
+    if isinstance(hi, int) and isinstance(lo, int):
+        return (hi << 8) | lo
+    if isinstance(hi, tuple) and isinstance(lo, tuple) and hi[2] == "hi" and lo[2] == "lo" and hi[1] == lo[1]:
+        return hi[1]
+    return None
+
+
+def _step_d(instr, m8, x8, d, stack, imm):
+    mn = instr.mnemonic
+    pushed = _d_bytes(d) if mn == "PHD" else None
+    if mn == "PLD":
+        d = _d_pull(stack)
+    elif mn == "TCD":
+        d = imm[1] if imm is not None and imm[0] == "A" and imm[2] else None
+    stack, new_imm = _stack_step(instr, m8, x8, stack, imm, pushed)
+    return d, stack, new_imm
+
+
+def _keeps_d(summaries, callees):
+    return bool(callees) and all(summaries.get(c, False) for c in callees)
+
+
+def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
+    flow = _Flow(cm.instrs, _meet)
+    states, work, join = flow.states, flow.work, flow.join
+    keeps = True
+
+    join(entry, (ENTRY_D, (), None))
+    while work and keeps:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        d, stack, imm = states[addr]
+        if addr in forced:
+            d = forced[addr]
+        mn = instr.mnemonic
+        if mn in ("RTS", "RTL"):
+            keeps = d == ENTRY_D
+            continue
+        if mn in ("TCS", "TXS"):
+            keeps = False
+            continue
+        m8, x8 = cm.flags[addr]
+        out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
+        if mn in ("JSR", "JSL"):
+            callees = _call_targets(cm, instr)
+            reads.update(callees)
+            after = instr.addr + instr.size
+            after += cm.inline_data.get(after, 0)
+            join(after, (d if _keeps_d(summaries, callees) else None, stack, None))
+        elif mn in ("JMP", "JML"):
+            if instr.mode in INDIRECT_MODES:
+                targets = cm.indirect_targets.get(instr.addr, [])
+            else:
+                targets = [jump_target(instr)]
+            for dest in targets:
+                if dest in cm.reset_path:
+                    continue
+                if dest in callee_set:
+                    reads.add(dest)
+                    if not (summaries.get(dest, False) and d == ENTRY_D):
+                        keeps = False
+                else:
+                    join(dest, (out_d, out_stack, out_imm))
+        else:
+            for dest, _ in successors(cm, instr):
+                join(dest, (out_d, out_stack, out_imm))
+    return keeps
+
+
+def summarize_callee_d(cm, hints):
+    forced = _forced_direct_pages(hints)
+    callee_set = set()
+    for instr in cm.instrs.values():
+        if instr.mnemonic in ("JSR", "JSL"):
+            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    summaries = {c: True for c in callee_set}
+    readers = {}
+    pending = set(callee_set)
+    while pending:
+        callee = min(pending)
+        pending.discard(callee)
+        if not summaries[callee]:
+            continue
+        reads = set()
+        keeps = _routine_keeps_d(cm, callee, forced, summaries, callee_set, reads)
+        for read in reads:
+            readers.setdefault(read, set()).add(callee)
+        if not keeps:
+            summaries[callee] = False
+            pending |= readers.get(callee, set())
+    return summaries
+
+
+def track_direct_page(cm, hints):
+    forced = _forced_direct_pages(hints)
+    summaries = summarize_callee_d(cm, hints)
+    flow = _Flow(cm.instrs, _meet)
+    states, work, join = flow.states, flow.work, flow.join
+
+    for addr in cm.seeds:
+        join(addr, (None, (), None))
+    while work:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        d, stack, imm = states[addr]
+        if addr in forced:
+            d = forced[addr]
+        m8, x8 = cm.flags[addr]
+        out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
+        for dest in _edge_targets(cm, instr, cm.data_bank.get(addr)):
+            join(dest, (None, (), None))
+        for dest, is_call in successors(cm, instr):
+            if is_call:
+                join(dest, (d, (), None))
+            elif instr.mnemonic in ("JSR", "JSL"):
+                join(dest, (d if _keeps_d(summaries, _call_targets(cm, instr)) else None, stack, None))
+            else:
+                join(dest, (out_d, out_stack, out_imm))
+    result = {}
+    for addr in cm.instrs:
+        state = states.get(addr)
+        d = forced.get(addr, state[0] if state else None)
+        if d is not None:
+            result[addr] = d
+    return result
+
+
 def _unused_hints(hints, used, cm):
     declared = {("jump_table", canonical(t.at)) for t in hints.jump_tables}
     declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
@@ -851,6 +1003,11 @@ def _unused_hints(hints, used, cm):
     declared |= {("data_pointer_halves", canonical(h.hi)) for h in hints.data_pointer_halves}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
+    for d in hints.direct_pages:
+        addr = canonical(d.at)
+        declared.add(("direct_page", addr))
+        if addr in cm.instrs:
+            used.add(("direct_page", addr))
     for a in hints.data_banks:
         addr = canonical(a)
         declared.add(("data_bank", addr))
@@ -891,7 +1048,7 @@ def _reset_path(rom, cm):
         instr = cm.instrs[addr]
         if instr.mnemonic in ("TCS", "TXS"):
             continue
-        work.extend(dest for dest, is_call in _successors(cm, instr) if not is_call)
+        work.extend(dest for dest, is_call in successors(cm, instr) if not is_call)
     return seen
 
 

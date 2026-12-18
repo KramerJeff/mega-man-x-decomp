@@ -685,3 +685,48 @@ def test_long_record_pointers_expand_to_long_tables_marked_as_records():
         hints_module.LongDataTable(0x068007, 1, record=True),
     ]
     assert hints_module.expand_record_pointers(rom, hints_module.Hints(record_pointers=[rp])) == []
+
+
+def test_direct_pages_hint_loads(tmp_path):
+    from tools.hints import DirectPage
+
+    hints = load_hints(write(tmp_path, 'direct_pages:\n- {at: "$00:D53A", struct: obj}\n- {at: "$00:8000", value: "$0BA8"}\n'))
+    assert hints.direct_pages == [DirectPage(0xD53A, None, "obj"), DirectPage(0x8000, 0x0BA8, None)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'direct_pages:\n- {at: "$00:8000", value: 0, struct: obj}\n',
+        'direct_pages:\n- {at: "$00:8000"}\n',
+        'direct_pages:\n- {at: "$00:8000", value: "$10000"}\n',
+        'direct_pages:\n- {at: "$00:8000", struct: 5}\n',
+        'direct_pages:\n- {at: "$00:8000", value: 1}\n- {at: "$00:8000", value: 2}\n',
+    ],
+)
+def test_direct_pages_hint_rejects_bad_entries(tmp_path, text):
+    with pytest.raises(ValueError):
+        load_hints(write(tmp_path, text))
+
+
+STRUCTS = "structs:\n  obj:\n    base: null\n    fields:\n    - {name: OBJ_STATE, offset: 1, size: 1}\n"
+
+
+def test_direct_pages_unknown_struct_is_an_error(tmp_path):
+    write_project(tmp_path, 'direct_pages:\n- {at: "$00:8000", struct: shot}\n')
+    (tmp_path / "config" / "structs.yaml").write_text(STRUCTS, encoding="utf-8")
+    with pytest.raises(ValueError, match="shot"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
+def test_direct_pages_known_struct_loads_with_project(tmp_path):
+    write_project(tmp_path, 'direct_pages:\n- {at: "$00:8000", struct: obj}\n')
+    (tmp_path / "config" / "structs.yaml").write_text(STRUCTS, encoding="utf-8")
+    assert hints_module.load_project_hints(str(tmp_path)).direct_pages[0].struct == "obj"
+
+
+def test_direct_pages_duplicate_across_files_errors(tmp_path):
+    line = 'direct_pages:\n- {at: "$00:8000", value: 1}\n'
+    write_project(tmp_path, line, line)
+    with pytest.raises(ValueError, match="direct_pages"):
+        hints_module.load_project_hints(str(tmp_path))

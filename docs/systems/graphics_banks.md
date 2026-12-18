@@ -35,7 +35,7 @@ Only five traced instructions store to $98. A byte scan of banks $00-$08 for `ST
 | Store | Routine | Where the number comes from |
 | --- | --- | --- |
 | $00:B0C2 | `stage_gfx_load_task` ($00:B091) | byte 0 of each 6-byte record in `stage_gfx_load_offsets` ($86:ACEE), up to a $FF. The 131 record lists hold 467 records: 123 distinct numbers, the largest $A5 |
-| $00:B305 | $00:B2EB (48 `JSR` callers in bank $00) | the id bytes of the graphics lists reached through `gfx_list_table` ($86:F56F) |
+| $00:B305 | `gfx_list_load_inline` $00:B2EB (48 `JSR` callers in bank $00) | the id bytes of the graphics lists reached through `gfx_list_table` ($86:F56F) |
 | $00:B3AB | `gfx_list_load_task` ($00:B38D) | the same lists |
 | $00:C5BF | the routine at $00:C5B6 | the first byte of list 2 × $1F7A + 4 in `gfx_list_table` |
 | $00:A6ED | after `stage_gfx_load_task` with $1F7A = $23 | `LDA #$9D` |
@@ -56,11 +56,11 @@ Because a record pointer run puts no label on the table start, `$06:F6F7` has no
 
 | Table | Written by | Read by |
 | --- | --- | --- |
-| $7F:8000 + 2n | `decompress_task` ($00:B271): the stream's offset in $7F:0000 | `code_00B15B` ($00:B16B), $00:B2EB ($00:B31D), `gfx_list_load_task` ($00:B3C3), `object_queue_sprite_tiles` ($04:8FEF) |
+| $7F:8000 + 2n | `decompress_task` ($00:B271): the stream's offset in $7F:0000 | `gfx_set_queue_vram` ($00:B16B), `gfx_list_load_inline` ($00:B31D), `gfx_list_load_task` ($00:B3C3), `object_queue_sprite_tiles` ($04:8FEF) |
 | $7F:8200 + n | `code_00B15B` ($00:B22D): the VRAM address in $48-$49, shifted right by 4 | object code in banks $00-$08 (the tile base for the stream) |
 | $7F:8300 + n | `stage_gfx_load_task` ($00:B0FB): an attribute byte built from that address, the record's palette byte, and $20 | object code (the attribute bits for the stream) |
 
-$00:B117 clears $7F:8000-$7F:83FF. The untraced `db` at $00:B12A-$00:B14E holds three more clear loops for $7F:8200, $7F:8300 and $7F:8000.
+`gfx_set_tables_clear` ($00:B117) clears $7F:8000-$7F:83FF. The untraced `db` at $00:B12A-$00:B14E holds three more clear loops for $7F:8200, $7F:8300 and $7F:8000.
 
 `object_queue_sprite_tiles` reads the object's stream number at +$10 and loads its buffer offset from $7F:8000,X at $04:8FEF. It adds that offset to each frame entry's tile offset to build the DMA queue entries at $0500. Every DMA source is in $7F:0000, so nothing here reads the compressed banks directly.
 
@@ -145,8 +145,8 @@ Most DMA into VRAM goes through 8-byte entries at $0500,X (X from $A3), which th
 
 | Source | Reader | Record | Banks in $AB-$AF |
 | --- | --- | --- | --- |
-| lists from the word table `$86:98C5` | $00:8A87 (`JSL` entry $00:8A7B) | 7 bytes: size word, VRAM word, source word, bank byte | $AB, $AC, $AD, $AE, $AF |
-| the word table `$86:9AB4` | $00:8BE4 | 7 bytes: row length / 2, row count, VRAM word, source word, bank byte | $AC |
+| lists from the word table `$86:98C5` | `vram_dma_list_queue` $00:8A87 (`JSL` entry `vram_dma_list_queue_long` $00:8A7B) | 7 bytes: size word, VRAM word, source word, bank byte | $AB, $AC, $AD, $AE, $AF |
+| the word table `$86:9AB4` | `vram_tilemap_rect_queue_long` $00:8BE4 | 7 bytes: row length / 2, row count, VRAM word, source word, bank byte | $AC |
 | `stage_vram_upload_offsets` ($86:A1D5) | `stage_vram_upload_task` ($00:B436) | 9 bytes: size word, VRAM word, source word, bank byte, palette set word | $AB, $AC |
 | bank $05 sprite set frames | `object_queue_sprite_tiles` ($04:8FCA) | 5 bytes: tile count, source word, bank byte, VRAM slot | $AD, $AE, $AF |
 | `$86:A116` | $00:CBB6 (direct DMA, not the queue) | source word | none: the bank is `LDA #$86` at $00:CBD1 |
@@ -162,7 +162,7 @@ Every other source bank written to the queue or to `$4304` is an immediate: `#$7
 - 20 lists hold 38 records with a source bank of $AB-$AF. 4 lists hold one record each with source bank $7F (RAM), which stay as they are.
 - The reader splits a record that runs past $FFFF into two queue entries. The second half is `LDA #$8000` at $00:8ACC and the bank byte plus one ($00:8AD4-$00:8AD7). So `#$8000` there is the start of the next bank, not a pointer. No record crosses a bank, and the two that end at $FFFF exactly ($AB:F8E0, size $0720) are not split.
 - The callers pass a fixed Y, a RAM value plus `#$3E` ($00:B002, $00:CE42, $01:9A42), or a value plus +$30, doubled ($07:F004, $07:F047). The range of those numbers was not proved, so neither is the table count. That does not matter here, because only the records are typed.
-- List 16 ($86:99C9) copies $AF:E000-$AF:E7FF to VRAM $5800. That range is inside the animation structures (`sprite_banks.md`), so the list is probably unused. Its word is still typed, because $00:8A87 uses it as an address.
+- List 16 ($86:99C9) copies $AF:E000-$AF:E7FF to VRAM $5800. That range is inside the animation structures (`sprite_banks.md`), so the list is probably unused. Its word is still typed, because `vram_dma_list_queue` uses it as an address.
 
 Each of the 20 lists is a `record_pointers` run `{start, stride: 7, offset: 4, end_byte: "$FF", long: true}`.
 
@@ -170,7 +170,7 @@ Each of the 20 lists is a `record_pointers` run `{start, stride: 7, offset: 4, e
 
 - The table has 32 words. Its first word is $9AF4 = $9AB4 + 2 × 32.
 - 19 records follow ($86:9AF4-$86:9B78), one per word for words 0-19. Words 7 and 8 share $9B25.
-- $00:8BE4 copies `row count` rows of 2 × `row length` bytes each, adding $20 to the VRAM address per row. So these are tilemap blocks of 6 × 6 or 12 × 12 entries, all in bank $AC.
+- `vram_tilemap_rect_queue_long` ($00:8BE4) copies `row count` rows of 2 × `row length` bytes each, adding $20 to the VRAM address per row. So these are tilemap blocks of 6 × 6 or 12 × 12 entries, all in bank $AC.
 - Words 19-31 point at $9B79. That record (`01 02 00 03 00 01 03`) names source $03:0100, which is the WRAM mirror, so it is not typed.
 
 The hint is one run: `{start: "$06:9AF4", stride: 7, offset: 4, count: 19, long: true}`.
@@ -186,7 +186,7 @@ The 12 record lists after the two offset levels hold 7 records in 6 non-empty li
 - The 27 referenced sets have 96 entries with bank $AD, 307 with $AE, 54 with $AF and 32 with $8C (bank $0C, outside this wave).
 - Taken with offset 0, the ROM entries cover $AD:8140-$AD:FEBF, $AE:8000-$AE:FFFF (with the `$98C5` records) and $AF:8400-$AF:9FFF, each with no gap.
 - One $AE entry ends exactly at $AE:FFFF, so any non-zero offset would carry it out of the bank.
-- The slot is written only by `decompress_task` ($00:B271) and cleared by $00:B117. Every graphics list load starts with `STZ $F8` ($00:B097, $00:B2ED, $00:B391), so the first stream of each load gets offset 0. The player's +$10 is $0BB8, and the only absolute store to it is `LDA #$01` at $00:8D74. Stores through D = object (`STA $10`) were not followed.
+- The slot is written only by `decompress_task` ($00:B271) and cleared by `gfx_set_tables_clear` ($00:B117). Every graphics list load starts with `STZ $F8` ($00:B097, $00:B2ED, $00:B391), so the first stream of each load gets offset 0. The player's +$10 is $0BB8, and the only absolute store to it is `LDA #$01` at $00:8D74. Stores through D = object (`STA $10`) were not followed.
 
 This is strong evidence that the offset is 0 for objects with ROM sets, but it is not a proof. So the sprite set entries stay untyped, and the banks they name are blocked (see "Verdicts").
 

@@ -51,7 +51,7 @@ The first level is typed too: `camera_region_table` is `{table: "$06:E4E2", coun
 
 ### Graphics lists and sets
 
-`gfx_list_table` is read by the routine at $00:B2EB with Y = 2 × list number and DB $86 (its callers $00:C59B and $00:C5A3 run with $86), and by $00:C5B6 with DB $86. Each word is used with `LDA ($10),Y`, so the 60 words are bank $06 pointers; they are one `data_tables` entry. A list is an id byte (ended by $FF), then words that become a VRAM address and size in the queue at $0500; it holds no pointer into bank $06.
+`gfx_list_table` is read by `gfx_list_load_inline` ($00:B2EB) with Y = 2 × list number and DB $86 (its callers $00:C59B and $00:C5A3 run with $86), and by $00:C5B6 with DB $86. Each word is used with `LDA ($10),Y`, so the 60 words are bank $06 pointers; they are one `data_tables` entry. A list is an id byte (ended by $FF), then words that become a VRAM address and size in the queue at $0500; it holds no pointer into bank $06.
 
 The table at $F1B7 holds offsets, not pointers: $00:B171 reads the word and $00:B175 adds `#$F1B7`. The table and its records move together, so the offsets stay right for any insert outside $F1B7-$F52D. The decompression headers at $F6F7 hold long pointers into banks $9A-$AA, not into bank $06. Phase 2i Task 3 typed them as one `record_pointers` run (`{start: "$06:F6F7", stride: 5, offset: 2, count: 169, long: true}`, 169 long data table words), each emitted `dl gfx_NN|$800000`; see `graphics_banks.md`. The raw operands at $00:B275, $00:B284 and $00:B289 do not change.
 
@@ -105,7 +105,7 @@ Result of the first scratch scan: 166 words. The test in "The scan as a test" us
 - $02:FCF6, $02:FCFD (`LDA $E47F,X`) and $02:FD03 (`LDA $E480,X`): dead code at $02:FCED-$02:FD08, after `BRA $FD09` at $02:FCEB with nothing branching in. $02:FD97 (`SBC $E4BC`): dead code at $02:FD92-$02:FD9E, after `BRA $FD9F` at $02:FD90. These are real reads of bank $06 tables, but they never run.
 - $04:8B62: the bytes of a `BNE` (`D0 EC`) in the unreached block $04:833D-$04:8EE9.
 - $06:8ADF and $06:8B5D: an HDMA line count $04 and a one-byte value $E5, inside the HDMA tables that `$86:8988` points at. The queue entry made at $00:A4D9-$00:A4F5 uses mode 0 (one byte per line) to register $32 (colour data).
-- $06:99F4: the source address word of a 7-byte DMA record (size, VRAM address, source address, source bank $AE) reached from `$86:98C5` and read by $00:8A87. It is an address in bank $AE. Since Phase 2i Task 4 it is part of a typed long record word (`dl`), so the test no longer finds it.
+- $06:99F4: the source address word of a 7-byte DMA record (size, VRAM address, source address, source bank $AE) reached from `$86:98C5` and read by `vram_dma_list_queue` ($00:8A87). It is an address in bank $AE. Since Phase 2i Task 4 it is part of a typed long record word (`dl`), so the test no longer finds it.
 - $06:CCD2: bytes of the signed byte table at $86:CCD0; $02:C610 reads it with `LDA $CCD0,X` and `ORA #$FF00`, so only the low byte is used.
 - $06:CD5B: bytes of the table at $86:CD37, read 8-bit by $02:D17C.
 - $06:CFCC: the x and y bytes of a 5-byte hitbox record at $86:CFCC (the bytes repeat every 5); $08:9D9E sets +$20 to `#$CF94` plus a record offset.
@@ -142,7 +142,7 @@ These run with a data bank the code does not prove. A Mesen trace of the data ba
 
 | Site | Target | In the $06:E3A0 moved part |
 | --- | --- | --- |
-| $00:B171 `LDA $F1B7,X`, $00:B175 `ADC #$F1B7` (`stage_gfx_load_task` helper $00:B15B) | graphics set offsets | yes |
+| $00:B171 `LDA $F1B7,X`, $00:B175 `ADC #$F1B7` (`gfx_set_queue_vram`, $00:B15B) | graphics set offsets | yes |
 | $00:B275 `LDA $F6F7,Y`, $00:B284 `LDA $F6FB,Y`, $00:B289 `LDX $F6F9,Y` (task at $00:B25B) | decompression headers | yes |
 | $00:B395 `LDA $F56F,Y` (`gfx_list_load_task`) | `gfx_list_table` | yes |
 | $00:B0AE, $00:B0B5, $00:B0BB, $00:B0CE, $00:B0D3, $00:B0DB, $00:B0DF, $00:B0E4 (`stage_gfx_load_task`) | $86:ACEE-$86:ACF3 | no |
@@ -171,7 +171,7 @@ Each of these holds a bank $06 address as a plain number.
 
 ### `data_pointer_halves` at $00:A4E6/$00:A4EB
 
-The routine at $00:A4C9 finds a free 7-byte slot in the HDMA queue at $0AA1 and fills it: mode $00, register $32 (colour data), then `LDA #$B0` at $00:A4E6 to +3, `LDA #$89` at $00:A4EB to +4 and `#$86` to +5 and +6. So $00:A4EB is the high byte and $00:A4E6 the low byte of `$86:89B0`, the target of word 0 of `$86:8988`. The new key `data_pointer_halves` (`{hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}`) emits `lda.b #(data_0689B0>>8)&$FF` and `lda.b #data_0689B0&$FF`.
+`hdma_channel_add_coldata` ($00:A4C9) finds a free 7-byte slot in the HDMA queue at $0AA1 and fills it: mode $00, register $32 (colour data), then `LDA #$B0` at $00:A4E6 to +3, `LDA #$89` at $00:A4EB to +4 and `#$86` to +5 and +6. So $00:A4EB is the high byte and $00:A4E6 the low byte of `$86:89B0`, the target of word 0 of `$86:8988`. The new key `data_pointer_halves` (`{hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}`) emits `lda.b #(data_0689B0>>8)&$FF` and `lda.b #data_0689B0&$FF`.
 
 ### Reads inside a typed data table
 
@@ -179,7 +179,7 @@ An absolute or long read with a known bank that lands inside an entry of a typed
 
 ### `$86:910B`: 117 words
 
-$00:89E1 masks A with $7F, doubles it and reads the word with `lda $910B,y` and `lda $910C,y` (8-bit). Its 19 callers, all `JSR` in bank $00, pass:
+`text_print` ($00:89E1) masks A with $7F, doubles it and reads the word with `lda $910B,y` and `lda $910C,y` (8-bit). Its 19 callers, all `JSR` in bank $00, pass:
 
 - the immediates $01, $04, $05, $06, $10, $15, $16, $1C, $20, $35, $36, $40, $41, $42 and $43;
 - `$3C`+$10, where $3C is a menu cursor wrapped to 0-2 at $00:9277-$00:928D (so $10-$12);
@@ -190,11 +190,11 @@ The count 117 rests on the structure, not on a proved range of ids. Word 0 is $9
 
 ### `$86:A03F`: 14 words
 
-$00:C770 reads `data_06A03F` with X = 2 × $0A and stores the word to $0AA4, then `#$86` to $0AA6 and $0AA7. The 14 words point at HDMA tables $A05B-$A0E6, and the first target $A05B is $A03F + 28, so the table has exactly 14 words. $0A is the weapon menu cursor: it starts as `wram_selected_weapon`/2 and the cursor routines $00:C787, $00:C7F6 and $00:C856 only store values 0-13 (`CMP #$0E` wraps to 0; the fixed values are $0B, $0C and $0D).
+`pause_weapon_hdma_set` ($00:C770) reads `data_06A03F` with X = 2 × $0A and stores the word to $0AA4, then `#$86` to $0AA6 and $0AA7. The 14 words point at HDMA tables $A05B-$A0E6, and the first target $A05B is $A03F + 28, so the table has exactly 14 words. $0A is the weapon menu cursor: it starts as `wram_selected_weapon`/2 and the cursor routines `pause_cursor_other_column` ($00:C787), `pause_cursor_prev` ($00:C7F6) and `pause_cursor_next` ($00:C856) only store values 0-13 (`CMP #$0E` wraps to 0; the fixed values are $0B, $0C and $0D).
 
 ### Indirect-HDMA bases
 
-$00:C2E9 sets DB $7F and writes `A × 32 + $9EA2` ($00:C2F9) to 14 HDMA lines at $7F:D001-$7F:D028 and `A × 16 + $9FA2` ($00:C32E) to 14 lines at $7F:D101-$7F:D128. The HDMA channel setup records at $86:A022-$86:A039 (not `MVN` records) make the HDMA queue entries for those tables: mode $42 (indirect), source $7F:D000 or $7F:D100, indirect bank $86. So both bases are bank $06 addresses; they are `data_pointers` and emit `adc.w #data_069EA2&$FFFF` and `adc.w #data_069FA2&$FFFF`.
+`stage_select_hdma_scroll_set` ($00:C2E9) sets DB $7F and writes `A × 32 + $9EA2` ($00:C2F9) to 14 HDMA lines at $7F:D001-$7F:D028 and `A × 16 + $9FA2` ($00:C32E) to 14 lines at $7F:D101-$7F:D128. The HDMA channel setup records at $86:A022-$86:A039 (not `MVN` records) make the HDMA queue entries for those tables: mode $42 (indirect), source $7F:D000 or $7F:D100, indirect bank $86. So both bases are bank $06 addresses; they are `data_pointers` and emit `adc.w #data_069EA2&$FFFF` and `adc.w #data_069FA2&$FFFF`.
 
 ### Counts
 
@@ -232,7 +232,7 @@ Each end is the last byte any offset can reach, found by walking every record fr
 | `weapon_palette_offsets` | $06:A260 | $06:A551 | $00:B4F2 | 13 first-level words, 56 second-level words from $A27A, then 50 distinct records of 3-byte entries ended by $FFFF. The last record starts at $A547 and its $FFFF ends at $A551. |
 | `stage_gfx_load_offsets` | $06:ACEE | $06:B9B0 | `stage_gfx_load_task` $00:B0AE | 36 first-level words ($00-$47; word 0 is $48, the size of the table), lists of record offsets from $AD36 to $AE3B, then 6-byte records ended by $FF from $AE3C. 131 list words, all distinct, give 131 records back to back to the last $FF at $B9B0. |
 | `damage_table_offsets` | $06:EF37 | $06:F1B6 | $04:9E15 | 20 first-level words, then 30-byte rows (one byte per object type in +$0A). The 19 row starts $46, $64, ... $262 are 30 apart, and the last row ends at $F1B6, the byte before the next structure. The end rests on the row length, not on a proved range of +$0A. |
-| `graphics_set_offsets` | $06:F1B7 | $06:F52D | $00:B15B | 169 words, 126 distinct records from $F309 made of 2-byte entries (size, flag; a $FF before an entry is skipped), ended by a zero size byte or an entry with bit 7 set in the flag. The last record is the single byte $00 at $F52D. The bytes $F52E-$F56E are not records: they are a separate rising byte table (0, 3, 6, 9, ...) that no offset reaches. |
+| `graphics_set_offsets` | $06:F1B7 | $06:F52D | `gfx_set_queue_vram` $00:B15B | 169 words, 126 distinct records from $F309 made of 2-byte entries (size, flag; a $FF before an entry is skipped), ended by a zero size byte or an entry with bit 7 set in the flag. The last record is the single byte $00 at $F52D. The bytes $F52E-$F56E are not records: they are a separate rising byte table (0, 3, 6, 9, ...) that no offset reaches. |
 
 `weapon_palette_offsets` was written as $A260-$A551 before; the range is the same. The old text gave $F1B7-$F56E for the graphics sets, which included that byte table.
 
@@ -246,4 +246,4 @@ Everything below $06:E3A0 stays where it is, so the hitbox records, the field ta
 
 The DMA records in this bank that name banks $AB-$AF now have their source words typed. Each run is a `record_pointers` entry with `long: true`: 20 lists from `$86:98C5` (38 records), the 19 records at $86:9AF4-$86:9B78 from `$86:9AB4`, and 6 record lists in `stage_vram_upload_offsets` (7 records). That is 64 long data table words. The tables `$86:98C5` and `$86:9AB4` themselves stay untyped. `graphics_banks.md` ("Tile banks $2B-$2F") has the formats and the records that stay untyped: the four `$7F` records, the false record at $9AB4 that words 64-79 of `$86:98C5` point at, and the $03:0100 record at $9B79.
 
-`LDA #$8000` at $00:8ACC is not a pointer into bank $06 or any other bank. It is the second half of a record that $00:8A87 splits at a bank end: source $8000 of the next bank. No record in the ROM is split.
+`LDA #$8000` at $00:8ACC is not a pointer into bank $06 or any other bank. It is the second half of a record that `vram_dma_list_queue` ($00:8A87) splits at a bank end: source $8000 of the next bank. No record in the ROM is split.

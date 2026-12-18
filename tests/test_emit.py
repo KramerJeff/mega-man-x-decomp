@@ -1989,3 +1989,308 @@ def test_layout_block_outside_a_typed_chain_is_an_error(layout_build):
     rom, _, _, _, _, blocks = layout_build
     with pytest.raises(ValueError, match="spc_x is not in a typed upload chain"):
         plan_layouts(rom, blocks, _upload_symbols(), {}, {}, Emitted(), {})
+
+
+def _operand_build(tmp_path, code, db, ram=None, sizes=None):
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: db for a in cm.instrs}
+    result = emit(rom, cm, Symbols(ram=ram or {}, sizes=sizes or {}), tmp_path)
+    return rom, result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_absolute_low_ram_operand_uses_ram_name(tmp_path):
+    rom, result, lines = _operand_build(tmp_path, b"\xAD\x0C\x1F", 0x00, {0x7E1F0C: "wram_test"})
+    assert "lda.w wram_test" in lines
+    assert result.ram_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_absolute_operand_inside_sized_symbol_uses_offset(tmp_path):
+    rom, _, lines = _operand_build(tmp_path, b"\x8D\x32\x00", 0x00, {0x7E0030: "wram_test"}, {"wram_test": 4})
+    assert "sta.w wram_test+2" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_operand_past_sized_symbol_stays_numeric(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\x8D\x34\x00", 0x00, {0x7E0030: "wram_test"}, {"wram_test": 4})
+    assert "sta.w $0034" in lines
+
+
+def test_unsized_symbol_covers_only_its_start(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\x8D\x31\x00", 0x00, {0x7E0030: "wram_test"})
+    assert "sta.w $0031" in lines
+
+
+def test_db_7f_reads_bank_7f_names(tmp_path):
+    rom, _, lines = _operand_build(
+        tmp_path, b"\xAD\x0C\x1F", 0x7F, {0x7E1F0C: "wram_low", 0x7F1F0C: "wram_high"}
+    )
+    assert "lda.w wram_high" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unknown_db_leaves_low_ram_operand_numeric(tmp_path):
+    _, result, lines = _operand_build(tmp_path, b"\xAD\x0C\x1F", None, {0x7E1F0C: "wram_test"})
+    assert "lda.w $1F0C" in lines
+    assert result.ram_operands == 0
+
+
+def test_indexed_operand_below_0100_is_not_named(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\xBD\x0A\x00", 0x00, {0x7E0000: "wram_scratch"}, {"wram_scratch": 16})
+    assert "lda.w $000A,x" in lines
+
+
+def test_indexed_operand_above_0100_is_named(tmp_path):
+    rom, _, lines = _operand_build(tmp_path, b"\xBD\x0C\x1F", 0x00, {0x7E1F0C: "wram_test"})
+    assert "lda.w wram_test,x" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_ram_operand_uses_name(tmp_path):
+    rom, _, lines = _operand_build(tmp_path, b"\xAF\x0C\x1F\x7E", None, {0x7E1F0C: "wram_test"})
+    assert "lda.l wram_test" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_absolute_operand_above_2000_needs_wram_db(tmp_path):
+    rom, _, lines = _operand_build(tmp_path, b"\xAD\x34\x22", 0x7E, {0x7E2234: "wram_test"})
+    assert "lda.w wram_test" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+    _, _, lines = _operand_build(tmp_path, b"\xAD\x34\x22", 0x00, {0x7E2234: "wram_test"})
+    assert "lda.w $2234" in lines
+
+
+def test_hardware_operand_named_in_system_bank(tmp_path):
+    rom, result, lines = _operand_build(tmp_path, b"\x8D\x00\x21", 0x80)
+    assert "sta.w INIDISP" in lines
+    assert result.hardware_operands == 1
+    assert (tmp_path / "hardware.asm").read_text().splitlines()[0] == "INIDISP = $002100"
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_hardware_operand_not_named_when_db_is_7e(tmp_path):
+    _, result, lines = _operand_build(tmp_path, b"\x8D\x00\x21", 0x7E)
+    assert "sta.w $2100" in lines
+    assert result.hardware_operands == 0
+
+
+def test_hardware_operand_uses_ram_name_when_db_is_7e(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\x8D\x00\x21", 0x7E, {0x7E2100: "wram_test"})
+    assert "sta.w wram_test" in lines
+
+
+def test_long_hardware_operand_keeps_bank_bits(tmp_path):
+    rom, _, lines = _operand_build(tmp_path, b"\x8F\x00\x21\x80\x8F\x0B\x42\x00", None)
+    assert "sta.l INIDISP|$800000" in lines
+    assert "sta.l MDMAEN" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_unnamed_hardware_address_stays_numeric(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\x8D\xFF\x21", 0x00)
+    assert "sta.w $21FF" in lines
+
+
+def test_jumps_are_not_named_as_operands(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\x4C\x00\x00", 0x00, {0x7E0000: "wram_test"})
+    assert not any("wram_test" in l for l in lines)
+
+
+def test_named_operands_assemble_to_same_bytes(tmp_path):
+    code = (
+        b"\xAD\x0C\x1F\x8D\x32\x00\xBD\x0A\x00\xBD\x0C\x1F\xAF\x0C\x1F\x7E"
+        b"\x8D\x00\x21\x8D\x0B\x42\x8D\x72\x43\x8F\x00\x21\x80\xAD\x34\x22"
+    )
+    rom, result, lines = _operand_build(
+        tmp_path, code, 0x80, {0x7E1F0C: "wram_test", 0x7E0030: "wram_pair"}, {"wram_pair": 4}
+    )
+    assert result.ram_operands >= 4 and result.hardware_operands >= 4
+    main = (tmp_path / "main.asm").read_text().splitlines()
+    assert main.index('incsrc "hardware.asm"') < main.index('incsrc "bank_00.asm"')
+    assert "wram_test = $7E1F0C" in main and "wram_pair = $7E0030" in main
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _keep_build(tmp_path, strict, keep, code=b"\xAD\x0C\x1F"):
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: strict for a in cm.instrs}
+    cm.keep_data_bank = {a: keep for a in cm.instrs} if keep is not None else {}
+    result = emit(rom, cm, Symbols(ram={0x7E1F0C: "wram_test"}), tmp_path)
+    return result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_keep_only_db_names_operand_and_counts_yield_dependent(tmp_path):
+    result, lines = _keep_build(tmp_path, None, 0x86)
+    assert "lda.w wram_test" in lines
+    assert result.ram_operands == 1 and result.ram_operands_yield == 1
+
+
+def test_strict_db_names_operand_without_yield_count(tmp_path):
+    result, lines = _keep_build(tmp_path, 0x86, 0x86)
+    assert "lda.w wram_test" in lines
+    assert result.ram_operands == 1 and result.ram_operands_yield == 0
+
+
+def test_unknown_db_in_both_views_stays_numeric(tmp_path):
+    result, lines = _keep_build(tmp_path, None, None)
+    assert "lda.w $1F0C" in lines
+    assert result.ram_operands == 0
+
+
+def test_traced_db_names_operand_and_is_not_yield_dependent(tmp_path):
+    rom = make_rom({0x8000: b"\xAD\x0C\x1F\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: None for a in cm.instrs}
+    cm.keep_data_bank = {a: 0x7F for a in cm.instrs}
+    cm.traced_data_bank = {a: 0x7E for a in cm.instrs}
+    result = emit(rom, cm, Symbols(ram={0x7E1F0C: "wram_test"}), tmp_path)
+    assert "lda.w wram_test" in (tmp_path / "bank_00.asm").read_text().splitlines()
+    assert result.ram_operands == 1 and result.ram_operands_yield == 0
+
+
+def test_hardware_operand_from_keep_view_counts_yield_dependent(tmp_path):
+    result, lines = _keep_build(tmp_path, None, 0x86, b"\x8D\x00\x21")
+    assert "sta.w INIDISP" in lines
+    assert result.hardware_operands_yield == 1
+
+
+def _obj_structs(base=None):
+    from tools.structs import Field, Struct
+
+    fields = [Field("OBJ_ACTIVE", 0, 1), Field("OBJ_STATE", 1, 1), Field("OBJ_X_POS", 5, 2)]
+    return {"obj": Struct("obj", base, fields)}
+
+
+def _direct_build(tmp_path, code, d, structs=None, ram=None, db=None):
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: db for a in cm.instrs}
+    cm.direct_page = {a: d for a in cm.instrs} if d is not None else {}
+    result = emit(rom, cm, Symbols(ram=ram or {}), tmp_path, structs=structs if structs is not None else _obj_structs())
+    return rom, result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_direct_operand_uses_struct_field(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xA5\x01", "obj")
+    assert "lda.b OBJ_STATE" in lines
+    assert result.struct_operands == 1
+    assert (tmp_path / "structs.asm").read_text().splitlines() == ["OBJ_STATE = $01"]
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_modes_use_field_and_offset(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xB5\x06\xB1\x05\xA7\x00\xD4\x05", "obj")
+    assert "lda.b OBJ_X_POS+1,x" in lines
+    assert "lda.b (OBJ_X_POS),y" in lines
+    assert "lda.b [OBJ_ACTIVE]" in lines
+    assert "pei.b (OBJ_X_POS)" in lines
+    assert result.struct_operands == 4
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_outside_fields_stays_numeric(tmp_path):
+    _, result, lines = _direct_build(tmp_path, b"\xA5\x03", "obj")
+    assert "lda.b $03" in lines
+    assert result.struct_operands == 0
+    assert not (tmp_path / "structs.asm").exists()
+
+
+def test_direct_operand_unknown_d_stays_numeric(tmp_path):
+    _, result, lines = _direct_build(tmp_path, b"\xA5\x01", None)
+    assert "lda.b $01" in lines
+    assert result.struct_operands == 0
+
+
+def test_direct_operand_unmatched_number_stays_numeric(tmp_path):
+    _, result, lines = _direct_build(tmp_path, b"\xA5\x01", 0x0E68)
+    assert "lda.b $01" in lines
+    assert result.struct_operands == 0
+
+
+def test_direct_operand_number_matching_struct_base_uses_field(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xA5\x01", 0x0E68, _obj_structs(0x0E68))
+    assert "lda.b OBJ_STATE" in lines
+    assert result.struct_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_d_zero_uses_ram_name(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xA5\x01\x95\x12", 0, ram={0x7E0001: "wram_test", 0x7E0010: "wram_pair"})
+    assert "lda.b wram_test" in lines
+    assert "sta.b $12,x" in lines
+    assert result.ram_operands == 1 and result.struct_operands == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_d_zero_inside_sized_ram_symbol(tmp_path):
+    rom = make_rom({0x8000: b"\x95\x12\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.direct_page = {a: 0 for a in cm.instrs}
+    emit(rom, cm, Symbols(ram={0x7E0010: "wram_pair"}, sizes={"wram_pair": 4}), tmp_path)
+    assert "sta.b $12,x" in (tmp_path / "bank_00.asm").read_text().splitlines()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_d_zero_indexed_modes_stay_numeric(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xB5\x01\x96\x01\xA5\x01", 0, ram={0x7E0001: "wram_test"})
+    assert lines.count("lda.b wram_test") == 1
+    assert "lda.b $01,x" in lines and "stx.b $01,y" in lines
+    assert result.ram_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_structs_file_included_after_hardware(tmp_path):
+    rom, _, _ = _direct_build(tmp_path, b"\xA5\x01\x8D\x00\x21", "obj", db=0x80)
+    main = (tmp_path / "main.asm").read_text().splitlines()
+    assert main.index('incsrc "hardware.asm"') < main.index('incsrc "structs.asm"') < main.index('incsrc "bank_00.asm"')
+
+
+def _split_rom():
+    rom = make_rom({0x8000: b"\x20\x08\x80\x20\x10\x80\x80\xFE\xA9\x01\x20\x0E\x80\x60\xEA\x60\x60", 0xFFFC: b"\x00\x80"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    symbols = Symbols({0x008008: "first_routine", 0x00800E: "second_routine", 0x008010: "after"})
+    return rom, cm, symbols
+
+
+def test_split_layout_assembles_to_same_bytes(tmp_path):
+    from tools.layout import Piece, bank_view
+
+    rom, cm, symbols = _split_rom()
+    whole = tmp_path / "whole"
+    emit(rom, cm, symbols, whole)
+    layout = [
+        Piece("engine/first.asm", 0, 0x008008, 0x00800E, "first_routine", "second_routine"),
+        Piece("engine/second.asm", 0, 0x00800E, 0x008010, "second_routine", "after"),
+    ]
+    split = tmp_path / "split"
+    written = emit(rom, cm, symbols, split, layout=layout)
+    bank = (split / "bank_00.asm").read_text().splitlines()
+    assert 'incsrc "engine/first.asm"' in bank and 'incsrc "engine/second.asm"' in bank
+    assert (split / "engine" / "first.asm").read_text().splitlines()[0] == "first_routine:"
+    assert (split / "engine" / "second.asm").read_text().splitlines() == ["second_routine:", "nop", "rts"]
+    assert str(split / "engine" / "first.asm") in written
+    assert bank_view(str(split), 0) == (whole / "bank_00.asm").read_text().splitlines()
+    assert assemble(split / "main.asm") == assemble(whole / "main.asm") == rom
+
+
+def test_emit_removes_stale_layout_pieces(tmp_path):
+    from tools.layout import Piece
+
+    rom, cm, symbols = _split_rom()
+    emit(rom, cm, symbols, tmp_path, layout=[Piece("engine/first.asm", 0, 0x008008, 0x00800E, "first_routine", "second_routine")])
+    (tmp_path / "notes.asm").write_text("keep\n")
+    emit(rom, cm, symbols, tmp_path, layout=[Piece("menu/second.asm", 0, 0x00800E, 0x008010, "second_routine", "after")])
+    assert not (tmp_path / "engine").exists()
+    assert (tmp_path / "menu" / "second.asm").exists()
+    assert (tmp_path / "notes.asm").exists()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_layout_piece_past_the_rom_is_refused(tmp_path):
+    from tools.layout import Piece
+
+    rom, cm, symbols = _split_rom()
+    with pytest.raises(ValueError, match=r"bank \$05, past the end of the ROM"):
+        emit(rom, cm, symbols, tmp_path, layout=[Piece("engine/far.asm", 5, 0x058000, 0x058010, None, None)])

@@ -84,6 +84,14 @@ $1F13 holds both the player shots and the $0C98 list. The item loop reads $1F16 
 
 The held loop for enemy shots (`enemy_shot_table_update_held`) starts at $1228, not $1428, so it also walks the player shots with the enemy shot type table. This looks like a slip in the original code; it only matters for player shots with bit 7 set.
 
+### Direct page hint
+
+The emitter names direct page operands with the `obj` struct in `config/structs.yaml` (fields from "Slot fields" above). The trace cannot follow D through the slot loops: each loop sets D with `TCD` from `TDC` plus the stride, so D is unknown at the loop head. One `direct_pages` hint in `config/hints.yaml` sets D to `obj` at `enemy_dispatch` ($00:D53A). It is reached only from the two enemy loops that `objects_update_all` runs, `enemy_table_update` (falling through from `enemy_dispatch_save_pos`) and `enemy_table_update_held`, and both have just pointed D at an enemy slot ($0E68 to $1228). From there D flows through the `JMP (jtbl_00F8DD,X)` into the enemy type stubs and their handlers. A routine that other callers reach with a different or unknown D gets an unknown D, and D after a call stays known only when the callee returns with the D it was entered with.
+
+Phase 3a added the same hint at the other nine dispatch jumps: $00:D2CD (`obj_list_0c38_update`), $00:D342 (`item_dispatch`), $00:D359 and $00:D380 (the two $1928 loops), $00:D3AB and $00:D3CC (the two $1D08 loops), $00:D437 (`player_shot_dispatch`), $00:D48A (`obj_list_0c98_dispatch`) and $00:D4E7 (`enemy_shot_dispatch`). Each is the `JMP (table,X)` of a loop that has just pointed D at one of its slots, so every type handler the dispatcher reaches now starts with D = `obj`. Struct operands named went from 3441 to 6078 with these hints.
+
+The `obj` struct also names the fields explained in "Field pointers and speeds" above and in `oam.md`: `OBJ_ANIM` (+$16, animation script index), `OBJ_FRAME` (+$17), `OBJ_X_SPEED` (+$1A), `OBJ_Y_SPEED` (+$1C), `OBJ_GRAVITY` (+$1E), `OBJ_HITBOX` (+$20), `OBJ_PREV_X`/`OBJ_PREV_Y` (+$22/+$24) and `OBJ_SPRITE_SET` (+$31). +$27 is not named: it is a per-handler pointer in most objects but the health byte in the player (`player.md`).
+
 ## Frame order (`objects_update_all`)
 
 1. If `wram_obj_skip_player` ($1F19) is 0, copy the player's X and Y to $0BCA/$0BCC.
@@ -91,10 +99,10 @@ The held loop for enemy shots (`enemy_shot_table_update_held`) starts at $1228, 
 3. `player_update` ($01:812E).
 4. Player shots, then the $0C98 list, enemy shots, items, enemies.
 5. With $1F1C set to $80, and only if $1F19 is 0, the second player step at $01:9D67.
-6. If $1F19 is 0, in this order: the object at $1E48 ($00:DDDB), the routine at $00:D547, the object at $1E88 ($00:DEDB). So $1F19 skips the player position copy, $01:9D67 and these three; its name stays narrow until what sets it is known.
+6. If $1F19 is 0, in this order: the camera object at $1E48 (`camera_update`, $00:DDDB), `bg2_scroll_sync_object` ($00:D547), the BG2 scroll object at $1E88 (`bg2_scroll_update`, $00:DEDB). So $1F19 skips the player position copy, $01:9D67 and these three; its name stays narrow until what sets it is known.
 7. The $1928 list, the $1D08 list, then the $0C38 list.
 
-It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_dead`, `stage_clear_wait` and `stage_clear`. A scene routine at $00:AF49 (reached from `weapon_get_scene`) runs a shorter set: player shots, $1928 list, $00:DDDB, $00:DEDB, $0C38 list, $0C98 list.
+It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_dead`, `stage_clear_wait` and `stage_clear`. `weapon_get_scene_objects_update` ($00:AF49, `scenes.md`) runs a shorter set: player shots, $1928 list, `camera_update`, `bg2_scroll_update`, $0C38 list, $0C98 list.
 
 ## Shared helpers (bank $02)
 
@@ -157,11 +165,25 @@ All ten dispatch sites now have hints, and every type handler is traced from its
 
 Some handlers are shared: one $1D08 handler ($03:FD7B) serves six types, one player shot handler ($03:9550) serves three.
 
+Stubs named in Phase 3a:
+
+| Name | Address | Meaning |
+| --- | --- | --- |
+| `obj_type_none` | $F34E | The lone `RTS` that item type 0 points at: no handler. |
+| `obj_1928_type_35_stub` | $F53E | `JSL $06:E3A0`, the only object handler in bank $06. |
+| `obj_1d08_type_0a_stub` | $F612 | `JSL $01:FE96`, the handler with the broken calls below. |
+
+The two $1928 handlers in bank $00 are `obj_1928_type_3d` ($A94B, stub $F566) and `obj_1928_type_40` ($AB42, stub $F575); see `scenes.md`.
+
+## `distance_long` ($00:CE9A)
+
+A `JSL` helper used by banks $03 and $08 (four callers). It takes two points in `wram_scratch` ($00/$02 and $04/$06), shifts the larger difference down until it fits in 8 bits (the smaller one with it), squares both with the hardware multiplier, adds them and returns the square root scaled back up: the approximate distance between the points in pixels. The untraced code after it ($00:CF28-$00:D1EC) was not checked.
+
 ## Width fixes found on the way
 
 The bigger trace showed routines whose exit widths differ from their entry, which made the code after their callers decode wrongly. Each now has a `returns` hint:
 
-- `$00:8A87` always ends with 8-bit A and X.
+- `$00:8A87` (`vram_dma_list_queue`) always ends with 8-bit A and X.
 - `$04:9B43` always ends with 8-bit A and X. Without the hint, an index load at $02:B7B2 was read with the wrong length.
 - `$04:9C0E` (a hitbox overlap test) never changes X. Its carry-set exit ($04:9D06) does `SEP #$20`; its carry-clear exits ($04:9C15, $04:9C1D) keep the caller's widths. The hint says 8-bit A and 16-bit X, which is right for 29 of its 33 callers. The four 8-bit-X callers are in the handler for item type 9 ($02:E727, item table entry 9) at $02:E7ED-$02:E999, and decode the same either way. The hint fixes $04:9A02, which now reads as `TSB`/`TRB` on $0BD4 instead of nonsense.
 - `$02:80B4` (`object_update_visibility`) ends with 8-bit A and X on every path, including the six sprite routines of its table at $02:80EA.

@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from tests.conftest import EARLY
+from tests.conftest import EARLY, asm_lines
 from tests.helpers import make_rom
 from tools.check_build import ROOT
 from tools.rom import canonical, snes_to_pc
@@ -1027,7 +1027,31 @@ def build_shifted(real_check, real_asm_lines):
         assert found is not None
         return assemble_lines(found.files, os.path.join(ROOT, "asm"), found.assets)
 
+    def layout_shift():
+        import tempfile
+
+        from tools.layout import Piece, bank_view, split_bank
+
+        symbols = real_check.symbols
+        pieces = [Piece(path, 0, symbols.addr_for(start), symbols.addr_for(end), start, end) for path, start, end in LAYOUT_PIECES]
+        lines = real_asm_lines(0)
+        bank, files = split_bank(0, lines, pieces)
+        with tempfile.TemporaryDirectory(prefix="mmx_layout_") as d:
+            for name, content in {"bank_00.asm": bank, **files}.items():
+                os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
+                with open(os.path.join(d, name), "w", encoding="utf-8", newline="\n") as f:
+                    f.write("\n".join(content) + "\n")
+            view = bank_view(d, 0)
+        assert view == lines
+        trimmed = shift_lines(view, 1, False)
+        assert trimmed is not None
+        bank, files = split_bank(0, trimmed, pieces)
+        assert set(files) == {path for path, _, _ in LAYOUT_PIECES}
+        return assemble_lines({"bank_00.asm": bank, **files}, os.path.join(ROOT, "asm"))
+
     def build(key):
+        if key == "layout":
+            return layout_shift()
         bank = key >> 16 if key > 0xFF else key
         if key in GRAPHICS_BANKS:
             return graphics(key)
@@ -1037,9 +1061,15 @@ def build_shifted(real_check, real_asm_lines):
         return assemble_lines({f"bank_{bank:02X}.asm": site(key)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + STAGE_BANKS + BUILT_GRAPHICS_BANKS + [BANK_SIX_START_AT]
+        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + STAGE_BANKS + BUILT_GRAPHICS_BANKS + [BANK_SIX_START_AT, "layout"]
         built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
+
+
+LAYOUT_PIECES = [
+    ("engine/task_scheduler.asm", "task_scheduler", "task_scheduler_start_task"),
+    ("engine/nmi_handler.asm", "nmi_handler", "nmi_upload_oam_palette_and_registers"),
+]
 
 
 @pytest.fixture(scope="module")
@@ -1091,6 +1121,13 @@ def test_real_rom_shift_each_stage_bank(rom, real_check, first_placed, shifted, 
     assert not unexplained, [hex(p) for p in unexplained[:20]]
     assert not missed, [(k, hex(q)) for k, q in missed[:10]]
     assert grown == {"long_data_table": LONG_WORDS_INTO[bank]}
+
+
+def test_shift_with_layout_keeps_sha1(shifted):
+    import hashlib
+
+    assert hashlib.sha1(shifted("layout")).hexdigest() == "afdcece72957dde85f6ba7cd0723d7eda00cc150"
+    assert shifted("layout") == shifted(0)
 
 
 def test_real_rom_bank_12_end_zeros_are_not_padding(rom, shifted):
@@ -1447,8 +1484,7 @@ def _untyped_db_runs(real_check, bank):
     }
     placed = real_check.codemap.placed_instrs()
     instrs = sorted(a for a in placed if a >> 16 == bank)
-    with open(os.path.join(ROOT, "asm", f"bank_{bank:02X}.asm"), encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    lines = asm_lines(bank)
     pos = bank << 16 | 0x8000
     runs = []
     index = 0
@@ -2609,3 +2645,83 @@ def test_assemble_lines_copies_only_the_assets_named_by_incbin_lines(tmp_path, m
     built = module.assemble_lines({"bank_00.asm": lines}, str(asm), {"payload_a": b"\x09"})
     assert built[:4] == b"\x01\x02\x09\x05"
     assert copied == [["payload_a.bin", "used.bin"]]
+
+
+def test_assemble_lines_copies_the_asm_tree_with_subfolders(tmp_path):
+    from tools.shift_build import assemble_lines
+
+    asm = tmp_path / "asm"
+    (asm / "engine").mkdir(parents=True)
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "deep.bin").write_bytes(b"\x07")
+    (asm / "main.asm").write_text('lorom\nincsrc "consts.asm"\nincsrc "bank_00.asm"\nincsrc "bank_01.asm"\n')
+    (asm / "consts.asm").write_text("value = $33\n")
+    (asm / "bank_00.asm").write_text('org $008000\nincsrc "engine/part.asm"\ndb $01\n')
+    (asm / "engine" / "part.asm").write_text('incbin "../../assets/deep.bin"\n')
+    (asm / "bank_01.asm").write_text('org $018000\nincsrc "engine/other.asm"\n')
+    (asm / "engine" / "other.asm").write_text("db value\n")
+    built = assemble_lines({"bank_00.asm": ["org $008000", 'incsrc "engine/part.asm"', "db $02"]}, str(asm))
+    assert built[:2] == b"\x07\x02"
+    assert built[0x8000] == 0x33
+    built = assemble_lines({"bank_00.asm": ["org $008000", 'incsrc "engine/new.asm"'], "engine/new.asm": ["db $05"]}, str(asm))
+    assert built[:1] == b"\x05"
+    assert not (asm / "engine" / "new.asm").exists()
+
+
+def test_shift_build_reads_banks_through_the_layout(tmp_path):
+    rom, plain, out = _run(tmp_path)
+    assert plain.ok, plain.reason
+    expected = out.read_bytes()
+    root = tmp_path / "root"
+    (root / "config" / "layout.yaml").write_text('files:\n  - {path: engine/part.asm, start: "$01:8004", end: "$01:8020"}\n')
+    out2 = tmp_path / "out2.sfc"
+    result = shift_build(rom, str(root), AT, str(out2))
+    assert result.ok, result.reason
+    assert out2.read_bytes() == expected
+
+
+def test_assemble_lines_never_reads_assets_outside_the_tree(tmp_path):
+    from tools.shift_build import assemble_lines
+
+    project = tmp_path / "project"
+    asm = project / "asm"
+    (asm / "engine").mkdir(parents=True)
+    (project / "assets").mkdir()
+    (project / "assets" / "deep.bin").write_bytes(b"\x07")
+    (project / "assets" / "top.bin").write_bytes(b"\x08")
+    (project / "assets" / "payload_a.bin").write_bytes(b"\x01")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "deep.bin").write_bytes(b"\xEE")
+    (asm / "assets").mkdir()
+    (asm / "assets" / "top.bin").write_bytes(b"\xEE")
+    (asm / "main.asm").write_text('lorom\nincsrc "bank_00.asm"\nincsrc "bank_01.asm"\n')
+    (asm / "bank_00.asm").write_text('org $008000\nincsrc "engine/part.asm"\ndb $01\n')
+    (asm / "engine" / "part.asm").write_text('incbin "../../assets/deep.bin"\nincbin "../../assets/payload_a.bin"\n')
+    (asm / "bank_01.asm").write_text('org $018000\nincbin "../assets/top.bin"\n')
+    built = assemble_lines({"bank_00.asm": ["org $008000", 'incsrc "engine/part.asm"', "db $02"]}, str(asm), {"payload_a": b"\x09"})
+    assert built[:3] == b"\x07\x09\x02"
+    assert built[0x8000] == 0x08
+
+
+def test_incbin_pinning_accepts_extra_whitespace(tmp_path):
+    from tools.shift_build import _copy_tree
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    (asm / "bank_00.asm").write_text('org $008000\n  incbin   "../assets/x.bin"  \nincbin "../assets/y.bin"\n')
+    work = tmp_path / "work"
+    _copy_tree(str(asm), str(work), set(), "/src", {"y": b""})
+    assert (work / "bank_00.asm").read_text().splitlines() == ['org $008000', '  incbin "/src/x.bin"', 'incbin "../assets/y.bin"']
+
+
+def test_incbin_pinning_rewrites_a_file_with_only_loose_incbin_lines(tmp_path):
+    from tools.shift_build import _copy_tree, _incbin_names
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    (asm / "bank_00.asm").write_text('org $008000\n  incbin   "../assets/x.bin"  \n')
+    work = tmp_path / "work"
+    _copy_tree(str(asm), str(work), set(), "/src", {})
+    assert (work / "bank_00.asm").read_text().splitlines()[1] == '  incbin "/src/x.bin"'
+    assert _incbin_names({"bank_00.asm": ['  incbin   "../assets/x.bin"  ']}) == {"x"}
