@@ -2169,9 +2169,11 @@ def test_cascade_into_a_refused_last_bank_needs_force(tmp_path, monkeypatch):
 
 
 HITBOX_HALF_PAIRS = {
-    0x01A770, 0x02C3F9, 0x02D978, 0x03934C, 0x039358, 0x039CAD, 0x039CDB, 0x039E12, 0x03AA46, 0x03CB98,
-    0x07C3DA, 0x07C3F4, 0x07C618, 0x07C63D, 0x07C954, 0x07C96A, 0x07CBC7, 0x07CC90, 0x088012, 0x089867,
-    0x089873, 0x08987F, 0x08AE2A, 0x08B235, 0x08B474, 0x08B6B4, 0x08BE10, 0x08BE9D, 0x08BEC5,
+    0x01A770: 0xC036, 0x02C3F9: 0xCCC2, 0x02D978: 0xCDA4, 0x03934C: 0xBF0C, 0x039358: 0xBF02, 0x039CAD: 0xBFB2,
+    0x039CDB: 0xBFAE, 0x039E12: 0xBFCA, 0x03AA46: 0xC307, 0x03CB98: 0xCF3B, 0x07C3DA: 0xD2F1, 0x07C3F4: 0xD2E8,
+    0x07C618: 0xD2ED, 0x07C63D: 0xD2E8, 0x07C954: 0xD2FD, 0x07C96A: 0xD2F9, 0x07CBC7: 0xD336, 0x07CC90: 0xD33A,
+    0x088012: 0xC3C5, 0x089867: 0xCE4D, 0x089873: 0xCE51, 0x08987F: 0xCE43, 0x08AE2A: 0xD537, 0x08B235: 0xD55B,
+    0x08B474: 0xD575, 0x08B6B4: 0xD59D, 0x08BE10: 0xD5A7, 0x08BE9D: 0xD5AB, 0x08BEC5: 0xD5AF,
 }
 FIELD_STORE_MODES = ("direct", "absolute_x")
 
@@ -2181,21 +2183,27 @@ def _field_half_pairs(real_check, low_field):
     by_bank = {}
     for a in sorted(placed):
         by_bank.setdefault(a >> 16, []).append(a)
-    found = set()
+    found = {}
+    his = []
     for instrs in by_bank.values():
         stores = [s for s in _immediate_half_stores(placed, instrs) if s[2] in FIELD_STORE_MODES]
-        for lo, _, mode, dst in stores:
+        for lo, lo_value, mode, dst in stores:
             if dst != low_field:
                 continue
-            for hi, _, mode2, dst2 in stores:
-                if hi != lo and abs(hi - lo) < HALF_SPAN and mode2 == mode and dst2 == low_field + 1:
-                    found.add((hi, lo))
+            following = [s for s in stores if lo < s[0] < lo + HALF_SPAN and s[2] == mode and s[3] == low_field + 1]
+            if not following:
+                continue
+            nearest = min(following, key=lambda s: s[0])
+            assert [s[0] for s in following].count(nearest[0]) == 1
+            found[lo] = nearest[1] << 8 | lo_value
+            his.append(nearest[0])
+    assert len(his) == len(set(his)) == len(found)
     return found
 
 
 def test_real_rom_bank_six_hitbox_half_pairs_are_the_listed_29(real_check):
     assert len(HITBOX_HALF_PAIRS) == 29
-    assert {lo for hi, lo in _field_half_pairs(real_check, 0x20)} == HITBOX_HALF_PAIRS
+    assert _field_half_pairs(real_check, 0x20) == HITBOX_HALF_PAIRS
 
 
 UNTYPED_SPRITE_SET_AT = [0x2D8000, 0x2DC123, 0x2DFFFF, 0x2E8000, 0x2EC123, 0x2EFFFF, 0x2F8000, 0x2F8400, 0x2F9FFF]
