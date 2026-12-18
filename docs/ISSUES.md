@@ -1,6 +1,6 @@
 - 2026-12-14 [fixed] shift_build: bank $0A needs a cascade into $0B to shift; `shift_build` cascades the last byte of `spc_music_1a` into $0B (Phase 2h Task 3) (tools/shift_build.py)
 - 2026-12-14 [open] shift_build: bank $06 is refused until the yield refs are verified by a trace (tools/shift_build.py)
-- 2026-12-14 [open] shift_build: shifted ROMs from Phases 2e and 2f have not been booted (build/shifted*.sfc)
+- 2026-12-14 [open] shift_build: shifted ROMs from Phases 2e and 2f have not been booted, except `build/shifted_00.sfc`, which the user booted and played through the intro stage on 2026-12-18 with no problems (build/shifted*.sfc)
 - 2026-12-14 [open] hints: data_pointer_pairs has no expected bank, so a mispaired pair is undetectable (config/hints.yaml)
 - 2026-12-14 [open] tests: the pair-into-asset emit test is missing (tests/test_emit.py)
 - 2026-12-14 [open] trace: the tracer does not filter data_pointers by mnemonic; validate_hints does (tools/trace.py)
