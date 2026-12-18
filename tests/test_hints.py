@@ -774,6 +774,13 @@ def test_index_registers_duplicate_across_files_errors(tmp_path):
         hints_module.load_project_hints(str(tmp_path))
 
 
+def test_index_registers_clash_names_the_register(tmp_path):
+    line = 'index_registers:\n- {at: "$00:8000", reg: y, struct: obj}\n'
+    write_project(tmp_path, line, line)
+    with pytest.raises(ValueError, match=r"index_registers \$00:8000 y"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
 def test_index_registers_x_and_y_across_files_merge(tmp_path):
     write_project(
         tmp_path,

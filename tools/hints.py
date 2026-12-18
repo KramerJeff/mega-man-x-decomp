@@ -633,6 +633,8 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
     clash = sorted(set(_keyed(first)) & set(_keyed(second)))
     if clash:
         section, addr = clash[0][:2]
+        if len(clash[0]) > 2:
+            raise ValueError(f"{section} {fmt_addr(addr)} {clash[0][2]} is in both {first_name} and {second_name}")
         raise ValueError(f"{section} {fmt_addr(addr)} is in both {first_name} and {second_name}")
     offset_tables = first.offset_tables + second.offset_tables
     check_offset_overlaps(offset_tables)

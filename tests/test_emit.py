@@ -2406,6 +2406,13 @@ def test_direct_x_struct_d_stays_numeric(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
+def test_direct_x_indirect_struct_d_stays_numeric(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xA1\x01", {"x": "obj"}, d="obj")
+    assert "lda.b ($01,x)" in lines
+    assert result.struct_operands == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
 def test_direct_plain_with_struct_d_is_still_named(tmp_path):
     _, result, lines = _index_build(tmp_path, b"\xA5\x01\xB1\x00", {"x": "obj"}, d="obj")
     assert "lda.b OBJ_STATE" in lines

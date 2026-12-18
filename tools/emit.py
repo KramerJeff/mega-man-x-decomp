@@ -213,6 +213,8 @@ def index_operand(structs, offset, regs, mode):
 def direct_operand(ram, structs, offset, d, mode, regs=None):
     if mode not in DIRECT_MODES or d is None:
         return None
+    if mode == "direct_x_indirect" and d != 0:
+        return None
     if mode in ("direct_x", "direct_y"):
         if isinstance(d, int) and d == 0:
             found = index_operand(structs, offset, regs, mode)

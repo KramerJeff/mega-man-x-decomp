@@ -821,3 +821,14 @@ def test_index_registers_on_non_instruction_flagged():
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     hints = Hints(index_registers=[IndexRegister(0x8001, "x", "obj")])
     assert validate(rom, hints, cm)[0].kind == "at_not_traced"
+
+
+def test_index_registers_at_x8_instruction_flagged():
+    from tools.hints import IndexRegister
+
+    rom = make_rom({0x8000: b"\xEA\xEA\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    hints = Hints(index_registers=[IndexRegister(0x8001, "x", "obj")])
+    assert [p.kind for p in validate(rom, hints, cm)] == ["index_at_x8"]
+    wide = trace(rom, [Entry(0x8000, True, False)], Hints())
+    assert validate(rom, hints, wide) == []

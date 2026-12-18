@@ -1602,8 +1602,13 @@ def test_ldx_non_slot_start_is_unknown():
 
 
 def test_ldx_8bit_is_not_a_slot():
-    cm = run_index({0x8000: b"\xA2\x28\xBD\x02\x00\x60"})
+    from tools.structs import SlotList, Struct
+
+    structs = {"obj": Struct("obj", None, [], [SlotList(0x28, 0x10, 2)])}
+    cm = run_index({0x8000: b"\xA2\x28\xBD\x02\x00\x60"}, structs=structs)
     assert 0x8002 not in cm.index_regs
+    wide = run_index({0x8000: b"\xC2\x30\xA2\x28\x00\xBD\x02\x00\x60"}, structs=structs)
+    assert wide.index_regs[0x8005] == {"x": "obj"}
 
 
 def test_no_structs_tracks_nothing():
@@ -1640,8 +1645,10 @@ def test_ldx_from_field_is_unknown():
     from tools.hints import DirectPage
 
     hints = Hints(direct_pages=[DirectPage(0x8002, None, "obj")])
-    cm = run_index({0x8000: b"\xC2\x30\xA6\x20\xBD\x02\x00\x60"}, hints)
-    assert 0x8004 not in cm.index_regs
+    hints.direct_pages[0].at = 0x8005
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xA6\x20\xBD\x02\x00\x60"}, hints)
+    assert cm.index_regs[0x8005] == {"x": "obj"}
+    assert 0x8007 not in cm.index_regs
 
 
 def test_inx_loses_struct():

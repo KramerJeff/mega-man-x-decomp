@@ -162,4 +162,5 @@ def test_check_build_prints_index_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
     assert "\nindex struct operands named: 108\n" in out
+    assert "\nindex struct operands yield-dependent: 108\n" in out
     assert out.index("\nstruct operands named:") < out.index("\nindex struct operands named:")

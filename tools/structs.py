@@ -38,6 +38,8 @@ class Struct:
     base: int | None
     fields: list = field(default_factory=list)
     lists: list = field(default_factory=list)
+    _starts: object = field(default=None, init=False, repr=False, compare=False)
+    _strides: object = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not SNAKE_CASE.match(self.name):
@@ -67,10 +69,14 @@ class Struct:
         return self.name.upper() + "_"
 
     def slot_starts(self):
-        return {l.base + k * l.stride for l in self.lists for k in range(l.count)}
+        if self._starts is None:
+            self._starts = frozenset(l.base + k * l.stride for l in self.lists for k in range(l.count))
+        return self._starts
 
     def strides(self):
-        return {l.stride for l in self.lists}
+        if self._strides is None:
+            self._strides = frozenset(l.stride for l in self.lists)
+        return self._strides
 
     def field_at(self, offset):
         for f in self.fields:

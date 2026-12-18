@@ -400,6 +400,8 @@ def validate(rom, hints, cm):
         at = canonical(i.at)
         if at not in cm.instrs:
             problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+        elif cm.flags[at][1]:
+            problems.append(Problem("index_at_x8", at, "the index registers are 8-bit at the hint site"))
     return problems
 
 

@@ -123,6 +123,12 @@ def test_strides_come_from_lists():
     assert obj.strides() == {0x40, 0x30}
 
 
+def test_slot_starts_and_strides_are_cached():
+    obj = Struct("obj", None, [], [SlotList(0x0E68, 0x40, 15)])
+    assert obj.slot_starts() is obj.slot_starts()
+    assert obj.strides() is obj.strides()
+
+
 def test_project_slot_lists_are_seeded():
     import os
 
