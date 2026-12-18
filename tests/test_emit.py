@@ -2143,3 +2143,86 @@ def test_hardware_operand_from_keep_view_counts_yield_dependent(tmp_path):
     result, lines = _keep_build(tmp_path, None, 0x86, b"\x8D\x00\x21")
     assert "sta.w INIDISP" in lines
     assert result.hardware_operands_yield == 1
+
+
+def _obj_structs(base=None):
+    from tools.structs import Field, Struct
+
+    fields = [Field("OBJ_ACTIVE", 0, 1), Field("OBJ_STATE", 1, 1), Field("OBJ_X_POS", 5, 2)]
+    return {"obj": Struct("obj", base, fields)}
+
+
+def _direct_build(tmp_path, code, d, structs=None, ram=None, db=None):
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: db for a in cm.instrs}
+    cm.direct_page = {a: d for a in cm.instrs} if d is not None else {}
+    result = emit(rom, cm, Symbols(ram=ram or {}), tmp_path, structs=structs if structs is not None else _obj_structs())
+    return rom, result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_direct_operand_uses_struct_field(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xA5\x01", "obj")
+    assert "lda.b OBJ_STATE" in lines
+    assert result.struct_operands == 1
+    assert (tmp_path / "structs.asm").read_text().splitlines() == ["OBJ_STATE = $01"]
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_modes_use_field_and_offset(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xB5\x06\xB1\x05\xA7\x00\xD4\x05", "obj")
+    assert "lda.b OBJ_X_POS+1,x" in lines
+    assert "lda.b (OBJ_X_POS),y" in lines
+    assert "lda.b [OBJ_ACTIVE]" in lines
+    assert "pei.b (OBJ_X_POS)" in lines
+    assert result.struct_operands == 4
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_outside_fields_stays_numeric(tmp_path):
+    _, result, lines = _direct_build(tmp_path, b"\xA5\x03", "obj")
+    assert "lda.b $03" in lines
+    assert result.struct_operands == 0
+    assert not (tmp_path / "structs.asm").exists()
+
+
+def test_direct_operand_unknown_d_stays_numeric(tmp_path):
+    _, result, lines = _direct_build(tmp_path, b"\xA5\x01", None)
+    assert "lda.b $01" in lines
+    assert result.struct_operands == 0
+
+
+def test_direct_operand_unmatched_number_stays_numeric(tmp_path):
+    _, result, lines = _direct_build(tmp_path, b"\xA5\x01", 0x0E68)
+    assert "lda.b $01" in lines
+    assert result.struct_operands == 0
+
+
+def test_direct_operand_number_matching_struct_base_uses_field(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xA5\x01", 0x0E68, _obj_structs(0x0E68))
+    assert "lda.b OBJ_STATE" in lines
+    assert result.struct_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_d_zero_uses_ram_name(tmp_path):
+    rom, result, lines = _direct_build(tmp_path, b"\xA5\x01\x95\x12", 0, ram={0x7E0001: "wram_test", 0x7E0010: "wram_pair"})
+    assert "lda.b wram_test" in lines
+    assert "sta.b $12,x" in lines
+    assert result.ram_operands == 1 and result.struct_operands == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_operand_d_zero_inside_sized_ram_symbol(tmp_path):
+    rom = make_rom({0x8000: b"\x95\x12\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.direct_page = {a: 0 for a in cm.instrs}
+    emit(rom, cm, Symbols(ram={0x7E0010: "wram_pair"}, sizes={"wram_pair": 4}), tmp_path)
+    assert "sta.b wram_pair+2,x" in (tmp_path / "bank_00.asm").read_text().splitlines()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_structs_file_included_after_hardware(tmp_path):
+    rom, _, _ = _direct_build(tmp_path, b"\xA5\x01\x8D\x00\x21", "obj", db=0x80)
+    main = (tmp_path / "main.asm").read_text().splitlines()
+    assert main.index('incsrc "hardware.asm"') < main.index('incsrc "structs.asm"') < main.index('incsrc "bank_00.asm"')

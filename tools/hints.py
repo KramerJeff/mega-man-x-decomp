@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import yaml
 
 from tools.rom import canonical, fmt_addr, parse_snes_addr, pc_or_none
+from tools.structs import load_project_structs
 
 
 @dataclass
@@ -108,6 +109,13 @@ class OffsetTable:
 
 
 @dataclass
+class DirectPage:
+    at: int
+    value: int | None
+    struct: str | None
+
+
+@dataclass
 class Hints:
     jump_tables: list = field(default_factory=list)
     returns: dict = field(default_factory=dict)
@@ -125,6 +133,7 @@ class Hints:
     data_pointer_halves: list = field(default_factory=list)
     offset_tables: list = field(default_factory=list)
     long_data_tables: list = field(default_factory=list)
+    direct_pages: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -156,6 +165,7 @@ SECTIONS = {
     "data_pointer_halves",
     "offset_tables",
     "long_data_tables",
+    "direct_pages",
 }
 
 ITEM_KEYS = {
@@ -171,8 +181,13 @@ ITEM_KEYS = {
     "code_tables": ("table", "count", "bank", "m8", "x8"),
     "offset_tables": ("base", "end", "note"),
     "long_data_tables": ("table", "count"),
+    "direct_pages": ("at",),
 }
-OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("bank", "count", "end", "end_byte", "long")}
+OPTIONAL_KEYS = {
+    "code_tables": ("stride", "long"),
+    "record_pointers": ("bank", "count", "end", "end_byte", "long"),
+    "direct_pages": ("value", "struct"),
+}
 
 
 def _addr(where, key, value):
@@ -271,6 +286,24 @@ def _offset_table(where, o):
     if canonical(base) >= canonical(end):
         raise ValueError(f"{where}: base {fmt_addr(canonical(base))} must be before end {fmt_addr(canonical(end))}")
     return OffsetTable(base, end, note)
+
+
+def _direct_page(where, d):
+    given = [key for key in ("value", "struct") if key in d]
+    if len(given) != 1:
+        raise ValueError(f"{where}: needs exactly one of value, struct")
+    at = _addr(where, "at", d["at"])
+    if "value" in d:
+        return DirectPage(at, _bounded(where, "value", d["value"], 0xFFFF), None)
+    if not isinstance(d["struct"], str) or not SNAKE_CASE.match(d["struct"]):
+        raise ValueError(f"{where}: struct {d['struct']!r} must be a snake_case struct name")
+    return DirectPage(at, None, d["struct"])
+
+
+def check_direct_page_structs(hints, structs):
+    for d in hints.direct_pages:
+        if d.struct is not None and d.struct not in structs:
+            raise ValueError(f"direct_pages {fmt_addr(canonical(d.at))}: unknown struct {d.struct}")
 
 
 def check_offset_overlaps(tables):
@@ -475,6 +508,7 @@ def load_hints(path):
     ]
     offset_tables = [_offset_table(where, o) for _, where, o in _items(raw, "offset_tables")]
     check_offset_overlaps(offset_tables)
+    direct_pages = [_direct_page(where, d) for _, where, d in _items(raw, "direct_pages")]
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -490,6 +524,7 @@ def load_hints(path):
         data_banks[site] = bank
     _check_unique("jump_tables", (t.at for t in tables))
     _check_unique("entries", (e.addr for e in entries))
+    _check_unique("direct_pages", (d.at for d in direct_pages))
     _check_unique("reject", reject)
     _check_unique("code_pointers", (p.at for p in pointers))
     _check_unique("code_tables", (t.table for t in code_tables))
@@ -518,7 +553,7 @@ def load_hints(path):
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
         record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
-        long_data_tables,
+        long_data_tables, direct_pages,
     )
 
 
@@ -557,6 +592,8 @@ def _keyed(hints):
         keyed[("data_banks", canonical(a))] = v
     for a in hints.reject:
         keyed[("reject", canonical(a))] = a
+    for d in hints.direct_pages:
+        keyed[("direct_pages", canonical(d.at))] = d
     return keyed
 
 
@@ -584,12 +621,13 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.data_pointer_halves + second.data_pointer_halves,
         offset_tables,
         first.long_data_tables + second.long_data_tables,
+        first.direct_pages + second.direct_pages,
     )
 
 
 def load_project_hints(root):
     main = load_hints(os.path.join(root, "config", "hints.yaml"))
     generated = os.path.join(root, "config", "hints_generated.yaml")
-    if not os.path.exists(generated):
-        return main
-    return merge_hints(main, load_hints(generated))
+    hints = merge_hints(main, load_hints(generated)) if os.path.exists(generated) else main
+    check_direct_page_structs(hints, load_project_structs(root))
+    return hints

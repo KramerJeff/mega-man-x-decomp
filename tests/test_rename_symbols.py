@@ -115,3 +115,37 @@ def test_code_name_outside_rom_refused(tmp_path, old):
     with pytest.raises(SymbolError):
         rename([(old, "new_thing")], root)
     assert snapshot(root) == before
+
+
+STRUCTS = (
+    "structs:\n"
+    "  obj:\n"
+    "    base: null\n"
+    "    fields:\n"
+    "    - {name: OBJ_STATE, offset: 1, size: 1}\n"
+    "    - {name: OBJ_STATE_B, offset: 2, size: 1}\n"
+)
+
+
+def build_structs(tmp_path):
+    root = build(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "structs.yaml").write_text(STRUCTS)
+    (tmp_path / "docs" / "systems" / "objects.md").write_text("OBJ_STATE and OBJ_STATE_B.\n")
+    return root
+
+
+def test_rename_struct_field(tmp_path):
+    root = build_structs(tmp_path)
+    changed = rename([("OBJ_STATE", "OBJ_MODE")], root)
+    assert (tmp_path / "config" / "structs.yaml").read_text() == STRUCTS.replace("OBJ_STATE,", "OBJ_MODE,")
+    assert (tmp_path / "docs" / "systems" / "objects.md").read_text() == "OBJ_MODE and OBJ_STATE_B.\n"
+    assert (tmp_path / "symbols" / "rom.txt").read_text() == ROM
+    assert len(changed) == 2
+
+
+@pytest.mark.parametrize("new", ["STATE", "OBJ_state", "OBJ_STATE_B", "obj_mode"])
+def test_rename_struct_field_refuses_bad_names(tmp_path, new):
+    root = build_structs(tmp_path)
+    with pytest.raises(SymbolError):
+        rename([("OBJ_STATE", new)], root)

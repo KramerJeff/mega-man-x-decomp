@@ -107,8 +107,10 @@ class Emitted(list):
     hardware_operands = 0
     ram_operands_yield = 0
     hardware_operands_yield = 0
+    struct_operands = 0
     ram_defs = ()
     hardware_defs = ()
+    struct_defs = ()
     spc_code_bytes = 0
     spc_raw_branches = 0
     spc_pointer_words = 0
@@ -122,6 +124,16 @@ class Emitted(list):
 
 
 INDEX = {"absolute_x": ",x", "absolute_y": ",y", "long_x": ",x"}
+DIRECT_MODES = (
+    "direct",
+    "direct_x",
+    "direct_y",
+    "direct_indirect",
+    "direct_indirect_long",
+    "direct_x_indirect",
+    "direct_indirect_y",
+    "direct_indirect_long_y",
+)
 OPERAND_MODES = ("absolute", "absolute_x", "absolute_y", "long", "long_x")
 LONG_MODES = ("long", "long_x")
 INDEXED_ABSOLUTE = ("absolute_x", "absolute_y")
@@ -170,6 +182,30 @@ def ram_operand(sym, addr, db, mode):
     if db in (0x7E, 0x7F):
         return _ram_name(sym, (db << 16) | addr)
     return None
+
+
+def struct_operand(structs, offset, d):
+    if isinstance(d, str):
+        struct = structs.get(d)
+    elif d:
+        struct = next((s for s in structs.values() if s.base == d), None)
+    else:
+        struct = None
+    found = struct.field_at(offset) if struct is not None else None
+    if found is None:
+        return None
+    name, inner = found
+    return f"{name}+{inner}" if inner else name
+
+
+def direct_operand(sym, structs, offset, d, mode):
+    if mode not in DIRECT_MODES or d is None:
+        return None
+    if d == 0 and not isinstance(d, str):
+        name = _ram_name(sym, 0x7E0000 | offset)
+        return ("ram", name) if name else None
+    name = struct_operand(structs, offset, d)
+    return ("struct", name) if name else None
 
 
 def hardware_operand(addr, db, mode):
@@ -229,6 +265,8 @@ def format_instr(instr, names=None, pointers=None, covered=None, data_refs=None,
         suffix = f"|${mirror:06X}" if mirror else ""
         return f"{mn}{SUFFIX[mode]} {text}{mask}{suffix}{INDEX.get(mode, '')}"
     named = operands.get(instr.addr) if operands else None
+    if named and mode in DIRECT_MODES:
+        return f"{mn}{SUFFIX[mode]} " + OPERAND[mode].replace("${:02X}", named)
     if named:
         return f"{mn}{SUFFIX[mode]} {named}{INDEX.get(mode, '')}"
     target = jump_target(instr)
@@ -601,12 +639,28 @@ def _frame_error(at, rom, data_names, context):
     return f"inside metasprite frame at {_address(frames[cut - 1])}"
 
 
-def _plan_operands(cm, symbols, placed, data_plan, overrides, written):
+def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
     operands = {}
     ram_defs = {}
     hardware_defs = {}
+    struct_defs = {}
+    offsets = {f.name: f.offset for s in structs.values() for f in s.fields}
     for instr in (i for group in placed.by_bank.values() for i in group):
         addr = instr.addr
+        if instr.mode in DIRECT_MODES and addr not in overrides:
+            found = direct_operand(symbols, structs, instr.operand, cm.direct_page.get(addr), instr.mode)
+            if found is None:
+                continue
+            kind, text = found
+            base = text.split("+")[0]
+            if kind == "ram":
+                ram_defs[base] = symbols.addr_for(base)
+                written.ram_operands += 1
+            else:
+                struct_defs[base] = offsets[base]
+                written.struct_operands += 1
+            operands[addr] = text
+            continue
         if (
             instr.mode not in OPERAND_MODES
             or instr.opcode in ABSOLUTE_JUMPS
@@ -633,10 +687,10 @@ def _plan_operands(cm, symbols, placed, data_plan, overrides, written):
             written.hardware_operands += 1
             written.hardware_operands_yield += from_keep
         operands[addr] = text
-    return operands, ram_defs, hardware_defs
+    return operands, ram_defs, hardware_defs, struct_defs
 
 
-def _plan(rom, cm, symbols, assets, spc_blocks, mark):
+def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
     written = Emitted()
     placed = _place(rom, cm, symbols)
     written.skipped = placed.skipped
@@ -742,7 +796,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
             overrides[a] = f"pea.w {text}&$FFFF"
         else:
             overrides[a] = f"{mn}.w #{text}&$FFFF"
-    operands, ram_defs, hardware_defs = _plan_operands(cm, symbols, placed, data_plan, overrides, written)
+    operands, ram_defs, hardware_defs, struct_defs = _plan_operands(cm, symbols, structs or {}, placed, data_plan, overrides, written)
     check_payload_alignment(assets, spc_blocks, rom, next((a for a, n in symbols.rom.items() if n == TABLE_SYMBOL), None))
     drivers = plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at)
@@ -757,29 +811,38 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     written.operand_plan = operands
     written.ram_defs = ram_defs
     written.hardware_defs = hardware_defs
+    written.struct_defs = struct_defs
     return written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, tables, drivers
 
 
-def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m"):
-    return _plan(rom, cm, symbols, assets, spc_blocks, (at, label))
+def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m", structs=None):
+    return _plan(rom, cm, symbols, assets, spc_blocks, (at, label), structs)
 
 
-def mark_checker(rom, cm, symbols, assets, spc_blocks):
-    plan = _plan(rom, cm, symbols, assets, spc_blocks, None)
+def mark_checker(rom, cm, symbols, assets, spc_blocks, structs=None):
+    plan = _plan(rom, cm, symbols, assets, spc_blocks, None, structs)
     written, placed, names, _, table_lines, data_names, _, _, spc_at, _, _, tables, drivers = plan
     context = _mark_context(tables, data_names, table_lines, assets)
     return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom, context)
 
 
-def mark_problem(rom, cm, symbols, assets, spc_blocks, at):
-    return mark_checker(rom, cm, symbols, assets, spc_blocks)(at)
+def mark_problem(rom, cm, symbols, assets, spc_blocks, at, structs=None):
+    return mark_checker(rom, cm, symbols, assets, spc_blocks, structs)(at)
 
 
-def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=None):
+def _write_or_remove(path, lines):
+    if lines:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(f"{line}\n" for line in lines))
+    elif os.path.exists(path):
+        os.remove(path)
+
+
+def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=None, structs=None):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
-    written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, _, _ = plan or _plan(rom, cm, symbols, assets, spc_blocks, mark)
+    written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, _, _ = plan or _plan(rom, cm, symbols, assets, spc_blocks, mark, structs)
     mark = written.mark
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():
@@ -796,15 +859,18 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=No
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
         written.append(path)
-    hardware_path = os.path.join(out_dir, "hardware.asm")
-    if written.hardware_defs:
-        with open(hardware_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write("".join(f"{n} = ${a:06X}\n" for n, a in sorted(written.hardware_defs.items(), key=lambda kv: kv[1])))
-    elif os.path.exists(hardware_path):
-        os.remove(hardware_path)
+    _write_or_remove(
+        os.path.join(out_dir, "hardware.asm"),
+        [f"{n} = ${a:06X}" for n, a in sorted(written.hardware_defs.items(), key=lambda kv: kv[1])],
+    )
+    _write_or_remove(
+        os.path.join(out_dir, "structs.asm"),
+        [f"{n} = ${o:02X}" for n, o in sorted(written.struct_defs.items(), key=lambda kv: (kv[1], kv[0]))],
+    )
     main = (
         ["lorom"]
         + (['incsrc "hardware.asm"'] if written.hardware_defs else [])
+        + (['incsrc "structs.asm"'] if written.struct_defs else [])
         + [f"{n} = ${a:06X}" for n, a in sorted(written.ram_defs.items(), key=lambda kv: kv[1])]
         + ([BIAS_DEFINE] if upload_table is not None else [])
         + [f'incsrc "bank_{b:02X}.asm"' for b in range(banks)]

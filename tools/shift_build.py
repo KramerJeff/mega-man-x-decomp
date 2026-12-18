@@ -12,6 +12,7 @@ from tools.extract_assets import extract, load_assets
 from tools.hints import load_project_hints, record_pointer_sites
 from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc
 from tools.spc_trace import load_spc_blocks
+from tools.structs import load_project_structs
 from tools.symbols import load_symbols
 from tools.trace import project_db_trace, trace_project
 
@@ -375,7 +376,7 @@ def _shift(rom, root, at, work, force=False):
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
     spc_blocks = load_spc_blocks(os.path.join(root, "config", "spc.yaml"))
-    plan = plan_mark(rom, codemap, base, assets, spc_blocks, at, MARK)
+    plan = plan_mark(rom, codemap, base, assets, spc_blocks, at, MARK, load_project_structs(root))
     refused = refused_banks(plan[0], db_trace)
     if bank in refused and not force:
         return _refusal(bank, refused[bank])

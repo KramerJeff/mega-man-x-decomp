@@ -4,6 +4,7 @@ import re
 import sys
 
 from tools.rom import canonical, is_rom_address
+from tools.structs import UPPER_SNAKE, load_project_structs
 from tools.symbols import LABEL, SymbolError, load_symbols
 
 CODE_NAME = re.compile(r"^code_([0-9A-F]{2})([0-9A-F]{4})$")
@@ -20,11 +21,25 @@ def write(path, text):
         f.write(text)
 
 
-def validate(pairs, sym):
+def _field_owners(structs):
+    return {f.name: s for s in structs.values() for f in s.fields}
+
+
+def validate(pairs, sym, structs=None):
     olds = [o for o, _ in pairs]
     news = [n for _, n in pairs]
+    owners = _field_owners(structs or {})
     additions = {}
     for old, new in pairs:
+        if new in owners:
+            raise SymbolError(f"{new} already exists")
+        if old in owners:
+            prefix = owners[old].prefix
+            if not UPPER_SNAKE.match(new) or not new.startswith(prefix):
+                raise SymbolError(f"{new} must be UPPER_SNAKE and start with {prefix}")
+            if new in sym.by_name or news.count(new) > 1 or olds.count(old) > 1:
+                raise SymbolError(f"{new} clashes with another name")
+            continue
         if not LABEL.match(new):
             raise SymbolError(f"invalid label name {new}")
         if new.startswith(("code_", "data_")):
@@ -55,7 +70,8 @@ def rename(pairs, root, dry_run=False):
     pairs = list(pairs)
     sym_dir = os.path.join(root, "symbols")
     sym = load_symbols(sym_dir)
-    additions = validate(pairs, sym)
+    structs = load_project_structs(root)
+    additions = validate(pairs, sym, structs)
     mapping = dict(pairs)
     new_texts = {}
     for name in ("rom.txt", "ram.txt"):
@@ -82,6 +98,11 @@ def rename(pairs, root, dry_run=False):
             text += f"{mapping[old]} = ${addr >> 16:02X}:{addr & 0xFFFF:04X}{ending}"
         new_texts[path] = text
     word = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(o) for o in mapping) + r")(?![A-Za-z0-9_])")
+    fields = {o: n for o, n in mapping.items() if o in _field_owners(structs)}
+    if fields:
+        path = os.path.join(root, "config", "structs.yaml")
+        field_word = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(o) for o in fields) + r")(?![A-Za-z0-9_])")
+        new_texts[path] = field_word.sub(lambda m: fields[m.group(1)], read(path))
     for path in sorted(glob.glob(os.path.join(root, "docs", "**", "*.md"), recursive=True)):
         text = read(path)
         replaced = word.sub(lambda m: mapping[m.group(1)], text)

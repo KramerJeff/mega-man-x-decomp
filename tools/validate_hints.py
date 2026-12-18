@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from tools.decode import decode, instr_size
 from tools.hints import HALF_LOADS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
+from tools.structs import load_project_structs
 from tools.trace import trace_project
 
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
@@ -304,7 +305,7 @@ def _data_pointer_problems(rom, hints, cm, placed, inside):
     return problems
 
 
-def validate(rom, hints, cm):
+def validate(rom, hints, cm, structs=None):
     problems = []
     placed = cm.placed_instrs()
     inside = {a + b for a, i in placed.items() for b in range(1, i.size)}
@@ -392,13 +393,19 @@ def validate(rom, hints, cm):
         at = canonical(site)
         if at not in cm.instrs:
             problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+    for d in hints.direct_pages:
+        at = canonical(d.at)
+        if at not in cm.instrs:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+        if d.struct is not None and structs is not None and d.struct not in structs:
+            problems.append(Problem("unknown_struct", at, f"struct {d.struct} is not in config/structs.yaml"))
     return problems
 
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rom = load_rom(rom_path())
-    problems = validate(rom, load_project_hints(root), trace_project(rom, root))
+    problems = validate(rom, load_project_hints(root), trace_project(rom, root), load_project_structs(root))
     for p in problems:
         print(f"{p.kind} {fmt_addr(p.at)}: {p.detail}")
     sys.exit(1 if problems else 0)

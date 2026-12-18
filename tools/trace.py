@@ -63,6 +63,7 @@ class CodeMap:
     traced_data_bank: dict = field(default_factory=dict)
     db_trace_split: dict = field(default_factory=dict)
     db_trace_origins: dict = field(default_factory=dict)
+    direct_page: dict = field(default_factory=dict)
 
     def strict_db(self, addr):
         if addr in self.traced_data_bank:
@@ -405,6 +406,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
     }
     cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     _apply_db_trace(cm, hints, db_trace)
+    cm.direct_page = track_direct_page(cm, hints)
     return cm
 
 
@@ -838,6 +840,204 @@ def _track(cm, hints, summaries, view=None):
     return result, None if yield_db[0] == YIELD_DB else yield_db[0]
 
 
+ENTRY_D = ("entry_d",)
+
+
+def _forced_direct_pages(hints):
+    return {canonical(d.at): d.value if d.struct is None else d.struct for d in hints.direct_pages}
+
+
+def _d_bytes(d):
+    if isinstance(d, int):
+        return [d >> 8, d & 0xFF]
+    if d is None:
+        return [None, None]
+    return [("d", d, "hi"), ("d", d, "lo")]
+
+
+def _d_pull(stack):
+    if len(stack) < 2:
+        return None
+    hi, lo = stack[-2], stack[-1]
+    if isinstance(hi, int) and isinstance(lo, int):
+        return (hi << 8) | lo
+    if isinstance(hi, tuple) and isinstance(lo, tuple) and hi[2] == "hi" and lo[2] == "lo" and hi[1] == lo[1]:
+        return hi[1]
+    return None
+
+
+def _step_d(instr, m8, x8, d, stack, imm):
+    mn = instr.mnemonic
+    new_imm = None
+    if mn == "PHD":
+        stack = _push(stack, _d_bytes(d))
+    elif mn == "PLD":
+        d = _d_pull(stack)
+        stack = _pop(stack, 2)
+    elif mn == "TCD":
+        d = imm[1] if imm is not None and imm[0] == "A" and imm[2] else None
+    elif mn == "PHK":
+        stack = _push(stack, [MIRROR_BIT | (instr.addr >> 16)])
+    elif mn == "PEA":
+        stack = _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF])
+    elif mn in ("PHA", "PHX", "PHY"):
+        reg = mn[2]
+        wide = not (m8 if reg == "A" else x8)
+        if imm is not None and imm[0] == reg and imm[2] == wide:
+            value = imm[1]
+            stack = _push(stack, [value >> 8, value & 0xFF] if wide else [value])
+        else:
+            stack = _push(stack, [None] * (2 if wide else 1))
+    elif mn in ("PHB", "PHP"):
+        stack = _push(stack, [None])
+    elif mn in ("PLB", "PLP"):
+        stack = _pop(stack, 1)
+    elif mn == "PLA":
+        stack = _pop(stack, 1 if m8 else 2)
+    elif mn in ("PLX", "PLY"):
+        stack = _pop(stack, 1 if x8 else 2)
+    elif mn in ("PEI", "PER"):
+        stack = _push(stack, [None, None])
+    elif mn in ("TCS", "TXS"):
+        stack = ()
+    elif mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
+        new_imm = (mn[2], instr.operand, instr.size == 3)
+    return d, stack, new_imm
+
+
+def _meet_d(old, new):
+    if old is None:
+        return new
+    d = old[0] if old[0] == new[0] else None
+    imm = old[2] if old[2] == new[2] else None
+    return d, _meet_stack(old[1], new[1]), imm
+
+
+def _keeps_d(summaries, callees):
+    return bool(callees) and all(summaries.get(c, False) for c in callees)
+
+
+def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
+    states = {}
+    work = []
+    keeps = True
+
+    def join(addr, state):
+        if addr not in cm.instrs:
+            return
+        merged = _meet_d(states.get(addr), state)
+        if merged != states.get(addr):
+            states[addr] = merged
+            work.append(addr)
+
+    join(entry, (ENTRY_D, (), None))
+    while work and keeps:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        d, stack, imm = states[addr]
+        if addr in forced:
+            d = forced[addr]
+        mn = instr.mnemonic
+        if mn in ("RTS", "RTL"):
+            keeps = d == ENTRY_D
+            continue
+        if mn in ("TCS", "TXS"):
+            keeps = False
+            continue
+        m8, x8 = cm.flags[addr]
+        out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
+        if mn in ("JSR", "JSL"):
+            callees = _call_targets(cm, instr)
+            reads.update(callees)
+            after = instr.addr + instr.size
+            after += cm.inline_data.get(after, 0)
+            join(after, (d if _keeps_d(summaries, callees) else None, stack, None))
+        elif mn in ("JMP", "JML"):
+            if instr.mode in INDIRECT_MODES:
+                targets = cm.indirect_targets.get(instr.addr, [])
+            else:
+                targets = [_jump_target(instr)]
+            for dest in targets:
+                if dest in cm.reset_path:
+                    continue
+                if dest in callee_set:
+                    reads.add(dest)
+                    if not (summaries.get(dest, False) and d == ENTRY_D):
+                        keeps = False
+                else:
+                    join(dest, (out_d, out_stack, out_imm))
+        else:
+            for dest, _ in _successors(cm, instr):
+                join(dest, (out_d, out_stack, out_imm))
+    return keeps
+
+
+def summarize_callee_d(cm, hints):
+    forced = _forced_direct_pages(hints)
+    callee_set = set()
+    for instr in cm.instrs.values():
+        if instr.mnemonic in ("JSR", "JSL"):
+            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    summaries = {c: True for c in callee_set}
+    readers = {}
+    pending = set(callee_set)
+    while pending:
+        callee = min(pending)
+        pending.discard(callee)
+        if not summaries[callee]:
+            continue
+        reads = set()
+        keeps = _routine_keeps_d(cm, callee, forced, summaries, callee_set, reads)
+        for read in reads:
+            readers.setdefault(read, set()).add(callee)
+        if not keeps:
+            summaries[callee] = False
+            pending |= readers.get(callee, set())
+    return summaries
+
+
+def track_direct_page(cm, hints):
+    forced = _forced_direct_pages(hints)
+    summaries = summarize_callee_d(cm, hints)
+    states = {}
+    work = []
+
+    def join(addr, state):
+        if addr not in cm.instrs:
+            return
+        merged = _meet_d(states.get(addr), state)
+        if merged != states.get(addr):
+            states[addr] = merged
+            work.append(addr)
+
+    for addr in cm.seeds:
+        join(addr, (None, (), None))
+    while work:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        d, stack, imm = states[addr]
+        if addr in forced:
+            d = forced[addr]
+        m8, x8 = cm.flags[addr]
+        out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
+        for dest in _edge_targets(cm, instr, cm.data_bank.get(addr)):
+            join(dest, (None, (), None))
+        for dest, is_call in _successors(cm, instr):
+            if is_call:
+                join(dest, (d, (), None))
+            elif instr.mnemonic in ("JSR", "JSL"):
+                join(dest, (d if _keeps_d(summaries, _call_targets(cm, instr)) else None, stack, None))
+            else:
+                join(dest, (out_d, out_stack, out_imm))
+    result = {}
+    for addr in cm.instrs:
+        state = states.get(addr)
+        d = forced.get(addr, state[0] if state else None)
+        if d is not None:
+            result[addr] = d
+    return result
+
+
 def _unused_hints(hints, used, cm):
     declared = {("jump_table", canonical(t.at)) for t in hints.jump_tables}
     declared |= {("code_pointer", canonical(p.at)) for p in hints.code_pointers}
@@ -851,6 +1051,11 @@ def _unused_hints(hints, used, cm):
     declared |= {("data_pointer_halves", canonical(h.hi)) for h in hints.data_pointer_halves}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
+    for d in hints.direct_pages:
+        addr = canonical(d.at)
+        declared.add(("direct_page", addr))
+        if addr in cm.instrs:
+            used.add(("direct_page", addr))
     for a in hints.data_banks:
         addr = canonical(a)
         declared.add(("data_bank", addr))

@@ -133,6 +133,7 @@ def main():
     from tools.extract_assets import load_assets
     from tools.rom import load_rom, rom_path
     from tools.spc_trace import load_spc_blocks
+    from tools.structs import load_project_structs
     from tools.symbols import load_symbols
     from tools.trace import trace_project
 
@@ -148,6 +149,7 @@ def main():
             tmp,
             load_assets(os.path.join(root, "config", "assets.yaml")),
             load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
+            structs=load_project_structs(root),
         )
     text = render_markdown(report(rom, cm, symbols, emitted))
     print(text)

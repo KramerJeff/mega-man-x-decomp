@@ -84,6 +84,10 @@ $1F13 holds both the player shots and the $0C98 list. The item loop reads $1F16 
 
 The held loop for enemy shots (`enemy_shot_table_update_held`) starts at $1228, not $1428, so it also walks the player shots with the enemy shot type table. This looks like a slip in the original code; it only matters for player shots with bit 7 set.
 
+### Direct page hint
+
+The emitter names direct page operands with the `obj` struct in `config/structs.yaml` (fields from "Slot fields" above). The trace cannot follow D through the slot loops: each loop sets D with `TCD` from `TDC` plus the stride, so D is unknown at the loop head. One `direct_pages` hint in `config/hints.yaml` sets D to `obj` at `enemy_dispatch` ($00:D53A). It is reached only from the two enemy loops that `objects_update_all` runs, `enemy_table_update` (falling through from `enemy_dispatch_save_pos`) and `enemy_table_update_held`, and both have just pointed D at an enemy slot ($0E68 to $1228). From there D flows through the `JMP (jtbl_00F8DD,X)` into the enemy type stubs and their handlers. A routine that other callers reach with a different or unknown D gets an unknown D, and D after a call stays known only when the callee returns with the D it was entered with.
+
 ## Frame order (`objects_update_all`)
 
 1. If `wram_obj_skip_player` ($1F19) is 0, copy the player's X and Y to $0BCA/$0BCC.
