@@ -14,10 +14,11 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N`, `raw table words: N` and `long data table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest` (full suite, the gate; about 65 seconds because of the real ROM tests)
-- `python -m pytest -m "not real_rom"` (fast edit loop, about 30 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
+- `python -m pytest` (full suite, the gate; runs on pytest-xdist by default, about 50 seconds; one worker builds the real ROM once and shares it)
+- `python -m pytest -n 0` (the same suite run serially, about 100 seconds; `-p no:xdist` fails because `pytest.ini` passes `-n`)
+- `python -m pytest -m "not real_rom"` (fast edit loop, about 20 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
-- `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
+- `python -m tools.validate_hints` (checks every hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`
 - `python -m tools.trace`
 - `python -m tools.symbols export`
@@ -63,5 +64,5 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git)
-- `docs/`: HISTORY, plans, generated COVERAGE.md
+- `docs/`: HISTORY, ISSUES (open and fixed problems), plans, generated COVERAGE.md
 - `docs/systems/`: hand-written notes per game system

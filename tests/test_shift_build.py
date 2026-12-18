@@ -133,7 +133,7 @@ def test_result_is_a_dataclass_with_ok_and_reason():
     assert ShiftResult(True, "").ok is True
 
 
-def test_does_not_touch_repo_asm(tmp_path):
+def test_does_not_touch_repo_asm(tmp_path, repo_build_settled):
     import os
 
     from tools.check_build import ROOT
