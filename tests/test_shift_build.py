@@ -2508,3 +2508,10 @@ def test_real_rom_sprite_bank_frames_keep_their_bank(rom, real_check, shifted):
 def test_real_rom_blocked_graphics_bank_is_refused_without_force(tmp_path, rom, bank):
     result = shift_build(rom, ROOT, bank << 16 | 0x8000, str(tmp_path / "refused.sfc"))
     assert not result.ok and "untyped" in result.reason
+
+
+def test_protected_ranges_hold_the_refused_banks_as_full_ranges(real_check):
+    from tools.shift_build import protected_ranges
+
+    ranges = protected_ranges(real_check.rom, real_check.hints, ())
+    assert (0x2D8000, 0x2E0000) in ranges and (0x2E8000, 0x2F0000) in ranges and (0x2F8000, 0x2FA000) in ranges

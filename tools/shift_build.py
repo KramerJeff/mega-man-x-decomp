@@ -320,7 +320,7 @@ def dma_record_ranges(rom, hints):
 
 
 def protected_ranges(rom, hints, assets):
-    refused = [(bank << 16 | low, bank << 16 | high + 1) for bank, (low, high, _) in REFUSED_RANGES.items()]
+    refused = [(bank << 16 | low, (bank << 16) + high + 1) for bank, (low, high, _) in REFUSED_RANGES.items()]
     return tuple([(a.start, a.end) for a in assets] + dma_record_ranges(rom, hints) + refused)
 
 

@@ -263,7 +263,7 @@ The 60 assets cost no measurable `check_build` time. The 3,600 new labels from t
 | $2C | every reference is typed. `--at '$2C:8000'` builds (sha1 be0e6a61): the 29 record words into $2C grow, the last $FF at $2C:FFFF goes, and every record source reads the same bytes | shiftable |
 | $2D | `--at '$2D:8000'` built (sha1 0b1759d3) before Phase 2i Task 8, but the 96 untyped sprite set entries into $AD:8140-$FEBF no longer point at their tiles | refused without `--force` (`untyped bank $05 sprite set entries`), the whole bank |
 | $2E | `--at '$2E:8000'` built (sha1 4716a557) before Phase 2i Task 8, but the sprite set entries break. Also, the bank has no free byte: the tool removed a $00 at $2E:FFEE, which is tile data, because it treated the 18 trailing $00 bytes as padding | refused without `--force`, the whole bank. With `--force` the trailing $00 run is no longer trimmed (it is inside a refused range), so the build stops with `no free space` |
-| $2F | `--at '$2F:8000'` builds (sha1 14aeb08e), but the sprite set entries into $AF:8400-$9FFF break. `--at '$2F:A000'` (df32ee57) and `--at '$2F:A210'` (2e1bbcce) are right among known references | shiftable from $2F:A000 up, at a structure start. `$2F:8000`-`$2F:9FFF` is refused without `--force` (`untyped bank $05 sprite set entries`) |
+| $2F | `--at '$2F:8000'` built (sha1 14aeb08e) before Phase 2i Task 8, but the sprite set entries into $AF:8400-$9FFF break. `--at '$2F:A000'` (df32ee57) and `--at '$2F:A210'` (2e1bbcce) are right among known references | shiftable from $2F:A000 up, at a structure start. `$2F:8000`-`$2F:9FFF` is refused without `--force` (`untyped bank $05 sprite set entries`) |
 
 ## Shift proofs (Phase 2i Task 8)
 
