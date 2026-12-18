@@ -1179,8 +1179,8 @@
 | engine/palette.asm | $00 | stage_palettes_load_long ($00:B4DD) | bg1_draw_screen ($00:B56E) | 145 |
 | engine/bg_draw.asm | $00 | bg1_draw_screen ($00:B56E) | stage_layout_load ($00:BAC1) | 1363 |
 | engine/stage_layout.asm | $00 | stage_layout_load ($00:BAC1) | stage_select_frame ($00:BCBB) | 506 |
-| engine/stage_select.asm | $00 | stage_select_frame ($00:BCBB) | pause_menu_frame ($00:C424) | 1897 |
-| engine/pause_menu.asm | $00 | pause_menu_frame ($00:C424) | distance_long ($00:CE9A) | 2678 |
+| engine/stage_select.asm | $00 | stage_select_frame ($00:BCBB) | pause_menu_state_reset ($00:C41B) | 1888 |
+| engine/pause_menu.asm | $00 | pause_menu_state_reset ($00:C41B) | distance_long ($00:CE9A) | 2687 |
 | engine/objects.asm | $00 | objects_update_all ($00:D1ED) | oam_build ($00:D56F) | 898 |
 | engine/oam.asm | $00 | oam_build ($00:D56F) | object_ram_clear ($00:DB3F) | 1488 |
 | engine/stage_objects.asm | $00 | object_ram_clear ($00:DB3F) | camera_update ($00:DDDB) | 668 |
