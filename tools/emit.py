@@ -16,6 +16,7 @@ from tools.emit_data import (
 from tools.emit_spc import BIAS_DEFINE, TABLE_SYMBOL, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
 from tools.rom import canonical, pc_or_none, snes_to_pc
 
+METASPRITE_BANKS = range(0x0D, 0x12)
 VECTORS_START = 0xFFE4
 VECTORS_END = 0x10000
 HEADER_AT = 0xFFC0
@@ -461,7 +462,7 @@ def _address(addr):
     return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
 
 
-def _mark_error(at, upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at):
+def _mark_error(at, upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom):
     if at in placed.starts:
         return None
     if at in placed.covered:
@@ -477,7 +478,7 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
             return f"inside asset {asset.name}"
     parts = {asset.name for asset in assets}
     for asset in assets:
-        if asset.start == at and asset.name.endswith("_b") and f"{asset.name[:-2]}_a" in parts:
+        if asset.start == at and at & 0xFFFF == 0x8000 and asset.name.endswith("_b") and f"{asset.name[:-2]}_a" in parts:
             return f"inside bank-crossing asset {asset.name[:-2]}"
     spans = {}
     for entry_at, (use, size, _, _) in tables.items.items():
@@ -492,7 +493,19 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
     for start, (lines, end) in spc_at.items():
         if start < at < end:
             return f"inside spc upload data at {_address(start)}"
+    if at >> 16 in METASPRITE_BANKS:
+        return _frame_error(at, rom, data_names, set(spans) | set(table_lines))
     return None
+
+
+def _frame_error(at, rom, data_names, starts):
+    if at in data_names or at in starts:
+        return None
+    frames = sorted(a for a in data_names if a >> 16 == at >> 16)
+    before = [a for a in frames if a < at]
+    if not before or at >= frames[-1] + 1 + 4 * rom[snes_to_pc(frames[-1])]:
+        return None
+    return f"inside metasprite frame at {_address(before[-1])}"
 
 
 def _plan(rom, cm, symbols, assets, spc_blocks, mark):
@@ -609,7 +622,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
     mark_data = False
     written.mark = mark
     if mark is not None:
-        written.mark_error = _mark_error(mark[0], written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
+        written.mark_error = _mark_error(mark[0], written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom)
         mark_data = written.mark_error is None and mark[0] not in placed.starts
         written.mark_data = mark_data
     return written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, tables, drivers
@@ -622,7 +635,7 @@ def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m"):
 def mark_checker(rom, cm, symbols, assets, spc_blocks):
     plan = _plan(rom, cm, symbols, assets, spc_blocks, None)
     written, placed, names, _, table_lines, data_names, _, _, spc_at, _, _, tables, drivers = plan
-    return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at)
+    return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom)
 
 
 def mark_problem(rom, cm, symbols, assets, spc_blocks, at):

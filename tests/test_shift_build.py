@@ -2050,8 +2050,11 @@ def _chain_chunks(second=True, padding=True):
     return {0x01FF00: stream[:256], 0x028000: bank_two, 0x038000: bank_three}
 
 
-def _run_chain(tmp_path, second=True, padding=True, at=CHAIN_AT, force=False):
+def _run_chain(tmp_path, second=True, padding=True, at=CHAIN_AT, force=False, tables=()):
     root = _root(tmp_path)
+    if tables:
+        with open(os.path.join(root, "config", "hints.yaml"), "a") as f:
+            f.write("offset_tables:\n" + "".join(f'  - {{base: "{b}", end: "{e}", note: demo_offsets}}\n' for b, e in tables))
     names = CHAIN_ASSETS if second else CHAIN_ASSETS[:2]
     (tmp_path / "root" / "config" / "assets.yaml").write_text(
         "".join(f'- {{name: {n}, start: "${s >> 16:02X}:{s & 0xFFFF:04X}", length: {size}, kind: gfx_compressed}}\n' for n, s, size in names)
@@ -2193,3 +2196,167 @@ def _field_half_pairs(real_check, low_field):
 def test_real_rom_bank_six_hitbox_half_pairs_are_the_listed_29(real_check):
     assert len(HITBOX_HALF_PAIRS) == 29
     assert {lo for hi, lo in _field_half_pairs(real_check, 0x20)} == HITBOX_HALF_PAIRS
+
+
+UNTYPED_SPRITE_SET_AT = [0x2D8000, 0x2DC123, 0x2DFFFF, 0x2E8000, 0x2EC123, 0x2EFFFF, 0x2F8000, 0x2F8400, 0x2F9FFF]
+
+
+@pytest.mark.parametrize("at", UNTYPED_SPRITE_SET_AT)
+def test_real_rom_untyped_sprite_set_banks_are_refused_without_force(tmp_path, rom, at):
+    out = tmp_path / "refused.sfc"
+    result = shift_build(rom, ROOT, at, str(out))
+    assert not result.ok and "untyped bank $05 sprite set entries" in result.reason and "--force" in result.reason
+    assert not out.exists()
+
+
+def test_range_refusal_covers_banks_2d_and_2e_and_the_low_half_of_2f():
+    from tools.shift_build import range_refusal
+
+    assert range_refusal(0x2D8000) and range_refusal(0x2DFFFF) and range_refusal(0x2E8000) and range_refusal(0x2EFFFF)
+    assert range_refusal(0x2F8000) and range_refusal(0x2F9FFF) and range_refusal(0xAF9FFF)
+    assert range_refusal(0x2FA000) is None and range_refusal(0x2FE990) is None
+    assert range_refusal(0x2C8000) is None and range_refusal(0x2B8000) is None and range_refusal(0x2A8000) is None
+
+
+def test_range_refusal_is_skipped_by_force(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "REFUSED_RANGES", {1: (0x8000, 0x8005, "demo ranges")})
+    rom = make_rom(_chunks())
+    root = _root(tmp_path)
+    refused = shift_build(rom, root, AT, str(tmp_path / "a.sfc"))
+    forced = shift_build(rom, root, AT, str(tmp_path / "b.sfc"), force=True)
+    assert not refused.ok and "bank $01 refused: demo ranges" in refused.reason
+    assert forced.ok, forced.reason
+
+
+def test_range_refusal_leaves_an_address_past_the_range_alone(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "REFUSED_RANGES", {1: (0x8000, 0x8003, "demo ranges")})
+    rom, result, out = _run(tmp_path)
+    assert result.ok, result.reason
+
+
+def test_real_rom_bank_2b_has_no_usable_free_byte(real_asm_lines):
+    lines = real_asm_lines(0x2B)
+    first = next(i for i, line in enumerate(lines) if line.startswith("incbin"))
+    while LABEL_LINE.match(lines[first - 1]):
+        first -= 1
+    assert shift_lines(lines, first, True) is None
+
+
+METASPRITE_PADDING = {0x0D: 0x0DFFCA, 0x0E: 0x0EFFE0, 0x0F: 0x0FFFE4, 0x10: 0x10FFE3, 0x11: 0x11EF59}
+
+
+def _frame_starts(real_asm_lines, bank):
+    found = []
+    for line in real_asm_lines(bank):
+        label = re.match(rf"data_{bank:02X}([0-9A-F]{{4}}):$", line)
+        if label:
+            found.append(bank << 16 | int(label.group(1), 16))
+    return found
+
+
+@pytest.mark.parametrize("bank", [0x0D, 0x0E, 0x0F, 0x10, 0x11])
+def test_real_rom_insert_inside_a_metasprite_frame_is_refused(mark_check, real_asm_lines, rom, bank):
+    starts = _frame_starts(real_asm_lines, bank)
+    assert len(starts) > 100
+    for first, nxt in list(zip(starts, starts[1:]))[::37]:
+        assert mark_check(first) is None
+        size = 1 + 4 * rom[snes_to_pc(first)]
+        assert nxt == first + size
+        for inside in (first + 1, first + size - 1):
+            problem = mark_check(inside)
+            assert problem is not None and "inside metasprite frame" in problem
+
+
+@pytest.mark.parametrize("bank", [0x0D, 0x0E, 0x0F, 0x10, 0x11])
+def test_real_rom_insert_at_a_list_start_or_in_the_end_padding_is_allowed(mark_check, rom, real_asm_lines, bank):
+    last = _frame_starts(real_asm_lines, bank)[-1]
+    end = last + 1 + 4 * rom[snes_to_pc(last)]
+    assert end == METASPRITE_PADDING[bank]
+    assert mark_check(last) is None
+    assert "inside metasprite frame" in mark_check(last + 1)
+    assert mark_check(end) is None and mark_check(end + 1) is None and mark_check(bank << 16 | 0xFFFF) is None
+
+
+def test_real_rom_metasprite_list_starts_are_allowed(mark_check):
+    for at in (0x0D8000, 0x0D8210, 0x0DAA57):
+        assert mark_check(at) is None
+    assert "inside table" in mark_check(0x0D8211)
+
+
+def test_insert_at_a_b_part_that_does_not_start_a_bank_is_allowed(tmp_path):
+    assets = (
+        '- {name: blob_a, start: "$01:8060", length: 16, kind: data}\n'
+        '- {name: blob_b, start: "$01:8070", length: 16, kind: data}\n'
+    )
+    rom, result, out = _run_data(tmp_path, at=0x018070, assets=assets, extra={0x018060: bytes(range(1, 33))})
+    assert result.ok, result.reason
+    pc = snes_to_pc(0x018070)
+    assert out.read_bytes()[pc] == 0x00 and out.read_bytes()[pc + 1] == rom[pc]
+
+
+def test_cascade_allows_an_offset_table_that_starts_at_a_middle_bank_start(tmp_path):
+    rom, result, out = _run_chain(tmp_path, tables=[("$02:8000", "$02:8004")])
+    assert result.ok, result.reason
+
+
+def test_cascade_refused_when_an_offset_table_spans_the_trimmed_tail_byte(tmp_path):
+    rom, result, out = _run_chain(tmp_path, tables=[("$03:FF00", "$03:FFFF")])
+    assert not result.ok
+    assert "bank $03 refused" in result.reason and "demo_offsets" in result.reason and "$03:FFFF" in result.reason
+    assert not out.exists()
+
+
+def test_cascade_allows_an_offset_table_that_stops_before_the_trimmed_tail_byte(tmp_path):
+    rom, result, out = _run_chain(tmp_path, tables=[("$03:FF00", "$03:FFFE")])
+    assert result.ok, result.reason
+
+
+def test_cascade_offset_table_over_the_trimmed_tail_byte_needs_force(tmp_path):
+    rom, result, out = _run_chain(tmp_path, tables=[("$03:FF00", "$03:FFFF")], force=True)
+    assert result.ok, result.reason
+
+
+def test_cascade_refused_when_a_tail_table_sits_in_a_bank_whose_trimmed_byte_is_unknown(tmp_path):
+    from tools.shift_build import tail_table_refusal
+
+    lines = ["org $038000", 'incbin "../assets/q_b.bin"', "db $FF", "spc_upload_01:"]
+    trimmed = lines[:2] + lines[3:]
+    from tools.hints import OffsetTable
+
+    class Hints:
+        offset_tables = [OffsetTable(0x03A000, 0x03A010, "demo_offsets")]
+
+    assert "demo_offsets" in tail_table_refusal(Hints, 3, lines, trimmed)
+    Hints.offset_tables = [OffsetTable(0x02A000, 0x02A010, "demo_offsets")]
+    assert tail_table_refusal(Hints, 3, lines, trimmed) is None
+
+
+ZERO_TAIL = ["org $2E8000", 'incbin "../assets/x.bin"'] + ["db " + ",".join(["$00"] * 16)] * 2
+
+
+def test_trimming_the_bank_end_byte_is_refused_inside_a_protected_range():
+    assert shift_lines(ZERO_TAIL, 1, True) is not None
+    assert shift_lines(ZERO_TAIL, 1, True, ((0x2EFF00, 0x2F0000),)) is None
+    assert shift_lines(ZERO_TAIL, 1, True, ((0x2EFFFF, 0x2F0000),)) is None
+    assert shift_lines(ZERO_TAIL, 1, True, ((0x2E8000, 0x2EFFFF),)) is not None
+    assert shift_lines(ZERO_TAIL, 1, True, ((0x2D0000, 0x2E0000),)) is not None
+
+
+def test_real_rom_forced_shift_in_bank_2e_does_not_trim_tile_data(tmp_path, rom):
+    out = tmp_path / "forced.sfc"
+    result = shift_build(rom, ROOT, 0x2E8000, str(out), force=True)
+    assert not result.ok and "no free space" in result.reason
+    assert not out.exists()
+
+
+def test_real_rom_dma_record_ranges_cover_the_record_sources(real_check):
+    from tools.shift_build import dma_record_ranges
+
+    ranges = dma_record_ranges(real_check.rom, real_check.hints)
+    assert (0x2BF8E0, 0x2C0000) in ranges
+    assert (0x2EFA80, 0x2EFB40) in ranges
+    assert all(low < high and low >> 16 < 0x40 for low, high in ranges)

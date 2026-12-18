@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from tools.check_build import ROOT, run_asar
 from tools.emit import emit, plan_mark
 from tools.extract_assets import extract, load_assets
-from tools.hints import load_project_hints
-from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path
+from tools.hints import load_project_hints, record_pointer_sites
+from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc
 from tools.spc_trace import load_spc_blocks
 from tools.symbols import load_symbols
 from tools.trace import project_db_trace, trace_project
@@ -20,6 +20,12 @@ MIN_PADDING = 16
 TAIL_LINES = 64
 UNTYPED_POINTER_BANKS = {
     0x06: "untyped data pointers (Phase 2g)",
+}
+SPRITE_SET_ENTRIES = "untyped bank $05 sprite set entries"
+REFUSED_RANGES = {
+    0x2D: (0x8000, 0xFFFF, SPRITE_SET_ENTRIES),
+    0x2E: (0x8000, 0xFFFF, SPRITE_SET_ENTRIES),
+    0x2F: (0x8000, 0x9FFF, SPRITE_SET_ENTRIES),
 }
 TARGET_BANK = 0x06
 BANK_MASK = 0x7F
@@ -84,13 +90,16 @@ def _run_after(lines, start):
     return False
 
 
-def _trim_padding(lines, index):
+def _trim_padding(lines, index, protected=()):
     if lines[-1].startswith("db "):
-        return _trim_end_padding(lines)
+        return _trim_end_padding(lines, protected)
     return _trim_tail_padding(lines, index)
 
 
-def _trim_end_padding(lines):
+def _trim_end_padding(lines, protected=()):
+    bank = int(BANK_ORG.match(lines[0]).group(1), 16) if BANK_ORG.match(lines[0]) else None
+    if bank is not None and any(low <= bank << 16 | 0xFFFF < high for low, high in protected):
+        return None
     last = max(i for i, line in enumerate(lines) if not line.startswith("db "))
     tail = [b for line in lines[last + 1:] for b in BYTE.findall(line)]
     run = 0
@@ -108,9 +117,9 @@ def _trim_chain_filler(lines, start):
     return None
 
 
-def shift_lines(lines, index, data):
+def shift_lines(lines, index, data, protected=()):
     inserted = lines[:index] + ["db $00" if data else "nop"] + lines[index:]
-    trimmed = _trim_padding(inserted, index)
+    trimmed = _trim_padding(inserted, index, protected)
     if trimmed is None and data:
         trimmed = _trim_chain_filler(inserted, index)
     return trimmed
@@ -158,14 +167,14 @@ def _bank_file(lines):
     return f"bank_{BANK_ORG.match(lines[0]).group(1).upper()}.asm"
 
 
-def _trim_free(lines):
-    trimmed = _trim_padding(lines, 0)
+def _trim_free(lines, protected=()):
+    trimmed = _trim_padding(lines, 0, protected)
     if trimmed is None:
         trimmed = _trim_chain_filler(lines, 1)
     return trimmed
 
 
-def cascade_chain(bank_lines, index, parts):
+def cascade_chain(bank_lines, index, parts, protected=()):
     first = bank_lines[0]
     files = {_bank_file(first): first[:index] + ["db $00"] + first[index:]}
     assets = {}
@@ -176,7 +185,7 @@ def cascade_chain(bank_lines, index, parts):
         name = PAYLOAD_PART.match(bank_lines[hop - 1][-1]).group(1)
         assets[f"{name}_a"] = payload_a[:-1]
         assets[f"{name}_b"] = payload_a[-1:] + payload_b
-        trimmed = _trim_free(bank_lines[hop])
+        trimmed = _trim_free(bank_lines[hop], protected)
         files[_bank_file(bank_lines[hop])] = bank_lines[hop] if trimmed is None else trimmed
         if trimmed is not None:
             return Cascade(files, assets)
@@ -192,6 +201,33 @@ def _cascade_refusal(root, bank, refused, force):
     return _refusal(bank, inside) if inside else None
 
 
+ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
+
+
+def _trimmed_address(lines, trimmed, bank):
+    first = next((i for i, (a, b) in enumerate(zip(lines, trimmed)) if a != b), None)
+    if first is None or first == len(lines) - 1:
+        return bank << 16 | 0xFFFF
+    if first + 1 >= len(lines):
+        return None
+    found = ADDRESS_LABEL.match(lines[first + 1])
+    if not found:
+        return None
+    return int(found.group(1) + found.group(2), 16) - 1
+
+
+def tail_table_refusal(hints, bank, lines, trimmed):
+    address = _trimmed_address(lines, trimmed, bank)
+    for table in hints.offset_tables:
+        base, end = canonical(table.base), canonical(table.end)
+        if base >> 16 != bank:
+            continue
+        if address is None or base < address <= end:
+            where = "the trimmed byte" if address is None else f"the trimmed byte {fmt_addr(address)}"
+            return f"{where} is inside offset table {table.note} ({fmt_addr(base)}-{fmt_addr(end)})"
+    return None
+
+
 def _read_bank(work, bank):
     path = os.path.join(work, f"bank_{bank:02X}.asm")
     if not os.path.exists(path):
@@ -200,7 +236,7 @@ def _read_bank(work, bank):
         return f.read().splitlines()
 
 
-def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force):
+def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected=()):
     bank_lines = [lines]
     parts = []
     current = bank
@@ -224,10 +260,15 @@ def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused
             return ShiftResult(False, f"cascade from bank ${bank:02X} would leave {names[0]} empty")
         parts.append((payloads[0], payloads[1]))
         bank_lines.append(next_lines)
-        if _trim_free(next_lines) is not None:
+        trimmed = _trim_free(next_lines, protected)
+        if trimmed is not None:
+            if not force:
+                inside = tail_table_refusal(load_project_hints(root), current + 1, next_lines, trimmed)
+                if inside:
+                    return _refusal(current + 1, inside)
             break
         current += 1
-    found = cascade_chain(bank_lines, index, parts)
+    found = cascade_chain(bank_lines, index, parts, protected)
     return found.files, found.assets
 
 
@@ -262,6 +303,34 @@ def refused_banks(emitted, db_trace):
     return refused
 
 
+def dma_record_ranges(rom, hints):
+    ranges = []
+    for rp in hints.record_pointers:
+        if not rp.long or rp.count is not None:
+            continue
+        for site in record_pointer_sites(rom, rp):
+            pc = snes_to_pc(canonical(site))
+            bank = rom[pc + 2] & BANK_MASK
+            if bank >= 0x40:
+                continue
+            source = bank << 16 | int.from_bytes(rom[pc:pc + 2], "little")
+            size = int.from_bytes(rom[pc - rp.offset:pc - rp.offset + 2], "little")
+            ranges.append((source, source + size))
+    return sorted(set(ranges))
+
+
+def protected_ranges(rom, hints, assets):
+    refused = [(bank << 16 | low, bank << 16 | high + 1) for bank, (low, high, _) in REFUSED_RANGES.items()]
+    return tuple([(a.start, a.end) for a in assets] + dma_record_ranges(rom, hints) + refused)
+
+
+def range_refusal(at):
+    found = REFUSED_RANGES.get(at >> 16 & BANK_MASK)
+    if found and found[0] <= at & 0xFFFF <= found[1]:
+        return found[2]
+    return None
+
+
 def offset_table_refusal(hints, at):
     for table in hints.offset_tables:
         if canonical(table.base) < canonical(at) <= canonical(table.end):
@@ -272,6 +341,9 @@ def offset_table_refusal(hints, at):
 def _shift(rom, root, at, work, force=False):
     bank = at >> 16
     if not force:
+        barred = range_refusal(at)
+        if barred:
+            return _refusal(bank, barred)
         inside = offset_table_refusal(load_project_hints(root), at)
         if inside:
             return _refusal(bank, inside)
@@ -297,7 +369,8 @@ def _shift(rom, root, at, work, force=False):
     if f"{MARK}:" not in lines:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is not placed in the emitted bank")
     index = lines.index(f"{MARK}:")
-    trimmed = shift_lines(lines, index, emitted.mark_data)
+    protected = protected_ranges(rom, load_project_hints(root), assets)
+    trimmed = shift_lines(lines, index, emitted.mark_data, protected)
     if trimmed is not None:
         return {os.path.basename(path): trimmed}, None
     if any(UPLOAD_LABEL.match(line) for line in lines) and emitted.mark_data:
@@ -306,7 +379,7 @@ def _shift(rom, root, at, work, force=False):
         detail = f"no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)"
     if not emitted.mark_data:
         return ShiftResult(False, f"bank ${bank:02X} has {detail}")
-    return _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force)
+    return _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected)
 
 
 INCSRC = re.compile(r'incsrc "([^"]+)"$')
