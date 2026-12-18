@@ -617,6 +617,37 @@ STAGE_BANKS = [0x12, 0x15, 0x16, 0x17, 0x18, 0x19]
 REFUSED_STAGE_BANKS = [0x13, 0x14]
 LONG_WORDS_INTO = {0x12: 74, 0x15: 78, 0x16: 61, 0x17: 13, 0x18: 38, 0x19: 31}
 BANK_12_ZEROS = (0x12FFCF, 0x12FFFF)
+GRAPHICS_BANKS = [0x0D, 0x0E, 0x0F, 0x10, 0x11] + list(range(0x1A, 0x2B)) + [0x2C, 0x2F]
+SAMPLE_GRAPHICS_BANKS = [0x0D, 0x1A, 0x2A, 0x2F]
+BLOCKED_GRAPHICS_BANKS = [0x2D, 0x2E]
+BUILT_GRAPHICS_BANKS = GRAPHICS_BANKS if os.environ.get("MMX_SHIFT_ALL") == "1" else SAMPLE_GRAPHICS_BANKS
+GRAPHICS_CHAIN_END = 0x2A
+GROWN_INTO = {
+    0x0D: {"operand": 2, "long_data_table": 840},
+    0x0E: {"long_data_table": 763},
+    0x0F: {"long_data_table": 733},
+    0x10: {"long_data_table": 703},
+    0x11: {"long_data_table": 574},
+    0x1A: {"long_record_pointer": 169},
+    0x1B: {"long_record_pointer": 156},
+    0x1C: {"long_record_pointer": 155},
+    0x1D: {"long_record_pointer": 152},
+    0x1E: {"long_record_pointer": 149},
+    0x1F: {"long_record_pointer": 140},
+    0x20: {"long_record_pointer": 129},
+    0x21: {"long_record_pointer": 119},
+    0x22: {"long_record_pointer": 113},
+    0x23: {"long_record_pointer": 100},
+    0x24: {"long_record_pointer": 87},
+    0x25: {"long_record_pointer": 72},
+    0x26: {"long_record_pointer": 62},
+    0x27: {"long_record_pointer": 47},
+    0x28: {"long_record_pointer": 30},
+    0x29: {"long_record_pointer": 23},
+    0x2A: {"long_record_pointer": 14},
+    0x2C: {"long_record_pointer": 29},
+    0x2F: {"operand": 2, "long_data_table": 176, "long_record_pointer": 1},
+}
 CHECKSUM = range(0x7FDC, 0x7FE0)
 NOP = 0xEA
 
@@ -745,7 +776,25 @@ def _stage_removed_byte_end(real_check, bank):
     return screens
 
 
+def _graphics_site(real_check, bank):
+    from tools.extract_assets import load_assets
+
+    if bank == 0x2F:
+        return 0x2FA000, _run_end(real_check, bank), 0x00
+    if bank in (0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1A):
+        at = bank << 16 | 0x8000
+    else:
+        assets = load_assets(os.path.join(ROOT, "config", "assets.yaml"))
+        starts = sorted(a.start for a in assets if a.start >> 16 == bank)
+        at = starts[0] if bank == 0x2C else next(start for start in starts if start & 0xFFFF != 0x8000)
+    end = _run_end(real_check, GRAPHICS_CHAIN_END if 0x1A <= bank <= GRAPHICS_CHAIN_END else bank)
+    assert real_check.rom[end - 1] == 0xFF
+    return at, end, 0x00
+
+
 def _site(real_check, first_placed, bank):
+    if bank in GRAPHICS_BANKS:
+        return _graphics_site(real_check, bank)
     if bank in STAGE_BANKS:
         return bank << 16 | 0x8000, _stage_removed_byte_end(real_check, bank), 0x00
     if bank == 5:
@@ -895,6 +944,16 @@ def first_placed(real_check):
     return first
 
 
+def _line_index(real_check, lines, at, assets):
+    asset = next((a for a in assets if a.start == at), None)
+    name = real_check.symbols.rom.get(at, f"data_{at:06X}")
+    target = f'incbin "../assets/{asset.name}.bin"' if asset else f"{name}:"
+    index = lines.index(target)
+    while LABEL_LINE.match(lines[index - 1]):
+        index -= 1
+    return index
+
+
 def build_shifted(real_check, real_asm_lines):
     from concurrent.futures import ThreadPoolExecutor
 
@@ -938,15 +997,47 @@ def build_shifted(real_check, real_asm_lines):
         assert trimmed is not None
         return trimmed
 
+    def graphics(bank):
+        from tools.shift_build import _trim_free, protected_ranges
+
+        assets = load_assets(os.path.join(ROOT, "config", "assets.yaml"))
+        protected = protected_ranges(real_check.rom, real_check.hints, assets)
+        lines = real_asm_lines(bank)
+        index = _line_index(real_check, lines, _site(real_check, None, bank)[0], assets)
+        if not 0x1A <= bank < GRAPHICS_CHAIN_END:
+            trimmed = shift_lines(lines, index, True, protected)
+            assert trimmed is not None
+            return assemble_lines({f"bank_{bank:02X}.asm": trimmed}, os.path.join(ROOT, "asm"))
+        blocks = load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml"))
+        chain = [lines]
+        parts = []
+        while True:
+            following = real_asm_lines(bank + len(chain))
+            names = crossing_asset(chain[-1], following, blocks, assets)
+            assert names is not None
+            payloads = []
+            for name in names:
+                with open(os.path.join(ROOT, "assets", f"{name}.bin"), "rb") as f:
+                    payloads.append(f.read())
+            parts.append(tuple(payloads))
+            chain.append(following)
+            if _trim_free(following, protected) is not None:
+                break
+        found = cascade_chain(chain, index, parts, protected)
+        assert found is not None
+        return assemble_lines(found.files, os.path.join(ROOT, "asm"), found.assets)
+
     def build(key):
         bank = key >> 16 if key > 0xFF else key
+        if key in GRAPHICS_BANKS:
+            return graphics(key)
         if key in CASCADE_BANKS:
             found = cascade(key)
             return assemble_lines(found.files, os.path.join(ROOT, "asm"), found.assets)
         return assemble_lines({f"bank_{bank:02X}.asm": site(key)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + STAGE_BANKS + [BANK_SIX_START_AT]
+        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + STAGE_BANKS + BUILT_GRAPHICS_BANKS + [BANK_SIX_START_AT]
         built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
 
@@ -2368,3 +2459,49 @@ def test_real_rom_dma_record_ranges_cover_the_record_sources(real_check):
     assert (0x2BF8E0, 0x2C0000) in ranges
     assert (0x2EFA80, 0x2EFB40) in ranges
     assert all(low < high and low >> 16 < 0x40 for low, high in ranges)
+
+
+@pytest.mark.parametrize("bank", GRAPHICS_BANKS)
+def test_real_rom_shift_each_graphics_bank(rom, real_check, first_placed, shifted, bank):
+    if bank not in BUILT_GRAPHICS_BANKS:
+        pytest.skip("set MMX_SHIFT_ALL=1 to build every graphics bank")
+    at, end, insert = _site(real_check, first_placed, bank)
+    built = shifted(bank)
+    assert len(built) == len(rom)
+    assert built[snes_to_pc(at)] == insert == 0
+    grown, bad, unexplained, missed = _classify(real_check, rom, built, at, end, insert)
+    assert not bad, bad[:10]
+    assert not unexplained, [hex(p) for p in unexplained[:20]]
+    assert not missed, [(k, hex(q)) for k, q in missed[:10]]
+    assert grown == GROWN_INTO[bank], grown
+
+
+def test_real_rom_bank_1a_cascade_moves_one_byte_into_every_bank_to_2a(rom, shifted):
+    if 0x1A not in BUILT_GRAPHICS_BANKS:
+        pytest.skip("bank $1A is not built")
+    built = shifted(0x1A)
+    assert all(built[snes_to_pc(b << 16 | 0x8000)] == rom[snes_to_pc(b << 16 | 0x8000) - 1] for b in range(0x1B, 0x2B))
+    assert built[snes_to_pc(0x2AFFFF)] == 0xFF and built[snes_to_pc(0x2B8000):] == rom[snes_to_pc(0x2B8000):]
+
+
+def _moved_list_words(real_check, rom, built, bank):
+    found = []
+    for kind, q, size, target_bank in _word_items(real_check):
+        if kind != "long_data_table" or size != 3 or rom[q + 2] & 0x7F not in range(0x0D, 0x12):
+            continue
+        found.append((int.from_bytes(rom[q:q + 3], "little"), int.from_bytes(built[q + (q >= snes_to_pc(bank << 16 | 0x8000)):][:3], "little")))
+    return found
+
+
+def test_real_rom_sprite_bank_frames_keep_their_bank(rom, real_check, shifted):
+    if 0x0D not in BUILT_GRAPHICS_BANKS:
+        pytest.skip("bank $0D is not built")
+    words = _moved_list_words(real_check, rom, shifted(0x0D), 0x0D)
+    assert len(words) > 3000 and any(new != old for old, new in words)
+    assert all(new >> 16 == old >> 16 for old, new in words)
+
+
+@pytest.mark.parametrize("bank", BLOCKED_GRAPHICS_BANKS)
+def test_real_rom_blocked_graphics_bank_is_refused_without_force(tmp_path, rom, bank):
+    result = shift_build(rom, ROOT, bank << 16 | 0x8000, str(tmp_path / "refused.sfc"))
+    assert not result.ok and "untyped" in result.reason
