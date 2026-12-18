@@ -203,6 +203,8 @@ def direct_operand(sym, structs, offset, d, mode):
     if mode not in DIRECT_MODES or d is None:
         return None
     if d == 0 and not isinstance(d, str):
+        if mode in ("direct_x", "direct_y"):
+            return None
         name = _ram_name(sym, 0x7E0000 | offset)
         return ("ram", name) if name else None
     name = struct_operand(structs, offset, d)
@@ -671,7 +673,9 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
             or addr in overrides
         ):
             continue
-        db = cm.label_db(addr)
+        db = cm.strict_db(addr)
+        if db is None:
+            db = cm.label_db(addr)
         from_keep = instr.mode not in LONG_MODES and cm.strict_db(addr) is None and addr in cm.keep_data_bank
         text = ram_operand(symbols, instr.operand, db, instr.mode)
         if text is not None:

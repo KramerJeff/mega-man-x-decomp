@@ -149,3 +149,26 @@ def test_rename_struct_field_refuses_bad_names(tmp_path, new):
     root = build_structs(tmp_path)
     with pytest.raises(SymbolError):
         rename([("OBJ_STATE", new)], root)
+
+
+def test_rename_updates_layout_bounds_only(tmp_path):
+    from tools.layout import load_layout
+    from tools.symbols import load_symbols
+
+    root = build(tmp_path)
+    (tmp_path / "config").mkdir()
+    layout = tmp_path / "config" / "layout.yaml"
+    layout.write_text(
+        "files:\n"
+        "  - {path: engine/init_game.asm, start: init_game, end: read_pad}\n"
+        "  - {path: engine/rest.asm, start: read_pad, end: '$00:8200'}\n"
+    )
+    changed = rename([("init_game", "game_boot")], root)
+    assert str(layout) in changed
+    assert layout.read_text() == (
+        "files:\n"
+        "  - {path: engine/init_game.asm, start: game_boot, end: read_pad}\n"
+        "  - {path: engine/rest.asm, start: read_pad, end: '$00:8200'}\n"
+    )
+    pieces = load_layout(str(layout), load_symbols(str(tmp_path / "symbols")))
+    assert pieces[0].start_name == "game_boot"

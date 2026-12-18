@@ -103,6 +103,15 @@ def rename(pairs, root, dry_run=False):
         path = os.path.join(root, "config", "structs.yaml")
         field_word = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(o) for o in fields) + r")(?![A-Za-z0-9_])")
         new_texts[path] = field_word.sub(lambda m: fields[m.group(1)], read(path))
+    layout_path = os.path.join(root, "config", "layout.yaml")
+    if os.path.exists(layout_path):
+        bound = re.compile(
+            r"((?:start|end):\s*)(" + "|".join(re.escape(o) for o in mapping) + r")(?![A-Za-z0-9_])"
+        )
+        text = read(layout_path)
+        replaced = bound.sub(lambda m: m.group(1) + mapping[m.group(2)], text)
+        if replaced != text:
+            new_texts[layout_path] = replaced
     for path in sorted(glob.glob(os.path.join(root, "docs", "**", "*.md"), recursive=True)):
         text = read(path)
         replaced = word.sub(lambda m: mapping[m.group(1)], text)

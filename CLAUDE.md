@@ -11,7 +11,7 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 - ROM: the `.sfc` in the repo root, or the path in env `MMX_ROM`.
 
 ## Gate
-Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N`, `raw table words: N`, `long data table words: N`, `ram operands named: N` and `hardware operands named: N`, `ram operands yield-dependent: N` and `hardware operands yield-dependent: N`, and `struct operands named: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N`, `raw table words: N`, `long data table words: N`, `ram operands named: N`, `hardware operands named: N`, `ram operands yield-dependent: N`, `hardware operands yield-dependent: N` and `struct operands named: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
 - `python -m pytest` (full suite, the gate; runs on pytest-xdist by default, about 50 seconds; one worker builds the real ROM once and shares it)

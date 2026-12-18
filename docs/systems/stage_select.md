@@ -13,7 +13,7 @@ The cursor is +$1D: 1-8 for the eight Mavericks, 9 for the Sigma stages. `data_0
 
 ## Choosing a stage
 
-`stage_select_confirm` ($BFD2) jumps through the table at $BFDE by the cursor grid position (+$07 × 4 + +$04) and lands on one of eight two-instruction entries that load a level number and branch to `stage_select_set_level` ($C043):
+`stage_select_confirm` ($BFD2) jumps through the table at $BFDE by the cursor grid position (+$07 × 4 + +$04) and lands on one of 16 entries (index = (+$07 × 4 + +$04), words in grid order). Eight are two-instruction level entries that load a level number and branch to `stage_select_set_level` ($C043):
 
 | Entry | Level |
 | --- | --- |
@@ -25,6 +25,8 @@ The cursor is +$1D: 1-8 for the eight Mavericks, 9 for the Sigma stages. `data_0
 | `stage_select_pick_level_7` $C037 | 7 |
 | `stage_select_pick_level_6` $C03B | 6 |
 | `stage_select_pick_level_2` $C03F | 2 |
+
+The other eight are not level entries. Entry 0 (`code_00BFFE`), entry 3 (`code_00C04F`) and entry 12 (`code_00C08A`) are the non-level cells: each redraws the cursor, queues a tilemap rectangle and the cursor sound ($27), and does nothing when +$03 already equals 0, 2 or 4 respectively. Entries 5, 6, 9 and 10 all go to `code_00C075`: with +$03 at 0 it takes the Sigma path if +$1D is 9 and `stage_select_set_level` otherwise, and with any other +$03 it returns. Entry 15 is `stage_select_pick_sigma_level`.
 
 `stage_select_set_level` stores A in `wram_level_id`, moves to the next state and sets +$15. `stage_select_pick_sigma_level` ($C0A5) stores 9 + `wram_sigma_progress` ($1F7B) instead, if +$1E is set. `stage_banks.md` lists the level numbers.
 

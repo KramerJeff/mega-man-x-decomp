@@ -191,4 +191,4 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7F:8400 | `wram_demo_state` | 0x1 | `input.md` |
 | $7F:B400-$7F:B589 | `wram_sprite_state_save` | 0x18a | `oam.md` |
 
-Indexed operands are named by their base address. Code that reads `wram_weapon_energy` with X = weapon × 2 or level × 2 often uses a base of $1F85 or $1F86, so it prints as `wram_sub_tanks+2,x` or `wram_sub_tanks+3,x` although it reaches `wram_weapon_energy` ($1F87) and up, not the sub tanks. See `docs/ISSUES.md` (2026-12-18).
+Indexed operands are named by their base address. Code that reads `wram_weapon_energy` with X or Y = weapon × 2 or level × 2 often uses a base of $1F85 or $1F86, so it prints as `wram_sub_tanks+2,x` or `wram_sub_tanks+3,x` although it reaches `wram_weapon_energy` ($1F87) and up, not the sub tanks. See `docs/ISSUES.md` (2026-12-18).

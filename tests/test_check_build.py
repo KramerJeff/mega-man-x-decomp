@@ -127,7 +127,7 @@ def test_check_build_prints_operand_counts(real_check, capsys):
     out = capsys.readouterr().out
     named = re.search(r"\nram operands named: (\d+)\n", out)
     hardware = re.search(r"\nhardware operands named: (\d+)\n", out)
-    assert named and int(named.group(1)) >= 5271
+    assert named and int(named.group(1)) >= 5278
     assert hardware and int(hardware.group(1)) >= 370
 
 
