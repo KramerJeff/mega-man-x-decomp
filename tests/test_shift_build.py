@@ -2553,3 +2553,20 @@ def test_cascade_through_a_bank_with_a_refused_range_needs_force(tmp_path, monke
     forced_root.mkdir()
     rom, forced, out = _run_chain(forced_root, force=True)
     assert forced.ok, forced.reason
+
+
+def _mark_sample():
+    sites = []
+    for bank in range(0x0D, 0x12):
+        sites.extend(bank << 16 | low for low in range(0x8000, 0x10000, 61))
+    sites.extend([0x0DAA57, 0x0D8210, 0x0D8211, 0x0DFFCA, 0x0DFFCB, 0x1A8000, 0x2A8000, 0x1B8000, 0x0AFF06])
+    return sites
+
+
+def test_real_rom_mark_checker_answers_a_fixed_sample_of_sites_unchanged(mark_check):
+    import hashlib
+
+    results = [(at, mark_check(at)) for at in _mark_sample()]
+    refused = sum(1 for _, problem in results if problem)
+    digest = hashlib.sha1(repr(results).encode()).hexdigest()
+    assert (len(results), refused, digest) == (2699, 2568, "40d03569861f1747c2cdc9ba6fbd3c0f046dc638")

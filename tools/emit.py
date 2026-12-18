@@ -462,7 +462,31 @@ def _address(addr):
     return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
 
 
-def _mark_error(at, upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom):
+@dataclass
+class MarkContext:
+    asset_names: frozenset
+    spans: dict
+    starts: frozenset
+    frames: dict
+
+
+def _mark_context(tables, data_names, table_lines, assets):
+    spans = {}
+    for entry_at, (use, size, _, _) in tables.items.items():
+        low, high = spans.get(use.table, (use.table, use.table))
+        spans[use.table] = (low, max(high, entry_at + size))
+    frames = {}
+    for address in sorted(data_names):
+        frames.setdefault(address >> 16, []).append(address)
+    return MarkContext(
+        frozenset(asset.name for asset in assets),
+        spans,
+        frozenset(spans) | frozenset(table_lines),
+        frames,
+    )
+
+
+def _mark_error(at, upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom, context=None):
     if at in placed.starts:
         return None
     if at in placed.covered:
@@ -476,15 +500,11 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
     for asset in assets:
         if asset.start < at < asset.end:
             return f"inside asset {asset.name}"
-    parts = {asset.name for asset in assets}
+    context = context or _mark_context(tables, data_names, table_lines, assets)
     for asset in assets:
-        if asset.start == at and at & 0xFFFF == 0x8000 and asset.name.endswith("_b") and f"{asset.name[:-2]}_a" in parts:
+        if asset.start == at and at & 0xFFFF == 0x8000 and asset.name.endswith("_b") and f"{asset.name[:-2]}_a" in context.asset_names:
             return f"inside bank-crossing asset {asset.name[:-2]}"
-    spans = {}
-    for entry_at, (use, size, _, _) in tables.items.items():
-        low, high = spans.get(use.table, (use.table, use.table))
-        spans[use.table] = (low, max(high, entry_at + size))
-    for start, (low, high) in spans.items():
+    for start, (low, high) in context.spans.items():
         if low < at < high:
             return f"inside table {data_names.get(start) or names.get(start) or _address(start)}"
     for entry_at, (size, _) in table_lines.items():
@@ -494,18 +514,18 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
         if start < at < end:
             return f"inside spc upload data at {_address(start)}"
     if at >> 16 in METASPRITE_BANKS:
-        return _frame_error(at, rom, data_names, set(spans) | set(table_lines))
+        return _frame_error(at, rom, data_names, context)
     return None
 
 
-def _frame_error(at, rom, data_names, starts):
-    if at in data_names or at in starts:
+def _frame_error(at, rom, data_names, context):
+    if at in data_names or at in context.starts:
         return None
-    frames = sorted(a for a in data_names if a >> 16 == at >> 16)
-    before = [a for a in frames if a < at]
-    if not before or at >= frames[-1] + 1 + 4 * rom[snes_to_pc(frames[-1])]:
+    frames = context.frames.get(at >> 16, [])
+    cut = bisect_left(frames, at)
+    if not cut or at >= frames[-1] + 1 + 4 * rom[snes_to_pc(frames[-1])]:
         return None
-    return f"inside metasprite frame at {_address(before[-1])}"
+    return f"inside metasprite frame at {_address(frames[cut - 1])}"
 
 
 def _plan(rom, cm, symbols, assets, spc_blocks, mark):
@@ -635,7 +655,8 @@ def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m"):
 def mark_checker(rom, cm, symbols, assets, spc_blocks):
     plan = _plan(rom, cm, symbols, assets, spc_blocks, None)
     written, placed, names, _, table_lines, data_names, _, _, spc_at, _, _, tables, drivers = plan
-    return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom)
+    context = _mark_context(tables, data_names, table_lines, assets)
+    return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom, context)
 
 
 def mark_problem(rom, cm, symbols, assets, spc_blocks, at):
