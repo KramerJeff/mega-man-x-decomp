@@ -5,9 +5,9 @@ from tools.decode import decode
 from tools.emit import emit
 from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
-from tools.rom import snes_to_pc
+from tools.rom import pc_to_snes, snes_to_pc
 from tools.symbols import Symbols
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataTable, JumpTable
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable, LongDataTable, RecordPointers
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
 
 
@@ -1238,3 +1238,754 @@ def test_data_table_with_a_code_target_stays_numeric(tmp_path):
     assert result.data_table_words == 0
     assert result.raw_table_words == 3 and result.tables_skipped == 1
     assert assemble(tmp_path / "main.asm") == rom
+
+
+TOT_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x40\x80\x40\x80",
+    0x8040: b"\x20\x80\x22\x80",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def _table_of_tables_emit(tmp_path, order, chunks=None):
+    rom = make_rom(chunks or TOT_CHUNKS)
+    tables = {0x8010: DataTable(0x8010, 2, 0), 0x8040: DataTable(0x8040, 2, 0)}
+    hints = Hints(data_tables=[tables[a] for a in order])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result
+
+
+@pytest.mark.parametrize("order", [(0x8010, 0x8040), (0x8040, 0x8010)])
+def test_data_table_word_names_another_table(tmp_path, order):
+    rom, result = _table_of_tables_emit(tmp_path, order)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert text.count("dw data_008040") == 2
+    assert result.data_table_words == 4
+    assert result.tables_skipped == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+@pytest.mark.parametrize("order", [(0x8010, 0x8040), (0x8040, 0x8010)])
+def test_data_table_word_inside_another_table_stays_numeric(tmp_path, order):
+    chunks = {**TOT_CHUNKS, 0x8010: b"\x42\x80\x42\x80"}
+    rom, result = _table_of_tables_emit(tmp_path, order, chunks)
+    assert result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+YIELD_READ_CHUNKS = {
+    0x8000: SET_DB_80 + b"\x20\x20\x80" + SET_DB_80 + b"\x20\x40\x80\xAD\x00\xA0\xAD\x00\x10\x60",
+    0x8020: b"\xA9\x7E\x48\xAB\x20\x40\x80\x60",
+    0x8040: b"\x9A\x60",
+    0xA000: b"\x11\x22",
+}
+
+
+def _emit_traced(tmp_path, dbs):
+    from tools.import_db_trace import DbTrace, TraceSite
+    from tools.rom import ROM_SHA1
+
+    rom = make_rom(YIELD_READ_CHUNKS)
+    db_trace = DbTrace(ROM_SHA1, {("resume", 0x800E): TraceSite(set(dbs), 1, set())} if dbs else {})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(), db_trace=db_trace)
+    return rom, emit(rom, cm, Symbols(), tmp_path)
+
+
+def test_untraced_yield_dependent_read_is_unverified(tmp_path):
+    _, result = _emit_traced(tmp_path, None)
+    assert result.yield_verified_refs == 0 and result.yield_contradicted_refs == 0
+    assert result.yield_unverified_refs == 1 and result.yield_unverified_ref_banks == {0x00: 1}
+
+
+def test_traced_yield_dependent_read_is_verified(tmp_path):
+    _, result = _emit_traced(tmp_path, {0x80})
+    assert result.yield_verified_refs == 1 and result.yield_verified_ref_banks == {0x00: 1}
+    assert result.yield_unverified_refs == 0 and result.yield_unverified_ref_banks == {}
+    assert result.yield_dependent_refs == 1
+    assert result.yield_ref_sites == {0x800E}
+
+
+def test_untraced_read_feeds_no_traced_site(tmp_path):
+    _, result = _emit_traced(tmp_path, None)
+    assert result.yield_ref_sites == set()
+
+
+def test_contradicted_yield_read_keeps_its_keep_view_label(tmp_path):
+    rom, result = _emit_traced(tmp_path, {0x81})
+    assert result.yield_contradicted_refs == 1 and result.yield_contradicted_ref_banks == {0x00: 1}
+    assert result.yield_verified_refs == 0 and result.yield_unverified_refs == 0
+    assert "lda.w data_00A000" in (tmp_path / "bank_00.asm").read_text()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_keep_strict_mismatch_outside_yield_dependent_is_not_contradicted():
+    from types import SimpleNamespace
+
+    from tools.emit_data import yield_class
+
+    cm = SimpleNamespace(keep_data_bank={0x8000: 0x80}, strict_db=lambda a: 0x7E, yield_dependent=set())
+    assert yield_class(cm, 0x8000) != "contradicted"
+    cm.yield_dependent = {0x8000}
+    assert yield_class(cm, 0x8000) == "contradicted"
+
+
+def test_split_trace_leaves_the_read_unverified(tmp_path):
+    _, result = _emit_traced(tmp_path, {0x80, 0x81})
+    assert result.yield_unverified_refs == 1
+
+
+DP_CHUNKS = {0x018000: b"\xA9\x23\x81\x60", 0x018123: b"\x01\x02\x03"}
+
+
+def _data_pointer_emit(tmp_path, chunks=None, hints=None, symbols=None, assets=(), entry=(0x018000, False, True)):
+    rom = make_rom(chunks or DP_CHUNKS)
+    hints = hints or Hints(data_pointers=[DataPointer(0x018000, 1)])
+    cm = trace(rom, [Entry(*entry)], hints)
+    if assets:
+        extract(rom, list(assets), str(tmp_path / "assets"))
+    result = emit(rom, cm, symbols or Symbols(), tmp_path / "asm", list(assets))
+    return rom, result, tmp_path / "asm"
+
+
+def test_data_pointer_immediate_labelled(tmp_path):
+    rom, result, out = _data_pointer_emit(tmp_path)
+    text = (out / "bank_01.asm").read_text()
+    assert "lda.w #data_018123&$FFFF" in text
+    assert "data_018123:" in text
+    assert result.data_pointer_immediates == 1
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_reuses_symbol_name(tmp_path):
+    rom, _, out = _data_pointer_emit(tmp_path, symbols=Symbols({0x018123: "my_blob"}))
+    text = (out / "bank_01.asm").read_text()
+    assert "lda.w #my_blob&$FFFF" in text and "my_blob:" in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_follows_a_shifted_target(tmp_path):
+    rom, _, out = _data_pointer_emit(tmp_path)
+    path = out / "bank_01.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_018123:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(out / "main.asm")
+    assert built[0x08001:0x08003] == b"\x24\x81"
+
+
+def test_data_pointer_to_code_uses_the_code_label(tmp_path):
+    chunks = {0x018000: b"\xA9\x23\x81\x60", 0x018123: b"\x60"}
+    hints = Hints(data_pointers=[DataPointer(0x018000, 1)], entries=[Entry(0x018123, True, True)])
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints)
+    text = (out / "bank_01.asm").read_text()
+    assert "lda.w #code_018123&$FFFF" in text
+    assert "data_018123" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_into_an_asset_uses_an_offset(tmp_path):
+    chunks = {0x018000: b"\xA9\x02\x81\x60", 0x018100: bytes(range(1, 9))}
+    assets = [Asset("blob", 0x018100, 8, "graphics")]
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, assets=assets)
+    text = (out / "bank_01.asm").read_text()
+    assert "lda.w #data_018100+2&$FFFF" in text
+    assert "data_018102" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_into_a_table_uses_an_offset(tmp_path):
+    chunks = {
+        0x008000: b"\xA9\x11\x80\x60",
+        0x008010: b"\x20\x80\x22\x80\x20\x80",
+        0x008020: b"\x01\x02\x03\x04",
+    }
+    hints = Hints(data_pointers=[DataPointer(0x8000, 0)], data_tables=[DataTable(0x8010, 3, 0)])
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints, entry=(0x8000, False, True))
+    text = (out / "bank_00.asm").read_text()
+    assert "lda.w #data_008010+1&$FFFF" in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_into_an_instruction_raises(tmp_path):
+    chunks = {0x018000: b"\xA9\x04\x80\xA9\x01\x00\x60"}
+    with pytest.raises(ValueError, match="inside an instruction"):
+        _data_pointer_emit(tmp_path, chunks, Hints(data_pointers=[DataPointer(0x018000, 1)]))
+
+
+def test_data_pointer_outside_the_rom_raises(tmp_path):
+    chunks = {0x018000: b"\xA9\x23\x01\x60"}
+    with pytest.raises(ValueError, match="not in the ROM"):
+        _data_pointer_emit(tmp_path, chunks)
+
+
+def test_pea_data_pointer(tmp_path):
+    chunks = {0x018000: b"\xF4\x23\x81\x60", 0x018123: b"\x01"}
+    rom, _, out = _data_pointer_emit(tmp_path, chunks)
+    assert "pea.w data_018123&$FFFF" in (out / "bank_01.asm").read_text()
+    assert assemble(out / "main.asm") == rom
+
+
+@pytest.mark.parametrize("mnemonic,code", [("ldx", b"\xA2"), ("ldy", b"\xA0"), ("adc", b"\x69"), ("cmp", b"\xC9"), ("cpx", b"\xE0"), ("cpy", b"\xC0")])
+def test_data_pointer_other_mnemonics(tmp_path, mnemonic, code):
+    chunks = {0x018000: code + b"\x23\x81\x60", 0x018123: b"\x01"}
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, entry=(0x018000, False, False))
+    assert f"{mnemonic}.w #data_018123&$FFFF" in (out / "bank_01.asm").read_text()
+    assert assemble(out / "main.asm") == rom
+
+
+PAIR_EMIT = {0x018000: b"\xA2\x00\x81\xA9\x81\x60", 0x018100: b"\x01\x02"}
+
+
+def _pair_emit(tmp_path, chunks=PAIR_EMIT):
+    hints = Hints(data_pointer_pairs=[DataPointerPair(0x018000, 0x018003)])
+    return _data_pointer_emit(tmp_path, chunks, hints, entry=(0x018000, True, False))
+
+
+def test_data_pointer_pair_keeps_mirror_bit(tmp_path):
+    rom, result, out = _pair_emit(tmp_path)
+    text = (out / "bank_01.asm").read_text()
+    assert "ldx.w #data_018100&$FFFF" in text
+    assert "lda.b #(data_018100>>16)|$80" in text
+    assert result.data_pointer_immediates == 2
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_pair_without_mirror_bit(tmp_path):
+    chunks = {**PAIR_EMIT, 0x018000: b"\xA2\x00\x81\xA9\x01\x60"}
+    rom, _, out = _pair_emit(tmp_path, chunks)
+    text = (out / "bank_01.asm").read_text()
+    assert "lda.b #data_018100>>16" in text and "|$80" not in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_pair_follows_a_shifted_target(tmp_path):
+    rom, _, out = _pair_emit(tmp_path)
+    path = out / "bank_01.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_018100:"), "nop")
+    last = lines[-1]
+    lines[-1] = last[: last.rindex(",")]
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(out / "main.asm")
+    assert built[0x08001:0x08003] == b"\x01\x81" and built[0x08004] == 0x81
+
+
+RP_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x05\x20\x80\x05\x22\x80\x00\x00\x00",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def test_record_pointers_emit_dw_inside_records(tmp_path):
+    rom = make_rom(RP_CHUNKS)
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 3, 1, 0, end_byte=0)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dw data_008020" in text
+    assert "dw data_008022" in text
+    assert "db $05" in text
+    assert result.data_table_words == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_record_pointers_without_terminator_in_bank_is_a_bad_hint_stop():
+    from tools.trace import Stop
+
+    rom = make_rom({0x058000: b"\x01" * 0x8000}, fill=0x01)
+    hints = Hints(record_pointers=[RecordPointers(0x058022, 3, 1, 5, end_byte=0)])
+    cm = trace(rom, [Entry(0x058000, True, True)], hints)
+    assert Stop(0x058022, "bad_hint") in cm.stops and not cm.data_tables
+
+
+DH_CHUNKS = {0x018000: b"\xA9\x80\xA9\xFF\x60", 0x0180FF: b"\x01\x02"}
+
+
+def _data_halves_emit(tmp_path, chunks=DH_CHUNKS, entry=(0x018000, True, True)):
+    from tools.hints import DataPointerHalves
+
+    hints = Hints(data_pointer_halves=[DataPointerHalves(0x018000, 0x018002, 0x01)])
+    return _data_pointer_emit(tmp_path, chunks, hints, entry=entry)
+
+
+def test_data_pointer_halves_use_labels(tmp_path):
+    rom, result, out = _data_halves_emit(tmp_path)
+    text = (out / "bank_01.asm").read_text()
+    assert "lda.b #(data_0180FF>>8)&$FF" in text
+    assert "lda.b #data_0180FF&$FF" in text
+    assert "data_0180FF:" in text
+    assert result.data_pointer_immediates == 2
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_halves_on_index_loads(tmp_path):
+    chunks = {**DH_CHUNKS, 0x018000: b"\xA2\x80\xA0\xFF\x60"}
+    rom, _, out = _data_halves_emit(tmp_path, chunks, entry=(0x018000, False, True))
+    text = (out / "bank_01.asm").read_text()
+    assert "ldx.b #(data_0180FF>>8)&$FF" in text and "ldy.b #data_0180FF&$FF" in text
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_halves_follow_the_target_across_a_page(tmp_path):
+    rom, _, out = _data_halves_emit(tmp_path)
+    path = out / "bank_01.asm"
+    lines = path.read_text().splitlines()
+    lines.insert(lines.index("data_0180FF:"), "nop")
+    last = lines.pop()
+    if "," in last:
+        lines.append(last[: last.rindex(",")])
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(out / "main.asm")
+    assert built[0x08001] == 0x81 and built[0x08003] == 0x00
+
+
+def test_data_pointer_halves_into_a_table_use_an_offset(tmp_path):
+    from tools.hints import DataPointerHalves
+
+    chunks = {
+        0x008000: b"\xA9\x80\xA9\x11\x60",
+        0x008010: b"\x20\x80\x22\x80\x20\x80",
+        0x008020: b"\x01\x02\x03\x04",
+    }
+    hints = Hints(data_pointer_halves=[DataPointerHalves(0x8000, 0x8002, 0)], data_tables=[DataTable(0x8010, 3, 0)])
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints, entry=(0x8000, True, True))
+    text = (out / "bank_00.asm").read_text()
+    assert "lda.b #((data_008010+1)>>8)&$FF" in text and "lda.b #(data_008010+1)&$FF" in text
+    assert assemble(out / "main.asm") == rom
+
+
+INTERIOR_CHUNKS = {
+    0x8000: b"\xB9\x10\x80\xB9\x11\x80\x60",
+    0x8010: b"\x20\x80\x22\x80\x20\x80",
+    0x8020: b"\x01\x02\x03\x04",
+}
+
+
+def _interior_build(tmp_path, db=0x00, chunks=INTERIOR_CHUNKS):
+    return _data_build(tmp_path, chunks, db, hints=Hints(data_tables=[DataTable(0x8010, 3, 0)]))
+
+
+def test_read_inside_a_data_table_entry_uses_the_table_label(tmp_path):
+    rom, result, text = _interior_build(tmp_path)
+    assert "lda.w data_008010,y" in text
+    assert "lda.w data_008010+1,y" in text
+    assert "data_008011" not in text
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_a_later_data_table_entry_uses_the_table_offset(tmp_path):
+    chunks = {**INTERIOR_CHUNKS, 0x8000: b"\xB9\x13\x80\x60"}
+    rom, result, text = _interior_build(tmp_path, chunks=chunks)
+    assert "lda.w data_008010+3,y" in text and result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_a_data_table_follows_a_shifted_table(tmp_path):
+    rom, _, text = _interior_build(tmp_path)
+    path = tmp_path / "bank_00.asm"
+    lines = text.splitlines()
+    lines.insert(lines.index("data_008010:"), "nop")
+    last = lines.pop()
+    if "," in last:
+        lines.append(last[: last.rindex(",")])
+    path.write_text("\n".join(lines) + "\n")
+    built = assemble(tmp_path / "main.asm")
+    assert built[1:3] == b"\x11\x80" and built[4:6] == b"\x12\x80"
+
+
+def test_read_inside_a_data_table_with_unknown_bank_stays_numeric(tmp_path):
+    rom, result, text = _interior_build(tmp_path, db=None)
+    assert "lda.w $8011,y" in text and result.raw_data_refs == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_an_untyped_region_gets_no_table_offset(tmp_path):
+    chunks = {**INTERIOR_CHUNKS, 0x8000: b"\xB9\x21\x80\x60"}
+    rom, result, text = _interior_build(tmp_path, chunks=chunks)
+    assert "lda.w data_008021,y" in text and "+" not in text.split("data_008021", 1)[0].splitlines()[-1]
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_read_inside_a_data_table_from_another_bank_is_masked(tmp_path):
+    chunks = {
+        0x8000: b"\xB9\x11\x80\x60",
+        0x018010: b"\x20\x80\x22\x80",
+        0x018020: b"\x01\x02\x03\x04",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(data_tables=[DataTable(0x018010, 2, 1)]))
+    cm.data_bank = {a: 0x81 for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "lda.w data_018010+1&$FFFF,y" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_read_inside_a_data_table_entry_uses_the_table_offset(tmp_path):
+    chunks = {
+        0x8000: b"\xAF\x11\x80\x81\x60",
+        0x018010: b"\x20\x80\x22\x80",
+        0x018020: b"\x01\x02\x03\x04",
+    }
+    rom = make_rom(chunks)
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints(data_tables=[DataTable(0x018010, 2, 1)]))
+    result = emit(rom, cm, Symbols(), tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "lda.l data_018010+1|$800000" in text
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _mark_case():
+    rom = make_rom({0x8000: b"\xA9\x00\x10\x60", 0x8010: b"\x01\x02"})
+    return rom, trace(rom, [Entry(0x8000, True, True)], Hints())
+
+
+@pytest.mark.parametrize("at", [0x8000, 0x8001, 0x8004, 0x8011])
+def test_mark_problem_matches_the_emitted_mark_error(tmp_path, at):
+    from tools.emit import mark_problem
+
+    rom, cm = _mark_case()
+    expected = emit(rom, cm, Symbols(), tmp_path, (), (), (at, "m")).mark_error
+    assert mark_problem(rom, cm, Symbols(), (), (), at) == expected
+
+
+def test_mark_problem_names_an_instruction_and_writes_nothing(tmp_path):
+    from tools.emit import mark_problem
+
+    rom, cm = _mark_case()
+    assert mark_problem(rom, cm, Symbols(), (), (), 0x8001) == "inside instruction at $00:8000"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_mark_checker_answers_many_addresses_from_one_plan():
+    from tools.emit import mark_checker, mark_problem
+
+    rom, cm = _mark_case()
+    check = mark_checker(rom, cm, Symbols(), (), ())
+    for at in (0x8000, 0x8001, 0x8004, 0x8011):
+        assert check(at) == mark_problem(rom, cm, Symbols(), (), (), at)
+
+
+def test_emit_with_a_plan_takes_the_mark_from_the_plan(tmp_path):
+    from tools.emit import plan_mark
+
+    rom, cm = _mark_case()
+    plan = plan_mark(rom, cm, Symbols(), (), (), 0x8010)
+    emit(rom, cm, Symbols(), tmp_path, (), (), None, plan)
+    assert "m:" in (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+LONG_CHUNKS = {
+    0x8000: b"\xB9\x12\x80\x60",
+    0x018010: b"\x00\x80\x92\x00\x80\x12\x00\x80\x92",
+    0x128000: b"\x01\x02\x03",
+}
+
+
+def _long_build(tmp_path, chunks=LONG_CHUNKS, db=0x81, table=None):
+    rom = make_rom(chunks)
+    hints = Hints(long_data_tables=[table or LongDataTable(0x018010, 3)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    cm.data_bank = {a: db for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    return rom, result, (tmp_path / "bank_01.asm").read_text()
+
+
+@pytest.fixture(scope="module")
+def long_built(tmp_path_factory):
+    out = tmp_path_factory.mktemp("long_built")
+    rom, result, text = _long_build(out)
+    return rom, result, text, out, assemble(out / "main.asm")
+
+
+def test_long_data_table_emits_dl_with_mirror_bit(long_built):
+    rom, result, text, _, built = long_built
+    lines = text.splitlines()
+    assert lines.count("dl data_128000|$800000") == 2
+    assert lines.count("dl data_128000") == 1
+    assert "data_018010:" in lines and lines.count("data_128000:") == 0
+    assert result.long_data_table_words == 3 and result.data_table_words == 0
+    assert result.raw_table_words == 0 and result.tables_skipped == 0
+    assert built == rom
+
+
+def test_read_of_the_bank_byte_inside_a_long_entry_uses_table_offset(long_built):
+    rom, result, _, out, built = long_built
+    assert "lda.w data_018010+2&$FFFF,y" in (out / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert built == rom
+
+
+def test_long_data_table_with_a_code_target_stays_numeric(tmp_path):
+    chunks = {**LONG_CHUNKS, 0x018010: b"\x00\x80\x80\x00\x80\x12\x00\x80\x92"}
+    rom, result, text = _long_build(tmp_path, chunks)
+    assert "dl data_" not in text
+    assert result.long_data_table_words == 0 and result.tables_skipped == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+LR_CHUNKS = {
+    0x8000: b"\x60",
+    0x8010: b"\x05\x00\x80\x02\x92\x06\x00\x80\x82\x12",
+    0x028000: b"\x01\x02\x03\x04",
+}
+
+
+def _long_record_build(tmp_path, chunks=LR_CHUNKS):
+    rom = make_rom(chunks)
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 5, 1, None, count=2, long=True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    return rom, emit(rom, cm, Symbols(), tmp_path)
+
+
+def test_long_record_pointer_emits_dl_and_keeps_the_mirror_bit(tmp_path):
+    rom, result = _long_record_build(tmp_path)
+    text = (tmp_path / "bank_00.asm").read_text()
+    assert "dl data_028000|$800000" in text and "dl data_028000\n" in text
+    assert "$05\ndata_008011:\ndl" in text
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_record_words_count_as_long_data_table_words(tmp_path):
+    _, result = _long_record_build(tmp_path)
+    assert result.long_data_table_words == 2 and result.data_table_words == 0
+
+
+def test_interior_read_of_a_long_record_pointer_uses_its_label_offset(tmp_path):
+    rom = make_rom({**LR_CHUNKS, 0x8000: b"\xB9\x12\x80\x60"})
+    hints = Hints(record_pointers=[RecordPointers(0x8010, 5, 1, None, count=2, long=True)])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    cm.data_bank = {a: 0x80 for a in cm.instrs}
+    result = emit(rom, cm, Symbols(), tmp_path)
+    assert "lda.w data_008011+1,y" in (tmp_path / "bank_00.asm").read_text()
+    assert result.raw_data_refs == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def _fake_check(assets, covered=None, names=None, data_names=None, table_lines=None, rom_symbols=None):
+    from types import SimpleNamespace
+    from tools.emit import _check_assets
+    placed = SimpleNamespace(covered=covered or {})
+    symbols = SimpleNamespace(rom=rom_symbols or {})
+    try:
+        _check_assets(assets, placed, names or {}, data_names or {}, table_lines or {}, symbols)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+def _fake_asset(name, start, end):
+    from types import SimpleNamespace
+    return SimpleNamespace(name=name, start=start, end=end)
+
+
+def test_check_assets_reports_interior_label():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    assert _fake_check([asset], names={0x018150: "loc"}) == "asset gfx: label loc at $018150 inside it"
+
+
+def test_check_assets_reports_symbol_at_start_only():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    assert _fake_check([asset], rom_symbols={0x018100: "sym"}) == "asset gfx: label sym at $018100 inside it"
+    assert _fake_check([asset], names={0x018100: "loc"}, rom_symbols={0x018100: "sym"}) is None
+    assert _fake_check([asset], data_names={0x018100: "d"}) is None
+    assert _fake_check([asset], names={0x018200: "loc"}) is None
+
+
+def test_check_assets_reports_overlapping_table_span():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    assert _fake_check([asset], table_lines={0x0180FE: (4, "dw 1")}) == "asset gfx: table entry at $0180FE inside it"
+    assert _fake_check([asset], table_lines={0x0180FC: (4, "dw 1")}) is None
+    assert _fake_check([asset], table_lines={0x018200: (4, "dw 1")}) is None
+
+
+def test_check_assets_label_error_precedes_table_error():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], names={0x018150: "loc"}, table_lines={0x0180FE: (4, "dw 1")})
+    assert message == "asset gfx: label loc at $018150 inside it"
+
+
+def test_check_assets_lowest_label_reported_first():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], names={0x018180: "b", 0x018150: "a"})
+    assert message == "asset gfx: label a at $018150 inside it"
+
+
+def test_check_assets_overlapping_spans_report_first_inserted():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], table_lines={0x018180: (4, "dw 1"), 0x0180FE: (4, "dw 2")})
+    assert message == "asset gfx: table entry at $018180 inside it"
+
+
+def test_check_assets_long_earlier_span_behind_short_later_one():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], table_lines={0x0180F0: (0x20, "dw 1"), 0x018050: (4, "dw 2")})
+    assert message == "asset gfx: table entry at $0180F0 inside it"
+
+
+def test_check_assets_long_span_sorted_before_short_one_is_found():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], table_lines={0x018050: (0xC0, "dw 1"), 0x0180F0: (4, "dw 2")})
+    assert message == "asset gfx: table entry at $018050 inside it"
+
+
+SAMPLE_PAYLOAD = (
+    b"\xAA\xBB\xCC\xDD"
+    + b"\x0C\x47\x27\x47\x30\x47\x30\x47"
+    + (b"\x0C" + b"\x11" * 8) * 3 + b"\x01" + b"\x11" * 8
+    + b"\x0C" + b"\x22" * 8 + b"\x03" + b"\x22" * 8
+)
+SAMPLE_LAYOUT = '[{at: "$4700", kind: split}, {at: "$4704", kind: directory, count: 2}, {at: "$470C", kind: brr}]'
+MUSIC_PAYLOAD = b"\x0D\xC0\x0D\xC8" + bytes(range(1, 29))
+MUSIC_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: split}]'
+CROSS_PAYLOAD = (
+    b"\x0D\xB8\x0D\xE5"
+    + b"\xB8\x0D\xD3\x0D"
+    + (b"\x0C" + b"\x33" * 8) * 4 + b"\x01" + b"\x33" * 8
+    + b"\x44" * 4
+)
+CROSS_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: directory, count: 1}, {at: "$0DB8", kind: brr}, {at: "$0DE5", kind: split}]'
+RECORD_PAYLOAD = bytes(range(1, 9)) + b"\x0C" + b"\x01" * 8
+RECORD_LAYOUT = '[{at: "$4700", kind: records, stride: 4, count: 2, name: inst}, {at: "$4708", kind: split}]'
+LAYOUT_CHAINS = [
+    ("spc_x", 0x098020, 0x4700, SAMPLE_PAYLOAD, "samples", SAMPLE_LAYOUT),
+    ("spc_m", 0x098074, 0x0DB0, MUSIC_PAYLOAD, "music", MUSIC_LAYOUT),
+    ("spc_c", 0x09FFF4, 0x0DB0, CROSS_PAYLOAD, "music", CROSS_LAYOUT),
+    ("spc_r", 0x0980A4, 0x4700, RECORD_PAYLOAD, "data", RECORD_LAYOUT),
+]
+
+
+def _layout_rom():
+    table = b"\x12\x00\x00\x00\x00\x00"
+    chunks = {0x8000: BIAS_CODE, 0x098012: b"\x00\x00\xC0\x02"}
+    for _, rom_at, aram, payload, _, _ in LAYOUT_CHAINS:
+        header = rom_at - 4
+        table += (header & 0xFFFF).to_bytes(2, "little") + b"\x00"
+        chunks[header] = len(payload).to_bytes(2, "little") + aram.to_bytes(2, "little") + payload
+        chunks[pc_to_snes(snes_to_pc(rom_at) + len(payload))] = b"\x00\x00\xC0\x02"
+    chunks[0x098000] = table
+    return make_rom(chunks)
+
+
+@pytest.fixture(scope="module")
+def layout_build(tmp_path_factory):
+    from tools.extract_assets import spc_assets
+    from tools.spc_trace import load_spc_blocks
+
+    tmp_path = tmp_path_factory.mktemp("layout")
+    path = tmp_path / "spc.yaml"
+    path.write_text("".join(
+        f'- {{name: {name}, rom: "${rom_at >> 16:02X}:{rom_at & 0xFFFF:04X}", aram: "${aram:04X}", length: {len(payload)}, kind: {kind}, layout: {layout}}}\n'
+        for name, rom_at, aram, payload, kind, layout in LAYOUT_CHAINS
+    ))
+    rom = _layout_rom()
+    blocks = load_spc_blocks(str(path))
+    assets = spc_assets(blocks, rom)
+    extract(rom, assets, str(tmp_path / "assets"))
+    emitted = emit(rom, trace(rom, [Entry(0x8000, False, False)], Hints()), _upload_symbols(), tmp_path / "asm", assets, blocks)
+    text = (tmp_path / "asm" / "bank_09.asm").read_text()
+    return rom, emitted, text, assemble(tmp_path / "asm" / "main.asm"), tmp_path, blocks
+
+
+def test_directory_word_emits_a_sound_ram_expression(layout_build):
+    rom, emitted, text, built, _, _ = layout_build
+    assert "dw $4700+spc_x_brr_00-spc_block_spc_x, " in text
+    assert "dw $4700+spc_x_brr_01-spc_block_spc_x, $4700+spc_x_brr_01-spc_block_spc_x" in text
+    assert 'incbin "../assets/spc_x_brr_00.bin"' in text and "spc_x_brr_00:" in text
+    assert emitted.spc_pointer_words == 10
+    assert built == rom
+
+
+def test_loop_word_inside_a_sample_uses_label_plus_offset(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    loop_line = next(line for line in text.splitlines() if "+$1B" in line)
+    assert loop_line.endswith("$4700+spc_x_brr_00+$1B-spc_block_spc_x")
+    assert built == rom
+
+
+def test_big_endian_pointer_emits_the_high_byte_first(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    assert "db ($0DB0+spc_m_track_0DC0-spc_block_spc_m)>>8&$FF,($0DB0+spc_m_track_0DC0-spc_block_spc_m)&$FF" in text
+    assert "spc_m_track_0DC8:" in text
+    assert built == rom
+
+
+def test_pointer_to_a_target_across_a_bank_subtracts_8000_per_bank(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    line = next(line for line in text.splitlines() if "spc_c_track_0DE5" in line and line.startswith("db"))
+    assert "-$8000*((spc_c_track_0DE5>>16)-(spc_block_spc_c>>16))" in line
+    assert 'incbin "../assets/spc_c_brr_00_a.bin"' in text
+    assert built == rom
+
+
+def test_loop_word_inside_the_second_bank_part_is_written_from_the_first_part_label(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    line = next(line for line in text.splitlines() if line.startswith("dw") and "spc_c_brr_00_a" in line and "+$1B" in line)
+    assert "spc_c_brr_00_b" not in line and ">>16" not in line
+    assert built == rom
+
+
+def test_crossing_asset_reads_real_emit_output_with_label_lines(layout_build):
+    from tools.shift_build import crossing_asset
+
+    _, _, text, _, tmp_path, blocks = layout_build
+    lines = text.splitlines()
+    next_lines = (tmp_path / "asm" / "bank_0A.asm").read_text().splitlines()
+    assert next_lines[1] == "spc_c_brr_00_b:"
+    assert crossing_asset(lines, next_lines, blocks, []) == ("spc_c_brr_00_a", "spc_c_brr_00_b")
+
+
+def test_cascade_keeps_a_pointer_into_the_second_part_correct(layout_build):
+    import shutil
+
+    from tools.shift_build import cascade_chain, crossing_asset
+
+    rom, _, text, _, tmp_path, blocks = layout_build
+    work = tmp_path.parent / (tmp_path.name + "_cascade")
+    shutil.copytree(tmp_path, work)
+    lines = text.splitlines()
+    next_lines = (work / "asm" / "bank_0A.asm").read_text().splitlines()
+    names = crossing_asset(lines, next_lines, blocks, [])
+    payloads = [(work / "assets" / f"{n}.bin").read_bytes() for n in names]
+    cascade = cascade_chain([lines, next_lines], 1, [tuple(payloads)])
+    assert cascade is not None
+    for name, content in cascade.files.items():
+        (work / "asm" / name).write_text("\n".join(content) + "\n")
+    for name, content in cascade.assets.items():
+        (work / "assets" / f"{name}.bin").write_bytes(content)
+    shifted = assemble(work / "asm" / "main.asm")
+    assert b"\x0D\xB8\x0D\xE5\xB8\x0D\xD3\x0D" in shifted
+    assert shifted != rom
+
+
+def test_records_are_one_db_line_per_record_under_a_label(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    assert "spc_r_inst:\ndb $01,$02,$03,$04\ndb $05,$06,$07,$08\n" in text
+    assert built == rom
+
+
+def test_assets_that_merge_planned_samples_do_not_line_up(layout_build):
+    from tools.emit_spc import check_payload_alignment
+
+    rom, _, _, _, _, blocks = layout_build
+    merged = [Asset("merged", 0x09802C, 54, "samples")]
+    with pytest.raises(ValueError, match="merged: does not line up"):
+        check_payload_alignment(merged, blocks, rom, 0x098000)
+    planned = [Asset("spc_x_brr_00", 0x09802C, 36, "samples"), Asset("spc_x_brr_01", 0x098050, 18, "samples")]
+    check_payload_alignment(planned, blocks, rom, 0x098000)
+
+
+def test_layout_block_outside_a_typed_chain_is_an_error(layout_build):
+    from tools.emit import Emitted
+    from tools.emit_spc import plan_layouts
+
+    rom, _, _, _, _, blocks = layout_build
+    with pytest.raises(ValueError, match="spc_x is not in a typed upload chain"):
+        plan_layouts(rom, blocks, _upload_symbols(), {}, {}, Emitted(), {})

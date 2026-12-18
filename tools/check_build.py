@@ -32,6 +32,12 @@ def format_banks(banks):
     return " ".join(f"${b:02X} {n}" for b, n in sorted(banks.items())) or "none"
 
 
+def format_split(split):
+    return " ".join(
+        f"${a >> 16:02X}:{a & 0xFFFF:04X} ({' '.join(f'${d:02X}' for d in sorted(dbs))})" for a, dbs in sorted(split.items())
+    )
+
+
 class BuildResult:
     def __init__(self, rom, codemap, emitted, message, sha1):
         self.rom = rom
@@ -87,12 +93,21 @@ def check(no_emit=False, result=None, root=None):
         print(f"raw data refs: {result.emitted.raw_data_refs}")
         print(f"yield-dependent refs: {result.emitted.yield_dependent_refs}")
         print(f"yield-dependent refs by bank: {format_banks(result.emitted.yield_dependent_ref_banks)}")
+        print(f"yield-dependent refs verified: {result.emitted.yield_verified_refs}")
+        print(f"yield-dependent refs unverified: {result.emitted.yield_unverified_refs}")
+        if result.emitted.yield_contradicted_refs:
+            print(f"yield-dependent refs contradicted: {result.emitted.yield_contradicted_refs}")
+        if result.codemap is not None and result.codemap.db_trace_split:
+            print(f"db trace sites with several data banks: {format_split(result.codemap.db_trace_split)}")
         print(f"raw indirect: {result.emitted.raw_indirect}")
         print(f"raw jumps: {result.emitted.raw_jumps}")
         print(f"raw table words: {result.emitted.raw_table_words}")
         print(f"data table words: {result.emitted.data_table_words}")
+        print(f"long data table words: {result.emitted.long_data_table_words}")
+        print(f"data pointer immediates: {result.emitted.data_pointer_immediates}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")
+        print(f"spc pointer words: {result.emitted.spc_pointer_words}")
         print(f"spc raw branches: {result.emitted.spc_raw_branches}")
         print(f"spc upload entries typed: {result.emitted.spc_upload_entries_typed}, numeric: {result.emitted.spc_upload_entries_numeric}")
         print(f"spc headers typed: {result.emitted.spc_headers_typed}")

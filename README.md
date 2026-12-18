@@ -35,9 +35,27 @@ Static tracing stops at pointer tables. Playing the game with Mesen2's code/data
 5. Run `python -m tools.import_cdl build/mmx.cdl`. It adds new entry points to `config/hints.yaml` and prints how many.
 6. Run `python tools/check_build.py` and confirm it prints MATCH.
 
+## Data bank trace
+The tracer cannot tell which data bank a task has when the scheduler resumes it, so 767 data reads in bank $06 rest on the guess that it is $86. A Mesen2 script logs the real value.
+1. Open the ROM in Mesen2 and open Debug > Script Window. In its settings, allow access to I/O and OS functions so the script can write its log.
+2. Open `tools/mesen/db_trace.lua` and press Run. To choose the log file, set `LOG_PATH` at the top of the script first; otherwise the log is `db_trace.log` in Mesen2's script data folder, and the script window prints the path.
+3. Play: boot to the title screen and watch the intro, play the intro stage, go to stage select, play one full stage to the end of the boss, die once and continue, and open the password screen and enter a password.
+4. Stop the script and close Mesen2 so the log is complete.
+5. Run `python -m tools.import_db_trace LOG` with the log's path. It refuses a log made from another ROM, merges the rest into `config/db_trace.yaml` and prints how many sites it holds and how many saw more than one bank. It also prints `rejected lines: N` and `old-format lines: N (callers dropped)` when there are any; a log made before Phase 2g Task 3 should be recorded again with the current script.
+6. Run `python tools/check_build.py`. It prints `yield-dependent refs verified: N` and `yield-dependent refs unverified: N`, `yield-dependent refs contradicted: N` if a traced bank differs from the guess, and the sites that saw more than one bank. It must still print MATCH.
+
+The log has one line `sha1 <rom sha1>`, then one line per new `resume,pc,slot,db,stack` or `start,pc,slot,db`: `pc` is the address a task resumes or starts at, `slot` the task slot 0-6, `db` the data bank, and `stack` the task's raw stack bytes (at most 64), from which the importer decodes the calls still on the stack. All are hex except the slot. The importer rejects a line whose stack does not lead to its `pc` and says how many; a log from the earlier script, with `+`-joined chains, still imports but loses its callers, and the importer says how many lines that affected. Importing the same log twice changes nothing. A refused log means its sha1 line is not the target ROM's: check that line and that Mesen2 ran the target ROM. The details are in `docs/systems/data_tables.md`, "Data bank trace".
+
 ## Relocation check
 This checks that nothing in the game depends on a fixed address inside a bank. Each build puts one extra `nop` at the first instruction of one bank, so all of that bank sits one byte later, and drops one `$FF` padding byte so the ROM keeps its size (bank $00 gives up a byte of the padding before its vector stubs, so the header and vectors stay put). Every jump, table and reference to the bank is rewritten by the assembler, and the header checksum is fixed. If the port is faithful, the game plays the same.
-1. Build one ROM per bank with `python -m tools.shift_build --at '$BB:8000' --out build/shifted_BB.sfc` (bank $01 writes `build/shifted.sfc` by default). It prints `WROTE` and does not touch `asm/`.
+1. Build one ROM per bank with `python -m tools.shift_build --at '$BB:8000' --out build/shifted_BB.sfc` (bank $01 writes `build/shifted.sfc` by default). It prints `WROTE` and does not touch `asm/`. Each file's address is in "Files and commands" below.
+2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.
+3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway. For $00 also watch the fade in and fade out between screens, and for $04 the stage tile patches and the text boxes.
+   For the stage and graphics ROMs, play what "What to play" below lists for that file.
+4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.
+Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works. The `build/shifted_05.sfc` built before Phase 2h Task 5d was wrong (six sprite set pointers were stale) and must be rebuilt and re-booted. The other seventeen files, including the rebuilt `build/shifted_05.sfc`, `build/shifted_09.sfc`, `build/shifted_0A.sfc`, `build/shifted_0B.sfc` and `build/shifted_0C.sfc` and the six stage bank files, are untested. So are the 24 graphics, sprite and tile files of Phase 2i (`build/shifted_0D.sfc` to `build/shifted_11.sfc`, `build/shifted_1A.sfc` to `build/shifted_2A.sfc`, `build/shifted_2C.sfc` and `build/shifted_2F.sfc`).
+
+### Files and commands
 
 | File | Command | Shifted bank |
 | --- | --- | --- |
@@ -48,9 +66,68 @@ This checks that nothing in the game depends on a fixed address inside a bank. E
 | `build/shifted_04.sfc` | `python -m tools.shift_build --at '$04:8000' --out build/shifted_04.sfc` | $04 |
 | `build/shifted_07.sfc` | `python -m tools.shift_build --at '$07:8000' --out build/shifted_07.sfc` | $07 |
 | `build/shifted_08.sfc` | `python -m tools.shift_build --at '$08:8000' --out build/shifted_08.sfc` | $08 |
+| `build/shifted_09.sfc` | `python -m tools.shift_build --at '$09:8000' --out build/shifted_09.sfc` | $09 (a `$00` data byte before the upload table; chains 00 and 01 and the table move) |
+| `build/shifted_05.sfc` | `python -m tools.shift_build --at '$05:8000' --out build/shifted_05.sfc` | $05 (a `$00` data byte at the start of the bank; every reference is typed) |
+| `build/shifted_0A.sfc` | `python -m tools.shift_build --at '$0A:B185' --out build/shifted_0A.sfc` | $0A (a `$00` data byte before the first upload chain head; chains 10-44 move, and the last byte of `spc_music_1a` cascades into $0B, which drops its filler before chain 45) |
+| `build/shifted_0B.sfc` | `python -m tools.shift_build --at '$0B:8467' --out build/shifted_0B.sfc` | $0B (a `$00` data byte before the first upload chain head; chains 1b-44 move) |
+| `build/shifted_0C.sfc` | `python -m tools.shift_build --at '$0C:8229' --out build/shifted_0C.sfc` | $0C (a `$00` data byte before the first upload chain head; chains 46 and 47 move) |
+| `build/shifted_12.sfc` | `python -m tools.shift_build --at '$12:8000' --out build/shifted_12.sfc` | $12 (a `$00` byte at the start of the bank; the last `$FF` before the screens at $12:8FFF goes; 74 level pointers grow) |
+| `build/shifted_15.sfc` | `python -m tools.shift_build --at '$15:8000' --out build/shifted_15.sfc` | $15 (a `$00` byte at the start of the bank; 78 level pointers grow) |
+| `build/shifted_16.sfc` | `python -m tools.shift_build --at '$16:8000' --out build/shifted_16.sfc` | $16 (a `$00` byte at the start of the bank; 61 level pointers grow) |
+| `build/shifted_17.sfc` | `python -m tools.shift_build --at '$17:8000' --out build/shifted_17.sfc` | $17 (a `$00` byte at the start of the bank; 13 level pointers grow) |
+| `build/shifted_18.sfc` | `python -m tools.shift_build --at '$18:8000' --out build/shifted_18.sfc` | $18 (a `$00` byte at the start of the bank; 38 level pointers grow) |
+| `build/shifted_19.sfc` | `python -m tools.shift_build --at '$19:8000' --out build/shifted_19.sfc` | $19 (a `$00` byte at the start of the bank; 31 level pointers grow) |
+| `build/shifted_BB.sfc` for BB = 0D, 0E, 0F, 10, 11 | `python -m tools.shift_build --at '$BB:8000' --out build/shifted_BB.sfc` | $BB (a `$00` byte at the start of the bank; the last `$FF` of the bank goes; $0D: the 176 table words and the list words into $0D (840 with 2 operands); $0E-$11: the list words into the bank) |
+| `build/shifted_1A.sfc` | `python -m tools.shift_build --at '$1A:8000' --out build/shifted_1A.sfc` | $1A (a `$00` byte at the start of the bank; a cascade chain moves one byte into each of $1B-$2A, and $2A drops its last `$FF`; 169 stream header words grow) |
+| `build/shifted_BB.sfc` for BB = 1B-2A | `python -m tools.shift_build --at '<first stream start>' --out build/shifted_BB.sfc` (addresses in the next table) | $BB (a `$00` byte before the first stream that starts in the bank, then the same chain down to $2A for BB = 1B-29; $2A has no chain and drops its own last `$FF`) |
+| `build/shifted_2C.sfc` | `python -m tools.shift_build --at '$2C:8000' --out build/shifted_2C.sfc` | $2C (a `$00` byte at the start of the bank; the last `$FF` goes; 29 DMA record words grow) |
+| `build/shifted_2F.sfc` | `python -m tools.shift_build --at '$2F:A000' --out build/shifted_2F.sfc` | $2F (a `$00` byte before the animation table; 176 table words, 2 operands and 1 DMA record word grow; an insert below $2F:A000 is refused) |
+| none | `test_real_rom_forced_shift_bank_six` shifts $06:E3A0 in memory | $06: proved among known references at $06:E3A0; waits for the trace (6 references) and more typing; no ROM built, because a build would be wrong at those 6 references |
 
-Banks $05 and $06 are refused unless `--force` is given: raw data references with an unknown data bank and 767 yield-dependent references point into them, so a shift there is not proven safe.
-2. Open a file in Snes9x (`C:\Program Files\Snes9x`) or Mesen2 (`C:\Tools\Mesen2`). The header checksum is correct, so there should be no checksum warning.
-3. Play the intro stage from the title screen to the end of the stage, including the boss. Fire the buster, charge it, dash, wall-jump, take damage, and watch the enemies, the helicopter and the highway. For $00 also watch the fade in and fade out between screens, and for $04 the stage tile patches and the text boxes.
-4. Report what you saw: a crash or freeze, wrong graphics, wrong sounds, enemies that act oddly, and when it happened. Say so too if nothing was wrong. Also play the same part in the original ROM to compare.
-Result: the user booted `build/shifted.sfc` (nop at $01:8000) on 2026-12-13 and it works. The other six files are untested.
+First stream starts for $1B-$2A:
+
+| Bank | `--at` |
+| --- | --- |
+| $1B | `$1B:B952` |
+| $1C | `$1C:9BB6` |
+| $1D | `$1D:D8AD` |
+| $1E | `$1E:840F` |
+| $1F | `$1F:81EE` |
+| $20 | `$20:96B5` |
+| $21 | `$21:8A86` |
+| $22 | `$22:870A` |
+| $23 | `$23:9916` |
+| $24 | `$24:816D` |
+| $25 | `$25:ADF6` |
+| $26 | `$26:81E5` |
+| $27 | `$27:812A` |
+| $28 | `$28:8BB3` |
+| $29 | `$29:93C9` |
+| $2A | `$2A:82BC` |
+
+### The `--at` rules
+
+Bank $0A has no free byte of its own, so its shift is a cascade: the last byte of `spc_music_1a`, the upload payload that already crosses into $0B, moves into $0B, and $0B gives up its last chain filler (`docs/systems/shift_blockers.md`, "Bank $0A cascade").
+
+`--at` may also be the start of a data line, a data label, an asset or the head header of a sound upload chain (the address the upload table points at). The tool then inserts a `$00` byte there instead of a `nop`. It refuses an address strictly inside an instruction, a typed table, an asset or the sound driver, and any address after a chain head up to the end of its end header (`inside spc upload chain`). If the bank has no padding to remove, it removes the last `$FF` filler byte that sits between an upload chain end header and the next chain header (bank $09 has no other free byte). If the bank has neither and its last bytes are the `_a` part of a bank-crossing asset (an upload payload piece or a compressed graphics stream) whose `_b` part starts the next bank, the tool cascades: the last byte of the `_a` part moves into the next bank. If that bank has no free byte either but also ends in a bank-crossing asset, the chain goes on, one byte per bank, until a bank removes its own padding or chain filler byte; nothing past that bank changes. An insert in $1A reaches $2A this way. It refuses a chain that reaches a bank ending in anything else (`stops at bank $CC`), a chain that runs out of banks (`found no free byte by bank $CC`), an `_a` part that would become empty, and, unless `--force`, any bank in the chain that is refused or whose start is inside an offset table. It also refuses an insert at the first byte of a `_b` part (`inside bank-crossing asset <X>`), since that byte is the middle of a stream that began in the bank before. Untyped bytes in code banks may be unreached code, so a data insert there is only as safe as the trace.
+
+Some banks are refused unless `--force` is given, and the reason names the rule: bank $06 for its untyped data pointers (Phase 2g); any bank read by a yield-dependent reference that `config/db_trace.yaml` does not verify, or whose traced bank contradicts the keep view; and any bank other than $06 that a traced data bank points into at a resume site that yield-dependent references read after. With the committed empty trace the only refused bank is $06.
+
+More refusals: Banks $2D and $2E, and $2F from $2F:8000 to $2F:9FFF, are refused because the bank $05 sprite set entries name their tiles and are untyped (`docs/systems/graphics_banks.md`); an insert from $2F:A000 up is accepted. An insert inside a metasprite frame in $0D-$11 is refused; a frame start, a list start and the end padding are accepted. Bank $2B has its free bytes at the start of the bank, which `shift_build` cannot use, so every insert there is refused or moves nothing. Under `--force` a trailing `$00` or `$FF` run is still not trimmed if the byte is inside an asset, a DMA record range or a refused range.
+
+### What to play
+
+For the stage ROMs, play the level in the last column (levels from `docs/systems/stage_banks.md`, "Map"). Level 0 is the intro stage; 1-8 are the stage select slots.
+
+| File | Play this | Bank structures it reads |
+| --- | --- | --- |
+| `build/shifted_12.sfc` | the intro stage (level 0) | layout $12:8140, layer 1 screens $12:E180 |
+| `build/shifted_15.sfc` | the intro stage, then any boss intro room | collision $15:E1E1; boss intro screens $15:8D80 |
+| `build/shifted_16.sfc` | the intro stage (level 0) | chunks $16:C428 and $16:CF78 |
+| `build/shifted_17.sfc` | stage select level 1, or level 5 | layer 2 chunks $17:8000 (level 1), $17:8410 and $17:9320 (level 5) |
+| `build/shifted_18.sfc` | stage select level 2, 3, 4, 5 or 8, plus any boss intro room | blocks $18:8000 (level 2), $18:FCC0 (boss intro room) |
+| `build/shifted_19.sfc` | the intro stage (level 0) | blocks $19:8000 |
+| `build/shifted_0D.sfc` to `build/shifted_11.sfc` | the intro stage; watch Mega Man's poses (stand, run, jump, dash, wall slide, shoot, take damage) and every enemy | metasprite table $0D:8000, lists, frames in $0D-$11 |
+| `build/shifted_1A.sfc` to `build/shifted_2A.sfc` | the intro stage, then one stage select level; watch the stage tiles, the boss and the weapon get screen | compressed graphics streams $1A-$2A, loaded through the headers at $06:F6F7 |
+| `build/shifted_2C.sfc` | the intro stage and one stage select level; watch the stage tiles | DMA record sources in $2C |
+| `build/shifted_2F.sfc` | the intro stage; watch Mega Man's and the enemies' animations | animation table $2F:A000 and its structures |

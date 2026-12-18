@@ -92,10 +92,10 @@ def test_real_assets_load():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     names = [a.name for a in assets]
-    assert len(assets) == 81 and sum(a.length for a in assets) == 97654
+    assert len(assets) == 457 and sum(a.length for a in assets) == 958007
     assert "data_0a8000_blob" not in names
     assert names[0] == "spc_driver_volume_presets"
-    assert {"spc_common_samples_a", "spc_common_samples_b", "spc_music_1a_a", "spc_music_1a_b", "spc_sample_set_45_brr_a", "spc_sample_set_45_brr_b"} <= set(names)
+    assert {"spc_common_samples_brr_17_a", "spc_common_samples_brr_17_b", "spc_music_1a_part_0dc0_a", "spc_music_1a_part_0dc0_b", "spc_sample_set_45_brr_brr_00_a", "spc_sample_set_45_brr_brr_00_b"} <= set(names)
 
 
 def _spc(tmp_path, text):
@@ -136,3 +136,63 @@ def test_from_spc_rewrites_file_keeping_unrelated_assets(tmp_path):
     assert names == ["font", "spc_music_10", "spc_wide_a", "spc_wide_b"]
     assert rewrite_from_spc(spc, path) == 4
     assert [a.name for a in load_assets(path)] == names
+
+
+BRR_PAYLOAD = (
+    b"\xAA\xBB\xCC\xDD"
+    + b"\x0C\x47\x27\x47\x30\x47\x30\x47"
+    + (b"\x0C" + b"\x11" * 8) * 3 + b"\x01" + b"\x11" * 8
+    + b"\x0C" + b"\x22" * 8 + b"\x03" + b"\x22" * 8
+)
+BRR_LAYOUT = '[{at: "$4700", kind: split}, {at: "$4704", kind: directory, count: 2}, {at: "$470C", kind: brr}]'
+
+
+def _brr_blocks(tmp_path, layout=BRR_LAYOUT):
+    from tools.spc_trace import load_spc_blocks
+
+    text = f'- {{name: spc_x, rom: "$09:8020", aram: "$4700", length: {len(BRR_PAYLOAD)}, kind: samples, layout: {layout}}}\n'
+    return load_spc_blocks(_spc(tmp_path, text))
+
+
+def _brr_rom(payload=BRR_PAYLOAD):
+    return make_rom({0x098020: payload})
+
+
+def test_brr_item_splits_one_asset_per_sample(tmp_path):
+    from tools.extract_assets import spc_assets
+
+    assets = spc_assets(_brr_blocks(tmp_path), _brr_rom())
+    assert [a.name for a in assets] == ["spc_x_part_4700", "spc_x_brr_00", "spc_x_brr_01"]
+    assert [(a.start, a.length) for a in assets] == [(0x098020, 4), (0x09802C, 36), (0x098050, 18)]
+    assert {a.kind for a in assets} == {"samples"}
+
+
+def test_brr_sample_without_an_end_block_is_an_error(tmp_path):
+    from tools.extract_assets import spc_assets
+
+    payload = bytearray(BRR_PAYLOAD)
+    payload[4 + 8 + 27] = 0x0C
+    with pytest.raises(ValueError, match=r"BRR sample at \$470C has no end block before \$4730"):
+        spc_assets(_brr_blocks(tmp_path), _brr_rom(bytes(payload)))
+
+
+def test_split_item_is_cut_at_every_pointer_target(tmp_path):
+    from tools.extract_assets import spc_assets
+
+    layout = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: split}]'
+    text = '- {name: spc_m, rom: "$09:8020", aram: "$0DB0", length: 32, kind: music, layout: ' + layout + "}\n"
+    from tools.spc_trace import load_spc_blocks
+
+    payload = b"\x0D\xC0\x0D\xC8" + bytes(range(28))
+    assets = spc_assets(load_spc_blocks(_spc(tmp_path, text)), make_rom({0x098020: payload}))
+    assert [a.name for a in assets] == ["spc_m_part_0db4", "spc_m_track_0dc0", "spc_m_track_0dc8"]
+    assert [a.length for a in assets] == [12, 8, 8]
+
+
+def test_zero_directory_entry_is_named_a_directory_entry(tmp_path):
+    from tools.extract_assets import spc_assets
+
+    payload = bytearray(BRR_PAYLOAD)
+    payload[4:6] = b"\x00\x00"
+    with pytest.raises(ValueError, match=r"directory entry at \$4704 names \$0000, which starts no item"):
+        spc_assets(_brr_blocks(tmp_path), _brr_rom(bytes(payload)))

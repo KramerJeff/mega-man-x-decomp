@@ -1,9 +1,10 @@
 import os
+import re
 from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import canonical, fmt_addr, parse_snes_addr
+from tools.rom import canonical, fmt_addr, parse_snes_addr, pc_or_none
 
 
 @dataclass
@@ -40,10 +41,48 @@ class CodePointerHalves:
 
 
 @dataclass
+class DataPointer:
+    at: int
+    bank: int
+
+
+@dataclass
+class DataPointerPair:
+    lo: int
+    bank_at: int
+
+
+@dataclass
+class DataPointerHalves:
+    hi: int
+    lo: int
+    bank: int
+
+
+@dataclass
 class DataTable:
     table: int
     count: int
     bank: int
+
+
+@dataclass
+class LongDataTable:
+    table: int
+    count: int
+    record: bool = False
+
+
+@dataclass
+class RecordPointers:
+    start: int
+    stride: int
+    offset: int
+    bank: int
+    count: int = None
+    end: int = None
+    end_byte: int = None
+    long: bool = False
 
 
 @dataclass
@@ -62,6 +101,13 @@ class CodeTable:
 
 
 @dataclass
+class OffsetTable:
+    base: int
+    end: int
+    note: str
+
+
+@dataclass
 class Hints:
     jump_tables: list = field(default_factory=list)
     returns: dict = field(default_factory=dict)
@@ -73,6 +119,12 @@ class Hints:
     data_banks: dict = field(default_factory=dict)
     code_pointer_halves: list = field(default_factory=list)
     data_tables: list = field(default_factory=list)
+    record_pointers: list = field(default_factory=list)
+    data_pointers: list = field(default_factory=list)
+    data_pointer_pairs: list = field(default_factory=list)
+    data_pointer_halves: list = field(default_factory=list)
+    offset_tables: list = field(default_factory=list)
+    long_data_tables: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -98,6 +150,12 @@ SECTIONS = {
     "data_banks",
     "code_pointer_halves",
     "data_tables",
+    "record_pointers",
+    "data_pointers",
+    "data_pointer_pairs",
+    "data_pointer_halves",
+    "offset_tables",
+    "long_data_tables",
 }
 
 ITEM_KEYS = {
@@ -106,9 +164,15 @@ ITEM_KEYS = {
     "code_pointers": ("at", "bank", "m8", "x8"),
     "code_pointer_halves": ("hi", "lo", "bank", "m8", "x8"),
     "data_tables": ("table", "count", "bank"),
+    "record_pointers": ("start", "stride", "offset"),
+    "data_pointers": ("at", "bank"),
+    "data_pointer_pairs": ("lo", "bank_at"),
+    "data_pointer_halves": ("hi", "lo", "bank"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
+    "offset_tables": ("base", "end", "note"),
+    "long_data_tables": ("table", "count"),
 }
-OPTIONAL_KEYS = {"code_tables": ("stride", "long")}
+OPTIONAL_KEYS = {"code_tables": ("stride", "long"), "record_pointers": ("bank", "count", "end", "end_byte", "long")}
 
 
 def _addr(where, key, value):
@@ -150,6 +214,118 @@ def _positive(where, item, key):
     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
         raise ValueError(f"{where}: {key} must be a positive integer")
     return value
+
+
+def _bounded(where, key, value, limit):
+    if isinstance(value, bool):
+        raise ValueError(f"{where}: bad value {value!r} for {key}")
+    try:
+        number = parse_addr(value)
+    except (ValueError, TypeError):
+        raise ValueError(f"{where}: bad value {value!r} for {key}") from None
+    if number < 0 or number > limit:
+        raise ValueError(f"{where}: {key} {value!r} is out of range")
+    return number
+
+
+def _record_pointers(where, r):
+    given = [key for key in ("count", "end", "end_byte") if key in r]
+    if len(given) != 1:
+        raise ValueError(f"{where}: needs exactly one of count, end, end_byte")
+    stride = _positive(where, r, "stride")
+    offset = r["offset"]
+    if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
+        raise ValueError(f"{where}: offset must be a non-negative integer")
+    long = _flag(where, "long", r["long"]) if "long" in r else False
+    if long and "bank" in r:
+        raise ValueError(f"{where}: long record_pointers take no bank")
+    if not long and "bank" not in r:
+        raise ValueError(f"{where}: missing bank")
+    width = 3 if long else 2
+    if offset + width > stride:
+        raise ValueError(f"{where}: offset {offset} leaves no room for a word inside stride {stride}")
+    return RecordPointers(
+        _addr(where, "start", r["start"]),
+        stride,
+        offset,
+        None if long else _addr(where, "bank", r["bank"]),
+        _positive(where, r, "count") if "count" in r else None,
+        _bounded(where, "end", r["end"], 0xFFFF) if "end" in r else None,
+        _bounded(where, "end_byte", r["end_byte"], 0xFF) if "end_byte" in r else None,
+        long,
+    )
+
+
+HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
+SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+
+
+def _offset_table(where, o):
+    base = _addr(where, "base", o["base"])
+    end = _addr(where, "end", o["end"])
+    note = o["note"]
+    if not isinstance(note, str) or not SNAKE_CASE.match(note):
+        raise ValueError(f"{where}: note {note!r} must be snake_case")
+    if canonical(base) >> 16 != canonical(end) >> 16:
+        raise ValueError(f"{where}: base and end must be in the same bank")
+    if canonical(base) >= canonical(end):
+        raise ValueError(f"{where}: base {fmt_addr(canonical(base))} must be before end {fmt_addr(canonical(end))}")
+    return OffsetTable(base, end, note)
+
+
+def check_offset_overlaps(tables):
+    ordered = sorted(tables, key=lambda t: canonical(t.base))
+    for first, second in zip(ordered, ordered[1:]):
+        if canonical(second.base) <= canonical(first.end):
+            raise ValueError(f"offset_tables {first.note} and {second.note} overlap")
+
+
+def _in_bank(rom, at, width):
+    pc = pc_or_none(rom, at)
+    return pc is not None and (at & 0xFFFF) + width <= 0x10000 and pc + width <= len(rom)
+
+
+def record_pointer_sites(rom, rp):
+    start = canonical(rp.start)
+    width = 2 if rp.end is not None else 1 if rp.end_byte is not None else 0
+    if not _in_bank(rom, start, 0):
+        raise ValueError(f"record_pointers {fmt_addr(start)}: start outside the ROM")
+    sites = []
+    while rp.count is None or len(sites) < rp.count:
+        at = start + rp.stride * len(sites)
+        if rp.count is None:
+            if not _in_bank(rom, at, width):
+                raise ValueError(f"record_pointers {fmt_addr(start)}: no terminator before the end of the bank")
+            pc = pc_or_none(rom, at)
+            if int.from_bytes(rom[pc:pc + width], "little") == (rp.end if rp.end is not None else rp.end_byte):
+                break
+        if not _in_bank(rom, at + rp.offset, 3 if rp.long else 2):
+            if rp.count is None:
+                raise ValueError(f"record_pointers {fmt_addr(start)}: no terminator before the end of the bank")
+            raise ValueError(f"record_pointers {fmt_addr(start)}: record {len(sites)} runs past the bank")
+        sites.append(at + rp.offset)
+    return sites
+
+
+def record_pointer_span(rom, rp):
+    start = canonical(rp.start)
+    return start, start + rp.stride * len(record_pointer_sites(rom, rp))
+
+
+def expand_record_pointers(rom, hints):
+    tables = []
+    for rp in hints.record_pointers:
+        if not rp.long:
+            tables.extend(DataTable(site, 1, rp.bank) for site in record_pointer_sites(rom, rp))
+    return tables
+
+
+def expand_long_record_pointers(rom, hints):
+    tables = []
+    for rp in hints.record_pointers:
+        if rp.long:
+            tables.extend(LongDataTable(site, 1, record=True) for site in record_pointer_sites(rom, rp))
+    return tables
 
 
 def _return_flags(key, value):
@@ -280,6 +456,25 @@ def load_hints(path):
         )
         for _, where, t in _items(raw, "data_tables")
     ]
+    long_data_tables = [
+        LongDataTable(_addr(where, "table", t["table"]), _positive(where, t, "count"))
+        for _, where, t in _items(raw, "long_data_tables")
+    ]
+    record_pointers = [_record_pointers(where, r) for _, where, r in _items(raw, "record_pointers")]
+    data_pointers = [
+        DataPointer(_addr(where, "at", p["at"]), _addr(where, "bank", p["bank"]))
+        for _, where, p in _items(raw, "data_pointers")
+    ]
+    data_pointer_pairs = [
+        DataPointerPair(_addr(where, "lo", p["lo"]), _addr(where, "bank_at", p["bank_at"]))
+        for _, where, p in _items(raw, "data_pointer_pairs")
+    ]
+    data_pointer_halves = [
+        DataPointerHalves(_addr(where, "hi", h["hi"]), _addr(where, "lo", h["lo"]), _addr(where, "bank", h["bank"]))
+        for _, where, h in _items(raw, "data_pointer_halves")
+    ]
+    offset_tables = [_offset_table(where, o) for _, where, o in _items(raw, "offset_tables")]
+    check_offset_overlaps(offset_tables)
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -303,7 +498,28 @@ def load_hints(path):
         [a for h in halves for a in (h.hi, h.lo)] + [p.at for p in pointers],
     )
     _check_unique("data_tables", (t.table for t in data_tables))
-    return Hints(tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables)
+    _check_unique("long_data_tables", (t.table for t in long_data_tables))
+    _check_unique("record_pointers", (r.start for r in record_pointers))
+    _check_unique(
+        "data_pointers",
+        [p.at for p in data_pointers]
+        + [a for p in data_pointer_pairs for a in (p.lo, p.bank_at)]
+        + [p.at for p in pointers]
+        + [a for h in halves for a in (h.hi, h.lo)],
+    )
+    _check_unique(
+        "data_pointer_halves",
+        [a for h in data_pointer_halves for a in (h.hi, h.lo)]
+        + [p.at for p in data_pointers]
+        + [a for p in data_pointer_pairs for a in (p.lo, p.bank_at)]
+        + [p.at for p in pointers]
+        + [a for h in halves for a in (h.hi, h.lo)],
+    )
+    return Hints(
+        tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
+        record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
+        long_data_tables,
+    )
 
 
 def _keyed(hints):
@@ -318,9 +534,21 @@ def _keyed(hints):
         keyed[("code_tables", canonical(t.table))] = t
     for t in hints.data_tables:
         keyed[("data_tables", canonical(t.table))] = t
+    for t in hints.long_data_tables:
+        keyed[("long_data_tables", canonical(t.table))] = t
+    for r in hints.record_pointers:
+        keyed[("record_pointers", canonical(r.start))] = r
     for h in hints.code_pointer_halves:
         keyed[("code_pointer_halves", canonical(h.hi))] = h
         keyed[("code_pointer_halves", canonical(h.lo))] = h
+    for p in hints.data_pointers:
+        keyed[("data_pointers", canonical(p.at))] = p
+    for p in hints.data_pointer_pairs:
+        keyed[("data_pointer_pairs", canonical(p.lo))] = p
+        keyed[("data_pointer_pairs", canonical(p.bank_at))] = p
+    for h in hints.data_pointer_halves:
+        keyed[("data_pointer_halves", canonical(h.hi))] = h
+        keyed[("data_pointer_halves", canonical(h.lo))] = h
     for a, v in hints.returns.items():
         keyed[("returns", canonical(a))] = v
     for a, v in hints.inline_args.items():
@@ -337,6 +565,8 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
     if clash:
         section, addr = clash[0]
         raise ValueError(f"{section} {fmt_addr(addr)} is in both {first_name} and {second_name}")
+    offset_tables = first.offset_tables + second.offset_tables
+    check_offset_overlaps(offset_tables)
     return Hints(
         first.jump_tables + second.jump_tables,
         {**first.returns, **second.returns},
@@ -348,6 +578,12 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         {**first.data_banks, **second.data_banks},
         first.code_pointer_halves + second.code_pointer_halves,
         first.data_tables + second.data_tables,
+        first.record_pointers + second.record_pointers,
+        first.data_pointers + second.data_pointers,
+        first.data_pointer_pairs + second.data_pointer_pairs,
+        first.data_pointer_halves + second.data_pointer_halves,
+        offset_tables,
+        first.long_data_tables + second.long_data_tables,
     )
 
 

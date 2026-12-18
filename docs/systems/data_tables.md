@@ -62,9 +62,64 @@ Result on the real ROM: `yield_db` is unknown. Of the 267 calls that can yield, 
 
 Evidence that the bank survives a yield: `reset_init` sets $86 and almost every routine that changes the bank restores it; under the keep view all 767 yield-dependent reads land in bank $06, where the game keeps its other tables. Evidence against: the scheduler does not save or set the bank, $00:B58C yields with the stage bank ($92-$99, a `PLB` at $00:B830 from $1FAF), and the other unknown yield sites above could leave any bank for the next task. No code the tracer cannot see fixes the bank after a yield, so no `data_banks` hint was added.
 
-How to verify: run the game in Mesen with a breakpoint or trace at `task_scheduler_resume_task` ($00:80E9) and log DB at every resume, by slot, over title, stage select, every stage and the boss rooms. If DB is $86 at every resume of a task, the keep view can be trusted for that task's yield-dependent reads, site by site. If a resume shows another bank, those reads land in that bank instead, so its shift is at risk as well as $06's.
+How to verify: run `tools/mesen/db_trace.lua` in Mesen2 and import its log (README, "Data bank trace"). The next section says what the script logs and how the tracer uses it.
 
 On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 never returns ($01:FEBB, marked `NEVER_RETURNS`; its callers keep their bank), 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged. These counts predate the yield rule in the next section. With it, 2,459 routines keep the bank, 27 always exit with the yield bank (`callee_db_exit` value `"yield"`: $00:8100, $00:810C, $00:8995, $00:899B, $00:8A45, $00:8C8D, $00:8CE1, $00:935D, $00:94E7, $00:A028, $00:A083, $00:A538, $00:A658, $00:A905, $00:A930, $00:ABBA, $00:AF05, $00:AF3F, $00:BCE1, $00:C4ED, $00:EA07, $00:EE85, $00:EEC6, $00:EFA4, $00:EFBE, $00:EFF8, $00:F071), 117 are unknown, 6 return $86 and 1 never returns.
+
+### Data bank trace
+
+`tools/mesen/db_trace.lua` hooks two instructions of the scheduler, in bank $00 and in its FastROM mirror $80 (the game runs from $80 after `reset`):
+
+- `task_scheduler_start_task` ($00:80DA), the first instruction of a task start. X is the slot offset (slot times $10). The task starts at the word in `wram_task_start_addr` ($32,x), in the program bank, and runs with the data bank the scheduler has now. The script logs `start,<pc>,<slot>,<db>`.
+- `task_scheduler_resume_task` ($00:80E9), the first instruction of a resume. The yield routines push X, Y and P on the task's stack after the `JSR` return address and save S in `wram_task_saved_sp` ($34,x). So P is at S+1; if its X flag (bit 4) is set, Y and X are one byte each and the return address is at S+4, otherwise two bytes each and it is at S+6. The task resumes at that word plus one, in the program bank. The scheduler does not touch the data bank between here and the `RTS`, so DB here is the task's DB after its yield. The script logs `resume,<pc>,<slot>,<db>,<stack>`.
+
+`stack` is the task's raw stack in hex, two digits a byte with no separators: every byte from S+1 up to and including the slot's stack top (`wram_task_stack_top`, $36,x, the S that `task_scheduler_start_task` loads), at most 64 bytes. The script does not read opcodes or guess frames; it still works out `pc` from P bit 4.
+
+The importer decodes the frames (`import_db_trace.decode_frames`). It reads P at byte 0 and skips Y and X, one byte each if P bit 4 is set, else two. Then it walks the return addresses outward from the innermost, starting in bank $00 (every yield is entered by `JSR` in bank $00). At each step it reads the word w at the current offset. If the ROM holds a `JSR` ($20 or $FC) at bank:w-2 in the current bank, the frame is a `JSR` and its return site is bank:w+1; the walk moves on 2 bytes. Otherwise, if a third byte is there, it is a bank b, and the ROM holds a `JSL` ($22) at b:w-3, the frame is a `JSL` with return site b:w+1; the walk moves on 3 bytes and b becomes the current bank. Otherwise the walk stops. It moves frame by frame and never slides one byte. A task's top level has no return address (`task_scheduler_start_task` enters it with `JMP ($0032,x)`), so the walk usually stops at the first byte the task's top level pushed, or at the stack top. The first decoded site must equal the logged pc, or the whole line is rejected and counted (`rejected lines: N (innermost frame is not the pc)`); a rejected line is not stored in `seen`, so a fixed decoder can import it later. The other decoded sites are the line's callers. Bytes a routine pushed that happen to look like a return address can still pass; the tracer ignores any caller that is not the return of a call to a routine that can yield. `--rom` picks the ROM, default the project ROM.
+
+Logs from the earlier script have a `chain` field of `+`-joined sites instead of `stack`. The importer still accepts them but drops their chains, so only the resume pc counts, and prints `old-format lines: N (callers dropped)`. A `stack` of exactly six hex digits would read as an old chain; a real stack is always at least five bytes (P, Y, X and a return word).
+
+Every pc is a full 24-bit address; the importer folds $80 into $00. The first line is `sha1 <hex>`, from Mesen2's ROM info, or `sha1 unknown` if Mesen2 gives none, which the importer refuses. The script writes each distinct line once.
+
+`python -m tools.import_db_trace LOG` merges a log into `config/db_trace.yaml`:
+
+```
+sha1: <hex>
+sites:
+  "resume $00:8123": {dbs: ["$86"], lines: 2, callers: ["$00:857B"]}
+  "start $00:852C": {dbs: ["$86"], lines: 1, callers: []}
+seen:
+  - "<16 hex digits>"
+```
+
+Sites are keyed by kind and pc, so a pc logged as both a start and a resume keeps two entries. `dbs` and `callers` (the decoded caller sites) are unioned. `lines` counts the distinct logged lines for the site, not hits. `seen` holds a short hash of every line already imported, so importing the same log again changes nothing. A log or config whose sha1 is not the target ROM's is refused, and the message says to check the log's sha1 line. The committed file has no sites.
+
+How the tracer uses it (`trace_project` loads it only when its sha1 matches the ROM being traced):
+
+- A return site R of a call that can yield is reached by the trace if R is a logged resume pc or a caller decoded from a logged stack.
+- At a resume pc with one traced value, the strict view uses that value at the return of the yield call.
+- Inside a routine B whose own yield call returns at a traced resume pc, B's exit uses the traced value. B's callers see that exit only at return sites that are reached; at every other caller of B the call still returns an unknown bank. So playing one `fade_in` verifies only the callers that were on the stack when it yielded.
+- A resume pc with two or more values stays unknown and is listed by `check_build` as `db trace sites with several data banks`.
+- Start sites are recorded but not used by the tracer.
+- `CodeMap.strict_db` gives the traced strict view; `CodeMap.data_bank`, `keep_data_bank`, `yield_dependent` and `label_db` stay as they are without the trace, so labels do not change. `CodeMap.db_trace_origins` maps each yield-dependent instruction to the traced resume pcs whose value can reach it: it starts at each reached return site, with the resume pcs it stands for (itself, or the pcs whose decoded callers hold it), and follows the flow through instructions whose untraced bank is unknown.
+
+`check_build` sorts each yield-dependent reference (a data read labelled from the keep view at an instruction whose untraced strict bank is unknown):
+
+- verified: its traced strict bank is known and equals its keep bank, bit 7 ignored. Reached return sites come only from resume pcs and from callers decoded from logged stacks, as above. The traced strict bank is known only if every path into the read that crosses a yield crosses it at a reached return site with one traced value, and the flow from there to the read sets the same bank.
+- contradicted: its traced strict bank is known and differs from its keep bank. It keeps its keep-view label until Phase 2g.
+- unverified: everything else.
+
+It prints `yield-dependent refs verified: N` and `yield-dependent refs unverified: N`, and `yield-dependent refs contradicted: N` when there are any.
+
+`shift_build` refuses a bank (without `--force`) if any of these holds, and the reason names the rule:
+
+- it is bank $06, "untyped data pointers (Phase 2g)", which is refused before tracing.
+- it is B = db & $7F for a traced value db at a resume pc that yield-dependent references read after (it is in their `db_trace_origins`), and B is not $06. A traced $80 at a pc no reference reads after refuses nothing.
+- it is read by a contradicted or unverified yield-dependent reference.
+
+With the empty trace this is $05 and $06, as before.
+
+Check on the real ROM: with all 267 return sites of a call that can yield logged as resume pcs with $86, all 81,373 yield-dependent instructions get a known strict bank equal to the keep bank, so a complete trace that shows $86 everywhere verifies all 767 references.
 
 ## Long pointer tables checked
 
@@ -72,9 +127,9 @@ These tables hold 24-bit pointers read with `[dp]` addressing. None of them poin
 
 | Table | Entries | Points into | Read by |
 | --- | --- | --- | --- |
-| $86:8D24, then every $6F bytes up to $86:909C | 9 tables of 37 three-byte entries, one per stage | banks $92-$99 | stage setup at $00:BAD4-$00:BB4C, into $10/$18/$20/$0B92/$0B95/$0B98 |
+| $86:8D24, then every $6F bytes up to $86:909C | 9 tables of 37 three-byte entries, indexed by `wram_level_id` × 3; typed with `long_data_tables` since Phase 2h Task 5 (`stage_banks.md`) | banks $92-$99 | stage setup at $00:BAD4-$00:BB4C, into $10/$18/$20/$0B92/$0B95/$0B98 |
 | $AF:A000 | 176 three-byte entries, indexed by +$16 | bank $AF | $04:8F07 (animation start), which also loads DB from the bank byte |
-| $86:F6F7 | headers for `decompress_task`, bank byte at +4 | banks $9A-$A4 | $00:B275-$00:B289 |
+| $86:F6F7 | headers for `decompress_task`, bank byte at +4 | banks $9A-$AA | $00:B275-$00:B289 |
 | $89:8000 | three-byte entries, bank byte relative to $89 | bank $89 | $00:86D3-$00:86E9 |
 | $8D:8000 | three-byte entries | bank $8D | $00:D6E2-$00:D6EC |
 
@@ -82,9 +137,15 @@ The other `[dp]` reads take their bank from `#$7E`, `#$7F`, `#$85` or from these
 
 A byte scan of every non-code byte in the ROM found 313 three-byte runs that end in $01 or $81 and whose first two bytes are a bank $01 call target. The ones next to data labels in bank $06 (for example `data_06C11F`, `data_06BE81`) are tables of speeds and offsets read one byte or word at a time; no code reads any of them as a pointer. Runs of 16-bit words matching bank $01 call targets are repeated values ($8000, $C040, ...) in graphics banks.
 
+## Bank $06 tables (wave 9)
+
+Phase 2g Task 4 typed 14 pointer tables inside bank $06 (`bank_06.md`): the 13 second-level camera region lists at $06:E4FC-$06:E645 and `gfx_list_table` ($06:F56F). Each is proved by a reader with DB $86 in the strict view ($01:F6D7, and $00:B2EB/$00:C5B6), not by the keep view, so none depends on a yield.
+
+A data table word may point at the exact first byte of another data table, in `validate_hints` and in the emitter, whatever the hint order. A word into the middle of another table, or anywhere in its own table, is still refused. `camera_region_table` ($06:E4E2, 13 words) is typed this way. The table at $86:910B validates (117 words) but is not typed, because its interior read `lda $910C,y` would become a raw data ref. $98C5 needs more than that rule: its lists are read with `LDA ($10),Y` and end on a word with bit 0 set, some words are byte-adjacent entry points ($996D/$996E, $9986/$9987), and $9AB3 is the $FF byte before $9AB4, not a table start, so it needs record-level work.
+
 ## Data bank views
 
-`CodeMap.label_db(addr)` is the keep view (the yield keep rule where it applies, else the strict value); `emit_data.plan_data` uses it to decide which data reads become labels, and the shift test uses it to find each operand's target bank. `CodeMap.strict_db(addr)` is the flow value alone, with no keep rule; nothing in the emitter uses it, it is for checks that must not rely on the yield assumption.
+`CodeMap.label_db(addr)` is the keep view (the yield keep rule where it applies, else the untraced strict value `CodeMap.data_bank`); `emit_data.plan_data` uses it to decide which data reads become labels, and the shift test uses it to find each operand's target bank. `CodeMap.strict_db(addr)` is the flow value with no keep rule, using the data bank trace at traced resume sites (`CodeMap.traced_data_bank` holds where that differs); the emitter uses it only to sort yield-dependent references into verified, unverified and contradicted, never for labels.
 
 ## Still hard-coded
 
@@ -99,3 +160,25 @@ A byte scan of every non-code byte in the ROM found 313 three-byte runs that end
 | $00:FFDC-$00:FFDF | Header checksum | `check_build` assembles with `--fix-checksum=off` to match the ROM; `shift_build` assembles with the checksum fixed | None |
 
 The game checks its own code bytes in four places in bank $01: `cmp.l code_018544` at $01:943C, `lda.l code_018544+1` at $01:960C (the operand of `INC $1F9E`, compared with `#$1F9E`), `lda.l code_01853D` at $01:995A and `cmp.l code_019674` at $01:995E. Each sets bit $80 of $1F9E on a mismatch. $04:9F9C-$04:9FA6 compare code bytes in bank $04 with each other. All are labels, so they still match after a shift.
+
+## Long data tables
+
+`long_data_tables: [{table: "$BB:AAAA", count: N}]` types a run of N 3-byte entries, each a 24-bit data address. The stage banks hold their pointers this way, as long pointers in bank $06.
+
+- An entry is emitted `dl label`, or `dl label|$800000` when bit 7 of the bank byte is set, so the mirror bit survives a rebuild.
+- Each target gets one shared label. A label also goes at the table start.
+- A read inside an entry is emitted `table+offset`, as for `data_tables`.
+- `validate_hints` reports `bad_target` (outside the ROM, or below $8000), `target_in_code`, and `target_in_table` (inside any table, unless it is the exact start of a data or long table). Overlap with any other table is `table_overlap`. Owners are keyed by table, count and stride, so two jump hints on one table with different counts are reported as an overlap; two with the same count are one owner.
+- `check_build` prints `long data table words: N`.
+- `shift_build` tests judge each entry by the folded bank of its own value.
+- A table whose targets fail these checks stays numeric and counts under `tables skipped`.
+
+The nine stage tables at $06:8D24-$06:910A are the first user: 9 × 37 entries, `long data table words: 333` (Phase 2h Task 5, `stage_banks.md`).
+
+## Long record pointers
+
+`record_pointers` with `long: true` types a 24-bit pointer inside fixed-stride records. It takes no `bank`; the pointer is three bytes at `offset`, so `offset + 3` must fit inside `stride` and inside the bank. The emitter writes the pointer as `dl label`, or `dl label|$800000` when the mirror bit is set, and the other record bytes as `db`. A target at the exact start of another table or asset gets that label.
+
+The tracer expands each record into a one-word long data table marked as a record. `validate_hints` checks it like a `long_data_tables` word: `bad_target` below $8000 or outside the ROM, `target_in_code`, `target_in_table` with the same start-of-table exemption, and `table_overlap` with kind `record`. Long record words count in `long data table words`.
+
+`shift_build` lists each one as a `long_record_pointer` item and judges it by file offset, so a target moved from $BB:FFFF to the next bank at $8000 counts as grown by one.

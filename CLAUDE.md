@@ -11,11 +11,11 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 - ROM: the `.sfc` in the repo root, or the path in env `MMX_ROM`.
 
 ## Gate
-Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N` and `raw table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N`, `raw table words: N` and `long data table words: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
-- `python -m pytest` (full suite, the gate; about 60 seconds because of the real ROM tests)
-- `python -m pytest -m "not real_rom"` (fast edit loop, about 28 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
+- `python -m pytest` (full suite, the gate; about 65 seconds because of the real ROM tests)
+- `python -m pytest -m "not real_rom"` (fast edit loop, about 30 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
 - `python -m tools.validate_hints` (checks every jump table hint; must print nothing)
 - `python tools/check_build.py [--no-emit]`
@@ -24,9 +24,10 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.rename_symbols old=new [--dry-run]` (the only way to rename a symbol)
 - `python -m tools.progress`
 - `python -m tools.report` (regenerates `docs/COVERAGE.md`)
-- `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted in bank $01; see README "Relocation check")
+- `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted before an instruction, or one `$00` byte before data; see README "Relocation check")
 - `python -m tools.import_cdl file.cdl`
-- `python -m tools.extract_assets` (writes `assets/<name>.bin` for every range in `config/assets.yaml`; `assets/` is regenerated from the ROM on every `check_build` run and never committed); `--from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`, one asset per non-driver upload payload (split at a bank boundary into `_a`/`_b`)
+- `python -m tools.import_db_trace LOG` (merges a Mesen2 log from `tools/mesen/db_trace.lua` into `config/db_trace.yaml`; see README "Data bank trace")
+- `python -m tools.extract_assets` (writes `assets/<name>.bin` for every range in `config/assets.yaml`; `assets/` is regenerated from the ROM on every `check_build` run and never committed); `--from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`, one asset per layout piece (BRR sample, part or track) for blocks with a layout, and one per non-driver upload payload otherwise, split at a bank boundary into `_a`/`_b`
 
 ## Rules
 - Target ROM: `Mega Man X (USA) (Rev 1).sfc`, 1,572,864 bytes, sha1 `c65216760ba99178100a10d98457cf11496c2097`. LoROM.
@@ -45,19 +46,20 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 
 ## Research loop
 1. `python -m tools.report` and `python -m tools.suggest` list stops, candidates and unused hints.
-2. Trace a system by hand, then add hints to `config/hints.yaml`. Script-generated jump tables live in `config/hints_generated.yaml`; an address may not appear in both files.
+2. Trace a system by hand, then add hints to `config/hints.yaml`. Script-generated jump tables live in `config/hints_generated.yaml`; an address may not appear in both files. Pointers inside mixed records are `record_pointers` entries in `config/hints.yaml` (see `docs/systems/bank_05.md`, "Record pointer entries").
 3. Run `python -m tools.validate_hints`, then re-run the gate; coverage must not drop. Investigate unused hints and remove one only if it is wrong; returns hints whose callers are not traced yet are listed as waiting for callers.
 4. Write findings to `docs/systems/<name>.md`.
 
 `docs/COVERAGE.md` is generated; never edit it by hand. Hand-written lists go in `docs/systems/`.
 
 ## Hint keys
-`jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `data_tables` (table, count, bank; stride 2, 16-bit pointers into data, emitted as `dw label`), `code_pointers` (at, bank, m8, x8; immediate operands only), `code_pointer_halves` (hi, lo, bank, m8, x8; two 8-bit `LDA #imm` sites that hold the high and low byte of a code address), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `data_banks` (instruction: DB byte; bit 7 is kept, mask it before use), `reject` (instruction addresses). Unknown keys are errors.
+`jump_tables` (at, table, count, bank), `code_tables` (table, count, bank, m8, x8, stride, long), `data_tables` (table, count, bank; stride 2, 16-bit pointers into data, emitted as `dw label`), `long_data_tables` (table, count; 3-byte 24-bit pointers into data, emitted as `dl label`, or `dl label|$800000` when bit 7 of the bank byte is set; a read inside an entry is emitted as `table+offset`), `record_pointers` (start, stride, offset, bank, then exactly one of count, end or end_byte; a run of records with a 16-bit data pointer at `offset` in each, emitted as `dw label`; with `long: true` the pointer is 24 bits, there is no `bank`, and it is emitted as `dl label` with the mirror bit kept; `end` stops at the first record whose word at offset 0 equals it, `end_byte` at the first whose byte at offset 0 equals it, and a run that reaches the end of the bank without one is refused; runs may not overlap), `code_pointers` (at, bank, m8, x8; immediate operands only), `code_pointer_halves` (hi, lo, bank, m8, x8; two 8-bit `LDA #imm` sites that hold the high and low byte of a code address), `data_pointers` (at, bank; a 16-bit immediate of LDA, LDX, LDY, ADC, CMP, CPX, CPY or PEA that holds an offset into data in ROM bank `bank`, emitted `#label&$FFFF`), `data_pointer_pairs` (lo, bank_at; a 16-bit immediate offset and an 8-bit immediate bank byte that together name one data address; the bank byte keeps its $80 mirror bit), `data_pointer_halves` (hi, lo, bank; two 8-bit immediates, `LDA #imm` with m8 or `LDX`/`LDY #imm` with x8, that hold the high and low byte of an offset into data in ROM bank `bank`, emitted `#(label>>8)&$FF` and `#label&$FF`), `offset_tables` (base, end, note; a structure whose words are offsets from `base`, `end` its last byte, same bank, `base` before `end`, no two ranges overlap; not a pointer hint: it only makes `shift_build` refuse an insert after `base` and up to `end`, unless `--force`), `returns` (callee: [m8, x8]), `inline_args` (callee: byte count), `entries` (addr, m8, x8), `data_banks` (instruction: DB byte; bit 7 is kept, mask it before use), `reject` (instruction addresses). Unknown keys are errors.
 
 ## Layout
-- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
+- `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `db_trace.yaml` (data bank values logged at task resumes and starts, merged by `tools/import_db_trace.py`), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, check_build, symbols, rename_symbols, import_cdl, progress, extract_assets, spc_opcodes, spc_decode, spc_trace
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, gfx_decompress, spc_opcodes, spc_decode, spc_trace
+- `tools/mesen/`: Mesen2 Lua scripts (`db_trace.lua` logs the data bank at task resumes and starts)
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git)

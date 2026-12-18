@@ -246,3 +246,82 @@ def test_upload_walk_refuses_unknown_payload():
 
     rom = make_rom({0x098000: b"\x01\x00\x00\x04\xAA\x00\x00\x00\x00"})
     assert walk_upload(rom, [], 0x098000) is None
+
+
+LAYOUT = '[{at: "$4700", kind: directory, count: 2}, {at: "$4708", kind: records, stride: 4, count: 2, name: inst}, {at: "$4710", kind: brr}]'
+
+
+def _layout_block(layout, length=40):
+    return _block(name="spc_x", aram='"$4700"', length=length, kind="samples", layout=layout)
+
+
+def test_layout_items_parse_in_order(tmp_path):
+    block = _load(tmp_path, _layout_block(LAYOUT))[0]
+    assert [i.kind for i in block.layout] == ["directory", "records", "brr"]
+    assert block.layout[1].stride == 4 and block.layout[1].name == "inst"
+    assert [i.end for i in block.layout] == [0x4708, 0x4710, 0x4728]
+
+
+def test_layout_item_outside_the_block_is_an_error(tmp_path):
+    layout = '[{at: "$4700", kind: brr}, {at: "$4800", kind: directory, count: 1}]'
+    with pytest.raises(ValueError, match=r"layout item at \$4800 is outside block spc_x"):
+        _load(tmp_path, _layout_block(layout))
+
+
+def test_layout_items_that_overlap_are_an_error(tmp_path):
+    layout = '[{at: "$4700", kind: directory, count: 2}, {at: "$4704", kind: records, stride: 4, count: 2}, {at: "$4710", kind: brr}]'
+    with pytest.raises(ValueError, match=r"layout items at \$4700 and \$4704 overlap"):
+        _load(tmp_path, _layout_block(layout))
+
+
+def test_layout_bytes_no_item_covers_are_an_error(tmp_path):
+    layout = '[{at: "$4700", kind: directory, count: 1}, {at: "$4708", kind: brr}]'
+    with pytest.raises(ValueError, match=r"leaves \$4704-\$4708 uncovered"):
+        _load(tmp_path, _layout_block(layout))
+
+
+def test_layout_on_a_driver_block_is_an_error(tmp_path):
+    text = _block(layout='[{at: "$0400", kind: brr}]')
+    with pytest.raises(ValueError, match="driver"):
+        _load(tmp_path, text)
+
+
+def _pointer_rom():
+    from tests.helpers import make_rom
+
+    payload = b"\x08\x47\x00\x00" + bytes(12)
+    return make_rom({
+        0x098000: b"\x09\x00\x00\x00\x00\x00\x1C\x00\x00",
+        0x098009: b"\x00\x00\xC0\x02",
+        0x09801C: b"\x10\x00\x00\x47" + payload + b"\x00\x00\xC0\x02",
+    })
+
+
+def test_pointer_to_no_item_names_the_upload(tmp_path):
+    from tools.spc_trace import resolve_layouts
+
+    layout = '[{at: "$4700", kind: pointers, count: 2}, {at: "$4704", kind: records, stride: 4, count: 3}]'
+    blocks = _load(tmp_path, _block(name="spc_x", rom='"$09:8020"', aram='"$4700"', length=16, kind="data", layout=layout))
+    with pytest.raises(ValueError, match=r"pointer at \$4700 names \$4708, which starts no item in upload 02"):
+        resolve_layouts(_pointer_rom(), blocks, 0x098000)
+
+
+def test_pointer_into_a_sample_needs_a_start_in_the_same_block(tmp_path):
+    from tests.helpers import make_rom
+    from tools.spc_trace import resolve_layouts
+
+    block_a = b"\x06\x47\x06\x47" + b"\x15\x47" + (b"\x0C" + b"\x11" * 8) + b"\x01" + b"\x11" * 8
+    block_b = b"\x15\x47\x15\x47" + bytes(17) + b"\x01" + b"\x22" * 8
+    rom = make_rom({
+        0x098020: block_a,
+        0x098020 + len(block_a): b"\x1E\x00\x00\x47",
+        0x098020 + len(block_a) + 4: block_b,
+    })
+    layout_a = '[{at: "$4700", kind: directory, count: 1}, {at: "$4704", kind: pointers, count: 1}, {at: "$4706", kind: brr}]'
+    layout_b = '[{at: "$4700", kind: directory, count: 1}, {at: "$4704", kind: records, stride: 17, count: 1}, {at: "$4715", kind: brr}]'
+    text = (
+        _block(name="spc_a", rom='"$09:8020"', aram='"$4700"', length=len(block_a), kind="samples", layout=layout_a)
+        + _block(name="spc_b", rom=f'"$09:{0x8020 + len(block_a) + 4:04X}"', aram='"$4700"', length=len(block_b), kind="samples", layout=layout_b)
+    )
+    with pytest.raises(ValueError, match=r"pointer at \$4704 names \$4715, which starts no item"):
+        resolve_layouts(rom, _load(tmp_path, text), None)

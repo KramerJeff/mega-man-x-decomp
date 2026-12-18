@@ -92,10 +92,20 @@ def payload_parts(block):
     return parts
 
 
-def spc_assets(blocks):
+def spc_assets(blocks, rom=None, table=None):
+    from tools.spc_trace import resolve_layouts
+
+    plans = {}
+    if any(b.layout for b in blocks):
+        plans = resolve_layouts(load_rom(rom_path()) if rom is None else rom, blocks, table)
     assets = []
     for block in blocks:
         if block.kind == "driver":
+            continue
+        if block.name in plans:
+            for piece in plans[block.name].pieces:
+                if piece.asset is not None:
+                    assets.append(Asset(piece.asset, piece.rom, piece.length, block.kind))
             continue
         name = block.name.lower()
         parts = payload_parts(block)
@@ -113,12 +123,12 @@ def _overlaps_block(asset, blocks):
     return any(snes_to_pc(b.start) < hi and lo < snes_to_pc(b.start) + b.length for b in blocks)
 
 
-def rewrite_from_spc(spc_path, assets_path):
+def rewrite_from_spc(spc_path, assets_path, rom=None, table=None):
     from tools.spc_trace import load_spc_blocks
 
     blocks = load_spc_blocks(spc_path)
     kept = [a for a in load_assets(assets_path) if not _overlaps_block(a, blocks)]
-    assets = sorted(kept + spc_assets(blocks), key=lambda a: snes_to_pc(a.start))
+    assets = sorted(kept + spc_assets(blocks, rom, table), key=lambda a: snes_to_pc(a.start))
     lines = [
         f'- {{name: {a.name}, start: "{fmt_addr(a.start)}", length: {a.length}, kind: {a.kind}}}'
         for a in assets
@@ -132,7 +142,14 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if "--from-spc" in argv:
-        count = rewrite_from_spc(os.path.join(root, "config", "spc.yaml"), os.path.join(root, "config", "assets.yaml"))
+        from tools.symbols import load_symbols
+
+        symbols = load_symbols(os.path.join(root, "symbols"))
+        count = rewrite_from_spc(
+            os.path.join(root, "config", "spc.yaml"),
+            os.path.join(root, "config", "assets.yaml"),
+            table=symbols.by_name.get("spc_upload_table"),
+        )
         print(f"wrote {count} assets")
         return 0
     rom = load_rom(rom_path())

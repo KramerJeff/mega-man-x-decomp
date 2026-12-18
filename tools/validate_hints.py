@@ -3,13 +3,15 @@ import sys
 from dataclasses import dataclass
 
 from tools.decode import decode, instr_size
-from tools.hints import load_project_hints
+from tools.hints import HALF_LOADS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.trace import trace_project
 
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
 ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
 LOOKAHEAD = 6
+POINTER_MNEMONICS = {"LDA", "LDX", "LDY", "ADC", "CMP", "CPX", "CPY", "PEA"}
+IMMEDIATE_MODES = ("immediate_m", "immediate_x")
 
 
 @dataclass
@@ -92,46 +94,213 @@ def _table_problems(rom, at, start, stride, count, targets, inside, m8, x8):
     return problems
 
 
-def _table_cover(hints):
+def _record_problems(rom, hints):
+    problems = []
+    tables = []
+    long_tables = []
+    spans = []
+    for rp in hints.record_pointers:
+        try:
+            spans.append(record_pointer_span(rom, rp) + (canonical(rp.start),))
+            tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
+            long_tables.extend(expand_long_record_pointers(rom, Hints(record_pointers=[rp])))
+        except ValueError as err:
+            problems.append(Problem("bad_record_run", canonical(rp.start), str(err)))
+    spans.sort()
+    for (first_start, first_end, first_at), (second_start, _, second_at) in zip(spans, spans[1:]):
+        if second_start < first_end:
+            problems.append(
+                Problem("record_overlap", second_at, f"run overlaps the run at {fmt_addr(first_at)}")
+            )
+    return problems, tables, long_tables
+
+
+def _table_cover(hints, data_tables, long_records):
     cover = {}
+
+    def own(owner, start, size):
+        for b in range(start, start + size):
+            cover.setdefault(b, set()).add(owner)
+
     for t in hints.jump_tables:
-        for b in range(canonical(t.table), canonical(t.table) + 2 * t.count):
-            cover.setdefault(b, canonical(t.table))
+        own(("jump", canonical(t.table), t.count), canonical(t.table), 2 * t.count)
     for t in hints.code_tables:
         size = 3 if t.long else 2
         for i in range(t.count):
-            for b in range(canonical(t.table) + i * t.stride, canonical(t.table) + i * t.stride + size):
-                cover.setdefault(b, canonical(t.table))
-    for t in hints.data_tables:
-        for b in range(canonical(t.table), canonical(t.table) + 2 * t.count):
-            cover.setdefault(b, canonical(t.table))
+            own(("code", canonical(t.table), t.count, t.stride, t.long), canonical(t.table) + i * t.stride, size)
+    for index, t in enumerate(data_tables):
+        own(("data", index), canonical(t.table), 2 * t.count)
+    for index, t in enumerate(hints.long_data_tables):
+        own(("long", index), canonical(t.table), 3 * t.count)
+    for index, t in enumerate(long_records):
+        own(("record", index), canonical(t.table), 3)
     return cover
 
 
-def _data_table_problems(rom, hints, placed, inside):
+def _overlap_problems(cover):
+    starts = {}
+    pairs = set()
+    for byte in sorted(cover):
+        owners = sorted(cover[byte])
+        for owner in owners:
+            starts.setdefault(owner, byte)
+        for i, first in enumerate(owners):
+            for second in owners[i + 1:]:
+                pairs.add((first, second))
     problems = []
-    cover = _table_cover(hints)
-    for table in hints.data_tables:
+    for first, second in pairs:
+        later = max((first, second), key=lambda o: (starts[o], o))
+        other = second if later == first else first
+        problems.append(
+            Problem(
+                "table_overlap",
+                starts[later],
+                f"table bytes overlap {later[0]} table at {fmt_addr(starts[later])}"
+                f" and {other[0]} table at {fmt_addr(starts[other])}",
+            )
+        )
+    return sorted(problems, key=lambda p: (p.at, p.detail))
+
+
+def _data_table_problems(rom, hints, placed, inside):
+    problems, expanded, long_records = _record_problems(rom, hints)
+    starts = {canonical(t.table) for t in hints.data_tables} | {canonical(rp.start) for rp in hints.record_pointers}
+    starts |= {canonical(t.table) for t in hints.long_data_tables}
+    starts |= {canonical(t.table) for t in long_records}
+    data_tables = list(hints.data_tables) + expanded
+    cover = _table_cover(hints, data_tables, long_records)
+    problems.extend(_overlap_problems(cover))
+    declared = [(("data", i), t, 2, t.bank) for i, t in enumerate(data_tables)]
+    declared += [(("long", i), t, 3, None) for i, t in enumerate(hints.long_data_tables)]
+    declared += [(("record", i), t, 3, None) for i, t in enumerate(long_records)]
+    for own_key, table, size, bank in declared:
         at = canonical(table.table)
+        own = {own_key}
+        length = size * table.count
         tpc = pc_or_none(rom, at)
-        if tpc is None or tpc + 2 * table.count > len(rom):
+        if tpc is None or tpc + length > len(rom):
             problems.append(Problem("bad_table", at, f"{table.count} words run outside the ROM"))
             continue
-        if any(b in placed or b in inside for b in range(at, at + 2 * table.count)):
+        if any(b in placed or b in inside for b in range(at, at + length)):
             problems.append(Problem("table_in_code", at, "table bytes are placed code"))
-        if any(cover.get(b, at) != at for b in range(at, at + 2 * table.count)):
-            problems.append(Problem("table_overlap", at, "table bytes overlap another table"))
         for i in range(table.count):
-            word = int.from_bytes(rom[tpc + 2 * i:tpc + 2 * i + 2], "little")
-            target = canonical((table.bank << 16) | word)
-            if word < 0x8000 or pc_or_none(rom, target) is None:
+            word = int.from_bytes(rom[tpc + size * i:tpc + size * i + size], "little")
+            target = canonical((bank << 16) | word) if bank is not None else canonical(word)
+            if (word & 0xFFFF) < 0x8000 or pc_or_none(rom, target) is None:
                 problems.append(Problem("bad_target", at, f"target {fmt_addr(target)} is not in the bank"))
             elif target in placed or target in inside:
                 problems.append(Problem("target_in_code", at, f"target {fmt_addr(target)} is placed code"))
-            elif at <= target < at + 2 * table.count:
+            elif at <= target < at + length:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside its own table"))
-            elif cover.get(target, at) != at:
+            elif cover.get(target, own) - own and target not in starts:
                 problems.append(Problem("target_in_table", at, f"target {fmt_addr(target)} is inside another table"))
+    return problems
+
+
+def _site_problem(instr, at, width):
+    if instr.mnemonic not in POINTER_MNEMONICS:
+        return Problem("data_pointer_mismatch", at, f"{instr.mnemonic} is not a pointer-holding instruction")
+    if instr.mnemonic == "PEA":
+        ok = width == 3
+    else:
+        ok = instr.mode in IMMEDIATE_MODES and instr.size == width
+    if not ok:
+        return Problem(
+            "data_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not a {8 * (width - 1)}-bit immediate"
+        )
+    return None
+
+
+def _pointer_target_problem(rom, at, target, inside):
+    if (target & 0xFFFF) < 0x8000 or pc_or_none(rom, target) is None:
+        return Problem("data_pointer_target", at, f"target {fmt_addr(target)} is not in the ROM bank")
+    if target in inside:
+        return Problem("data_pointer_target", at, f"target {fmt_addr(target)} is inside an instruction")
+    return None
+
+
+def _duplicate_site_problems(hints):
+    sites = [("data_pointers", canonical(p.at)) for p in hints.data_pointers]
+    for p in hints.data_pointer_pairs:
+        sites.append(("data_pointer_pairs", canonical(p.lo)))
+        sites.append(("data_pointer_pairs", canonical(p.bank_at)))
+    for h in hints.data_pointer_halves:
+        sites.append(("data_pointer_halves", canonical(h.hi)))
+        sites.append(("data_pointer_halves", canonical(h.lo)))
+    if not sites:
+        return []
+    sites += [("code_pointers", canonical(p.at)) for p in hints.code_pointers]
+    for h in hints.code_pointer_halves:
+        sites.append(("code_pointer_halves", canonical(h.hi)))
+        sites.append(("code_pointer_halves", canonical(h.lo)))
+    seen = {}
+    problems = []
+    for key, addr in sites:
+        if addr in seen:
+            if seen[addr] is not None:
+                problems.append(
+                    Problem("duplicate_hint_site", addr, f"site is used by {seen[addr]} and {key}")
+                )
+                seen[addr] = None
+        else:
+            seen[addr] = key
+    return problems
+
+
+def _data_pointer_problems(rom, hints, cm, placed, inside):
+    problems = list(_duplicate_site_problems(hints))
+    for pointer in hints.data_pointers:
+        at = canonical(pointer.at)
+        instr = cm.instrs.get(at)
+        if instr is None:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            continue
+        bad = _site_problem(instr, at, 3)
+        if bad:
+            problems.append(bad)
+            continue
+        bad = _pointer_target_problem(rom, at, canonical((pointer.bank << 16) | instr.operand), inside)
+        if bad:
+            problems.append(bad)
+    for pair in hints.data_pointer_pairs:
+        found = {}
+        for part, site, width in (("lo", pair.lo, 3), ("bank", pair.bank_at, 2)):
+            at = canonical(site)
+            instr = cm.instrs.get(at)
+            if instr is None:
+                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                continue
+            bad = _site_problem(instr, at, width) if instr.mnemonic != "PEA" else Problem(
+                "data_pointer_mismatch", at, "PEA cannot hold half of a pair"
+            )
+            if bad:
+                problems.append(bad)
+                continue
+            found[part] = instr.operand
+        if len(found) == 2:
+            target = canonical(((found["bank"] & 0x7F) << 16) | found["lo"])
+            bad = _pointer_target_problem(rom, canonical(pair.lo), target, inside)
+            if bad:
+                problems.append(bad)
+    for halves in hints.data_pointer_halves:
+        found = {}
+        for part, site in (("hi", halves.hi), ("lo", halves.lo)):
+            at = canonical(site)
+            instr = cm.instrs.get(at)
+            if instr is None:
+                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                continue
+            if (instr.mnemonic, instr.mode) not in HALF_LOADS or instr.size != 2:
+                problems.append(
+                    Problem("data_pointer_mismatch", at, f"{instr.mnemonic} {instr.mode} is not an 8-bit immediate load")
+                )
+                continue
+            found[part] = instr.operand
+        if len(found) == 2:
+            target = canonical(((halves.bank & 0x7F) << 16) | (found["hi"] << 8) | found["lo"])
+            bad = _pointer_target_problem(rom, canonical(halves.hi), target, inside)
+            if bad:
+                problems.append(bad)
     return problems
 
 
@@ -212,6 +381,13 @@ def validate(rom, hints, cm):
                     )
                 )
     problems.extend(_data_table_problems(rom, hints, placed, inside))
+    problems.extend(_data_pointer_problems(rom, hints, cm, placed, inside))
+    for table in hints.offset_tables:
+        for part, site in (("base", table.base), ("end", table.end)):
+            at = canonical(site)
+            if (at & 0xFFFF) < 0x8000 or pc_or_none(rom, at) is None:
+                problems.append(Problem("bad_offset_table", canonical(table.base), f"{table.note} {part} {fmt_addr(at)} is not in the ROM"))
+                break
     for site in hints.data_banks:
         at = canonical(site)
         if at not in cm.instrs:

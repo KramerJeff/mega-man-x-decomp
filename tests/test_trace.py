@@ -7,6 +7,8 @@ from tools.trace import (
     CodePointerHalves,
     CodeTable,
     Conflict,
+    DataPointer,
+    DataPointerPair,
     DataTable,
     Entry,
     Hints,
@@ -252,9 +254,9 @@ def test_trace_project_uses_vectors_and_hints_once(tmp_path, monkeypatch):
     seen = []
     real = tr.trace
 
-    def spy(rom, entries, hints):
+    def spy(rom, entries, hints, **kwargs):
         seen.append([e.addr for e in entries])
-        return real(rom, entries, hints)
+        return real(rom, entries, hints, **kwargs)
 
     monkeypatch.setattr(tr, "trace", spy)
     cm = tr.trace_project(rom, str(tmp_path))
@@ -1216,3 +1218,241 @@ def test_label_db_prefers_the_keep_view_and_strict_db_does_not():
     assert cm.label_db(0x8010) is None and cm.strict_db(0x8010) is None
     assert cm.label_db(0x8020) == 0x05 and cm.strict_db(0x8020) is None
     assert cm.label_db(0x9000) is None
+
+
+TRACED_CHUNKS = {
+    0x8000: SET_DB_86 + b"\x20\x40\x80\xAD\x00\x90\x20\x20\x80\xAD\x00\x90\x60",
+    0x8020: b"\xA9\x92\x48\xAB\x20\x40\x80\x60",
+    0x8040: b"\x9A\x60",
+}
+
+
+def _traced(sites):
+    from tools.import_db_trace import DbTrace, TraceSite
+    from tools.rom import ROM_SHA1
+
+    out = {}
+    for a, value in sites.items():
+        dbs, kind = value[0], value[1]
+        callers = value[2] if len(value) > 2 else set()
+        out[(kind, a)] = TraceSite(set(dbs), 1, set(callers))
+    return DbTrace(ROM_SHA1, out)
+
+
+def run_traced(sites, chunks=TRACED_CHUNKS):
+    return trace(make_rom(chunks), [Entry(0x8000, True, True)], Hints(), db_trace=_traced(sites))
+
+
+def test_single_db_value_verifies_site():
+    cm = run_traced({0x8007: ({0x86}, "resume")})
+    assert cm.strict_db(0x8007) == 0x86
+    assert cm.label_db(0x8007) == 0x86
+    assert 0x8007 in cm.yield_dependent
+    assert cm.data_bank[0x8007] is None
+
+
+def test_unreached_site_stays_unverified():
+    cm = run_traced({0x8007: ({0x86}, "resume")})
+    assert 0x800D in cm.yield_dependent
+    assert cm.strict_db(0x800D) is None
+
+
+def test_traced_resume_inside_a_callee_resolves_a_caller_in_its_chain():
+    cm = run_traced({0x8027: ({0x92}, "resume", {0x800D})})
+    assert cm.strict_db(0x800D) == 0x92 == cm.label_db(0x800D)
+    assert cm.strict_db(0x8007) is None
+
+
+def test_traced_resume_inside_a_callee_leaves_a_caller_outside_its_chain():
+    cm = run_traced({0x8027: ({0x92}, "resume")})
+    assert cm.strict_db(0x800D) is None
+
+
+TWO_CALLERS = {
+    0x8000: SET_DB_86 + b"\x20\x30\x80\x20\x50\x80\xA9\x92\x48\xAB\x20\x40\x80\x60",
+    0x8030: b"\x20\x60\x80\xAD\x00\x90\x60",
+    0x8040: b"\x9A\x60",
+    0x8050: b"\x20\x60\x80\xAD\x00\x90\x60",
+    0x8060: b"\x20\x40\x80\x60",
+}
+
+
+def test_only_the_caller_in_a_logged_chain_is_verified():
+    plain = run(TWO_CALLERS)
+    assert {0x8033, 0x8053} <= plain.yield_dependent
+    cm = run_traced({0x8063: ({0x86}, "resume", {0x8033})}, TWO_CALLERS)
+    assert cm.strict_db(0x8033) == 0x86
+    assert cm.strict_db(0x8053) is None
+
+
+def test_a_garbage_word_in_a_chain_is_ignored():
+    cm = run_traced({0x8063: ({0x86}, "resume", {0x8033, 0x8001, 0x9999, 0x8052})}, TWO_CALLERS)
+    assert cm.strict_db(0x8033) == 0x86
+    assert cm.strict_db(0x8053) is None
+
+
+def test_db_trace_origins_name_the_sites_each_dependent_ref_reads_after():
+    cm = run_traced({0x8063: ({0x86}, "resume", {0x8033}), 0x8011: ({0x92}, "resume")}, TWO_CALLERS)
+    assert cm.db_trace_origins[0x8033] == frozenset({0x8063})
+    assert 0x8053 not in cm.db_trace_origins
+
+
+def test_two_traced_values_leave_the_site_unknown_and_listed():
+    cm = run_traced({0x8007: ({0x86, 0x92}, "resume")})
+    assert cm.strict_db(0x8007) is None
+    assert cm.db_trace_split == {0x8007: frozenset({0x86, 0x92})}
+
+
+def test_contradicting_trace_keeps_the_keep_view_label():
+    cm = run_traced({0x8007: ({0x06}, "resume")})
+    assert cm.strict_db(0x8007) == 0x06
+    assert cm.label_db(0x8007) == 0x86
+
+
+def test_start_sites_do_not_change_the_strict_view():
+    cm = run_traced({0x8007: ({0x86}, "start")})
+    assert cm.strict_db(0x8007) is None
+
+
+def test_trace_leaves_the_untraced_views_alone():
+    plain = run({**TRACED_CHUNKS})
+    cm = run_traced({0x8007: ({0x86}, "resume"), 0x8027: ({0x92}, "resume", {0x800D})})
+    assert cm.data_bank == plain.data_bank
+    assert cm.keep_data_bank == plain.keep_data_bank
+    assert cm.yield_dependent == plain.yield_dependent
+    assert cm.callee_db_exits == plain.callee_db_exits
+    assert plain.traced_data_bank == {} and plain.db_trace_split == {}
+
+
+def test_trace_project_ignores_a_trace_for_another_rom(tmp_path):
+    from tools.import_db_trace import DbTrace, TraceSite, write_db_trace
+    from tools.trace import trace_project
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace("0" * 40, {("resume", 0x8007): TraceSite({0x86}, 1, set())}))
+    cm = trace_project(make_rom(TRACED_CHUNKS), str(tmp_path))
+    assert cm.strict_db(0x8007) is None
+
+
+def test_trace_project_applies_a_trace_for_this_rom(tmp_path):
+    import hashlib
+
+    from tools.import_db_trace import DbTrace, TraceSite, write_db_trace
+    from tools.trace import trace_project
+
+    rom = make_rom(TRACED_CHUNKS)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text('entries:\n  - {addr: "$00:8000", m8: true, x8: true}\n')
+    write_db_trace(str(tmp_path / "config" / "db_trace.yaml"), DbTrace(hashlib.sha1(rom).hexdigest(), {("resume", 0x8007): TraceSite({0x86}, 1, set())}))
+    assert trace_project(rom, str(tmp_path)).strict_db(0x8007) == 0x86
+
+
+def _data_pointer(at=0x8000, bank=0x05):
+    return Hints(data_pointers=[DataPointer(at, bank)])
+
+
+def test_data_pointer_site_recorded_without_seeding_code():
+    cm = run({0x8000: b"\xA9\x23\x81\x60", 0x058123: b"\x60"}, _data_pointer(), m8=False)
+    assert cm.data_pointer_sites == {0x8000: 0x058123}
+    assert 0x058123 not in cm.instrs and 0x058123 not in cm.labels
+    assert cm.unused_hints == []
+
+
+def test_data_pointer_ignores_the_mirror_bit():
+    cm = run({0x8000: b"\xA9\x23\x81\x60"}, _data_pointer(bank=0x85), m8=False)
+    assert cm.data_pointer_sites == {0x8000: 0x058123}
+
+
+def test_data_pointer_unused_for_eight_bit_immediate():
+    cm = run({0x8000: b"\xA9\x23\x60"}, _data_pointer())
+    assert cm.data_pointer_sites == {}
+    assert cm.unused_hints == [("data_pointer", "$00:8000")]
+
+
+def test_data_pointer_unused_for_absolute_operand():
+    cm = run({0x8000: b"\xAD\x23\x81\x60"}, _data_pointer())
+    assert cm.data_pointer_sites == {}
+    assert cm.unused_hints == [("data_pointer", "$00:8000")]
+
+
+def test_data_pointer_on_pea_is_recorded():
+    cm = run({0x8000: b"\xF4\x23\x81\x60"}, _data_pointer())
+    assert cm.data_pointer_sites == {0x8000: 0x058123}
+
+
+def test_data_pointer_unused_when_never_reached():
+    assert unused({0x8000: b"\x60"}, _data_pointer(0x9000)) == [("data_pointer", "$00:9000")]
+
+
+PAIR_CHUNKS = {0x8000: b"\xA2\x00\x81\xA9\x85\x60"}
+
+
+def _pair(lo=0x8000, bank_at=0x8003):
+    return Hints(data_pointer_pairs=[DataPointerPair(lo, bank_at)])
+
+
+def test_data_pointer_pair_records_both_sites():
+    cm = run(PAIR_CHUNKS, _pair(), x8=False)
+    assert cm.data_pointer_pair_sites == {0x8000: (0x058100, "lo"), 0x8003: (0x058100, "bank")}
+    assert cm.unused_hints == []
+
+
+def test_data_pointer_pair_unused_when_bank_site_is_not_eight_bit_immediate():
+    cm = run({0x8000: b"\xA2\x00\x81\xAD\x85\x00\x60"}, _pair(), x8=False)
+    assert cm.data_pointer_pair_sites == {}
+    assert cm.unused_hints == [("data_pointer_pairs", "$00:8000")]
+
+
+def test_data_pointer_pair_unused_when_never_reached():
+    assert unused({0x8000: b"\x60"}, _pair()) == [("data_pointer_pairs", "$00:8000")]
+
+
+DATA_HALVES_CHUNKS = {0x8000: b"\xA9\x89\xA9\xB0\x60"}
+
+
+def _data_halves(hi=0x8000, lo=0x8002, bank=0x06):
+    from tools.hints import DataPointerHalves
+
+    return Hints(data_pointer_halves=[DataPointerHalves(hi, lo, bank)])
+
+
+def test_data_pointer_halves_record_both_sites():
+    cm = run(DATA_HALVES_CHUNKS, _data_halves())
+    assert cm.data_pointer_half_sites == {0x8000: (0x0689B0, "hi"), 0x8002: (0x0689B0, "lo")}
+    assert 0x0689B0 not in cm.instrs and 0x0689B0 not in cm.labels
+    assert cm.unused_hints == []
+
+
+def test_data_pointer_halves_accept_index_loads_with_x8():
+    cm = run({0x8000: b"\xA2\x89\xA0\xB0\x60"}, _data_halves(), m8=False)
+    assert cm.data_pointer_half_sites == {0x8000: (0x0689B0, "hi"), 0x8002: (0x0689B0, "lo")}
+
+
+def test_data_pointer_halves_ignore_the_mirror_bit():
+    cm = run(DATA_HALVES_CHUNKS, _data_halves(bank=0x86))
+    assert cm.data_pointer_half_sites[0x8000] == (0x0689B0, "hi")
+
+
+def test_data_pointer_halves_unused_for_sixteen_bit_immediate():
+    cm = run({0x8000: b"\xA9\x89\x00\xA9\xB0\x00\x60"}, _data_halves(lo=0x8003), m8=False)
+    assert cm.data_pointer_half_sites == {}
+    assert cm.unused_hints == [("data_pointer_halves", "$00:8000")]
+
+
+def test_data_pointer_halves_unused_when_never_reached():
+    assert unused({0x8000: b"\x60"}, _data_halves()) == [("data_pointer_halves", "$00:8000")]
+
+
+UNTERMINATED_RUN = 'record_pointers:\n  - {start: "$00:8023", stride: 3, offset: 1, bank: "$00", end_byte: "$00"}\n'
+
+
+def test_trace_project_stops_at_an_unterminated_record_run(tmp_path):
+    import tools.trace as tr
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(UNTERMINATED_RUN)
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\x60"}, fill=0x01)
+    cm = tr.trace_project(rom, str(tmp_path))
+    assert Stop(0x8023, "bad_hint") in cm.stops
+    assert not cm.data_tables
