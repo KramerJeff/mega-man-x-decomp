@@ -134,3 +134,133 @@ Every other way to name an address in $1A-$2A or $9A-$AA was checked. None is us
 | $1A-$29 | refused: no free byte, and the last bytes are not an upload payload | shiftable only by a cascade chain (Task 7). Each of these banks ends with the `_a` part of a crossing stream, and the decompressor crosses banks at any byte, so one byte can move into the next bank all the way to the $FF padding in $2A |
 
 The tool also accepts `--at '$2A:8000'`, the start of the asset `gfx_9a_b`, and writes a ROM (sha1 0a5199c8d54c8b5276cf68b044d0cb41719b79db). That ROM is wrong: the `$00` lands inside stream $9A, which then decompresses to different bytes. The only good insert point in $2A is $2A:82BC.
+
+# Tile banks $2B-$2F
+
+Research wave 12 (Phase 2i Task 4, 2026-12-17). Banks $2B-$2F hold uncompressed tiles and tilemap blocks that DMA copies straight from ROM. Bank $2F also holds the animation table and its structures from $2F:A000 (`sprite_banks.md`).
+
+## The sprite tile queue at $0500
+
+Most DMA into VRAM goes through 8-byte entries at $0500,X (X from $A3), which the NMI handler runs: +0 is $80 for a used entry, +1 the VRAM word address, +3 the byte count, +5 the source word and +7 the source bank. Five readers fill entries with a bank byte from ROM data:
+
+| Source | Reader | Record | Banks in $AB-$AF |
+| --- | --- | --- | --- |
+| lists from the word table `$86:98C5` | $00:8A87 (`JSL` entry $00:8A7B) | 7 bytes: size word, VRAM word, source word, bank byte | $AB, $AC, $AD, $AE, $AF |
+| the word table `$86:9AB4` | $00:8BE4 | 7 bytes: row length / 2, row count, VRAM word, source word, bank byte | $AC |
+| `stage_vram_upload_offsets` ($86:A1D5) | `stage_vram_upload_task` ($00:B436) | 9 bytes: size word, VRAM word, source word, bank byte, palette set word | $AB, $AC |
+| bank $05 sprite set frames | `object_queue_sprite_tiles` ($04:8FCA) | 5 bytes: tile count, source word, bank byte, VRAM slot | $AD, $AE, $AF |
+| `$86:A116` | $00:CBB6 (direct DMA, not the queue) | source word | none: the bank is `LDA #$86` at $00:CBD1 |
+
+Every other source bank written to the queue or to `$4304` is an immediate: `#$7F` ($00:B1E9, $00:B356, $00:B3FA, $02:F090, $07:F0E5, $07:FB35), `#$86` ($00:A4B8), or `#$7E`, `#$85`, `#$86`, `#$7F`, `#$00` to `$4304`. None is $AB-$AF or $2B-$2F.
+
+### `$86:98C5` lists
+
+- The table has 80 words. Its first word is $9965 = $98C5 + 2 × 80, the first list.
+- A list is a run of 7-byte records ended by a word with bit 0 set. Sizes are even, so every end word found has $FF as its low byte.
+- Several table words point one byte into a record or an end word ($996D, $9986, $99C6, $99C7, $99C8, $99D1, $9A82, $9AB3). The word read there is odd, so the list is empty.
+- Words 64-79 point at $9AB4, the start of the next table. Read as a record, it gives size $9AF4, VRAM $9AFB and source $09:9B02. It is not a real record and is not typed.
+- 20 lists hold 38 records with a source bank of $AB-$AF. 4 lists hold one record each with source bank $7F (RAM), which stay as they are.
+- The reader splits a record that runs past $FFFF into two queue entries. The second half is `LDA #$8000` at $00:8ACC and the bank byte plus one ($00:8AD4-$00:8AD7). So `#$8000` there is the start of the next bank, not a pointer. No record crosses a bank, and the two that end at $FFFF exactly ($AB:F8E0, size $0720) are not split.
+- The callers pass a fixed Y, a RAM value plus `#$3E` ($00:B002, $00:CE42, $01:9A42), or a value plus +$30, doubled ($07:F004, $07:F047). The range of those numbers was not proved, so neither is the table count. That does not matter here, because only the records are typed.
+- List 16 ($86:99C9) copies $AF:E000-$AF:E7FF to VRAM $5800. That range is inside the animation structures (`sprite_banks.md`), so the list is probably unused. Its word is still typed, because $00:8A87 uses it as an address.
+
+Each of the 20 lists is a `record_pointers` run `{start, stride: 7, offset: 4, end_byte: "$FF", long: true}`.
+
+### `$86:9AB4` records
+
+- The table has 32 words. Its first word is $9AF4 = $9AB4 + 2 × 32.
+- 19 records follow ($86:9AF4-$86:9B78), one per word for words 0-19. Words 7 and 8 share $9B25.
+- $00:8BE4 copies `row count` rows of 2 × `row length` bytes each, adding $20 to the VRAM address per row. So these are tilemap blocks of 6 × 6 or 12 × 12 entries, all in bank $AC.
+- Words 19-31 point at $9B79. That record (`01 02 00 03 00 01 03`) names source $03:0100, which is the WRAM mirror, so it is not typed.
+
+The hint is one run: `{start: "$06:9AF4", stride: 7, offset: 4, count: 19, long: true}`.
+
+### `stage_vram_upload_offsets` records
+
+The 12 record lists after the two offset levels hold 7 records in 6 non-empty lists ($A20F, $A220, $A22B with two records, $A23F, $A24A and $A255). Each list is a run `{start, stride: 9, offset: 4, end: "$0000", long: true}`. The task copies at most $400 bytes per frame and adds the running offset to the source word with no bank carry, so a record must stay in one bank. All of them do. The table stays an `offset_tables` entry. Typing the record words does not change the offsets.
+
+### Bank $05 sprite set frames
+
+`object_queue_sprite_tiles` builds the source word as the entry's word plus `$7F:8000,X`, with X = 2 × the object's stream number at +$10 ($04:8FEF, $04:9032-$04:9039). The add does not depend on the bank. For a `$7F` entry it is the stream's offset in the decompression buffer. For a ROM entry the word is a ROM address only if that slot holds 0.
+
+- The 27 referenced sets have 96 entries with bank $AD, 307 with $AE, 54 with $AF and 32 with $8C (bank $0C, outside this wave).
+- Taken with offset 0, the ROM entries cover $AD:8140-$AD:FEBF, $AE:8000-$AE:FFFF (with the `$98C5` records) and $AF:8400-$AF:9FFF, each with no gap.
+- One $AE entry ends exactly at $AE:FFFF, so any non-zero offset would carry it out of the bank.
+- The slot is written only by `decompress_task` ($00:B271) and cleared by $00:B117. Every graphics list load starts with `STZ $F8` ($00:B097, $00:B2ED, $00:B391), so the first stream of each load gets offset 0. The player's +$10 is $0BB8, and the only absolute store to it is `LDA #$01` at $00:8D74. Stores through D = object (`STA $10`) were not followed.
+
+This is strong evidence that the offset is 0 for objects with ROM sets, but it is not a proof. So the sprite set entries stay untyped, and the banks they name are blocked (see "Verdicts").
+
+## What each bank holds
+
+| Bank | Range | Content | Reference |
+| --- | --- | --- | --- |
+| $2B | $8000-$AADF | $FF (10,976 bytes) | none |
+| | $AAE0-$E0DF, $E0E0-$F0DF | tiles | `stage_vram_upload_offsets` records $A220, $A255 |
+| | $F0E0-$F8DF, $F8E0-$FFFF | tiles | `$98C5` lists 7 and 52/53 |
+| $2C | $8000-$CB9F | tiles (3 ranges) | `stage_vram_upload_offsets` $A23F, $A24A, $A22B |
+| | $CBA0-$DC1F | tiles (5 ranges) | `$98C5` lists 9 and 41-51 |
+| | $DC20-$DC9F | 128 bytes of $00 | none found |
+| | $DCA0-$EC17 | 19 tilemap blocks | `$9AB4` records |
+| | $EC18-$FC17 | tiles | `stage_vram_upload_offsets` $A20F and $A22B |
+| | $FC18-$FFFF | $FF (1,000 bytes) | none |
+| $2D | $8000-$813F | tiles | `$98C5` list 11 |
+| | $8140-$FEBF | sprite tiles | bank $05 sprite sets (untyped) |
+| | $FEC0-$FFFF | $FF (320 bytes) | none |
+| $2E | $8000-$FFFF | sprite and weapon tiles | `$98C5` lists 10 and 18-39, bank $05 sprite sets (untyped); ends with 18 $00 bytes of tile data |
+| $2F | $8000-$823F | tiles | `$98C5` list 2 |
+| | $8240-$83FF | $FF (448 bytes) | none |
+| | $8400-$9FFF | sprite tiles | bank $05 sprite sets (untyped) |
+| | $A000-$E990 | `sprite_anim_table` and 158 animation structures | `sprite_banks.md` |
+| | $E991-$FFFF | $FF (5,743 bytes), the end of the ROM | none |
+
+## Hints and assets added
+
+- 27 `record_pointers` runs with `long: true` (20 `$98C5` lists, 1 `$9AB4` run, 6 `stage_vram_upload_offsets` lists): 64 long data table words (38 + 19 + 7). Each word is emitted `dl data_2Bxxxx|$800000` and so on.
+- 60 assets, 58,488 bytes: 41 of kind `tiles` and 19 of kind `tilemap` (`tilemap_2cdca0` to `tilemap_2ceaf8`), named by start. Each one is a range that a typed record fixes at both ends, and no other source starts strictly inside it.
+  - $2B: 4 assets ($2B:AAE0 to the end of the bank).
+  - $2C: 28 assets, all of $2C:8000-$FC17 except $DC20-$DC9F.
+  - $2D-$2F: 28 small ranges that only `$98C5` records name.
+  - Two `$98C5` ranges are left as `db`: $AE:8000-$83FF, because sprite set entries start inside it, and $AF:E000-$E7FF, which holds animation structures.
+- The sprite set ranges stay `db`, so a later typing of the entries can label them.
+
+The 60 assets cost no measurable `check_build` time. The 3,600 new labels from the metasprite lists do (see the report).
+
+## Other references into $2B-$2F
+
+- **Long operands:** only `LDA $AFA000,X` and `LDA $AFA002,X` ($04:8F1C, $04:8F24), now `sprite_anim_table` and `sprite_anim_table+2`.
+- **`[dp]` pointers:** no base gets a bank byte of $AB-$AF. The bases and where their bank bytes come from are listed in "Other references" above and in `stage_banks.md`.
+- **`MVN`/`MVP`:** banks $00, $7F, $86 and $8C only.
+- **Data bank:** $AF only in the animation routines ($04:8EF2, $04:8F24), reading the structures.
+- **8-bit immediates `#$8C`-`#$91` and `#$AB`-`#$AF`** in traced code of banks $00-$08: 36 sites. All but two are constants:
+  - **Data bank** (the two that are not constants): `#$8D` at $00:D57E (sprite builder) and `#$AF` at $04:8EF2 (animation advance). Both are pushed and pulled as DB for the reads described in `sprite_banks.md`.
+  - **Sprite number** stored to +$16: $00:A25D, $00:A2E0, $00:A38A, $00:A43F (`#$AD`), $01:EEDB (`#$90`), $03:8E00 (`#$AB`), $03:9C8E (`#$8E`), $03:9E21 (`#$8C`), $07:9906 (`#$8D`), $08:8061 and $08:E94C (`#$91`), $08:A7B1 (`#$AC`).
+  - **High byte of a sprite set address** stored to +$32 (already `data_pointer_halves`): $03:8C70, $03:9C8A, $03:A5C8.
+  - **Low byte of a hitbox address** stored to +$20: $03:9CDB (`#$AE`, with +$21 = $BF), $08:BE9D and $08:BEC5 (with +$21 = $D5).
+  - **Sound number** for `apu_queue_sound_long`: $01:9041 (`#$AF`), $08:A875 (`#$AE`).
+  - **Text box number** for `text_box_task_start`: $00:A74F (`#$8F`), $00:A8C1 (`#$90`).
+  - **Colour math** `$2131` and its shadow $CA: $07:F645, $08:9C0C (`#$AF`).
+  - **RAM fill**: `#$90` into $7F:D000-$7F:D027 and $7F:D100-$7F:D127 at $00:C403.
+  - **Object fields**: +$37 at $02:922E (`#$8C`) and $02:9240 (`#$AE`); +$03 at $07:C063 (`#$8C`).
+  - **Compares**: $02:E4FA, $02:E50A, $02:E517 (`CMP #$8E` with the counter $1F83,X); $08:D626 (`CMP #$AF` after `CMP #$B0`).
+  - **Arithmetic**: $03:B7B9 (`ADC #$90` to a 4-bit value, then doubled into Y) and $07:80E5 (`ADC #$AB` into $08).
+- **`PEA`** with a byte in range: only `PEA $0Exx` (13 sites), which set the direct page.
+- **Untyped 3-byte values:** the untyped `db` runs of banks $00-$08 hold 1,480 windows with a middle byte of $80 or more and a third byte of $0D-$11, $2B-$2F or their mirrors. 324 equal a metasprite table, list or frame start, an animation structure start, or a DMA source start:
+  - 301 are the source words of bank $05 sprite set frame entries (15 of them have the same start as a `$98C5` record). Frame entries are read by field, and they are the open blocker above.
+  - 1 is in bank $00 at code_008B17's untraced bytes `A9 00 80 8D 02 43` (`LDA #$8000` / `STA $4302`), which straddle an operand and an opcode.
+  - 7 are in untraced code bytes of bank $04 (`E2 10 DA AE 10` and similar).
+  - 10 are in the bank $05 stage object lists ($05:82E2-$05:A593), whose 7-byte entries are read by field with DB $85.
+  - 5 are in bank $06 tables read with DB $86 as 8- or 16-bit values ($06:9822, $06:CF75, $06:E235, $06:E324, $06:E4BC).
+  
+  None is read as a 24-bit pointer. The only readers that take a bank byte of $8D-$91 or $AB-$AF from ROM data are the sprite builder (from `metasprite_table` and the lists) and the five DMA readers above.
+
+## Verdicts
+
+`python -m tools.shift_build --at <addr> --out <scratch>` was run for each bank, and each build was checked against the ROM shifted by one (see `sprite_banks.md`, "Shift verdicts").
+
+| Bank | Result | Verdict |
+| --- | --- | --- |
+| $2B | every reference is typed. `--at '$2B:AAE0'` is refused: no free byte at the end. `--at '$2B:8000'` builds (sha1 bb690b1f), but the tool drops the last $FF of the leading run, so nothing moves | not shiftable by `shift_build`. It needs a way to drop a byte from the leading $FF run, or a cascade |
+| $2C | every reference is typed. `--at '$2C:8000'` builds (sha1 be0e6a61): the 29 record words into $2C grow, the last $FF at $2C:FFFF goes, and every record source reads the same bytes | shiftable |
+| $2D | `--at '$2D:8000'` builds (sha1 0b1759d3), but the 96 untyped sprite set entries into $AD:8140-$FEBF no longer point at their tiles | blocked by the sprite set entries |
+| $2E | `--at '$2E:8000'` builds (sha1 4716a557), but the sprite set entries break. Also, the bank has no free byte: the tool removes a $00 at $2E:FFEE, which is tile data, because it treats the 18 trailing $00 bytes as padding | blocked by the sprite set entries and by having no free byte |
+| $2F | `--at '$2F:8000'` builds (sha1 14aeb08e), but the sprite set entries into $AF:8400-$9FFF break. `--at '$2F:A000'` (df32ee57) and `--at '$2F:A210'` (2e1bbcce) are right among known references | shiftable from $2F:A000 up, at a structure start. Blocked below $2F:A000 |

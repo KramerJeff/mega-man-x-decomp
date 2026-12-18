@@ -1,6 +1,6 @@
 # Shift blockers in banks $00 to $19
 
-## Status after Phase 2h Task 6
+## Status after Phase 2i Task 4
 
 | Bank | Status | Build |
 | --- | --- | --- |
@@ -17,15 +17,20 @@
 | $0A | shiftable by cascade into $0B (a `$00` byte before chain 10 at $0A:B185; see "Bank $0A cascade") | `build/shifted_0A.sfc` |
 | $0B | shiftable (a `$00` byte before chain 1b at $0B:8467) | `build/shifted_0B.sfc` |
 | $0C | shiftable (a `$00` byte before chain 46 at $0C:8229) | `build/shifted_0C.sfc` |
+| $0D-$11 | shiftable: a `$00` byte at $xx:8000, the last $FF of the bank goes; the metasprite table and lists are typed (Phase 2i Task 4, `sprite_banks.md`) | built in the scratchpad only, not in `build/` |
 | $12 | shiftable before the screens: a `$00` byte at $12:8000 moves the layouts, the last $FF of the gap at $12:8FFF goes (Phase 2h Task 5, `stage_banks.md`) | `build/shifted_12.sfc` |
 | $13, $14 | not shiftable: no free byte, and a cascade would push a screen table across a bank, which `[$18],Y` cannot read | refused |
 | $15-$19 | shiftable: a `$00` byte at $BB:8000, the last byte of the end $FF run goes (Phase 2h Task 5, `stage_banks.md`) | `build/shifted_15.sfc` to `build/shifted_19.sfc` |
 | $1A-$29 | not shiftable yet: no free byte; each bank ends with the `_a` part of a compressed graphics stream that crosses into the next bank, so only a cascade chain down to the padding in $2A can move them (Task 7; `graphics_banks.md`) | refused |
 | $2A | shiftable: a `$00` byte at $2A:82BC (the first stream start), the last $FF at $2A:FFFF goes, the 14 headers gfx_9b-gfx_a8 grow (Phase 2i Task 3, `graphics_banks.md`); an insert at $2A:8000 builds but lands inside stream $9A and is wrong | built in the scratchpad only, not in `build/` |
+| $2B | not shiftable by `shift_build`: every reference is typed, but the $FF run is at the start ($2B:8000-$2B:AADF) and the data runs to $2B:FFFF, so an insert at $2B:AAE0 is refused and one at $2B:8000 moves nothing (Phase 2i Task 4, `graphics_banks.md`) | refused |
+| $2C | shiftable: a `$00` byte at $2C:8000, the last $FF at $2C:FFFF goes, 29 DMA record words grow | built in the scratchpad only |
+| $2D, $2E | blocked: the bank $05 sprite set frame entries name tiles here as a word plus a run-time buffer offset that is not proved to be 0; $2E also has no free byte | builds, but wrong |
+| $2F | shiftable from $2F:A000 up, at an animation structure start; blocked below $2F:A000 by the sprite set entries into $2F:8400-$2F:9FFF | built in the scratchpad only |
 
 The test `test_real_rom_shift_each_bank` builds each shiftable bank with a `nop` at its first instruction, or a `$00` data byte where the site is data, and checks that every changed byte is an operand, table word, data table word, vector or `code_pointer_halves` immediate whose value grew by exactly one (for a halves pair the combined address), or a header checksum byte. Words that grew: $00 2,071 (1,480 operands, 588 table words, 1 vector, 2 halves), $01 1,136, $02 3,295, $03 1,297, $04 3,992 (including all 131 data table words), $07 1,103, $08 1,025. Nothing else differs from the ROM shifted by one byte.
 
-Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs, plus the 6 sprite set half pairs typed in Phase 2h Task 5d. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Bank $06 is proved only among known references at $06:E3A0 (`test_real_rom_forced_shift_bank_six`, see `bank_06.md`); it still waits for the trace (6 references) and more typing. Banks $12-$19 are covered by the stage bank proof (see "Stage banks $12-$19"); banks $0D-$11 are not covered.
+Phase 2f Task 6 added $05, $0B and $0C to the same test, with the strict classifier and a data byte instead of a `nop`. Bank $05 moved 36 operands, 600 data table words and 2 data pointer pairs, plus the 6 sprite set half pairs typed in Phase 2h Task 5d. Bank $0B moved 42 upload table offsets and bank $0C 2 (see "Banks $0A, $0B and $0C"). Bank $06 is proved only among known references at $06:E3A0 (`test_real_rom_forced_shift_bank_six`, see `bank_06.md`); it still waits for the trace (6 references) and more typing. Banks $12-$19 are covered by the stage bank proof (see "Stage banks $12-$19"). Banks $0D-$11 and $2B-$2F are checked by scratch builds only (see "Sprite and tile banks"), not by a test.
 
 What changed in the tools: `shift_build` trims the $FF run before a labelled tail (bank $00), `code_pointer_halves` types the two split task addresses, `data_tables` types the two bank $04 pointer tables, and `shift_build` refuses bank $06 (and any bank with yield-dependent refs) unless `--force`.
 
@@ -194,3 +199,16 @@ The 169 long pointers in the header table at $86:F6F7 are the only references in
 `shift_build --at <first stream start>` builds $2A at $2A:82BC and refuses $1A-$29 (no free byte, and the last bytes are not an upload payload). In the $2A build the bytes $2A:82BC-$2A:F908 move one later, the last $FF at $2A:FFFF goes, the 14 headers gfx_9b-gfx_a8 grow by one, nothing else changes besides the header checksum, and all 169 streams decompress to the same bytes (sha1 eee4c2951de48eaa675a6d1ab23322ddd3ddf4ba, scratchpad only, not booted). `--at '$2A:8000'` is accepted because it is the start of the asset `gfx_9a_b`, but the `$00` lands inside stream $9A and the ROM is wrong.
 
 $1A-$29 each end with a stream that crosses into the next bank. The decompressor moves to the next bank on any wrap of Y, so a stream may cross at any byte, and a cascade like the one for bank $0A can push one byte per bank down to the 1,783 bytes of $FF padding at the end of $2A. That is Task 7.
+
+## Sprite and tile banks $0D-$11 and $2B-$2F (Phase 2i Task 4)
+
+The metasprite table at $8D:8000, its 176 lists and the animation table at $AF:A000 are `long_data_tables`; the frames stay `db` with a label each. The DMA records that name $2B-$2F (`$86:98C5` lists, `$86:9AB4`, `stage_vram_upload_offsets`) are 27 `record_pointers` runs with `long: true`. `sprite_banks.md` and `graphics_banks.md` have the proofs.
+
+- $0D-$11 build at $xx:8000 with only typed words changed; every frame reads the same through the shifted tables.
+- $2C builds at $2C:8000 with only the 29 DMA record words changed.
+- $2F builds at $2F:A000 and at any animation structure start; an insert inside a structure is refused through 158 `offset_tables` entries.
+- $2B has its free bytes at the start, which `shift_build` cannot use.
+- $2D, $2E and $2F below $A000 are blocked by the bank $05 sprite set entries. Their source word gets `$7F:8000` + 2 × (+$10) added at run time, and that offset is not proved to be 0 (`graphics_banks.md`, "Bank $05 sprite set frames").
+- `shift_build` treats the 18 trailing `$00` bytes of $2E as padding and removes one, but they are tile data.
+
+sha1s (scratchpad, not booted): $0D 154d450045c3265df38ba333c5c96223400e9030, $0E 76a69a74c0b1d2c48a4e59bbedbe5a88cb979b0a, $0F e37ac94d69ceb7bbcbca21291d61646920ff75cf, $10 f10e6f62a267d1d4dee53204d19857b22f7ca647, $11 2a0a7b4567c69c80e333f2da52e4b0d993b7bdf7, $2C be0e6a612164210c3c100d60b925c7d70318ca68, $2F at $A000 df32ee57361a98ffaa406a29b72918b5dd4caaf9.

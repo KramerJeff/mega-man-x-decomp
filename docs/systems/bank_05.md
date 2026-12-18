@@ -77,6 +77,8 @@ Six more pointers are pairs of 8-bit immediates, `LDA #lo`/`STA $31` then `LDA #
 
 So 27 sets are referenced. Each one parses as a set whose frames have source banks $AD, $AE, $AF, $8C or $7F.
 
+The tile source of a frame entry is its word plus `$7F:8000` + 2 × (+$10), the object's stream offset in the decompression buffer ($04:8FEF, $04:9032-$04:9039). The add is done for every bank. So for an entry with a ROM bank ($AD, $AE, $AF or $8C) the word is a ROM address only if that slot holds 0. The evidence says it does, but it is not proved (`graphics_banks.md`, "Bank $05 sprite set frames"). So the entries stay untyped, and they block a shift of $2D, $2E and the lower part of $2F (Phase 2i Task 4).
+
 Other writes to +$31 do not hold a bank $05 address: the other 8-bit stores belong to handlers that use +$31 as a counter, and the six pairs of 8-bit immediates listed above are pointer halves, not counters; `ADC $31` at $01:B02C/$01:B04E adds a step to a set address already there (relative, so it still lands right); $01:AED2, $02:A3E5 and $02:B948 store a position or a camera limit. $07:D062 is the table-fed store above.
 
 ## Hints added

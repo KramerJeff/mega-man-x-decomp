@@ -1333,8 +1333,7 @@ ALLOWED_SET_START_COINCIDENCES = frozenset(
     for a in (
         0x0484B6, 0x048A50, 0x05A671, 0x05A819, 0x05AB2F, 0x05AB34, 0x05ACDB, 0x05ACE0, 0x05ACE5,
         0x05ACEA, 0x05AD2B, 0x05AD30, 0x05AD35, 0x05AD3A, 0x05C0A5, 0x05C35F, 0x05C43F, 0x05CC25,
-        0x05D8B3, 0x05EEC9, 0x0682EC, 0x06992E, 0x06BBFE, 0x0D8C1E, 0x0D8C27, 0x0D92A1, 0x0D9464,
-        0x0D9CE6, 0x0DC935, 0x0DC9CE, 0x0EB206, 0x0EB20A, 0x0FAD2D, 0x0FADF6,
+        0x05D8B3, 0x05EEC9, 0x0682EC, 0x06992E, 0x06BBFE, 0x0DC935, 0x0DC9CE, 0x0EB206, 0x0EB20A, 0x0FAD2D, 0x0FADF6,
     )
 )
 DB_BYTES = re.compile(r"\$([0-9A-Fa-f]{2})")
@@ -1610,7 +1609,7 @@ BANK_SIX_ALLOWED_RANGES = (
     ("unreached block $04:833D", 0x04833D, 0x048EEA, None),
 )
 BANK_SIX_ALLOWED_WORDS = frozenset(
-    ("db", a) for a in (0x068ADF, 0x068B5D, 0x0699F4, 0x06CCD2, 0x06CD5B, 0x06CFCC)
+    ("db", a) for a in (0x068ADF, 0x068B5D, 0x06CCD2, 0x06CD5B, 0x06CFCC)
 )
 BANK_SIX_OPEN_BLOCKERS = frozenset({("imm", 0x00B175)})
 
@@ -1641,7 +1640,7 @@ def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, 
     starts = _bank_six_starts(real_check, real_asm_lines)
     assert len(starts) == 59
     found = {(kind, a, value) for kind, a, value in untyped_words if value in starts}
-    assert len(found) == 157
+    assert len(found) == 151
     used = {name: 0 for name, *_ in BANK_SIX_ALLOWED_RANGES}
     used["word"] = 0
     open_words = set()
@@ -1787,7 +1786,8 @@ def test_real_rom_every_offset_table_refuses_an_insert_after_its_base(tmp_path, 
     hints = load_project_hints(ROOT)
     tables = hints.offset_tables
     bank_five = set(_bank_five_offset_ends(rom, sprite_set_starts))
-    assert {t.note for t in tables} == BANK_SIX_OFFSET_NOTES | bank_five
+    animation = set(_sprite_animation_offset_ends(rom))
+    assert {t.note for t in tables} == BANK_SIX_OFFSET_NOTES | bank_five | animation
     for table in tables:
         assert f"inside offset table {table.note} " in offset_table_refusal(hints, canonical(table.base) + 1)
         assert offset_table_refusal(hints, canonical(table.base)) is None
@@ -1917,12 +1917,38 @@ def _bank_five_offset_ends(rom, starts):
     return ends
 
 
+SPRITE_ANIM_TABLE = 0x2FA000
+SPRITE_ANIM_COUNT = 176
+SPRITE_ANIM_UNREFERENCED = 0x2FAEE3
+
+
+def _sprite_animation_offset_ends(rom):
+    byte, word, offsets = _walker(rom)
+
+    def last_byte(a):
+        while not byte(a + 1) & 0x80:
+            a += 3
+        return a + 4
+
+    starts = {0x2F0000 | word(SPRITE_ANIM_TABLE + 3 * i) for i in range(SPRITE_ANIM_COUNT)}
+    starts.add(SPRITE_ANIM_UNREFERENCED)
+    ends = {}
+    for base in starts:
+        targets = [base + v for v in offsets(base, base)]
+        ends[f"sprite_anim_{base & 0xFFFF:04x}"] = (base, max(last_byte(t) for t in targets))
+    return ends
+
+
 def test_real_rom_offset_table_ends_are_walked_from_the_rom(rom, real_check, sprite_set_starts):
     from tools.hints import load_project_hints
 
     hinted = {t.note: (canonical(t.base), canonical(t.end)) for t in load_project_hints(ROOT).offset_tables}
-    walked = _bank_six_offset_ends(rom) | _bank_five_offset_ends(rom, sprite_set_starts)
-    assert len(walked) == 38
+    walked = (
+        _bank_six_offset_ends(rom)
+        | _bank_five_offset_ends(rom, sprite_set_starts)
+        | _sprite_animation_offset_ends(rom)
+    )
+    assert len(walked) == 196
     assert hinted == walked
 
 

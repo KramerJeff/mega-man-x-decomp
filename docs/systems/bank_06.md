@@ -97,7 +97,7 @@ Like the bank $05 scan, this takes every untyped 16-bit word in banks $00-$0F (t
 
 Result of the first scratch scan: 166 words. The test in "The scan as a test" uses a stricter start definition (59 starts, 157 words), so its numbers differ. 19 are the known blockers (`ADC #$F1B7` at $00:B175 and the 13 words of `camera_region_table`, plus the raw operands, which the scan does not list because they are operands of absolute reads, not immediates). The rest are not pointers:
 
-- Banks $0D-$0F (115 words). The only code that reads these banks is the sprite builder at $00:D582-$00:D7CD, which runs with DB $8D, and its long reads of `$8D:8000`/`$8D:8002`; it reads metasprite entries and 3-byte long pointers. No value read from these banks is used as an address with DB $86.
+- Banks $0D-$0F (115 words). The only code that reads these banks is the sprite builder at $00:D582-$00:D7CD, which runs with DB $8D, and its long reads of `$8D:8000`/`$8D:8002`; it reads metasprite entries and 3-byte long pointers. No value read from these banks is used as an address with DB $86. Since Phase 2i Task 4 the table and lists in $0D:8000-$0D:AA56 are typed `dl` words (`sprite_banks.md`), so the 5 words found there are gone and the test finds 151 words, not 157.
 - Bank $0C (7 words: $D0B4, $DBAE, $DD2A, $DD39, $DE19, $FD7B, $FD9A). Bank $0C after the sound sample sets is read only as a source with bank $8C: sprite frame entries name bank $8C for their tile DMA, and the `MVN` at $00:9038 copies from $8C to $7F. These bytes are tiles.
 - Bank $05 sprite frames (8 words: $AAE6, $AAEC, $AAF1, $B0CB, $B0DF, $B0EE, $B0F3, $B375). Each is the source bank byte $7F of a 5-byte frame entry followed by the entry's last byte $E4. Frame entries are read by field.
 - Bank $05 palettes (10 words: $BFC3, $BFD1, $C4E9, $C6AB, $CAF3, $CF6B, $DC2F, $EE23, $EF6F, $F127). All are at odd addresses inside the 32-byte-aligned palettes from $05:B700, so each straddles two colours.
@@ -105,7 +105,7 @@ Result of the first scratch scan: 166 words. The test in "The scan as a test" us
 - $02:FCF6, $02:FCFD (`LDA $E47F,X`) and $02:FD03 (`LDA $E480,X`): dead code at $02:FCED-$02:FD08, after `BRA $FD09` at $02:FCEB with nothing branching in. $02:FD97 (`SBC $E4BC`): dead code at $02:FD92-$02:FD9E, after `BRA $FD9F` at $02:FD90. These are real reads of bank $06 tables, but they never run.
 - $04:8B62: the bytes of a `BNE` (`D0 EC`) in the unreached block $04:833D-$04:8EE9.
 - $06:8ADF and $06:8B5D: an HDMA line count $04 and a one-byte value $E5, inside the HDMA tables that `$86:8988` points at. The queue entry made at $00:A4D9-$00:A4F5 uses mode 0 (one byte per line) to register $32 (colour data).
-- $06:99F4: the source address word of a 7-byte DMA record (size, VRAM address, source address, source bank $AE) reached from `$86:98C5` and read by $00:8A87. It is an address in bank $AE.
+- $06:99F4: the source address word of a 7-byte DMA record (size, VRAM address, source address, source bank $AE) reached from `$86:98C5` and read by $00:8A87. It is an address in bank $AE. Since Phase 2i Task 4 it is part of a typed long record word (`dl`), so the test no longer finds it.
 - $06:CCD2: bytes of the signed byte table at $86:CCD0; $02:C610 reads it with `LDA $CCD0,X` and `ORA #$FF00`, so only the low byte is used.
 - $06:CD5B: bytes of the table at $86:CD37, read 8-bit by $02:D17C.
 - $06:CFCC: the x and y bytes of a 5-byte hitbox record at $86:CFCC (the bytes repeat every 5); $08:9D9E sets +$20 to `#$CF94` plus a record offset.
@@ -241,3 +241,9 @@ The five do not overlap: $A25F and $A260 touch, and `shift_build` allows an inse
 ## Not moved by the $06:E3A0 insert
 
 Everything below $06:E3A0 stays where it is, so the hitbox records, the field tables, the palette set and weapon palette records, the HDMA tables and the pointer tables listed above do not need typing for that insert. They are what blocks a whole-bank shift.
+
+## Phase 2i Task 4: DMA records into $2B-$2F
+
+The DMA records in this bank that name banks $AB-$AF now have their source words typed. Each run is a `record_pointers` entry with `long: true`: 20 lists from `$86:98C5` (38 records), the 19 records at $86:9AF4-$86:9B78 from `$86:9AB4`, and 6 record lists in `stage_vram_upload_offsets` (7 records). That is 64 long data table words. The tables `$86:98C5` and `$86:9AB4` themselves stay untyped. `graphics_banks.md` ("Tile banks $2B-$2F") has the formats and the records that stay untyped: the four `$7F` records, the false record at $9AB4 that words 64-79 of `$86:98C5` point at, and the $03:0100 record at $9B79.
+
+`LDA #$8000` at $00:8ACC is not a pointer into bank $06 or any other bank. It is the second half of a record that $00:8A87 splits at a bank end: source $8000 of the next bank. No record in the ROM is split.

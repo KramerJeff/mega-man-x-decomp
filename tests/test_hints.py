@@ -478,12 +478,12 @@ def test_record_pointer_sites_count_past_bank_refused():
         hints_module.record_pointer_sites(rom, rp)
 
 
-def test_record_pointers_cover_the_same_719_words_on_real_rom(real_check):
+def test_record_pointers_cover_the_same_783_words_on_real_rom(real_check):
     rom = real_check.rom
     sites = set()
     for rp in real_check.hints.record_pointers:
         sites.update(rom_module.canonical(s) for s in hints_module.record_pointer_sites(rom, rp))
-    assert len(sites) == 719
+    assert len(sites) == 783
     cycle = set()
     for i in range(30):
         pc = rom_module.snes_to_pc(0x058022 + 2 * i)
@@ -514,7 +514,7 @@ def test_record_pointers_cover_the_same_719_words_on_real_rom(real_check):
             rec += 3
     known = cycle | palette | weapon
     assert known <= sites
-    assert len(sites - known) == 169
+    assert len(sites - known) == 233
     assert (len(cycle), len(palette), len(weapon)) == (104, 274, 172)
 
 
