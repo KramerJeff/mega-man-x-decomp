@@ -5,13 +5,15 @@
 | State | Routine | What it does |
 | --- | --- | --- |
 | 0 | `stage_select_init` ($BCE1) | Clears the menu bytes, sets the cursor (+$1D) from `wram_level_id` (1 if it is 0; 9 when +$1E says the Sigma entry is open), loads palettes, draws the panels with `vram_tilemap_rect_queue_long`, and builds the HDMA tables. |
-| 2-6 | $BE00, $BE34, $BE52 | Cursor movement and confirm (not studied in detail). |
+| 2 | `stage_select_state_open` ($BE00) | Rebuilds the HDMA table each frame; every 3 frames counts +$0F down and moves the panels with `stage_select_hdma_scroll_set`. At 0 it shows BG1-BG3 and objects ($17), frees the four HDMA channel records it took and goes to state 4. |
+| 4 | `stage_select_state_input` ($BE34) | Cursor input ($BF36 and $C0B3, not studied). B or Y (bits 7 and 6 of `wram_pad1_pressed_hi`) runs `stage_select_confirm`. |
+| 6 | `stage_select_state_chosen` ($BE52) | The chosen stage: 11 sub-states, the first plays sound $2D and queues command $F6; the rest were not studied. |
 
 The cursor is +$1D: 1-8 for the eight Mavericks, 9 for the Sigma stages. `data_069B79` and `data_069B82` give the cursor's screen position for each value.
 
 ## Choosing a stage
 
-The confirm step ($BFD2) jumps through the table at $BFDE by the cursor grid position (+$07 × 4 + +$04) and lands on one of eight two-instruction entries that load a level number and branch to `stage_select_set_level` ($C043):
+`stage_select_confirm` ($BFD2) jumps through the table at $BFDE by the cursor grid position (+$07 × 4 + +$04) and lands on one of eight two-instruction entries that load a level number and branch to `stage_select_set_level` ($C043):
 
 | Entry | Level |
 | --- | --- |

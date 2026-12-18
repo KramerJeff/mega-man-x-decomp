@@ -123,7 +123,7 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | `boss_intro_scroll_y` | $9F76 | Moves the camera and BG2 objects vertically during the boss intro. |
 | `stage_load_at_checkpoint` | $9D9E | Clears the graphics set tables, loads the stage's palettes, layout (`stage_layout_load`) and solid tiles, places the cameras at the checkpoint (`checkpoint.md`) and draws both layers (`bg_draw.md`). `stage_start` and `demo_start` use it. |
 | `stage_check_pause` | $9E68 | Opens the pause menu (`pause_menu.md`). |
-| `shots_push_off_screen` | $9F0F | For every object in sprite lists 2 and 3 that is a player shot ($1228-$1427) or in the $0C98 list, sets its X to camera X + $180, off the right of the screen. `stage_play_frame` and `demo_play` run it when the pause menu closes with bit 6 of `wram_pause_request` set (they also set the player's +$0E to 1 then). |
+| `shots_push_off_screen` | $9F0F | Walks all 32 entries of sprite lists 1 and 2 (`wram_sprite_lists`+64 and +128, numbered as in `oam.md`); for every object there that is a player shot ($1228-$1427) or in the $0C98 list, sets its X to camera X + $180, off the right of the screen. `stage_play_frame` and `demo_play` run it when the pause menu closes with bit 6 of `wram_pause_request` set (they also set the player's +$0E to 1 then). |
 | `weapons_all_owned` | $9FEB | Builds a byte with one bit per Maverick weapon owned (bit 6 of the high byte of each `wram_weapon_energy` word, slots 7 down to 0) and compares it with $FF, so Z is set when all eight are owned. `stage_intro_check` ANDs the byte with `data_0688CD` by level to skip the intro of a beaten Maverick; `stage_clear` uses Z. |
 
 ## Tasks used by these states

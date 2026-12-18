@@ -25,11 +25,11 @@ The whole block is `wram_sprite_lists` ($0920, $180 bytes).
 4. `oam_draw_obj_list_0c38` ($D66B) draws the three $0C38-list objects that are active and on screen, then `oam_draw_player` ($D69C) draws the player at $0BA8 if its +$0E is set.
 5. `oam_draw_lists_back` ($D625) draws lists 3, 4 and 5.
 6. Flushes the last partial high-table byte, then hides (Y = $E0) every entry that was used last frame but not this frame: `wram_oam_used_prev` ($E3) against `wram_oam_next` ($E4).
-7. Stores the new count in $E3 and clears $E4, `wram_oam_hi_bits` ($E6) and the six list counts.
+7. Stores the new count in $E3 and, with 16-bit stores, clears $E4, `wram_oam_hi_index` ($E5), `wram_oam_hi_bits` ($E6) and the six list counts.
 
 Lower OAM entries are drawn in front, so list 0 is the frontmost and list 5 the backmost; the player sits between lists 2 and 3.
 
-`oam_draw_object` ($D6A7, X = object address) reads +$11 (bit 6 flips horizontally, low six bits are palette and priority bits merged into each piece), +$16 (index into `metasprite_table`), +$17 (frame, bit 7 ignored) and +$18/+$19 (a Y offset), and the position against `wram_obj_camera_x`/`_y`. For each piece of the frame it calls `oam_piece_position` ($D76A), which works out the screen X and Y (mirrored when flipped, 8 or 16 pixels wide by bit 5 of the piece's attribute byte) and returns carry set when the piece is off screen. On screen pieces get a tile, attributes and two high-table bits; every fourth piece flushes a byte to the high table, indexed by `wram_oam_hi_index` ($E5). When the high table is full the build stops.
+`oam_draw_object` ($D6A7, X = object address) reads +$11 (bit 6 flips horizontally, low six bits are palette and priority bits merged into each piece), +$16 (index into `metasprite_table`), +$17 (frame, bit 7 ignored), +$18 (added to every piece's tile number), +$19 (a signed Y offset, sign-extended and added to Y), and the position against `wram_obj_camera_x`/`_y`. For each piece of the frame it calls `oam_piece_position` ($D76A), which works out the screen X and Y (mirrored when flipped, 8 or 16 pixels wide by bit 5 of the piece's attribute byte) and returns carry set when the piece is off screen. On screen pieces get a tile, attributes and two high-table bits; every fourth piece flushes a byte to the high table, indexed by `wram_oam_hi_index` ($E5). When the high table is full the build stops.
 
 ## Saving the sprite state
 

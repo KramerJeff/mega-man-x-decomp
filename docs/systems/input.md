@@ -6,9 +6,9 @@ NMI reads the joypads into `wram_pad1_*` and `wram_pad2_*` (`boot_and_interrupts
 
 `PLAYER_PAD` is three 16-bit words: held (+$36), held last frame (+$38) and newly pressed (+$3A).
 
-`player_pad_update` ($E543) copies held to last frame, builds the new held word and sets pressed = held AND NOT last frame. The low four bits of the high byte are the d-pad (low four bits of `wram_pad1_held_hi`). The six game actions, made by `player_pad_map_buttons` ($E580), sit in bits 5-7 of both bytes.
+`player_pad_update` ($E543) copies held to last frame, builds the new held word and sets pressed = held AND NOT last frame. The low four bits of the high byte are the d-pad (low four bits of `wram_pad1_held_hi`). The six game actions, made by `player_pad_map_buttons` ($E580), sit in bits 4, 5 and 7 of the low byte and bits 4, 6 and 7 of the high byte.
 
-`player_pad_map_buttons` builds a byte of the twelve pad buttons in $02, then for each of the six entries of `wram_button_config` ($7E:FFC0-$7E:FFC5) sets one action bit if all the buttons in that entry's mask are held. An entry of 0 never matches. Entries 2, 3 and 4 become bits 7, 6 and 5 of the low byte; entries 5, 0 and 1 become bits 7, 6 and 5 of the high byte. The option mode screen edits the entries (`option_and_password.md`).
+`player_pad_map_buttons` works on a byte that `player_pad_update` builds in $02 from `wram_pad1_held` and `wram_pad1_held_hi`: the eight buttons that are not the d-pad, B, Y, A, X, L, R, Select and Start in bits 7 to 0; then for each of the six entries of `wram_button_config` ($7E:FFC0-$7E:FFC5) sets one action bit if all the buttons in that entry's mask are held. An entry of 0 never matches. Entries 2, 3 and 4 become bits 7, 5 and 4 of the low byte; entries 1, 0 and 5 become bits 7, 6 and 4 of the high byte (the `ROR`/`LSR`/`ROR` order leaves bit 6 of the low byte and bit 5 of the high byte clear). `stage_check_pause` tests bit 4 of the pressed high byte, so entry 5 is the pause action. The option mode screen edits the entries (`option_and_password.md`).
 
 `player_pad_action_held` ($E9CF) returns non-zero if any action bit of either byte is held (bits 4-7 of the two bytes ORed). `text_box_task` uses it to wait for a button.
 

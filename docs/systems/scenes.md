@@ -9,7 +9,7 @@ D is the object at $0E68. States, table $A652:
 | State | Routine | What it does |
 | --- | --- | --- |
 | 0 | `opening_scene_setup` ($A658) | BG mode 1, $1F11/$1F12 = 4, palettes $174 and $12, graphics lists $20 and $58 (`gfx_list_load_inline`), level $23 (the scene room) and `stage_layout_load`, then more set-up. |
-| 2 | $A703 | The scene itself (14 sub-states, table $A72F). |
+| 2 | `opening_scene_state_play` $A703 | Saves the camera position as last frame's, runs the scene's sub-state (14 sub-states, table $A72F). Any button held skips to state 4. |
 | 4 | `opening_scene_finish` ($A905) | Sets the object's +$35 (which ends the loop), fades out, sets `wram_game_submode` to 4 (the title screen) and kills task 3 (the text box). |
 
 `opening_scene_yield` ($A930) is the loop's yield: it sets D to 0 around `task_yield`, because the scheduler's slot code reads the task slots in direct page.
@@ -23,8 +23,10 @@ D is the object at $0E68. States, table $ABB4:
 | State | Routine | What it does |
 | --- | --- | --- |
 | 0 | `weapon_get_scene_setup` ($ABBA) | BG mode 1, main screen BG1, BG2 and objects ($13), $1F11/$1F12 = 4, song $27, palette $170, then more set-up. |
-| 2 | $ACA4 | The scene (16 sub-states, table $ACDC). |
+| 2 | `weapon_get_scene_state_play` $ACA4 | Saves the camera and BG2 positions, runs the sub-state (16 sub-states, table $ACDC), skips to state 4 on a held button, then ends with `weapon_get_scene_objects_update`. |
 | 4 | `weapon_get_scene_finish` ($AF05) | Sets +$35, fades out and kills task 3. |
+
+`weapon_get_scene_objects_update` ($AF49) runs the player shots, the $1928 list, `camera_update`, `bg2_scroll_update`, the $0C38 and $0C98 lists, then `oam_build` with D = 0, and clears $1F0D.
 
 `weapon_get_scene_yield` ($AF3F) is the same D = 0 yield as `opening_scene_yield`; the two routines are byte-for-byte copies.
 

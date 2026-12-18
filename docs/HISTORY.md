@@ -88,3 +88,4 @@ Bank $00 now lives in 26 files under `asm/engine/` (`config/layout.yaml`); `asm/
 | `asm/bank_00.asm` $00:EE85-$00:F31F | `asm/engine/password.asm` |
 | `asm/bank_00.asm` $00:F320-$00:FFA3 | `asm/engine/object_types.asm` |
 | `asm/bank_00.asm` $00:FFA4-$00:FFFF | `asm/bank_00.asm` (unchanged) |
+2026-12-18: Phase 3a Task 5 fix round 1: 26 more bank $00 names for the camera, BG2 scroll, stage select, scene, pause and text box states that notes gave only by address (184 in all); the action bit layout in `input.md` corrected; `docs/ISSUES.md` logs indexed `wram_weapon_energy` reads printed as `wram_sub_tanks+2,x`. Progress: named routines 311, documented routines 304. Operand counts and the three shifted sha1s unchanged.

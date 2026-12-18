@@ -22,7 +22,7 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:00A3 | `wram_vram_queue_size` | 0x1 | `dma.md` |
 | $7E:00A4 | `wram_vram_inline_queue_size` | 0x1 | `dma.md` |
 | $7E:00A5-$7E:00A6 | `wram_vram_wram_queue_size` | 0x2 | `dma.md` |
-| $7E:00A7-$7E:00A8 | `wram_pad1_held` | 0x2 | none |
+| $7E:00A7-$7E:00A8 | `wram_pad1_held` | 0x2 | `input.md` |
 | $7E:00A8 | `wram_pad1_held_hi` | 0x1 | `input.md` |
 | $7E:00A9-$7E:00AA | `wram_pad1_prev` | 0x2 | none |
 | $7E:00AA | `wram_pad1_prev_hi` | 0x1 | `boot_and_interrupts.md` |
@@ -156,8 +156,8 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1F7E | `wram_capsule_visit_count` | 0x1 | none |
 | $7E:1F80 | `wram_lives` | 0x1 | `game_modes.md` |
 | $7E:1F81 | `wram_checkpoint` | 0x1 | `checkpoint.md` |
-| $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md` |
-| $7E:1F87-$7E:1F96 | `wram_weapon_energy` | 0x10 | `pause_menu.md` |
+| $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md`; indexed reads of `wram_weapon_energy` print as `wram_sub_tanks+2,x`/`+3,x`, see below |
+| $7E:1F87-$7E:1F96 | `wram_weapon_energy` | 0x10 | `pause_menu.md`; indexed reads of `wram_weapon_energy` print as `wram_sub_tanks+2,x`/`+3,x`, see below |
 | $7E:1F99 | `wram_upgrade_flags` | 0x1 | `pause_menu.md` |
 | $7E:1F9A | `wram_max_health` | 0x1 | `player.md` |
 | $7E:1F9B | `wram_intro_stage_done` | 0x1 | `game_modes.md` |
@@ -190,3 +190,5 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7F:8300-$7F:83FF | `wram_gfx_set_attr` | 0x100 | `gfx_load.md` |
 | $7F:8400 | `wram_demo_state` | 0x1 | `input.md` |
 | $7F:B400-$7F:B589 | `wram_sprite_state_save` | 0x18a | `oam.md` |
+
+Indexed operands are named by their base address. Code that reads `wram_weapon_energy` with X = weapon × 2 or level × 2 often uses a base of $1F85 or $1F86, so it prints as `wram_sub_tanks+2,x` or `wram_sub_tanks+3,x` although it reaches `wram_weapon_energy` ($1F87) and up, not the sub tanks. See `docs/ISSUES.md` (2026-12-18).

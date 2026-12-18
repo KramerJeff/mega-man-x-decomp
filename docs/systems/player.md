@@ -18,6 +18,6 @@ Other player bytes already in `symbols/ram.txt` (`wram_player_blink_timer`, `wra
 
 ## Where the names appear
 
-After Phase 3a the `PLAYER_*` names appear 288 times in bank $01, 11 in bank $04 and 2 in bank $00 (in `checkpoint_place_object_long`, which bank $01 and `stage_clear_scene_scroll_in` call with D = $0BA8).
+After Phase 3a the `PLAYER_*` names appear 288 times in bank $01, 11 in bank $04 and 2 in bank $00 (in `checkpoint_place_object_long`, which bank $01, `stage_start` and `stage_clear_scene_scroll_in` call with D = $0BA8).
 
 The title screen reuses $0BA8 and $0E68 as its two sliding layers (`game_modes.md`, `title_layer_update`), but it reaches them with D set at run time, so no `PLAYER_*` name is printed there.

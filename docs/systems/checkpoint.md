@@ -25,6 +25,6 @@ A stage starts, and restarts after a death, at the checkpoint in `wram_checkpoin
 | --- | --- | --- |
 | `checkpoint_record_offset` | $E68E | Above. |
 | `checkpoint_place_cameras` | $E5F7 | Sets the BG2 object to state 2, then copies the record's camera, BG2 and limit words into both objects, the scroll shadows and the last-frame positions, and calls $01:80E3 with the +$1B byte. `stage_load_at_checkpoint` calls it. |
-| `checkpoint_place_object_long` | $E673 | `JSL` routine for the object D points at (the player, from `stage_clear_scene_scroll_in` and bank $01): sets its +$05/+$08 to the record's player position and +$64 to the +$1C byte. |
+| `checkpoint_place_object_long` | $E673 | `JSL` routine for the object D points at (the player, from `stage_start`, `stage_clear_scene_scroll_in` and bank $01): sets its +$05/+$08 to the record's player position and +$64 to the +$1C byte. |
 
 `stage_load_at_checkpoint` (`game_modes.md`) copies +0, +1 and +2 into $1F08-$1F0A.

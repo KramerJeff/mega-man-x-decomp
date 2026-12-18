@@ -90,7 +90,7 @@ The emitter names direct page operands with the `obj` struct in `config/structs.
 
 Phase 3a added the same hint at the other nine dispatch jumps: $00:D2CD (`obj_list_0c38_update`), $00:D342 (`item_dispatch`), $00:D359 and $00:D380 (the two $1928 loops), $00:D3AB and $00:D3CC (the two $1D08 loops), $00:D437 (`player_shot_dispatch`), $00:D48A (`obj_list_0c98_dispatch`) and $00:D4E7 (`enemy_shot_dispatch`). Each is the `JMP (table,X)` of a loop that has just pointed D at one of its slots, so every type handler the dispatcher reaches now starts with D = `obj`. Struct operands named went from 3441 to 6078 with these hints.
 
-The `obj` struct also names the fields explained in "Field pointers and speeds" below and in `oam.md`: `OBJ_ANIM` (+$16, animation script index), `OBJ_FRAME` (+$17), `OBJ_X_SPEED` (+$1A), `OBJ_Y_SPEED` (+$1C), `OBJ_GRAVITY` (+$1E), `OBJ_HITBOX` (+$20), `OBJ_PREV_X`/`OBJ_PREV_Y` (+$22/+$24) and `OBJ_SPRITE_SET` (+$31). +$27 is not named: it is a per-handler pointer in most objects but the health byte in the player (`player.md`).
+The `obj` struct also names the fields explained in "Field pointers and speeds" above and in `oam.md`: `OBJ_ANIM` (+$16, animation script index), `OBJ_FRAME` (+$17), `OBJ_X_SPEED` (+$1A), `OBJ_Y_SPEED` (+$1C), `OBJ_GRAVITY` (+$1E), `OBJ_HITBOX` (+$20), `OBJ_PREV_X`/`OBJ_PREV_Y` (+$22/+$24) and `OBJ_SPRITE_SET` (+$31). +$27 is not named: it is a per-handler pointer in most objects but the health byte in the player (`player.md`).
 
 ## Frame order (`objects_update_all`)
 
@@ -102,7 +102,7 @@ The `obj` struct also names the fields explained in "Field pointers and speeds" 
 6. If $1F19 is 0, in this order: the camera object at $1E48 (`camera_update`, $00:DDDB), `bg2_scroll_sync_object` ($00:D547), the BG2 scroll object at $1E88 (`bg2_scroll_update`, $00:DEDB). So $1F19 skips the player position copy, $01:9D67 and these three; its name stays narrow until what sets it is known.
 7. The $1928 list, the $1D08 list, then the $0C38 list.
 
-It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_dead`, `stage_clear_wait` and `stage_clear`. A scene routine at $00:AF49 (reached from `weapon_get_scene`) runs a shorter set: player shots, $1928 list, $00:DDDB, $00:DEDB, $0C38 list, $0C98 list.
+It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_dead`, `stage_clear_wait` and `stage_clear`. `weapon_get_scene_objects_update` ($00:AF49, `scenes.md`) runs a shorter set: player shots, $1928 list, `camera_update`, `bg2_scroll_update`, $0C38 list, $0C98 list.
 
 ## Shared helpers (bank $02)
 
