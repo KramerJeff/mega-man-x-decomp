@@ -27,7 +27,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted before an instruction, or one `$00` byte before data; see README "Relocation check")
 - `python -m tools.import_cdl file.cdl`
 - `python -m tools.import_db_trace LOG` (merges a Mesen2 log from `tools/mesen/db_trace.lua` into `config/db_trace.yaml`; see README "Data bank trace")
-- `python -m tools.extract_assets` (writes `assets/<name>.bin` for every range in `config/assets.yaml`; `assets/` is regenerated from the ROM on every `check_build` run and never committed); `--from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`, one asset per non-driver upload payload (split at a bank boundary into `_a`/`_b`)
+- `python -m tools.extract_assets` (writes `assets/<name>.bin` for every range in `config/assets.yaml`; `assets/` is regenerated from the ROM on every `check_build` run and never committed); `--from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`, one asset per layout piece (BRR sample, part or track) for blocks with a layout, and one per non-driver upload payload otherwise, split at a bank boundary into `_a`/`_b`
 
 ## Rules
 - Target ROM: `Mega Man X (USA) (Rev 1).sfc`, 1,572,864 bytes, sha1 `c65216760ba99178100a10d98457cf11496c2097`. LoROM.
