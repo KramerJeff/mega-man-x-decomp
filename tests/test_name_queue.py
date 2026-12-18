@@ -88,3 +88,13 @@ def test_cli_bank_accepts_dollar_hex_and_plain(monkeypatch, capsys):
     for text in ("$01", "0x01", "01"):
         name_queue.main(["--bank", text])
         assert capsys.readouterr().out.split() == ["code_018000", "1", "1", "0/0"]
+
+
+def test_conditional_branch_to_another_routine_does_not_merge_its_size():
+    cm = build(
+        {0x8000: b"\xEA\xF0\x04\x60\xEA\xEA\xEA\xEA\xEA\x60"},
+        Hints(entries=[Entry(0x8007, True, True)]),
+    )
+    found = routines(cm)
+    assert found[0x8000].size == 4
+    assert found[0x8007].size == 3

@@ -97,7 +97,7 @@ ENDS_PATH = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL", "BRK", "COP", "STP
 INDIRECT_MODES = {"absolute_indirect", "absolute_indirect_long", "absolute_x_indirect"}
 
 
-def _jump_target(instr):
+def jump_target(instr):
     if instr.mode == "long":
         return canonical(instr.operand)
     if instr.mode == "absolute":
@@ -312,7 +312,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
                             if target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ()):
                                 cm.indirect_targets.setdefault(addr, []).append(dest)
             elif mn in ("JSR", "JSL", "JMP", "JML"):
-                dest = _jump_target(instr)
+                dest = jump_target(instr)
                 ok = target(dest, addr, m8, x8, stack if mn in ("JMP", "JML") else ())
                 if mn in ("JSR", "JSL") and ok and dest in returns:
                     m8, x8 = returns[dest]
@@ -458,7 +458,7 @@ def _db_trace_origins(cm, values, callers):
             work.append(after)
     while work:
         addr = work.pop()
-        for dest, _ in _successors(cm, cm.instrs[addr]):
+        for dest, _ in successors(cm, cm.instrs[addr]):
             if dest not in cm.instrs or cm.data_bank.get(dest) is not None:
                 continue
             merged = origins.get(dest, frozenset()) | origins[addr]
@@ -563,7 +563,7 @@ def _step(instr, m8, x8, db, stack, imm):
     return db, stack, new_imm
 
 
-def _successors(cm, instr):
+def successors(cm, instr):
     mn = instr.mnemonic
     after = instr.addr + instr.size
     after += cm.inline_data.get(after, 0)
@@ -571,12 +571,12 @@ def _successors(cm, instr):
     if mn in ("JSR", "JSL"):
         callees = cm.indirect_targets.get(instr.addr)
         if callees is None:
-            callees = [] if instr.mode in INDIRECT_MODES else [_jump_target(instr)]
+            callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
         return [(c, True) for c in callees] + [(after, False)]
     if mn in ("JMP", "JML"):
         if instr.mode in INDIRECT_MODES:
             return [(c, False) for c in cm.indirect_targets.get(instr.addr, [])]
-        return [(_jump_target(instr), False)]
+        return [(jump_target(instr), False)]
     if mn in ("BRA", "BRL"):
         return [(canonical(instr.operand), False)]
     if mn in ENDS_PATH:
@@ -608,7 +608,7 @@ def _edge_targets(cm, instr, db):
 def _call_targets(cm, instr):
     callees = cm.indirect_targets.get(instr.addr)
     if callees is None:
-        callees = [] if instr.mode in INDIRECT_MODES else [_jump_target(instr)]
+        callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
     return callees
 
 
@@ -722,7 +722,7 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             if instr.mode in INDIRECT_MODES:
                 targets = cm.indirect_targets.get(instr.addr, [])
             else:
-                targets = [_jump_target(instr)]
+                targets = [jump_target(instr)]
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
@@ -733,7 +733,7 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
                 else:
                     join(dest, (out_db, out_stack, out_imm))
         else:
-            for dest, _ in _successors(cm, instr):
+            for dest, _ in successors(cm, instr):
                 join(dest, (out_db, out_stack, out_imm))
     return exits
 
@@ -818,7 +818,7 @@ def _track(cm, hints, summaries, view=None):
         out_db, out_stack, out_imm = _step(instr, m8, x8, db, stack, imm)
         for dest in _edge_targets(cm, instr, db):
             join(dest, (db, (), None))
-        for dest, is_call in _successors(cm, instr):
+        for dest, is_call in successors(cm, instr):
             if is_call:
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
@@ -916,7 +916,7 @@ def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
             if instr.mode in INDIRECT_MODES:
                 targets = cm.indirect_targets.get(instr.addr, [])
             else:
-                targets = [_jump_target(instr)]
+                targets = [jump_target(instr)]
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
@@ -927,7 +927,7 @@ def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
                 else:
                     join(dest, (out_d, out_stack, out_imm))
         else:
-            for dest, _ in _successors(cm, instr):
+            for dest, _ in successors(cm, instr):
                 join(dest, (out_d, out_stack, out_imm))
     return keeps
 
@@ -974,7 +974,7 @@ def track_direct_page(cm, hints):
         out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
         for dest in _edge_targets(cm, instr, cm.data_bank.get(addr)):
             join(dest, (None, (), None))
-        for dest, is_call in _successors(cm, instr):
+        for dest, is_call in successors(cm, instr):
             if is_call:
                 join(dest, (d, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
@@ -1048,7 +1048,7 @@ def _reset_path(rom, cm):
         instr = cm.instrs[addr]
         if instr.mnemonic in ("TCS", "TXS"):
             continue
-        work.extend(dest for dest, is_call in _successors(cm, instr) if not is_call)
+        work.extend(dest for dest, is_call in successors(cm, instr) if not is_call)
     return seen
 
 

@@ -3,12 +3,12 @@ import os
 import sys
 from dataclasses import dataclass, field
 
-from tools.rom import canonical
-from tools.trace import INDIRECT_MODES, _jump_target, _successors
+from tools.trace import INDIRECT_MODES, jump_target, successors
 
 RETURNS = {"RTS", "RTL", "RTI"}
 CALLS = {"JSR", "JSL"}
 TAIL_JUMPS = {"JMP", "JML", "BRA", "BRL"}
+BRANCH_MODES = {"relative", "relative_long"}
 
 
 @dataclass
@@ -17,7 +17,6 @@ class Routine:
     size: int = 0
     callers: int = 0
     callees: set = field(default_factory=set)
-    returns: bool = True
 
 
 def _direct_call(instr):
@@ -29,7 +28,7 @@ def routine_starts(cm):
     placed = cm.placed_instrs()
     for instr in placed.values():
         if _direct_call(instr):
-            starts.add(_jump_target(instr))
+            starts.add(jump_target(instr))
     for targets in cm.indirect_targets.values():
         starts.update(targets)
     for _, _, targets in cm.code_table_spans:
@@ -40,7 +39,6 @@ def routine_starts(cm):
 def _measure(cm, placed, starts, entry):
     seen = set()
     callees = set()
-    returns = False
     work = [entry]
     while work:
         addr = work.pop()
@@ -50,25 +48,19 @@ def _measure(cm, placed, starts, entry):
         instr = placed[addr]
         mn = instr.mnemonic
         if mn in RETURNS:
-            returns = True
             continue
         if mn in CALLS:
-            callees.update(cm.indirect_targets.get(addr, []) if instr.mode in INDIRECT_MODES else [_jump_target(instr)])
+            callees.update(cm.indirect_targets.get(addr, []) if instr.mode in INDIRECT_MODES else [jump_target(instr)])
             work.append(addr + instr.size + cm.inline_data.get(addr + instr.size, 0))
             continue
-        if mn in TAIL_JUMPS and instr.mode not in INDIRECT_MODES:
-            dest = _jump_target(instr) if mn in ("JMP", "JML") else canonical(instr.operand)
-            if dest != entry and dest in starts:
-                callees.add(dest)
+        branches = instr.mode in BRANCH_MODES
+        for dest, _ in successors(cm, instr):
+            if (mn in TAIL_JUMPS or branches) and dest in starts and dest != entry:
+                if mn in TAIL_JUMPS:
+                    callees.add(dest)
             else:
                 work.append(dest)
-            continue
-        for dest, _ in _successors(cm, instr):
-            if mn in TAIL_JUMPS and dest in starts and dest != entry:
-                callees.add(dest)
-            else:
-                work.append(dest)
-    return sum(placed[a].size for a in seen), callees, returns
+    return sum(placed[a].size for a in seen), callees
 
 
 def routines(cm):
@@ -77,12 +69,12 @@ def routines(cm):
     callers = {}
     for instr in placed.values():
         if _direct_call(instr):
-            dest = _jump_target(instr)
+            dest = jump_target(instr)
             callers[dest] = callers.get(dest, 0) + 1
     found = {}
     for addr in sorted(starts):
-        size, callees, returns = _measure(cm, placed, starts, addr)
-        found[addr] = Routine(addr, size, callers.get(addr, 0), callees, returns)
+        size, callees = _measure(cm, placed, starts, addr)
+        found[addr] = Routine(addr, size, callers.get(addr, 0), callees)
     return found
 
 
