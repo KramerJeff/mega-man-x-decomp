@@ -129,3 +129,11 @@ def test_check_build_prints_operand_counts(real_check, capsys):
     hardware = re.search(r"\nhardware operands named: (\d+)\n", out)
     assert named and int(named.group(1)) >= 4003
     assert hardware and int(hardware.group(1)) >= 370
+
+
+def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
+    assert check(result=real_check.build) == 0
+    out = capsys.readouterr().out
+    assert "\nram operands yield-dependent: 3714\n" in out
+    assert "\nhardware operands yield-dependent: 194\n" in out
+    assert out.index("hardware operands named:") < out.index("ram operands yield-dependent:") < out.index("hardware operands yield-dependent:")

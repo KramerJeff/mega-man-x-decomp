@@ -105,6 +105,8 @@ class Emitted(list):
     yield_ref_sites = frozenset()
     ram_operands = 0
     hardware_operands = 0
+    ram_operands_yield = 0
+    hardware_operands_yield = 0
     ram_defs = ()
     hardware_defs = ()
     spc_code_bytes = 0
@@ -615,11 +617,13 @@ def _plan_operands(cm, symbols, placed, data_plan, overrides, written):
         ):
             continue
         db = cm.label_db(addr)
+        from_keep = instr.mode not in LONG_MODES and cm.strict_db(addr) is None and addr in cm.keep_data_bank
         text = ram_operand(symbols, instr.operand, db, instr.mode)
         if text is not None:
             base = text.split("+")[0]
             ram_defs[base] = symbols.addr_for(base)
             written.ram_operands += 1
+            written.ram_operands_yield += from_keep
         else:
             text = hardware_operand(instr.operand, db, instr.mode)
             if text is None:
@@ -627,6 +631,7 @@ def _plan_operands(cm, symbols, placed, data_plan, overrides, written):
             base = text.split("|")[0]
             hardware_defs[base] = next(a for a, n in HARDWARE_ADDRESS.items() if n == base)
             written.hardware_operands += 1
+            written.hardware_operands_yield += from_keep
         operands[addr] = text
     return operands, ram_defs, hardware_defs
 

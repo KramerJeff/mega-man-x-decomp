@@ -11,7 +11,7 @@ Turn Mega Man X (USA) Rev 1 (sha1 c65216760ba99178100a10d98457cf11496c2097) into
 - ROM: the `.sfc` in the repo root, or the path in env `MMX_ROM`.
 
 ## Gate
-Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N`, `raw table words: N`, `long data table words: N`, `ram operands named: N` and `hardware operands named: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
+Run `python -m pytest`, then `python tools/check_build.py`. The second prints `raw data refs: N`, `raw indirect: N`, `raw jumps: N`, `raw table words: N`, `long data table words: N`, `ram operands named: N` and `hardware operands named: N`, `ram operands yield-dependent: N` and `hardware operands yield-dependent: N` lines, then must print `MATCH c65216760ba99178100a10d98457cf11496c2097`.
 
 ## Commands
 - `python -m pytest` (full suite, the gate; runs on pytest-xdist by default, about 50 seconds; one worker builds the real ROM once and shares it)
@@ -59,7 +59,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 ## Layout
 - `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `db_trace.yaml` (data bank values logged at task resumes and starts, merged by `tools/import_db_trace.py`), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, gfx_decompress, spc_opcodes, spc_decode, spc_trace
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, hardware, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, gfx_decompress, spc_opcodes, spc_decode, spc_trace
 - `tools/mesen/`: Mesen2 Lua scripts (`db_trace.lua` logs the data bank at task resumes and starts)
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)

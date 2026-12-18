@@ -106,6 +106,8 @@ def check(no_emit=False, result=None, root=None):
         print(f"long data table words: {result.emitted.long_data_table_words}")
         print(f"ram operands named: {result.emitted.ram_operands}")
         print(f"hardware operands named: {result.emitted.hardware_operands}")
+        print(f"ram operands yield-dependent: {result.emitted.ram_operands_yield}")
+        print(f"hardware operands yield-dependent: {result.emitted.hardware_operands_yield}")
         print(f"data pointer immediates: {result.emitted.data_pointer_immediates}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")

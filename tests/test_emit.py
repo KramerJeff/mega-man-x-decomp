@@ -2110,3 +2110,36 @@ def test_named_operands_assemble_to_same_bytes(tmp_path):
     assert main.index('incsrc "hardware.asm"') < main.index('incsrc "bank_00.asm"')
     assert "wram_test = $7E1F0C" in main and "wram_pair = $7E0030" in main
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def _keep_build(tmp_path, strict, keep, code=b"\xAD\x0C\x1F"):
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: strict for a in cm.instrs}
+    cm.keep_data_bank = {a: keep for a in cm.instrs} if keep is not None else {}
+    result = emit(rom, cm, Symbols(ram={0x7E1F0C: "wram_test"}), tmp_path)
+    return result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_keep_only_db_names_operand_and_counts_yield_dependent(tmp_path):
+    result, lines = _keep_build(tmp_path, None, 0x86)
+    assert "lda.w wram_test" in lines
+    assert result.ram_operands == 1 and result.ram_operands_yield == 1
+
+
+def test_strict_db_names_operand_without_yield_count(tmp_path):
+    result, lines = _keep_build(tmp_path, 0x86, 0x86)
+    assert "lda.w wram_test" in lines
+    assert result.ram_operands == 1 and result.ram_operands_yield == 0
+
+
+def test_unknown_db_in_both_views_stays_numeric(tmp_path):
+    result, lines = _keep_build(tmp_path, None, None)
+    assert "lda.w $1F0C" in lines
+    assert result.ram_operands == 0
+
+
+def test_hardware_operand_from_keep_view_counts_yield_dependent(tmp_path):
+    result, lines = _keep_build(tmp_path, None, 0x86, b"\x8D\x00\x21")
+    assert "sta.w INIDISP" in lines
+    assert result.hardware_operands_yield == 1
