@@ -35,7 +35,7 @@ Verdict: not shiftable yet. The insert the plan uses, at $06:E3A0, still has 6 r
 | $06:F52E-$06:F56E | a rising byte table (0, 3, 6, 9, ...) that no offset reaches | |
 | $06:F56F-$06:F5E6 | `gfx_list_table`: 60 pointers to graphics lists | $00:B2EF, $00:C5B6 (DB $86) and $00:B395 (raw) |
 | $06:F5E7-$06:F6F6 | graphics lists | $00:B2F8, $00:B39E |
-| $06:F6F7-$06:FA43 | 169 decompression headers of 5 bytes (length, address, bank $9A-$AA) | $00:B275, $00:B284, $00:B289, raw |
+| $06:F6F7-$06:FA43 | 169 decompression headers of 5 bytes (length, address, bank $9A-$AA); the long pointers are typed (`record_pointers`, `long: true`, Phase 2i Task 3) | $00:B275, $00:B284, $00:B289, raw |
 | $06:FA44-$06:FFFF | $FF padding | `shift_build` removes one byte here |
 
 ### Camera regions
@@ -53,7 +53,7 @@ The first level is typed too: `camera_region_table` is `{table: "$06:E4E2", coun
 
 `gfx_list_table` is read by the routine at $00:B2EB with Y = 2 × list number and DB $86 (its callers $00:C59B and $00:C5A3 run with $86), and by $00:C5B6 with DB $86. Each word is used with `LDA ($10),Y`, so the 60 words are bank $06 pointers; they are one `data_tables` entry. A list is an id byte (ended by $FF), then words that become a VRAM address and size in the queue at $0500; it holds no pointer into bank $06.
 
-The table at $F1B7 holds offsets, not pointers: $00:B171 reads the word and $00:B175 adds `#$F1B7`. The table and its records move together, so the offsets stay right for any insert outside $F1B7-$F52D. The decompression headers at $F6F7 hold long pointers into banks $9A-$AA, not into bank $06.
+The table at $F1B7 holds offsets, not pointers: $00:B171 reads the word and $00:B175 adds `#$F1B7`. The table and its records move together, so the offsets stay right for any insert outside $F1B7-$F52D. The decompression headers at $F6F7 hold long pointers into banks $9A-$AA, not into bank $06. Phase 2i Task 3 typed them as one `record_pointers` run (`{start: "$06:F6F7", stride: 5, offset: 2, count: 169, long: true}`, 169 long data table words), each emitted `dl gfx_NN|$800000`; see `graphics_banks.md`. The raw operands at $00:B275, $00:B284 and $00:B289 do not change.
 
 ### Base pointer $07:F7E1
 
@@ -78,7 +78,7 @@ They copy 6, 7, 10, 14 or 20 bytes (A + 1) into the HDMA queues at $0AA1 and $0B
 
 `check_build` now prints `data table words: 956` (731 before) and `data pointer immediates: 71` (35 before). Raw data refs stay 22 and yield-dependent refs 767.
 
-Names added to `symbols/rom.txt`: `camera_region_table` ($06:E4E2), `camera_region_writes` ($06:ECD0), `gfx_list_table` ($06:F56F). The offset table at $F1B7 and the headers at $F6F7 have no name, because only raw operands point at them and a name needs a label to sit on.
+Names added to `symbols/rom.txt`: `camera_region_table` ($06:E4E2), `camera_region_writes` ($06:ECD0), `gfx_list_table` ($06:F56F). The offset table at $F1B7 and the headers at $F6F7 have no name, because only raw operands point at them and a name needs a label to sit on. Typing the headers in Phase 2i Task 3 did not change that: a `record_pointers` run labels each pointer entry ($06:F6F9, $06:F6FE, ...), not the table start, so `gfx_stream_headers` would be an unplaced symbol.
 
 ## Shift check
 

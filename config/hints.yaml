@@ -430,6 +430,7 @@ record_pointers:
   - {start: "$06:A531", stride: 3, offset: 0, bank: "$05", end: "$FFFF"}
   - {start: "$06:A53C", stride: 3, offset: 0, bank: "$05", end: "$FFFF"}
   - {start: "$06:A547", stride: 3, offset: 0, bank: "$05", end: "$FFFF"}
+  - {start: "$06:F6F7", stride: 5, offset: 2, count: 169, long: true}
 data_pointer_pairs:
   - {lo: "$00:CB2F", bank_at: "$00:CB1E"}
   - {lo: "$00:CB59", bank_at: "$00:CB48"}

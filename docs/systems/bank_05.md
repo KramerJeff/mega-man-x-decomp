@@ -168,7 +168,7 @@ Result: 35 words found, 35 allowed, none missing from the list. Why each is not 
 - $06:82EC: read one byte later, the same bytes are the run $878B, $8794, $879D, $87A6, $87AF, $87B8, $87C1, a table of bank $06 addresses with a step of 9. The hit is the high byte of one entry joined to the low byte of the next.
 - $06:992E straddles two entries of the word table that follows the lists at $86:98C5. Its entries sit at odd addresses ($06:9927, $06:9929, ...) and run $9A8B, $9A93, $9A9B, $9AA3, $9AAB, $9AB3, so the word read at the even address is the high byte $9A of one entry joined to the low byte $AB of the next.
 - $06:BBFE is a straddle inside a numeric pair table at $06:BBD7 (values $10xx-$1Bxx).
-- $06:FA3D is the middle and bank bytes of a long pointer, in records of a size byte and a long pointer (this one leads to $AA:F31A).
+- $06:FA3D is the middle and bank bytes of a long pointer, in records of a size byte and a long pointer (this one leads to $AA:F31A). Since Phase 2i Task 3 those records, the graphics stream headers at $86:F6F7, are typed (`graphics_banks.md`), so the word is no longer untyped and the test's allowed list must drop it.
 - $0D:8C1E, $0D:8C27, $0D:9464 and $0D:9CE6: the low two bytes of a 3-byte pointer whose bank byte is $8E, $8F or $90 (a table of long pointers into banks $0E-$10), not a bank $05 address.
 - $0D:92A1 straddles a 3-byte long-pointer table: a bank byte $8F and the low byte of $8D:BAB2.
 - $0D:C935, $0D:C9CE, $0E:B206, $0E:B20A, $0F:AD2D and $0F:ADF6 are byte pairs inside 4-byte metasprite entries (x, y, tile, attribute).

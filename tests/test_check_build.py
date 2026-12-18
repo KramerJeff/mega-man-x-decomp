@@ -45,7 +45,7 @@ def test_check_build_prints_raw_counts(real_check, capsys):
         "raw indirect: 0",
         "tables skipped: 0",
         "data table words: 1100",
-        "long data table words: 333",
+        "long data table words: 502",
         "data pointer immediates: 87",
     ):
         assert f"\n{line}\n" in out, line

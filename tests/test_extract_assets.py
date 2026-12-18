@@ -92,7 +92,7 @@ def test_real_assets_load():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     assets = load_assets(os.path.join(root, "config", "assets.yaml"))
     names = [a.name for a in assets]
-    assert len(assets) == 207 and sum(a.length for a in assets) == 345940
+    assert len(assets) == 392 and sum(a.length for a in assets) == 901213
     assert "data_0a8000_blob" not in names
     assert names[0] == "spc_driver_volume_presets"
     assert {"spc_common_samples_a", "spc_common_samples_b", "spc_music_1a_a", "spc_music_1a_b", "spc_sample_set_45_brr_a", "spc_sample_set_45_brr_b"} <= set(names)
