@@ -32,7 +32,7 @@ def _waiting(cm):
     ]
 
 
-def report(rom, cm, symbols, emitted, with_suggest=True):
+def report(rom, cm, symbols, emitted, with_suggest=True, layout=()):
     by_bank = {}
     for addr, instr in cm.placed_instrs().items():
         by_bank[addr >> 16] = by_bank.get(addr >> 16, 0) + instr.size
@@ -68,11 +68,16 @@ def report(rom, cm, symbols, emitted, with_suggest=True):
         "immediate_candidates": [_candidate(c) for c in candidates if c.kind == "immediate"],
         "table_candidates": tables[:50],
         "table_candidates_total": len(tables),
+        "layout": list(layout),
     }
 
 
 def _flags(flags):
     return f"m{'8' if flags[0] else '16'} x{'8' if flags[1] else '16'}"
+
+
+def _bound(addr, name):
+    return f"{name} ({fmt_addr(addr)})" if name else fmt_addr(addr)
 
 
 def render_markdown(r):
@@ -125,12 +130,18 @@ def render_markdown(r):
     lines += ["", "## Table candidates", "", "| At | Target | Kind | Score |", "| --- | --- | --- | --- |"]
     for c in r["table_candidates"]:
         lines.append(f"| {fmt_addr(c['at'])} | {fmt_addr(c['target'])} | {c['kind']} | {c['score']} |")
+    lines += ["", "## File layout", "", "| Path | Bank | Start | End | Bytes |", "| --- | --- | --- | --- | --- |"]
+    for p in r["layout"]:
+        lines.append(f"| {p.path} | ${p.bank:02X} | {_bound(p.start, p.start_name)} | {_bound(p.end, p.end_name)} | {p.end - p.start} |")
+    if not r["layout"]:
+        lines.append("| none | | | | |")
     return "\n".join(lines) + "\n"
 
 
 def main():
     from tools.emit import emit
     from tools.extract_assets import load_assets
+    from tools.layout import project_layout
     from tools.rom import load_rom, rom_path
     from tools.spc_trace import load_spc_blocks
     from tools.structs import load_project_structs
@@ -141,6 +152,7 @@ def main():
     rom = load_rom(rom_path())
     cm = trace_project(rom, root)
     symbols = load_symbols(os.path.join(root, "symbols"))
+    layout = project_layout(root, symbols)
     with tempfile.TemporaryDirectory() as tmp:
         emitted = emit(
             rom,
@@ -150,8 +162,9 @@ def main():
             load_assets(os.path.join(root, "config", "assets.yaml")),
             load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
             structs=load_project_structs(root),
+            layout=layout,
         )
-    text = render_markdown(report(rom, cm, symbols, emitted))
+    text = render_markdown(report(rom, cm, symbols, emitted, layout=layout))
     print(text)
     path = os.path.join(root, "docs", "COVERAGE.md")
     with open(path, "w", encoding="utf-8", newline="\n") as f:

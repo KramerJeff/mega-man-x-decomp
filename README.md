@@ -46,6 +46,16 @@ The tracer cannot tell which data bank a task has when the scheduler resumes it,
 
 The log has one line `sha1 <rom sha1>`, then one line per new `resume,pc,slot,db,stack` or `start,pc,slot,db`: `pc` is the address a task resumes or starts at, `slot` the task slot 0-6, `db` the data bank, and `stack` the task's raw stack bytes (at most 64), from which the importer decodes the calls still on the stack. All are hex except the slot. The importer rejects a line whose stack does not lead to its `pc` and says how many; a log from the earlier script, with `+`-joined chains, still imports but loses its callers, and the importer says how many lines that affected. Importing the same log twice changes nothing. A refused log means its sha1 line is not the target ROM's: check that line and that Mesen2 ran the target ROM. The details are in `docs/systems/data_tables.md`, "Data bank trace".
 
+## File layout
+`python tools/check_build.py` writes one `asm/bank_XX.asm` per bank. `config/layout.yaml` moves named stretches of a bank into their own files, so the source can be read by system rather than by bank:
+
+```yaml
+files:
+  - {path: engine/task_scheduler.asm, start: task_scheduler, end: task_scheduler_start_task}
+```
+
+`start` and `end` are symbols or `$BB:AAAA` addresses in one bank; `end` is not included. The piece runs from the label line of `start` to the label line of `end`, and the bank file keeps an `incsrc "engine/task_scheduler.asm"` in its place. A missing label, overlapping pieces, a piece across banks, two pieces with one path, or a path that is not lower-case `dir/name.asm` (or is named `bank_XX.asm` or `main.asm`) is refused. The built ROM does not change. `docs/COVERAGE.md` lists the pieces under "File layout".
+
 ## Relocation check
 This checks that nothing in the game depends on a fixed address inside a bank. Each build puts one extra `nop` at the first instruction of one bank, so all of that bank sits one byte later, and drops one `$FF` padding byte so the ROM keeps its size (bank $00 gives up a byte of the padding before its vector stubs, so the header and vectors stay put). Every jump, table and reference to the bank is rewritten by the assembler, and the header checksum is fixed. If the port is faithful, the game plays the same.
 1. Build one ROM per bank with `python -m tools.shift_build --at '$BB:8000' --out build/shifted_BB.sfc` (bank $01 writes `build/shifted.sfc` by default). It prints `WROTE` and does not touch `asm/`. Each file's address is in "Files and commands" below.

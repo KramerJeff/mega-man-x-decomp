@@ -14,6 +14,7 @@ from tools.emit_data import (
     split_mirror,
 )
 from tools.hardware import HARDWARE
+from tools.layout import split_bank
 from tools.emit_spc import BIAS_DEFINE, TABLE_SYMBOL, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
 from tools.rom import canonical, pc_or_none, snes_to_pc
 
@@ -838,7 +839,25 @@ def _write_or_remove(path, lines):
         os.remove(path)
 
 
-def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=None, structs=None):
+def _remove_stale_pieces(out_dir, keep):
+    for folder, _, names in os.walk(out_dir, topdown=False):
+        if os.path.samefile(folder, out_dir):
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            if name.endswith(".asm") and os.path.relpath(path, out_dir).replace("\\", "/") not in keep:
+                os.remove(path)
+        if not os.listdir(folder):
+            os.rmdir(folder)
+
+
+def _write_lines(path, lines):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=None, structs=None, layout=()):
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
@@ -853,12 +872,19 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=No
             text = f"{base}+{target - offset_from}"
         data_refs[addr] = (target, text, mirror)
     ctx = BankContext(rom, placed, names, pointer_sites, table_lines, data_names, data_refs, asset_at, spc_at, overrides, mark if mark is not None and written.mark_error is None else None, written.operand_plan)
+    for piece in layout:
+        if piece.bank >= banks:
+            raise ValueError(f"layout piece {piece.path} is in bank ${piece.bank:02X}, past the end of the ROM")
+    _remove_stale_pieces(out_dir, {piece.path for piece in layout})
     for bank in range(banks):
-        lines = _render_bank(ctx, bank)
+        lines, pieces = split_bank(bank, _render_bank(ctx, bank), layout)
         path = os.path.join(out_dir, f"bank_{bank:02X}.asm")
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(lines) + "\n")
+        _write_lines(path, lines)
         written.append(path)
+        for name, piece_lines in pieces.items():
+            piece_path = os.path.join(out_dir, *name.split("/"))
+            _write_lines(piece_path, piece_lines)
+            written.append(piece_path)
     _write_or_remove(
         os.path.join(out_dir, "hardware.asm"),
         [f"{n} = ${a:06X}" for n, a in sorted(written.hardware_defs.items(), key=lambda kv: kv[1])],

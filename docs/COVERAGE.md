@@ -1161,3 +1161,9 @@
 | $12:BA09 | $12:8A00 | table | 64 |
 | $12:DA47 | $12:8800 | table | 64 |
 | $12:DA57 | $12:8900 | table | 64 |
+
+## File layout
+
+| Path | Bank | Start | End | Bytes |
+| --- | --- | --- | --- | --- |
+| none | | | | |

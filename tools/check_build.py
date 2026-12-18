@@ -6,10 +6,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def run_asar(main_asm, out, fix_checksum=False):
+def run_asar(main_asm, out, fix_checksum=False, includes=()):
     asar = os.path.join(ROOT, "tools", "bin", "asar.exe")
     result = subprocess.run(
-        [asar, f"--fix-checksum={'on' if fix_checksum else 'off'}", str(main_asm), str(out)],
+        [asar, f"--fix-checksum={'on' if fix_checksum else 'off'}", *(f"-I{path}" for path in includes), str(main_asm), str(out)],
         capture_output=True,
         text=True,
     )
@@ -66,15 +66,19 @@ def build(no_emit=False, rom=None, root=None):
     codemap = None
     emitted = None
     if not no_emit:
+        from tools.layout import project_layout
+
         codemap = trace_project(rom, root)
+        symbols = load_symbols(os.path.join(root, "symbols"))
         emitted = emit(
             rom,
             codemap,
-            load_symbols(os.path.join(root, "symbols")),
+            symbols,
             asm_dir,
             assets,
             load_spc_blocks(os.path.join(root, "config", "spc.yaml")),
             structs=load_project_structs(root),
+            layout=project_layout(root, symbols),
         )
     out = os.path.join(root, "build", "mmx.sfc")
     os.makedirs(os.path.dirname(out), exist_ok=True)

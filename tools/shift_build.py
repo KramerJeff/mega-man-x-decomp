@@ -10,6 +10,7 @@ from tools.check_build import ROOT, run_asar
 from tools.emit import emit, plan_mark
 from tools.extract_assets import extract, load_assets
 from tools.hints import load_project_hints, record_pointer_sites
+from tools.layout import bank_view, project_layout
 from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc
 from tools.spc_trace import load_spc_blocks
 from tools.structs import load_project_structs
@@ -36,7 +37,7 @@ BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
 UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
 PAYLOAD_PART = re.compile(r'incbin "\.\./assets/(\w+)_([ab])\.bin"$')
-INCBIN_ASSET = re.compile(r'incbin "\.\./assets/([^"]+)\.bin"$')
+INCBIN_ASSET = re.compile(r'incbin "(?:\.\./)+assets/([^"]+)\.bin"$')
 BANK_ORG = re.compile(r"org \$([0-9A-Fa-f]{2})8000$")
 ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
 
@@ -249,11 +250,9 @@ def tail_table_refusal(hints, bank, lines, trimmed):
 
 
 def _read_bank(work, bank):
-    path = os.path.join(work, f"bank_{bank:02X}.asm")
-    if not os.path.exists(path):
+    if not os.path.exists(os.path.join(work, f"bank_{bank:02X}.asm")):
         return None
-    with open(path, "r", encoding="utf-8") as f:
-        return f.read().splitlines()
+    return bank_view(work, bank)
 
 
 def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected=()):
@@ -382,10 +381,9 @@ def _shift(rom, root, at, work, force=False):
         return _refusal(bank, refused[bank])
     if plan[0].mark_error:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {plan[0].mark_error}")
-    emitted = emit(rom, codemap, base, work, assets, spc_blocks, None, plan)
+    emitted = emit(rom, codemap, base, work, assets, spc_blocks, None, plan, layout=project_layout(root, base))
     path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
-    with open(path, "r", encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    lines = bank_view(work, at >> 16)
     if f"{MARK}:" not in lines:
         return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is not placed in the emitted bank")
     index = lines.index(f"{MARK}:")
@@ -402,31 +400,19 @@ def _shift(rom, root, at, work, force=False):
     return _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected)
 
 
-INCSRC = re.compile(r'incsrc "([^"]+)"$')
-
-
-def _overlay_main(asm_dir, names):
-    source = os.path.abspath(asm_dir).replace("\\", "/")
-    with open(os.path.join(asm_dir, "main.asm"), "r", encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    out = []
-    for line in lines:
-        found = INCSRC.match(line)
-        if found and found.group(1) not in names:
-            line = f'incsrc "{source}/{found.group(1)}"'
-        out.append(line)
-    return out
-
-
 def _incbin_names(files):
     return {found.group(1) for lines in files.values() for line in lines for found in [INCBIN_ASSET.match(line)] if found}
+
+
+def _folders(asm_dir):
+    return [folder for folder, _, _ in os.walk(asm_dir)]
 
 
 def assemble_lines(files, asm_dir, assets=None):
     parent = tempfile.mkdtemp(prefix="mmx_asm_")
     try:
         work = os.path.join(parent, "asm")
-        os.makedirs(work)
+        shutil.copytree(asm_dir, work)
         source = os.path.join(os.path.dirname(os.path.abspath(asm_dir)), "assets")
         os.makedirs(os.path.join(parent, "assets"), exist_ok=True)
         for name in sorted(_incbin_names(files)):
@@ -436,13 +422,13 @@ def assemble_lines(files, asm_dir, assets=None):
         for name, data in (assets or {}).items():
             with open(os.path.join(parent, "assets", f"{name}.bin"), "wb") as f:
                 f.write(data)
-        contents = dict(files)
-        contents["main.asm"] = _overlay_main(asm_dir, set(files))
-        for name, lines in contents.items():
-            with open(os.path.join(work, name), "w", encoding="utf-8", newline="\n") as f:
+        for name, lines in files.items():
+            path = os.path.join(work, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write("\n".join(lines) + "\n")
         built = os.path.join(parent, "shifted.sfc")
-        run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True)
+        run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True, includes=_folders(os.path.abspath(asm_dir)))
         with open(built, "rb") as f:
             return f.read()
     finally:

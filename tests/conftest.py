@@ -119,9 +119,9 @@ ASM_LOCK = threading.Lock()
 def asm_lines(bank):
     with ASM_LOCK:
         if bank not in ASM_CACHE:
-            path = os.path.join(ROOT, "asm", f"bank_{bank:02X}.asm")
-            with open(path, "r", encoding="utf-8") as f:
-                ASM_CACHE[bank] = f.read().splitlines()
+            from tools.layout import bank_view
+
+            ASM_CACHE[bank] = bank_view(os.path.join(ROOT, "asm"), bank)
         return list(ASM_CACHE[bank])
 
 

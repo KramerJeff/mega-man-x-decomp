@@ -145,3 +145,19 @@ def test_check_build_prints_struct_operand_count(real_check, capsys):
     named = re.search(r"\nstruct operands named: (\d+)\n", out)
     assert named and int(named.group(1)) >= 3441
     assert out.index("hardware operands yield-dependent:") < out.index("struct operands named:")
+
+
+def test_check_build_splits_files_by_the_layout_config(tmp_path, monkeypatch):
+    from tests.helpers import make_rom
+    from tools.check_build import build
+
+    monkeypatch.setattr("tools.rom.verify_rom", lambda data: None)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "symbols").mkdir()
+    (tmp_path / "symbols" / "rom.txt").write_text("reset = $00:8000\nreset_end = $00:8001\n")
+    (tmp_path / "config" / "hints.yaml").write_text("{}\n")
+    (tmp_path / "config" / "layout.yaml").write_text("files:\n  - {path: boot/reset.asm, start: reset, end: reset_end}\n")
+    rom = make_rom({0x8000: b"\xEA\x60", 0xFFFC: b"\x00\x80"})
+    assert build(rom=rom, root=str(tmp_path)).message is None
+    assert (tmp_path / "asm" / "boot" / "reset.asm").read_text() == "reset:\nnop\n"
+    assert 'incsrc "boot/reset.asm"' in (tmp_path / "asm" / "bank_00.asm").read_text()

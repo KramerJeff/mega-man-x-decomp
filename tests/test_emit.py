@@ -2226,3 +2226,52 @@ def test_structs_file_included_after_hardware(tmp_path):
     rom, _, _ = _direct_build(tmp_path, b"\xA5\x01\x8D\x00\x21", "obj", db=0x80)
     main = (tmp_path / "main.asm").read_text().splitlines()
     assert main.index('incsrc "hardware.asm"') < main.index('incsrc "structs.asm"') < main.index('incsrc "bank_00.asm"')
+
+
+def _split_rom():
+    rom = make_rom({0x8000: b"\x20\x08\x80\x20\x10\x80\x80\xFE\xA9\x01\x20\x0E\x80\x60\xEA\x60\x60", 0xFFFC: b"\x00\x80"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    symbols = Symbols({0x008008: "first_routine", 0x00800E: "second_routine", 0x008010: "after"})
+    return rom, cm, symbols
+
+
+def test_split_layout_assembles_to_same_bytes(tmp_path):
+    from tools.layout import Piece, bank_view
+
+    rom, cm, symbols = _split_rom()
+    whole = tmp_path / "whole"
+    emit(rom, cm, symbols, whole)
+    layout = [
+        Piece("engine/first.asm", 0, 0x008008, 0x00800E, "first_routine", "second_routine"),
+        Piece("engine/second.asm", 0, 0x00800E, 0x008010, "second_routine", "after"),
+    ]
+    split = tmp_path / "split"
+    written = emit(rom, cm, symbols, split, layout=layout)
+    bank = (split / "bank_00.asm").read_text().splitlines()
+    assert 'incsrc "engine/first.asm"' in bank and 'incsrc "engine/second.asm"' in bank
+    assert (split / "engine" / "first.asm").read_text().splitlines()[0] == "first_routine:"
+    assert (split / "engine" / "second.asm").read_text().splitlines() == ["second_routine:", "nop", "rts"]
+    assert str(split / "engine" / "first.asm") in written
+    assert bank_view(str(split), 0) == (whole / "bank_00.asm").read_text().splitlines()
+    assert assemble(split / "main.asm") == assemble(whole / "main.asm") == rom
+
+
+def test_emit_removes_stale_layout_pieces(tmp_path):
+    from tools.layout import Piece
+
+    rom, cm, symbols = _split_rom()
+    emit(rom, cm, symbols, tmp_path, layout=[Piece("engine/first.asm", 0, 0x008008, 0x00800E, "first_routine", "second_routine")])
+    (tmp_path / "notes.asm").write_text("keep\n")
+    emit(rom, cm, symbols, tmp_path, layout=[Piece("menu/second.asm", 0, 0x00800E, 0x008010, "second_routine", "after")])
+    assert not (tmp_path / "engine").exists()
+    assert (tmp_path / "menu" / "second.asm").exists()
+    assert (tmp_path / "notes.asm").exists()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_layout_piece_past_the_rom_is_refused(tmp_path):
+    from tools.layout import Piece
+
+    rom, cm, symbols = _split_rom()
+    with pytest.raises(ValueError, match=r"\$05"):
+        emit(rom, cm, symbols, tmp_path, layout=[Piece("engine/far.asm", 5, 0x058000, 0x058010, None, None)])
