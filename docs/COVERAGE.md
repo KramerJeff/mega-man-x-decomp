@@ -1192,3 +1192,10 @@
 | engine/option_mode.asm | $00 | option_mode_screen ($00:EA07) | password_entry_screen ($00:EE85) | 1150 |
 | engine/password.asm | $00 | password_entry_screen ($00:EE85) | $00:F320 | 1179 |
 | engine/object_types.asm | $00 | $00:F320 | nmi_vector_stub ($00:FFA4) | 3204 |
+| objects/visibility.asm | $02 | object_test_out_of_range ($02:806E) | object_apply_accel_down_left ($02:8174) | 262 |
+| objects/movement.asm | $02 | object_apply_accel_down_left ($02:8174) | enemy_init_common ($02:827D) | 265 |
+| objects/slots.asm | $02 | object_find_free_indexed ($02:82AC) | $02:83B0 | 260 |
+| objects/animation.asm | $04 | object_anim_advance ($04:8EEA) | palette_cycle_update ($04:8F52) | 104 |
+| objects/terrain.asm | $04 | object_probe_tile_long ($04:90A0) | object_mark_player_contact_always ($04:9A02) | 2402 |
+| objects/collision.asm | $04 | enemy_contact_damage ($04:9B03) | player_set_sub_state_16 ($04:9F19) | 1046 |
+| objects/player_control.asm | $04 | player_set_sub_state_16 ($04:9F19) | object_angle_to_player ($04:A081) | 360 |

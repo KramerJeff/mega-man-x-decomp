@@ -89,3 +89,24 @@ Bank $00 now lives in 26 files under `asm/engine/` (`config/layout.yaml`); `asm/
 | `asm/bank_00.asm` $00:F320-$00:FFA3 | `asm/engine/object_types.asm` |
 | `asm/bank_00.asm` $00:FFA4-$00:FFFF | `asm/bank_00.asm` (unchanged) |
 2026-12-18: Phase 3a Task 5 fix round 1: 26 more bank $00 names for the camera, BG2 scroll, stage select, scene, pause and text box states that notes gave only by address (184 in all); the action bit layout in `input.md` corrected; `docs/ISSUES.md` logs indexed `wram_weapon_energy` reads printed as `wram_sub_tanks+2,x`. Progress: named routines 311, documented routines 304. Operand counts and the three shifted sha1s unchanged.
+
+2026-12-18: Phase 3b Task 3 (research wave 15): the shared object helpers in banks $02 and $04 are named and split. 94 routines named in banks $02 and $04 (the 68 bank $02/$04 routines among the first 120 `name_queue` lines, the 12 that notes gave only by address, and 14 neighbours: `block_map_write`, `terrain_test_vertical`, `terrain_ceiling_probe`, `terrain_floor_probe` and ten `player_set_sub_state_*` siblings), 19 RAM ranges added (player sub-state, hit damage, terrain and contact flags, saved sub-state, the camera shake bytes and the three copy check counters), 10 `obj` and 10 `player` fields, `direct_pages` hints at 22 helper entries and through the terrain engine, and 58 `index_registers` hints in the terrain engine and the shot-hit loop. `tools/trace.py` now ignores forced hint values when it decides whether a routine keeps D or X for its caller. Notes added: `collision.md` and `animation.md`; `objects.md` gained the bank $02/$04 helper lists and the corrected copy check counters. Progress: named routines 311 to 405, documented routines 304 to 398, RAM names 190 to 209, named labels 344 to 438, documented labels 337 to 431. Counts: ram operands named 5290 to 5580, ram operands yield-dependent 4231 to 4409, struct operands named 9054 to 10656, index struct operands named 108 to 230, index struct operands yield-dependent 108 to 110; all other counts unchanged. Shifted `_00`, `_05` and `_1A` keep afdcece7, d67d9831 and 2bedf42a.
+
+The helpers now live in seven files under `asm/objects/` (`config/layout.yaml`).
+
+| Old file and range | New file |
+| --- | --- |
+| `asm/bank_02.asm` $02:8000-$02:806D | `asm/bank_02.asm` (unchanged) |
+| `asm/bank_02.asm` $02:806E-$02:8173 | `asm/objects/visibility.asm` |
+| `asm/bank_02.asm` $02:8174-$02:827C | `asm/objects/movement.asm` |
+| `asm/bank_02.asm` $02:827D-$02:82AB | `asm/bank_02.asm` (unchanged, `enemy_init_common`) |
+| `asm/bank_02.asm` $02:82AC-$02:83AF | `asm/objects/slots.asm` |
+| `asm/bank_02.asm` $02:83B0-$02:FFFF | `asm/bank_02.asm` (unchanged) |
+| `asm/bank_04.asm` $04:8000-$04:8EE9 | `asm/bank_04.asm` (unchanged) |
+| `asm/bank_04.asm` $04:8EEA-$04:8F51 | `asm/objects/animation.asm` |
+| `asm/bank_04.asm` $04:8F52-$04:909F | `asm/bank_04.asm` (unchanged) |
+| `asm/bank_04.asm` $04:90A0-$04:9A01 | `asm/objects/terrain.asm` |
+| `asm/bank_04.asm` $04:9A02-$04:9B02 | `asm/bank_04.asm` (unchanged) |
+| `asm/bank_04.asm` $04:9B03-$04:9F18 | `asm/objects/collision.asm` |
+| `asm/bank_04.asm` $04:9F19-$04:A080 | `asm/objects/player_control.asm` |
+| `asm/bank_04.asm` $04:A081-$04:FFFF | `asm/bank_04.asm` (unchanged) |

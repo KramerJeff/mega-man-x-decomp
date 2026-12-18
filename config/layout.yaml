@@ -25,3 +25,10 @@ files:
   - {path: engine/option_mode.asm, start: option_mode_screen, end: password_entry_screen}
   - {path: engine/password.asm, start: password_entry_screen, end: "$00:F320"}
   - {path: engine/object_types.asm, start: "$00:F320", end: nmi_vector_stub}
+  - {path: objects/visibility.asm, start: object_test_out_of_range, end: object_apply_accel_down_left}
+  - {path: objects/movement.asm, start: object_apply_accel_down_left, end: enemy_init_common}
+  - {path: objects/slots.asm, start: object_find_free_indexed, end: "$02:83B0"}
+  - {path: objects/animation.asm, start: object_anim_advance, end: palette_cycle_update}
+  - {path: objects/terrain.asm, start: object_probe_tile_long, end: object_mark_player_contact_always}
+  - {path: objects/collision.asm, start: enemy_contact_damage, end: player_set_sub_state_16}
+  - {path: objects/player_control.asm, start: player_set_sub_state_16, end: object_angle_to_player}

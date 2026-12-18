@@ -92,6 +92,7 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0BA4 | `wram_apu_queue_read` | 0x1 | `boot_and_interrupts.md` |
 | $7E:0BA5 | `wram_menu_split_layers` | 0x1 | `boot_and_interrupts.md` |
 | $7E:0BA6-$7E:0BA7 | `wram_prng` | 0x2 | `boot_and_interrupts.md` |
+| $7E:0BAA | `wram_player_sub_state` | 0x1 | `objects.md`, "Shared helpers (bank $04)" |
 | $7E:0BAC | `wram_player_x_sub` | 0x1 | none |
 | $7E:0BAD-$7E:0BAE | `wram_player_x_pos` | 0x2 | `sound.md` |
 | $7E:0BAF | `wram_player_y_sub` | 0x1 | none |
@@ -101,7 +102,10 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0BC2-$7E:0BC3 | `wram_player_x_vel` | 0x2 | none |
 | $7E:0BC4-$7E:0BC5 | `wram_player_y_vel` | 0x2 | none |
 | $7E:0BC6 | `wram_player_y_accel` | 0x1 | none |
+| $7E:0BCE | `wram_player_hit_damage` | 0x1 | `objects.md`, `player_take_damage` |
 | $7E:0BCF | `wram_player_health` | 0x1 | `player.md` |
+| $7E:0BD3 | `wram_player_terrain_flags` | 0x1 | `collision.md` |
+| $7E:0BD4 | `wram_player_contact_flags` | 0x1 | `collision.md` |
 | $7E:0BDB | `wram_selected_weapon` | 0x1 | `player.md` |
 | $7E:0BDD | `wram_player_bullet_count` | 0x1 | none |
 | $7E:0BDE-$7E:0BE3 | `wram_player_pad_data` | 0x6 | `player.md` |
@@ -111,6 +115,7 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0C03 | `wram_charge_level` | 0x1 | none |
 | $7E:0C06 | `wram_player_state_flags` | 0x1 | none |
 | $7E:0C11 | `wram_player_facing` | 0x1 | none |
+| $7E:0C12 | `wram_player_saved_sub_state` | 0x1 | `objects.md`, `player_freeze` |
 | $7E:0C13 | `wram_player_hit_recovery_timer` | 0x1 | none |
 | $7E:0C30-$7E:0C37 | `wram_armor_parts_data` | 0x8 | `objects.md` |
 | $7E:0C38-$7E:0C97 | `wram_obj_list_0c38` | 0x60 | `objects.md` |
@@ -136,6 +141,17 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1E50-$7E:1E51 | `wram_obj_camera_y` | 0x2 | `camera.md` |
 | $7E:1E6A-$7E:1E6B | `wram_camera_prev_x` | 0x2 | `stage_objects.md` |
 | $7E:1E6C-$7E:1E6D | `wram_camera_prev_y` | 0x2 | `camera.md` |
+| $7E:1E78 | `wram_camera_shake_flags` | 0x1 | `camera.md` |
+| $7E:1E79 | `wram_camera_shake_x_time` | 0x1 | `camera.md` |
+| $7E:1E7A | `wram_camera_shake_y_time` | 0x1 | `camera.md` |
+| $7E:1E7E | `wram_camera_shake_x_period` | 0x1 | `camera.md` |
+| $7E:1E7F | `wram_camera_shake_y_period` | 0x1 | `camera.md` |
+| $7E:1E80 | `wram_camera_shake_x_count` | 0x1 | `camera.md` |
+| $7E:1E81 | `wram_camera_shake_y_count` | 0x1 | `camera.md` |
+| $7E:1E82 | `wram_camera_shake_x_amount` | 0x1 | `camera.md` |
+| $7E:1E83 | `wram_camera_shake_y_amount` | 0x1 | `camera.md` |
+| $7E:1E84 | `wram_camera_shake_x_sign` | 0x1 | `camera.md` |
+| $7E:1E85 | `wram_camera_shake_y_sign` | 0x1 | `camera.md` |
 | $7E:1E89 | `wram_bg2_camera_state` | 0x1 | `camera.md` |
 | $7E:1E8D-$7E:1E8E | `wram_bg2_camera_x` | 0x2 | `camera.md` |
 | $7E:1E90-$7E:1E91 | `wram_bg2_camera_y` | 0x2 | `camera.md` |
@@ -166,6 +182,9 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1F9A | `wram_max_health` | 0x1 | `player.md` |
 | $7E:1F9B | `wram_intro_stage_done` | 0x1 | `game_modes.md` |
 | $7E:1F9C | `wram_heart_tank_flags` | 0x1 | none |
+| $7E:1F9D | `wram_copy_check_spawn_count` | 0x1 | `objects.md`, "Copy check" |
+| $7E:1F9E | `wram_copy_check_state_count` | 0x1 | `objects.md`, "Copy check" |
+| $7E:1F9F | `wram_copy_check_damage_count` | 0x1 | `objects.md`, "Copy check" |
 | $7E:1FA0 | `wram_boss_intro_skipped` | 0x1 | `game_modes.md` |
 | $7E:1FA1-$7E:1FA2 | `wram_bg_draw_vram_base` | 0x2 | `bg_draw.md` |
 | $7E:1FA3-$7E:1FA4 | `wram_bg_draw_x` | 0x2 | `bg_draw.md` |

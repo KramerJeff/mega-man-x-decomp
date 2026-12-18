@@ -904,8 +904,8 @@ class _DirectPageTracker:
         self.entry = (ENTRY_D,)
         self.unknown = (None,)
 
-    def enter(self, cm, addr, regs):
-        if addr in self.forced:
+    def enter(self, cm, addr, regs, forced=True):
+        if forced and addr in self.forced:
             return (self.forced[addr],)
         return regs
 
@@ -954,11 +954,11 @@ class _IndexTracker:
         self.entry = (ENTRY_X, ENTRY_Y, None)
         self.unknown = (None, None, None)
 
-    def enter(self, cm, addr, regs):
+    def enter(self, cm, addr, regs, forced=True):
         x, y, a = regs
         if cm.flags[addr][1]:
             x = y = None
-        forced = self.forced.get(addr)
+        forced = self.forced.get(addr) if forced else None
         if forced:
             x = forced.get("x", x)
             y = forced.get("y", y)
@@ -1052,7 +1052,7 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
         addr = work.pop()
         instr = cm.instrs[addr]
         regs, stack, imm = states[addr]
-        regs = tracker.enter(cm, addr, regs)
+        regs = tracker.enter(cm, addr, regs, forced=False)
         mn = instr.mnemonic
         if mn in ("RTS", "RTL"):
             keeps = tuple(k and regs[i] == tracker.entry[i] for i, k in enumerate(keeps))

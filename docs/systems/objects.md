@@ -92,6 +92,8 @@ Phase 3a added the same hint at the other nine dispatch jumps: $00:D2CD (`obj_li
 
 The `obj` struct also names the fields explained in "Field pointers and speeds" above and in `oam.md`: `OBJ_ANIM` (+$16, animation script index), `OBJ_FRAME` (+$17), `OBJ_X_SPEED` (+$1A), `OBJ_Y_SPEED` (+$1C), `OBJ_GRAVITY` (+$1E), `OBJ_HITBOX` (+$20), `OBJ_PREV_X`/`OBJ_PREV_Y` (+$22/+$24) and `OBJ_SPRITE_SET` (+$31). +$27 is not named: it is a per-handler pointer in most objects but the health byte in the player (`player.md`).
 
+Phase 3b wave 15 added the fields the bank $02 and $04 helpers use: `OBJ_ANIM_FLAGS` (+$0F), `OBJ_ANIM_TIMER` (+$13) and `OBJ_ANIM_STEP` (+$14, `animation.md`), `OBJ_TILE_BASE` (+$18, the tile number base `oam.md` describes, set by `enemy_init_common`), `OBJ_X_ACCEL` (+$1F, the X change per frame of the `object_apply_accel_*` helpers), and `OBJ_PROBE_X` (+$29), `OBJ_PROBE_Y` (+$2A), `OBJ_TERRAIN_FLAGS` (+$2B), `OBJ_WALL_TILE` (+$2D) and `OBJ_VERTICAL_TILE` (+$2E) from the terrain engine (`collision.md`). The `player` struct got the same fields except `X_ACCEL` (the player code only clears +$1F; it does not use the accel helpers), and it also names +$2C as `PLAYER_CONTACT_FLAGS` (`wram_player_contact_flags`, $0BD4). +$19, +$28 and +$30 are still not named: they are written by the helpers but no note says what reads them. +$26 is not named either: `enemy_contact_damage` subtracts an enemy's +$26 from the player's health, but item and other handlers use the same byte as a countdown (`DEC` / `BNE`, set to $F0), and in the player it is `wram_player_hit_damage` ($0BCE).
+
 ## Frame order (`objects_update_all`)
 
 1. If `wram_obj_skip_player` ($1F19) is 0, copy the player's X and Y to $0BCA/$0BCC.
@@ -123,8 +125,76 @@ It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_de
 | `object_delete_mark_record` | $02:8372 | Writes $87 to the spawn record at +$0C instead of clearing it, then joins `object_delete`. No caller traced yet (entry hint). |
 | `object_delete` | $02:8387 | Clears the spawn record at +$0C, then +$00-$03 and +$0E. |
 | `object_delete_clear_2c` | $02:83A3 | Clears +$00-$03, +$0E and +$2C. |
+| `object_apply_accel_down` | $02:81E8 | Subtracts the gravity byte (+$1E) from the Y speed, then joins `object_apply_speed`. |
+| `object_apply_accel_up` | $02:81FB | Adds +$1E to the Y speed, then joins `object_apply_speed`. |
+| `object_apply_accel_down_left` | $02:8174 | Y speed minus +$1E and X speed minus +$1F (`OBJ_X_ACCEL`), then the shared tail of `object_apply_speed` at $02:820B. |
+| `object_apply_accel_down_right` | $02:8195 | Y speed minus +$1E, X speed plus +$1F. |
+| `object_apply_accel_up_left` | $02:81B2 | Y speed plus +$1E, X speed minus +$1F. |
+| `object_apply_accel_up_right` | $02:81CF | Y speed plus +$1E, X speed plus +$1F. |
+| `object_apply_speed_y` | $02:825D | Subtracts the Y speed only, carrying the sign. |
+| `enemy_init_common` | $02:827D | Shared enemy setup: state 2, +$28 = 3, animation and graphics set from the table at $06:A5E4 by (type - 1) × 2, +$18 (`OBJ_TILE_BASE`) from `wram_gfx_set_vram`, +$11 from `wram_gfx_set_attr`; clears +$30, the speeds and gravity. |
+| `object_delete_keep_record` | $02:8398 | Clears +$00-$03 and +$0E but leaves the spawn record alone, so the object can spawn again. |
 
 The finders return with 8-bit A and 16-bit X. On success Z is set and X is the free slot's address; on failure A is 1. The caller then sets +$00, +$0A, +$0B and the position through `$0000,X` style addresses.
+
+## Shared helpers (bank $04)
+
+Phase 3b wave 15 (2026-12-18) named the bank $04 helpers that object handlers call. Terrain and hitbox routines are in `collision.md`, animation in `animation.md`.
+
+| Routine | Address | What it does |
+| --- | --- | --- |
+| `object_queue_sprite_tiles` | $04:8FCA | Queues the tiles of the current frame (named before wave 15). |
+| `prng_next` | $04:9086 | Steps `wram_prng` and returns the new value. |
+| `player_take_damage` | $04:9F2F | Subtracts `wram_player_hit_damage` ($0BCE) from the player's health (halved when bit 2 of `wram_upgrade_flags` is set) and sets sub-state $0E (hurt) or $0C (dead). The camera passes $7F to kill a player who falls off the bottom. |
+| `player_freeze` | $04:9F8A | Saves the player's sub-state to `wram_player_saved_sub_state` ($0C12) and $0C16 and sets sub-state $18. Used while a boss dies. |
+| `player_unfreeze` | $04:9FB2 | Puts the saved sub-state back and clears $0C16. It also holds a copy check: it reads `reset,x` at a random X from `prng_next`, compares it with `reset|$400000,x` (the bank $40 mirror), and clears `wram_checkpoint` if they differ. |
+| `player_set_sub_state_*` | $04:9F19-$04:A075 | Each writes one value to `wram_player_sub_state` ($0BAA) and clears $0BAB; the suffix is the value: `player_set_sub_state_16` ($04:9F19), `player_set_sub_state_8` ($04:9F7E), `player_set_sub_state_1e` ($04:9FEB), `player_set_sub_state_36` ($04:A00D, also stores A to $0C2D), `player_set_sub_state_34` ($04:A019), `player_set_sub_state_38` ($04:A022), `player_set_sub_state_3c` ($04:A02B), `player_set_sub_state_3e` ($04:A034), `player_set_sub_state_40` ($04:A03D), `player_set_sub_state_3a` ($04:A046), `player_set_sub_state_2e` ($04:A052), `player_set_sub_state_30` ($04:A066) and `player_set_sub_state_32` ($04:A075); $04:A046, $04:A052, $04:A066 and $04:A075 also store the value to $0C16, $04:A052 and $04:A066 to $0BD8, and $04:A052 sets bit 0 of $0C2F. `player_clear_sub_state` ($04:A003) writes 0. |
+| `object_angle_to_player` | $04:A081 | Direction from the object to the player, through `angle_between_points`. |
+| `angle_between_points` | $04:A09C | Direction index between two points from the table at $06:BB5A. |
+| `enemy_table_collect_same_type` | $04:A1D5 | Writes the slot address of every other active enemy with the caller's type (+$0A) to a word list at $7E:0000; Y ends as twice the count (the caller's own slot is written but then overwritten). `obj_list_1d08_collect_same_type` ($04:A20A) and `obj_list_1928_collect_same_type` ($04:A23F) do the same for their lists. |
+| `enemy_shot_table_clear` | $04:A290 | Clears every enemy shot slot. |
+| `player_shots_cancel` | $04:A2AC | Clears the player shots except type $1B and the $0C98 list except type 1, plus related player bytes. |
+| `camera_shake_x_start` / `camera_shake_y_start` | $04:A316 / $04:A338 | Start a horizontal or vertical shake with amount 3 and period 1; the `_at` forms (`camera_shake_x_start_at`, $04:A31F, and `camera_shake_y_start_at`, $04:A341) take the values from the caller. They set bit 0 or 1 of `wram_camera_shake_flags` ($1E78); the other shake bytes are named in `ram_map.md` (see `camera.md`). |
+| `enemy_drop_item` | $04:A384 | Picks a weighted random drop from the table at $06:BB9F and runs it through `jtbl_04A39C`. |
+| `enemy_drop_nothing` | $04:A3C4 | The no-drop outcome. It also holds a code-byte check that does `INC $1F9D` on a mismatch ("Copy check" below). |
+| `obj_1928_type_02_spawn_at` | $04:A467 | Spawns a $1928-list type 2 effect at a given point. |
+| `object_spawn_effect_here` | $04:A4B5 | Plays sound $23 and spawns a type 2 effect at the object's position. |
+| `object_spawn_effect_random` | $04:A4D0 | A random sound from $93-$96 and a type 2 effect at a random offset. |
+| `shot_spawn_hit_effect` | $04:A524 | Spawns a $1928 type 9 effect at the shot's +$33/+$35 with the parent in +$1A. |
+| `boss_defeat_step` | $04:A677 | The boss defeat sequence, a state machine on scratch $03 through `jtbl_04A67C`: holds the object lists, freezes the player and flashes the palette. |
+| `boss_defeat_spawn_effect` | $04:AA8F | Every 4 frames spawns a $1928 type 9 effect (parameter $80) at a random offset. |
+| `boss_exit_if_beaten` | $04:AADD | If the level is below 9 and bit 6 of the high byte of that level's weapon energy word is set (the boss is beaten), increments `wram_stage_exit` and returns 1. |
+| `object_face_player` | $04:ACA5 | Sets attribute bit 6 when the player is to the right. |
+
+The player bytes at $0BAB, $0C16, $0BD8 and $0C2D are written by these routines but not named: no note explains what reads them.
+
+### Type-specific helpers
+
+Routines that one handler (or one type's family) calls, named in wave 15 because they were high in `name_queue` or a note gave them by address. The type numbers are the list's type byte +$0A.
+
+| Routine | Address | What it does |
+| --- | --- | --- |
+| `enemy_1b_follow_parent` | $02:A178 | Enemy type $1B: copies the X of the parent slot in +$0C and sets Y to the parent's Y - $21 + $35. |
+| `enemy_21_wait_timer` | $02:AFF9 | Enemy type $21: counts +$16 down and clears the state and sub-state at 0. |
+| `enemy_21_test_player_in_view` | $02:B523 | Enemy type $21: when $0C32 is 0, two angle tests to the player against +$38/+$39 and a camera Y test; returns 1 or 0. |
+| `enemy_22_bob_vertical` | $02:BBD8 | Enemy type $22: applies the Y speed and turns it round once Y is $C or more away from +$35. |
+| `enemy_22_spawn_enemy_27` | $02:BC29 | Enemy type $22: spawns enemy type $27 at an offset of (+$1D, +$1B). |
+| `enemy_23_reset_trail` | $02:C30C | Enemy type $23: fills the 5-byte entries at $7F:D200 with its own X and Y. |
+| `enemy_28_set_hitbox` | $02:D978 | Enemy type $28: sets +$20 to $CDA4. |
+| `item_type_09` | $02:E727 | Item type 9's handler: jumps on the state through its table. |
+| `item_09_spawn_fragments` | $02:EA5C | Item type 9: spawns 8 objects of $1928 type $23. |
+| `obj_1928_type_17_tile_above` | $02:EEE0 | $1928 type $17: reads the collision tile at (X, Y - $12). |
+| `enemy_03_build_hdma_table` | $04:B483 | Enemy type 3: builds an HDMA table at $7F:D000. |
+| `enemy_03_aim_x_speed` | $04:B5A9 | Enemy type 3: sets the X speed toward the player, at most $500. |
+| `enemy_03_random_16` | $04:B5DA | Enemy type 3: `prng_next` AND $F. |
+| `enemy_03_set_child_state` | $04:B5E1 | Enemy type 3: writes a value to +$10 of the child slot in +$31 and clears the child's sub-state. |
+| `enemy_03_spawn_debris` | $04:B79B | Enemy type 3: spawns its debris objects. |
+
+### Helper hints
+
+The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, $03:E1BC, $03:E3E1, $03:CDEA, $07:801C, $07:815C and its states, $07:B91C, $07:B982, the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:8195, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9AAB, $04:9ACD, $04:9B43, $04:9C0E, $04:A4B5, $04:A4D0 and $04:A524. A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
+
+A forced entry value no longer makes the tracker forget the caller's D or X after the call: `_routine_keeps` in `tools/trace.py` asks whether the routine itself changes D or X, and ignores hint values when it does. Before this change each forced entry made every caller lose D after the call.
 
 ## Routines in bank $00
 
@@ -227,13 +297,13 @@ The handler for $1D08-list type $0A ($01:FE96, stub $00:F612) has a step at $01:
 
 `LDA $00:804E` then `CMP $40:804E`, and if they differ `STZ $1F9B`. On a real cartridge bank $40 mirrors bank $00, so the values match. This looks like a check against copiers or wrong mappers. $1F9B is the flag `game_modes.md` lists as non-zero once the intro stage is done.
 
-Four more checks of the same kind write to SRAM space. Each one reads a byte at $70:xxxx, adds one, writes it back and reads it again. If the second read equals what was written it adds one to a counter (to $FF at most); if not it takes one off (to 0 at least). Each counter is a signed byte, so it is negative after 128 passes. Mega Man X has no SRAM on the cartridge, so a write to bank $70 should not stick on a real cartridge and the counters should stay at 0; on hardware that does keep the byte (a copier with RAM there) they climb. The reason is inferred from this behaviour; nothing in the game says it.
+Four more checks of the same kind write to SRAM space. Each one reads a byte at $70:xxxx, adds one, writes it back and reads it again. If the second read equals what was written it adds one to a counter; if not, `DEC` / `BPL` / `STZ` sets any counter at $81-$FF to 0 (a counter at $01-$80 loses one, $00 becomes $FF and is then cleared). Only $1F9E and $1F9F stop at $FF on a match (`INC` / `BNE` / `DEC`); $83 and $1F9D use a bare `INC` and wrap to 0 after $FF. Each counter is read as a signed byte, so it is negative after 128 passes in a row. Mega Man X has no SRAM on the cartridge, so a write to bank $70 should not stick on a real cartridge and the counters should stay at 0; on hardware that does keep the byte (a copier with RAM there) they climb. The reason is inferred from this behaviour; nothing in the game says it.
 
 | Name | Where | Counter | What a negative counter does |
 | --- | --- | --- | --- |
 | `sram_copy_check_player_update` ($70:0800) | `player_update`, every frame, $01:816B-$01:8174 | player byte $83 ($0C2B) | $28 is set to 5 instead of 1 at $01:AC20, and a scratch mask is 3 instead of 7 at $04:B183 |
 | `sram_copy_check_player_state` ($70:0804) | one player sub-state, $01:852B-$01:8534 | $1F9E | `PLAYER_GRAVITY` is overwritten at $01:84A7 (when bit 0 is clear), `wram_checkpoint` is cleared at $01:9671, an object's overlap branch is skipped at $03:815F, and a byte doubles at $04:AE9A |
-| `sram_copy_check_player_damage` ($70:0505) | the player-hit path, $04:9D07-$04:9D10 | $1F9F | a value from the routine at $04:9086 is ORed into the pad data on frames with bit 7 of the frame counter set at $00:9A75, and `OBJ_X_SPEED` is zeroed at $01:A312 |
+| `sram_copy_check_player_damage` ($70:0505) | the player-hit path, $04:9D07-$04:9D10 | $1F9F | a value from `prng_next` is ORed into the pad data on frames with bit 7 of the frame counter set at $00:9A75, and `OBJ_X_SPEED` is zeroed at $01:A312 |
 | `sram_copy_check_spawn_1928` ($70:1000) | the spawn routine for a $1928-list object, $04:A472-$04:A47B | $1F9D | `wram_stage_exit` is set at $01:A2B5, `wram_intro_stage_done` is cleared at $01:A4F9, bits $0C of $0BD4 are set at $08:9851, and $26 is set to 6 instead of $F0 at $02:E41D |
 
 The `INC $1F9D` at $04:8FD7 and $04:A3CE each follow a code-byte comparison. The code-byte checks in `data_tables.md` set bit 7 of $1F9E on a mismatch, and $04:9FAE does the same to $1F9F. The "should" above is the reading of the code, not something run on hardware.

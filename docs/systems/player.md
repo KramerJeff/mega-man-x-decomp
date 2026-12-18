@@ -14,6 +14,8 @@ Fields only the player has:
 | `PLAYER_WEAPON` | +$33 | $0BDB | Selected weapon × 2. The pause menu cursor starts at this value / 2 (`pause_menu.md`). Also `wram_selected_weapon`. |
 | `PLAYER_PAD` | +$36 | $0BDE | Three words: held, held last frame, newly pressed, built by `player_pad_update` through the button configuration (`input.md`). Also `wram_player_pad_data`. |
 
+Wave 15 (Phase 3b) gave the player struct the animation, tile base and terrain fields that `objects.md` lists for `obj`, plus `PLAYER_CONTACT_FLAGS` (+$2C, $0BD4, set by objects the player touches, `collision.md`). The sub-state byte is `wram_player_sub_state` ($0BAA); `player_take_damage` subtracts `wram_player_hit_damage` ($0BCE) from the health.
+
 Other player bytes already in `symbols/ram.txt` (`wram_player_blink_timer`, `wram_dash_timer` and others) stay RAM names; they are not struct fields until a note explains them.
 
 ## Where the names appear
