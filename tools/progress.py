@@ -3,6 +3,8 @@ import os
 import re
 import sys
 
+from tools.name_queue import routine_starts
+
 
 def read_all(pattern):
     texts = []
@@ -17,6 +19,8 @@ def has_word(text, name):
 
 
 def progress(rom, cm, symbols, docs_dir):
+    starts = routine_starts(cm)
+    named_routines = [n for n in (symbols.name_for(a) for a in starts) if n is not None]
     named = [n for n in (symbols.name_for(a) for a in cm.labels) if n is not None]
     docs = read_all(os.path.join(docs_dir, "**", "*.md"))
     port_dir = os.path.join(os.path.dirname(os.path.abspath(docs_dir)), "port")
@@ -28,6 +32,9 @@ def progress(rom, cm, symbols, docs_dir):
         "named_labels": len(named),
         "documented": sum(1 for n in named if has_word(docs, n)),
         "ram_names": len(symbols.ram),
+        "routines": len(starts),
+        "named_routines": len(named_routines),
+        "documented_routines": sum(1 for n in named_routines if has_word(docs, n)),
         "ported": sum(1 for n in named if has_word(port, n)) if port else 0,
     }
 
@@ -41,6 +48,9 @@ def table(result):
         ("Named labels", result["named_labels"], result["labels"]),
         ("Documented labels", result["documented"], result["labels"]),
         ("RAM names", result["ram_names"], None),
+        ("Routines", result["routines"], None),
+        ("Named routines", result["named_routines"], result["routines"]),
+        ("Documented routines", result["documented_routines"], result["routines"]),
         ("Ported to C", result["ported"], result["labels"]),
     ]
     lines = ["| Metric | Value | Percent |", "| --- | --- | --- |"]

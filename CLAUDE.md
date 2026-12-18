@@ -23,6 +23,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.trace`
 - `python -m tools.symbols export`
 - `python -m tools.rename_symbols old=new [--dry-run]` (the only way to rename a symbol)
+- `python -m tools.name_queue [--bank $BB] [--limit N]` (unnamed routines, most called first, then smallest; prints `code_BBAAAA  size  callers  named callees/callees`)
 - `python -m tools.progress`
 - `python -m tools.report` (regenerates `docs/COVERAGE.md`)
 - `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted before an instruction, or one `$00` byte before data; see README "Relocation check")
@@ -59,7 +60,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 ## Layout
 - `config/`: `hints.yaml` (entry points, jump tables, returns), `hints_generated.yaml` (script-generated jump tables), `db_trace.yaml` (data bank values logged at task resumes and starts, merged by `tools/import_db_trace.py`), `assets.yaml` (ROM ranges extracted to `assets/`), `spc.yaml` (sound-RAM blocks and the SPC700 driver), `structs.yaml` (direct page structs: `structs: {name: {base, fields: [{name, offset, size}]}}`; `base: null` means the struct is used only through `direct_pages` hints; field names are UPPER_SNAKE with the struct's prefix, written to the generated `asm/structs.asm`; renamed with `rename_symbols`)
 - `symbols/`: `rom.txt` and `ram.txt` (name = address ; size)
-- `tools/`: rom, opcodes, decode, hints, trace, suggest, validate_hints, report, emit, emit_data, emit_spc, hardware, structs, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, gfx_decompress, spc_opcodes, spc_decode, spc_trace
+- `tools/`: rom, opcodes, decode, hints, trace, suggest, name_queue, validate_hints, report, emit, emit_data, emit_spc, hardware, structs, check_build, symbols, rename_symbols, import_cdl, import_db_trace, progress, extract_assets, gfx_decompress, spc_opcodes, spc_decode, spc_trace
 - `tools/mesen/`: Mesen2 Lua scripts (`db_trace.lua` logs the data bank at task resumes and starts)
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
