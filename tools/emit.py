@@ -73,6 +73,7 @@ class Emitted(list):
         super().__init__(*args)
         self.upload_chains = []
         self.spc_typed_blocks = set()
+        self.operand_plan = {}
 
     skipped = 0
     unplaced = 0
@@ -140,48 +141,44 @@ LONG_MODES = ("long", "long_x")
 INDEXED_ABSOLUTE = ("absolute_x", "absolute_y")
 PUSH_EFFECTIVE_ADDRESS = 0xF4
 SYSTEM_BANKS = tuple(range(0x00, 0x40)) + tuple(range(0x80, 0xC0))
-HARDWARE_ADDRESS = {address: name for address, name in HARDWARE.items()}
+HARDWARE_BY_NAME = {name: address for address, name in HARDWARE.items()}
 
 
-def _ram_index(sym):
-    index = getattr(sym, "_ram_index", None)
-    if index is None:
-        starts = sorted(sym.ram)
-        longest = max((sym.size_for(sym.ram[a]) or 1 for a in starts), default=1)
-        index = (starts, longest)
-        sym._ram_index = index
-    return index
+class RamNames:
+    def __init__(self, sym):
+        self.sym = sym
+        self.starts = sorted(sym.ram)
+        self.longest = max((sym.size_for(sym.ram[a]) or 1 for a in self.starts), default=1)
+
+    def name(self, full):
+        sym = self.sym
+        i = bisect_right(self.starts, full) - 1
+        while i >= 0 and full - self.starts[i] < self.longest:
+            start = self.starts[i]
+            name = sym.ram[start]
+            if full - start < (sym.size_for(name) or 1):
+                return (name, name) if start == full else (name, f"{name}+{full - start}")
+            i -= 1
+        return None
 
 
-def _ram_name(sym, full):
-    starts, longest = _ram_index(sym)
-    i = bisect_right(starts, full) - 1
-    while i >= 0 and full - starts[i] < longest:
-        start = starts[i]
-        name = sym.ram[start]
-        if full - start < (sym.size_for(name) or 1):
-            return name if start == full else f"{name}+{full - start}"
-        i -= 1
-    return None
-
-
-def ram_operand(sym, addr, db, mode):
+def ram_operand(ram, addr, db, mode):
     if mode in LONG_MODES:
         if addr >> 16 not in (0x7E, 0x7F):
             return None
-        return _ram_name(sym, addr)
+        return ram.name(addr)
     if mode not in OPERAND_MODES:
         return None
     if addr < 0x2000:
         if mode in INDEXED_ABSOLUTE and addr < 0x0100:
             return None
         if db == 0x7F:
-            return _ram_name(sym, 0x7F0000 | addr)
+            return ram.name(0x7F0000 | addr)
         if db is not None and (db in SYSTEM_BANKS or db == 0x7E):
-            return _ram_name(sym, 0x7E0000 | addr)
+            return ram.name(0x7E0000 | addr)
         return None
     if db in (0x7E, 0x7F):
-        return _ram_name(sym, (db << 16) | addr)
+        return ram.name((db << 16) | addr)
     return None
 
 
@@ -196,19 +193,19 @@ def struct_operand(structs, offset, d):
     if found is None:
         return None
     name, inner = found
-    return f"{name}+{inner}" if inner else name
+    return name, f"{name}+{inner}" if inner else name
 
 
-def direct_operand(sym, structs, offset, d, mode):
+def direct_operand(ram, structs, offset, d, mode):
     if mode not in DIRECT_MODES or d is None:
         return None
     if d == 0 and not isinstance(d, str):
         if mode in ("direct_x", "direct_y"):
             return None
-        name = _ram_name(sym, 0x7E0000 | offset)
-        return ("ram", name) if name else None
-    name = struct_operand(structs, offset, d)
-    return ("struct", name) if name else None
+        found = ram.name(0x7E0000 | offset)
+        return ("ram", *found) if found else None
+    found = struct_operand(structs, offset, d)
+    return ("struct", *found) if found else None
 
 
 def hardware_operand(addr, db, mode):
@@ -216,13 +213,14 @@ def hardware_operand(addr, db, mode):
         bank, offset = addr >> 16, addr & 0xFFFF
         if bank not in SYSTEM_BANKS:
             return None
-        name = HARDWARE_ADDRESS.get(offset)
+        name = HARDWARE.get(offset)
         if name is None:
             return None
-        return f"{name}|${bank << 16:06X}" if bank else name
+        return name, f"{name}|${bank << 16:06X}" if bank else name
     if mode not in OPERAND_MODES or db not in SYSTEM_BANKS:
         return None
-    return HARDWARE_ADDRESS.get(addr)
+    name = HARDWARE.get(addr)
+    return (name, name) if name else None
 
 
 def jump_target(instr):
@@ -643,6 +641,7 @@ def _frame_error(at, rom, data_names, context):
 
 
 def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
+    ram = RamNames(symbols)
     operands = {}
     ram_defs = {}
     hardware_defs = {}
@@ -651,11 +650,10 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
     for instr in (i for group in placed.by_bank.values() for i in group):
         addr = instr.addr
         if instr.mode in DIRECT_MODES and addr not in overrides:
-            found = direct_operand(symbols, structs, instr.operand, cm.direct_page.get(addr), instr.mode)
+            found = direct_operand(ram, structs, instr.operand, cm.direct_page.get(addr), instr.mode)
             if found is None:
                 continue
-            kind, text = found
-            base = text.split("+")[0]
+            kind, base, text = found
             if kind == "ram":
                 ram_defs[base] = symbols.addr_for(base)
                 written.ram_operands += 1
@@ -677,18 +675,18 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
         if db is None:
             db = cm.label_db(addr)
         from_keep = instr.mode not in LONG_MODES and cm.strict_db(addr) is None and addr in cm.keep_data_bank
-        text = ram_operand(symbols, instr.operand, db, instr.mode)
-        if text is not None:
-            base = text.split("+")[0]
+        found = ram_operand(ram, instr.operand, db, instr.mode)
+        if found is not None:
+            base, text = found
             ram_defs[base] = symbols.addr_for(base)
             written.ram_operands += 1
             written.ram_operands_yield += from_keep
         else:
-            text = hardware_operand(instr.operand, db, instr.mode)
-            if text is None:
+            found = hardware_operand(instr.operand, db, instr.mode)
+            if found is None:
                 continue
-            base = text.split("|")[0]
-            hardware_defs[base] = next(a for a, n in HARDWARE_ADDRESS.items() if n == base)
+            base, text = found
+            hardware_defs[base] = HARDWARE_BY_NAME[base]
             written.hardware_operands += 1
             written.hardware_operands_yield += from_keep
         operands[addr] = text
