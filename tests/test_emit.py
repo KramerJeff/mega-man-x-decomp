@@ -1932,29 +1932,29 @@ def test_loop_word_inside_the_second_bank_part_is_written_from_the_first_part_la
     assert built == rom
 
 
-def test_crossing_payload_reads_real_emit_output_with_label_lines(layout_build):
-    from tools.shift_build import crossing_payload
+def test_crossing_asset_reads_real_emit_output_with_label_lines(layout_build):
+    from tools.shift_build import crossing_asset
 
     _, _, text, _, tmp_path, blocks = layout_build
     lines = text.splitlines()
     next_lines = (tmp_path / "asm" / "bank_0A.asm").read_text().splitlines()
     assert next_lines[1] == "spc_c_brr_00_b:"
-    assert crossing_payload(lines, next_lines, blocks) == ("spc_c_brr_00_a", "spc_c_brr_00_b")
+    assert crossing_asset(lines, next_lines, blocks, []) == ("spc_c_brr_00_a", "spc_c_brr_00_b")
 
 
 def test_cascade_keeps_a_pointer_into_the_second_part_correct(layout_build):
     import shutil
 
-    from tools.shift_build import cascade_lines, crossing_payload
+    from tools.shift_build import cascade_chain, crossing_asset
 
     rom, _, text, _, tmp_path, blocks = layout_build
     work = tmp_path.parent / (tmp_path.name + "_cascade")
     shutil.copytree(tmp_path, work)
     lines = text.splitlines()
     next_lines = (work / "asm" / "bank_0A.asm").read_text().splitlines()
-    names = crossing_payload(lines, next_lines, blocks)
+    names = crossing_asset(lines, next_lines, blocks, [])
     payloads = [(work / "assets" / f"{n}.bin").read_bytes() for n in names]
-    cascade = cascade_lines(lines, next_lines, 1, *payloads)
+    cascade = cascade_chain([lines, next_lines], 1, [tuple(payloads)])
     assert cascade is not None
     for name, content in cascade.files.items():
         (work / "asm" / name).write_text("\n".join(content) + "\n")

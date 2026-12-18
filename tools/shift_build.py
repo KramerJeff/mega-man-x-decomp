@@ -131,7 +131,12 @@ def _planned_asset(name, spc_blocks):
     return False
 
 
-def crossing_payload(lines, next_lines, spc_blocks):
+def _compressed_stream(name, assets):
+    kinds = {a.name: a.kind for a in assets}
+    return kinds.get(f"{name}_a") == kinds.get(f"{name}_b") == "gfx_compressed"
+
+
+def crossing_asset(lines, next_lines, spc_blocks, assets):
     if not lines or not next_lines or len(next_lines) < 2 or not BANK_ORG.match(next_lines[0]):
         return None
     following = 1
@@ -144,7 +149,7 @@ def crossing_payload(lines, next_lines, spc_blocks):
     if not last or not first or last.group(2) != "a" or first.group(2) != "b" or last.group(1) != first.group(1):
         return None
     name = last.group(1)
-    if not _planned_asset(name, spc_blocks):
+    if not _planned_asset(name, spc_blocks) and not _compressed_stream(name, assets):
         return None
     return f"{name}_a", f"{name}_b"
 
@@ -153,21 +158,29 @@ def _bank_file(lines):
     return f"bank_{BANK_ORG.match(lines[0]).group(1).upper()}.asm"
 
 
-def cascade_lines(lines, next_lines, index, payload_a, payload_b):
-    if len(payload_a) < 2:
-        return None
-    trimmed = _trim_padding(next_lines, 0)
+def _trim_free(lines):
+    trimmed = _trim_padding(lines, 0)
     if trimmed is None:
-        trimmed = _trim_chain_filler(next_lines, 1)
-    if trimmed is None:
-        return None
-    name_a = PAYLOAD_PART.match(lines[-1]).group(1)
-    files = {
-        _bank_file(lines): lines[:index] + ["db $00"] + lines[index:],
-        _bank_file(next_lines): trimmed,
-    }
-    assets = {f"{name_a}_a": payload_a[:-1], f"{name_a}_b": payload_a[-1:] + payload_b}
-    return Cascade(files, assets)
+        trimmed = _trim_chain_filler(lines, 1)
+    return trimmed
+
+
+def cascade_chain(bank_lines, index, parts):
+    first = bank_lines[0]
+    files = {_bank_file(first): first[:index] + ["db $00"] + first[index:]}
+    assets = {}
+    for hop in range(1, len(bank_lines)):
+        payload_a, payload_b = parts[hop - 1]
+        if len(payload_a) < 2:
+            return None
+        name = PAYLOAD_PART.match(bank_lines[hop - 1][-1]).group(1)
+        assets[f"{name}_a"] = payload_a[:-1]
+        assets[f"{name}_b"] = payload_a[-1:] + payload_b
+        trimmed = _trim_free(bank_lines[hop])
+        files[_bank_file(bank_lines[hop])] = bank_lines[hop] if trimmed is None else trimmed
+        if trimmed is not None:
+            return Cascade(files, assets)
+    return None
 
 
 def _cascade_refusal(root, bank, refused, force):
@@ -179,26 +192,42 @@ def _cascade_refusal(root, bank, refused, force):
     return _refusal(bank, inside) if inside else None
 
 
-def _cascade(work, bank, lines, index, spc_blocks, detail, blocked):
-    next_path = os.path.join(work, f"bank_{bank + 1:02X}.asm")
-    next_lines = None
-    if os.path.exists(next_path):
-        with open(next_path, "r", encoding="utf-8") as f:
-            next_lines = f.read().splitlines()
-    names = crossing_payload(lines, next_lines, spc_blocks)
-    if names is None:
-        return ShiftResult(False, f"bank ${bank:02X} has no free byte and its last bytes are not an upload payload that crosses into bank ${bank + 1:02X} ({detail})")
-    if blocked is not None:
-        return blocked
-    payloads = []
-    for name in names:
-        with open(os.path.join(os.path.dirname(work), "assets", f"{name}.bin"), "rb") as f:
-            payloads.append(f.read())
-    if len(payloads[0]) < 2:
-        return ShiftResult(False, f"cascade from bank ${bank:02X} would leave {names[0]} empty")
-    found = cascade_lines(lines, next_lines, index, *payloads)
-    if found is None:
-        return ShiftResult(False, f"cascade into bank ${bank + 1:02X} found no free byte in bank ${bank + 1:02X}")
+def _read_bank(work, bank):
+    path = os.path.join(work, f"bank_{bank:02X}.asm")
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force):
+    bank_lines = [lines]
+    parts = []
+    current = bank
+    while True:
+        next_lines = _read_bank(work, current + 1)
+        names = crossing_asset(bank_lines[-1], next_lines, spc_blocks, assets)
+        if names is None and current == bank:
+            return ShiftResult(False, f"bank ${bank:02X} has no free byte and its last bytes are not a bank-crossing asset that crosses into bank ${bank + 1:02X} ({detail})")
+        if names is None and next_lines is None:
+            return ShiftResult(False, f"cascade from bank ${bank:02X} found no free byte by bank ${current:02X}")
+        if names is None:
+            return ShiftResult(False, f"cascade from bank ${bank:02X} stops at bank ${current:02X}: its last bytes are not a bank-crossing asset")
+        blocked = _cascade_refusal(root, current + 1, refused, force)
+        if blocked is not None:
+            return blocked
+        payloads = []
+        for name in names:
+            with open(os.path.join(os.path.dirname(work), "assets", f"{name}.bin"), "rb") as f:
+                payloads.append(f.read())
+        if len(payloads[0]) < 2:
+            return ShiftResult(False, f"cascade from bank ${bank:02X} would leave {names[0]} empty")
+        parts.append((payloads[0], payloads[1]))
+        bank_lines.append(next_lines)
+        if _trim_free(next_lines) is not None:
+            break
+        current += 1
+    found = cascade_chain(bank_lines, index, parts)
     return found.files, found.assets
 
 
@@ -277,8 +306,7 @@ def _shift(rom, root, at, work, force=False):
         detail = f"no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)"
     if not emitted.mark_data:
         return ShiftResult(False, f"bank ${bank:02X} has {detail}")
-    blocked = _cascade_refusal(root, bank + 1, refused, force)
-    return _cascade(work, bank, lines, index, spc_blocks, detail, blocked)
+    return _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force)
 
 
 INCSRC = re.compile(r'incsrc "([^"]+)"$')

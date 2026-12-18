@@ -365,35 +365,35 @@ def test_cascade_keeps_the_crossing_block_length(tmp_path):
 
 def test_cascade_refused_when_the_bank_ends_in_plain_data(tmp_path):
     rom, result, out = _run_data(tmp_path, extra={0x01FFE0: b"\x55" * 32})
-    assert not result.ok and "not an upload payload that crosses into bank $02" in result.reason
+    assert not result.ok and "not a bank-crossing asset that crosses into bank $02" in result.reason
     assert "bank $01 has no free byte" in result.reason
     assert not out.exists()
 
 
 def test_cascade_refused_when_the_next_bank_has_no_free_byte(tmp_path):
     rom, result, out = _run_cascade(tmp_path, filler=False)
-    assert not result.ok and "found no free byte in bank $02" in result.reason
+    assert not result.ok and "cascade from bank $01 found no free byte by bank $02" in result.reason
     assert not out.exists()
 
 
 def test_cascade_refused_when_the_next_bank_is_wholly_payload():
-    from tools.shift_build import cascade_lines, crossing_payload
+    from tools.shift_build import cascade_chain, crossing_asset
     from tools.spc_trace import SpcBlock
 
     lines = ["org $018000", "db $01", 'incbin "../assets/x_a.bin"']
     next_lines = ["org $028000", 'incbin "../assets/x_b.bin"']
     blocks = [SpcBlock("x", 0x01FFFE, 0x0DB0, 0x8002, "music")]
-    assert crossing_payload(lines, next_lines, blocks) == ("x_a", "x_b")
-    assert cascade_lines(lines, next_lines, 1, b"\x0A\x0B", b"\x0C" * 0x8000) is None
+    assert crossing_asset(lines, next_lines, blocks, []) == ("x_a", "x_b")
+    assert cascade_chain([lines, next_lines], 1, [(b"\x0A\x0B", b"\x0C" * 0x8000)]) is None
 
 
-def test_cascade_lines_refuses_to_empty_the_first_part():
-    from tools.shift_build import cascade_lines
+def test_cascade_chain_refuses_to_empty_the_first_part():
+    from tools.shift_build import cascade_chain
 
     lines = ["org $018000", "db $01", 'incbin "../assets/x_a.bin"']
     next_lines = ["org $028000", 'incbin "../assets/x_b.bin"', "dw 0, $0000", "db $FF", "spc_upload_01:", "db $02"]
-    assert cascade_lines(lines, next_lines, 1, b"\x0A", b"\x0C\x0D") is None
-    assert cascade_lines(lines, next_lines, 1, b"", b"\x0C\x0D") is None
+    assert cascade_chain([lines, next_lines], 1, [(b"\x0A", b"\x0C\x0D")]) is None
+    assert cascade_chain([lines, next_lines], 1, [(b"", b"\x0C\x0D")]) is None
 
 
 def test_cascade_refused_when_the_next_bank_is_refused(tmp_path, monkeypatch):
@@ -453,22 +453,22 @@ def test_cascade_leaves_repo_assets_untouched(tmp_path):
     assert before == _snapshot(assets)
 
 
-def test_cascade_lines_moves_the_last_payload_byte_and_trims_the_next_bank():
-    from tools.shift_build import cascade_lines, crossing_payload
+def test_cascade_chain_moves_the_last_payload_byte_and_trims_the_next_bank():
+    from tools.shift_build import cascade_chain, crossing_asset
     from tools.spc_trace import SpcBlock
 
     lines = ["org $018000", "db $01", 'incbin "../assets/x_a.bin"']
     next_lines = ["org $028000", 'incbin "../assets/x_b.bin"', "dw 0, $0000", "db $FF", "spc_upload_01:", "db $02"]
     blocks = [SpcBlock("x", 0x01FFFE, 0x0DB0, 4, "music")]
-    assert crossing_payload(lines, next_lines, blocks) == ("x_a", "x_b")
-    assert crossing_payload(lines, next_lines, []) is None
-    cascade = cascade_lines(lines, next_lines, 1, b"\x0A\x0B", b"\x0C\x0D")
+    assert crossing_asset(lines, next_lines, blocks, []) == ("x_a", "x_b")
+    assert crossing_asset(lines, next_lines, [], []) is None
+    cascade = cascade_chain([lines, next_lines], 1, [(b"\x0A\x0B", b"\x0C\x0D")])
     assert cascade.files == {
         "bank_01.asm": ["org $018000", "db $00", "db $01", 'incbin "../assets/x_a.bin"'],
         "bank_02.asm": ["org $028000", 'incbin "../assets/x_b.bin"', "dw 0, $0000", "spc_upload_01:", "db $02"],
     }
     assert cascade.assets == {"x_a": b"\x0A", "x_b": b"\x0B\x0C\x0D"}
-    assert cascade_lines(lines, next_lines[:3] + next_lines[4:], 1, b"\x0A\x0B", b"\x0C\x0D") is None
+    assert cascade_chain([lines, next_lines[:3] + next_lines[4:]], 1, [(b"\x0A\x0B", b"\x0C\x0D")]) is None
 
 
 def test_parse_address_canonicalises_mirror_banks():
@@ -899,7 +899,8 @@ def build_shifted(real_check, real_asm_lines):
     from concurrent.futures import ThreadPoolExecutor
 
     from tools.check_build import ROOT
-    from tools.shift_build import assemble_lines, cascade_lines, crossing_payload, shift_lines
+    from tools.extract_assets import load_assets
+    from tools.shift_build import assemble_lines, cascade_chain, crossing_asset, shift_lines
     from tools.spc_trace import load_spc_blocks
 
     def head_index(bank, lines):
@@ -909,13 +910,14 @@ def build_shifted(real_check, real_asm_lines):
 
     def cascade(bank):
         lines, next_lines = real_asm_lines(bank), real_asm_lines(bank + 1)
-        names = crossing_payload(lines, next_lines, load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml")))
+        blocks = load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml"))
+        names = crossing_asset(lines, next_lines, blocks, load_assets(os.path.join(ROOT, "config", "assets.yaml")))
         assert names is not None
         payloads = []
         for name in names:
             with open(os.path.join(ROOT, "assets", f"{name}.bin"), "rb") as f:
                 payloads.append(f.read())
-        found = cascade_lines(lines, next_lines, head_index(bank, lines), *payloads)
+        found = cascade_chain([lines, next_lines], head_index(bank, lines), [tuple(payloads)])
         assert found is not None
         return found
 
@@ -2009,23 +2011,185 @@ def test_classifier_refuses_a_three_byte_word_that_would_wrap_into_a_bank_start_
     assert ("long_record_pointer", snes_to_pc(0x058000)) in bad
 
 
-def test_crossing_payload_accepts_a_layout_part():
-    from tools.shift_build import crossing_payload
+def test_crossing_asset_accepts_a_layout_part():
+    from tools.shift_build import crossing_asset
     from tools.spc_trace import SpcBlock
 
     lines = ["org $0A8000", "db $01", 'incbin "../assets/spc_m_track_0E10_a.bin"']
     next_lines = ["org $0B8000", 'incbin "../assets/spc_m_track_0E10_b.bin"']
     blocks = [SpcBlock("spc_m", 0x0AFF09, 0x0DB0, 0x600, "music")]
-    assert crossing_payload(lines, next_lines, blocks) == ("spc_m_track_0E10_a", "spc_m_track_0E10_b")
-    assert crossing_payload(lines, next_lines, [SpcBlock("spc_q", 0x0AFF09, 0x0DB0, 0x600, "music")]) is None
-    assert crossing_payload(lines, next_lines, [SpcBlock("spc_m", 0x0AFF09, 0x0DB0, 0x600, "driver")]) is None
+    assert crossing_asset(lines, next_lines, blocks, []) == ("spc_m_track_0E10_a", "spc_m_track_0E10_b")
+    assert crossing_asset(lines, next_lines, [SpcBlock("spc_q", 0x0AFF09, 0x0DB0, 0x600, "music")], []) is None
+    assert crossing_asset(lines, next_lines, [SpcBlock("spc_m", 0x0AFF09, 0x0DB0, 0x600, "driver")], []) is None
 
 
-def test_crossing_payload_refuses_a_name_that_is_not_a_planned_asset():
-    from tools.shift_build import crossing_payload
+def test_crossing_asset_refuses_a_name_that_is_not_a_planned_asset():
+    from tools.shift_build import crossing_asset
     from tools.spc_trace import SpcBlock
 
     blocks = [SpcBlock("spc_m", 0x0AFF09, 0x0DB0, 0x600, "music")]
     lines = ["org $0A8000", 'incbin "../assets/spc_m_extra_a.bin"']
     next_lines = ["org $0B8000", 'incbin "../assets/spc_m_extra_b.bin"']
-    assert crossing_payload(lines, next_lines, blocks) is None
+    assert crossing_asset(lines, next_lines, blocks, []) is None
+
+
+CHAIN_AT = DATA_AT + 2
+CHAIN_ASSETS = (
+    ("gfx_0c_a", 0x01FF00, 256),
+    ("gfx_0c_b", 0x028000, 16),
+    ("gfx_0d_a", 0x02FF00, 256),
+    ("gfx_0d_b", 0x038000, 16),
+)
+
+
+def _chain_chunks(second=True, padding=True):
+    stream = bytes(i % 250 + 1 for i in range(272))
+    bank_two = stream[256:] + b"\x55" * (0x7F00 - 16) + (stream[:256] if second else b"\x55" * 256)
+    tail = b"\xFF" * 32 if padding else b"\x55" * 32
+    bank_three = (stream[256:] if second else b"\x55" * 16) + b"\x55" * (0x8000 - 48) + tail
+    return {0x01FF00: stream[:256], 0x028000: bank_two, 0x038000: bank_three}
+
+
+def _run_chain(tmp_path, second=True, padding=True, at=CHAIN_AT, force=False):
+    root = _root(tmp_path)
+    names = CHAIN_ASSETS if second else CHAIN_ASSETS[:2]
+    (tmp_path / "root" / "config" / "assets.yaml").write_text(
+        "".join(f'- {{name: {n}, start: "${s >> 16:02X}:{s & 0xFFFF:04X}", length: {size}, kind: gfx_compressed}}\n' for n, s, size in names)
+    )
+    rom = make_rom(_data_chunks(_chain_chunks(second, padding)))
+    out = tmp_path / "out.sfc"
+    return rom, shift_build(rom, root, at, str(out), force), out
+
+
+def test_cascade_passes_through_a_bank_that_ends_in_a_crossing_stream(tmp_path):
+    rom, result, out = _run_chain(tmp_path)
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    pc = snes_to_pc(CHAIN_AT)
+    pad = snes_to_pc(0x03FFFF)
+    assert len(built) == len(rom)
+    assert built[0x8000:] == (rom[:pc] + b"\x00" + rom[pc:pad] + rom[pad + 1:])[0x8000:]
+    assert built[snes_to_pc(0x028000)] == rom[snes_to_pc(0x028000) - 1]
+    assert built[snes_to_pc(0x038000)] == rom[snes_to_pc(0x038000) - 1]
+
+
+def test_cascade_refused_when_a_middle_bank_ends_in_plain_data(tmp_path):
+    rom, result, out = _run_chain(tmp_path, second=False)
+    assert not result.ok and "stops at bank $02" in result.reason
+    assert "cascade from bank $01 stops at bank $02: its last bytes are not a bank-crossing asset" in result.reason
+    assert not out.exists()
+
+
+def test_cascade_refused_when_no_bank_in_the_chain_has_a_free_byte(tmp_path):
+    rom, result, out = _run_chain(tmp_path, padding=False)
+    assert not result.ok and "found no free byte by bank $03" in result.reason
+    assert "cascade from bank $01 found no free byte by bank $03" in result.reason
+    assert not out.exists()
+
+
+def test_crossing_asset_accepts_only_upload_parts_and_compressed_streams():
+    from tools.extract_assets import Asset
+    from tools.shift_build import crossing_asset
+    from tools.spc_trace import SpcBlock
+
+    def pair(stem):
+        lines = ["org $018000", "db $01", f"{stem}:", f'incbin "../assets/{stem}_a.bin"']
+        next_lines = ["org $028000", f"{stem}_b:", f'incbin "../assets/{stem}_b.bin"', "db $02"]
+        return lines, next_lines
+
+    assets = [
+        Asset("gfx_0d_a", 0x01FFFE, 2, "gfx_compressed"),
+        Asset("gfx_0d_b", 0x028000, 2, "gfx_compressed"),
+        Asset("tiles_a", 0x01FFFE, 2, "gfx_tiles"),
+        Asset("tiles_b", 0x028000, 2, "gfx_tiles"),
+    ]
+    blocks = [SpcBlock("x", 0x01FFFE, 0x0DB0, 4, "music"), SpcBlock("drv", 0x01FFFE, 0x0200, 4, "driver")]
+    lines_gfx, next_gfx = pair("gfx_0d")
+    lines_tiles, next_lines = pair("tiles")
+    lines_x, next_x = pair("x")
+    lines_drv, next_drv = pair("drv")
+    assert crossing_asset(lines_gfx, next_gfx, blocks, assets) == ("gfx_0d_a", "gfx_0d_b")
+    assert crossing_asset(lines_x, next_x, blocks, assets) == ("x_a", "x_b")
+    assert crossing_asset(lines_drv, next_drv, blocks, assets) is None
+    assert crossing_asset(lines_gfx, next_gfx, blocks, assets[:1]) is None
+    assert crossing_asset(lines_tiles, next_lines, blocks, assets) is None
+
+
+def test_cascade_chain_moves_one_byte_per_hop_and_stops_at_the_first_free_bank():
+    from tools.shift_build import cascade_chain
+
+    one = ["org $018000", "db $01", 'incbin "../assets/p_a.bin"']
+    two = ["org $028000", 'incbin "../assets/p_b.bin"', 'incbin "../assets/q_a.bin"']
+    three = ["org $038000", 'incbin "../assets/q_b.bin"'] + ["db " + ",".join(["$FF"] * 16)] * 2
+    four = ["org $048000"] + ["db " + ",".join(["$FF"] * 16)] * 2
+    parts = [(b"\x0A\x0B", b"\x0C"), (b"\x1A\x1B", b"\x1C"), (b"\x2A\x2B", b"\x2C")]
+    chain = cascade_chain([one, two, three, four], 1, parts)
+    assert chain.files == {
+        "bank_01.asm": ["org $018000", "db $00", "db $01", 'incbin "../assets/p_a.bin"'],
+        "bank_02.asm": two,
+        "bank_03.asm": three[:3] + ["db " + ",".join(["$FF"] * 15)],
+    }
+    assert chain.assets == {"p_a": b"\x0A", "p_b": b"\x0B\x0C", "q_a": b"\x1A", "q_b": b"\x1B\x1C"}
+    assert cascade_chain([one, two], 1, parts[:1]) is None
+    assert cascade_chain([one, two, three], 1, [parts[0], (b"\x1A", b"\x1C")]) is None
+
+
+def test_insert_at_the_start_of_a_b_part_is_refused(tmp_path):
+    rom, result, out = _run_chain(tmp_path, at=0x038000)
+    assert not result.ok and "inside bank-crossing asset gfx_0d" in result.reason
+    assert not out.exists()
+
+
+def test_real_rom_insert_at_the_start_of_a_gfx_b_part_is_refused(mark_check):
+    assert mark_check(0x2A8000) == "inside bank-crossing asset gfx_9a"
+    assert mark_check(0x1B8000) == "inside bank-crossing asset gfx_0c"
+
+
+def test_cascade_into_a_refused_middle_bank_needs_force(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "UNTYPED_POINTER_BANKS", {0x02: "demo pointers"})
+    rom, result, out = _run_chain(tmp_path)
+    assert "bank $02 refused: demo pointers" in result.reason
+    forced_root = tmp_path / "forced"
+    forced_root.mkdir()
+    rom, forced, out = _run_chain(forced_root, force=True)
+    assert not result.ok and forced.ok
+
+
+def test_cascade_into_a_refused_last_bank_needs_force(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "UNTYPED_POINTER_BANKS", {0x03: "demo pointers"})
+    rom, result, out = _run_chain(tmp_path)
+    assert not result.ok and "bank $03 refused: demo pointers" in result.reason
+
+
+HITBOX_HALF_PAIRS = {
+    0x01A770, 0x02C3F9, 0x02D978, 0x03934C, 0x039358, 0x039CAD, 0x039CDB, 0x039E12, 0x03AA46, 0x03CB98,
+    0x07C3DA, 0x07C3F4, 0x07C618, 0x07C63D, 0x07C954, 0x07C96A, 0x07CBC7, 0x07CC90, 0x088012, 0x089867,
+    0x089873, 0x08987F, 0x08AE2A, 0x08B235, 0x08B474, 0x08B6B4, 0x08BE10, 0x08BE9D, 0x08BEC5,
+}
+FIELD_STORE_MODES = ("direct", "absolute_x")
+
+
+def _field_half_pairs(real_check, low_field):
+    placed = real_check.codemap.placed_instrs()
+    by_bank = {}
+    for a in sorted(placed):
+        by_bank.setdefault(a >> 16, []).append(a)
+    found = set()
+    for instrs in by_bank.values():
+        stores = [s for s in _immediate_half_stores(placed, instrs) if s[2] in FIELD_STORE_MODES]
+        for lo, _, mode, dst in stores:
+            if dst != low_field:
+                continue
+            for hi, _, mode2, dst2 in stores:
+                if hi != lo and abs(hi - lo) < HALF_SPAN and mode2 == mode and dst2 == low_field + 1:
+                    found.add((hi, lo))
+    return found
+
+
+def test_real_rom_bank_six_hitbox_half_pairs_are_the_listed_29(real_check):
+    assert len(HITBOX_HALF_PAIRS) == 29
+    assert {lo for hi, lo in _field_half_pairs(real_check, 0x20)} == HITBOX_HALF_PAIRS

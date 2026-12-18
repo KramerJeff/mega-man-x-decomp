@@ -475,6 +475,10 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
     for asset in assets:
         if asset.start < at < asset.end:
             return f"inside asset {asset.name}"
+    parts = {asset.name for asset in assets}
+    for asset in assets:
+        if asset.start == at and asset.name.endswith("_b") and f"{asset.name[:-2]}_a" in parts:
+            return f"inside bank-crossing asset {asset.name[:-2]}"
     spans = {}
     for entry_at, (use, size, _, _) in tables.items.items():
         low, high = spans.get(use.table, (use.table, use.table))

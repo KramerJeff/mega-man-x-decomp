@@ -131,9 +131,9 @@ Every other way to name an address in $1A-$2A or $9A-$AA was checked. None is us
 | Bank | Result | Verdict |
 | --- | --- | --- |
 | $2A | built at $2A:82BC | shiftable directly. The removed byte is the last $FF at $2A:FFFF. $2A:82BC-$2A:F908 moves one later, the 14 headers gfx_9b-gfx_a8 grow by one, nothing else changes besides the header checksum, and all 169 streams decompress to the same bytes. sha1 eee4c2951de48eaa675a6d1ab23322ddd3ddf4ba |
-| $1A-$29 | refused: no free byte, and the last bytes are not an upload payload | shiftable only by a cascade chain (Task 7). Each of these banks ends with the `_a` part of a crossing stream, and the decompressor crosses banks at any byte, so one byte can move into the next bank all the way to the $FF padding in $2A |
+| $1A-$29 | refused before Phase 2i Task 7: no free byte, and the last bytes are not an upload payload; Task 7's cascade chain builds them (`shift_blockers.md`) | shiftable only by a cascade chain. Each of these banks ends with the `_a` part of a crossing stream, and the decompressor crosses banks at any byte, so one byte can move into the next bank all the way to the $FF padding in $2A |
 
-The tool also accepts `--at '$2A:8000'`, the start of the asset `gfx_9a_b`, and writes a ROM (sha1 0a5199c8d54c8b5276cf68b044d0cb41719b79db). That ROM is wrong: the `$00` lands inside stream $9A, which then decompresses to different bytes. The only good insert point in $2A is $2A:82BC.
+Before Phase 2i Task 7 the tool accepted `--at '$2A:8000'`, the start of the asset `gfx_9a_b`, and wrote a ROM (sha1 0a5199c8d54c8b5276cf68b044d0cb41719b79db). That ROM is wrong, and Task 7 refuses the insert (`inside bank-crossing asset gfx_9a`): the `$00` lands inside stream $9A, which then decompresses to different bytes. The only good insert point in $2A is $2A:82BC.
 
 # Tile banks $2B-$2F
 
