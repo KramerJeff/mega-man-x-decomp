@@ -2515,3 +2515,41 @@ def test_protected_ranges_hold_the_refused_banks_as_full_ranges(real_check):
 
     ranges = protected_ranges(real_check.rom, real_check.hints, ())
     assert (0x2D8000, 0x2E0000) in ranges and (0x2E8000, 0x2F0000) in ranges and (0x2F8000, 0x2FA000) in ranges
+
+
+TAIL_PADDED = ["org $2F8000", "nop"] + ["db " + ",".join(["$FF"] * 16)] * 2 + ["tail_2FFFA4:", "rti"]
+FILLER_CHAIN = ["org $2D8000", "nop", "dw 0, $0DB0", "db $FF", "spc_upload_01:", "db $01"]
+
+
+def test_trimming_tail_padding_is_refused_inside_a_protected_range():
+    assert shift_lines(TAIL_PADDED, 1, False) is not None
+    assert shift_lines(TAIL_PADDED, 1, False, ((0x2FFF00, 0x2FFFA4),)) is None
+    assert shift_lines(TAIL_PADDED, 1, False, ((0x2FFFA3, 0x2FFFA4),)) is None
+    assert shift_lines(TAIL_PADDED, 1, False, ((0x2FFFA4, 0x2FFFFF),)) is not None
+    assert shift_lines(TAIL_PADDED, 1, False, ((0x2F0000, 0x2FFF00),)) is not None
+
+
+def test_trimming_tail_padding_with_an_unlabelled_address_is_refused_over_a_whole_bank():
+    lines = TAIL_PADDED[:-2] + ["tail:", "rti"]
+    assert shift_lines(lines, 1, False) is not None
+    assert shift_lines(lines, 1, False, ((0x2F8000, 0x300000),)) is None
+    assert shift_lines(lines, 1, False, ((0x2F8000, 0x2FA000),)) is not None
+
+
+def test_trimming_chain_filler_is_refused_inside_a_protected_range():
+    assert shift_lines(FILLER_CHAIN, 1, True) is not None
+    assert shift_lines(FILLER_CHAIN, 1, True, ((0x2D8000, 0x2E0000),)) is None
+    assert shift_lines(FILLER_CHAIN, 1, True, ((0x2E8000, 0x2F0000),)) is not None
+
+
+def test_cascade_through_a_bank_with_a_refused_range_needs_force(tmp_path, monkeypatch):
+    from tools import shift_build as module
+
+    monkeypatch.setattr(module, "REFUSED_RANGES", {0x02: (0x8000, 0xFFFF, "demo range")})
+    rom, result, out = _run_chain(tmp_path)
+    assert not result.ok and "bank $02 refused: demo range" in result.reason and "--force" in result.reason
+    assert not out.exists()
+    forced_root = tmp_path / "forced"
+    forced_root.mkdir()
+    rom, forced, out = _run_chain(forced_root, force=True)
+    assert forced.ok, forced.reason

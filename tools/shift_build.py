@@ -36,6 +36,7 @@ CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
 UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
 PAYLOAD_PART = re.compile(r'incbin "\.\./assets/(\w+)_([ab])\.bin"$')
 BANK_ORG = re.compile(r"org \$([0-9A-Fa-f]{2})8000$")
+ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
 
 
 @dataclass
@@ -58,7 +59,22 @@ def _drop_last_byte(lines, index):
     return kept + lines[index + 1:]
 
 
-def _trim_tail_padding(lines, index):
+def _trim_is_protected(lines, label_index, protected):
+    if not protected:
+        return False
+    org = BANK_ORG.match(lines[0])
+    bank = int(org.group(1), 16) if org else None
+    found = ADDRESS_LABEL.match(lines[label_index]) if label_index < len(lines) else None
+    if found:
+        address = int(found.group(1) + found.group(2), 16) - 1
+        return any(low <= address < high for low, high in protected)
+    if bank is None:
+        return False
+    start = bank << 16 | 0x8000
+    return any(low <= start and bank << 16 | 0xFFFF < high for low, high in protected)
+
+
+def _trim_tail_padding(lines, index, protected=()):
     for j in range(len(lines) - 2, max(len(lines) - TAIL_LINES, 0), -1):
         if not (lines[j].startswith("db ") and lines[j + 1].endswith(":")):
             continue
@@ -71,7 +87,7 @@ def _trim_tail_padding(lines, index):
             run += len(values)
             k -= 1
         if run >= MIN_PADDING and not _run_after(lines, j + 1):
-            if j < index:
+            if j < index or _trim_is_protected(lines, j + 1, protected):
                 return None
             return _drop_last_byte(lines, j)
     return None
@@ -93,7 +109,7 @@ def _run_after(lines, start):
 def _trim_padding(lines, index, protected=()):
     if lines[-1].startswith("db "):
         return _trim_end_padding(lines, protected)
-    return _trim_tail_padding(lines, index)
+    return _trim_tail_padding(lines, index, protected)
 
 
 def _trim_end_padding(lines, protected=()):
@@ -110,9 +126,11 @@ def _trim_end_padding(lines, protected=()):
     return _drop_last_byte(lines, len(lines) - 1)
 
 
-def _trim_chain_filler(lines, start):
+def _trim_chain_filler(lines, start, protected=()):
     for j in range(len(lines) - 2, start, -1):
         if lines[j] == "db $FF" and CHAIN_END.match(lines[j - 1]) and UPLOAD_LABEL.match(lines[j + 1]):
+            if _trim_is_protected(lines, j + 1, protected):
+                return None
             return lines[:j] + lines[j + 1:]
     return None
 
@@ -121,7 +139,7 @@ def shift_lines(lines, index, data, protected=()):
     inserted = lines[:index] + ["db $00" if data else "nop"] + lines[index:]
     trimmed = _trim_padding(inserted, index, protected)
     if trimmed is None and data:
-        trimmed = _trim_chain_filler(inserted, index)
+        trimmed = _trim_chain_filler(inserted, index, protected)
     return trimmed
 
 
@@ -170,7 +188,7 @@ def _bank_file(lines):
 def _trim_free(lines, protected=()):
     trimmed = _trim_padding(lines, 0, protected)
     if trimmed is None:
-        trimmed = _trim_chain_filler(lines, 1)
+        trimmed = _trim_chain_filler(lines, 1, protected)
     return trimmed
 
 
@@ -197,11 +215,11 @@ def _cascade_refusal(root, bank, refused, force):
         return None
     if bank in refused:
         return _refusal(bank, refused[bank])
+    barred = range_refusal(bank << 16 | 0x8000)
+    if barred:
+        return _refusal(bank, barred)
     inside = offset_table_refusal(load_project_hints(root), bank << 16 | 0x8000)
     return _refusal(bank, inside) if inside else None
-
-
-ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
 
 
 def _trimmed_address(lines, trimmed, bank):
