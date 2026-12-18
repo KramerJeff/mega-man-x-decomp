@@ -1,3 +1,5 @@
+import re
+
 from tools.check_build import check, compare
 
 
@@ -118,3 +120,12 @@ def test_check_build_prints_spc_pointer_words(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
     assert out.index("spc code bytes:") < out.index("spc pointer words: 114\n")
+
+
+def test_check_build_prints_operand_counts(real_check, capsys):
+    assert check(result=real_check.build) == 0
+    out = capsys.readouterr().out
+    named = re.search(r"\nram operands named: (\d+)\n", out)
+    hardware = re.search(r"\nhardware operands named: (\d+)\n", out)
+    assert named and int(named.group(1)) >= 4003
+    assert hardware and int(hardware.group(1)) >= 370
