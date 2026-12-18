@@ -116,7 +116,7 @@ def test_no_free_space_reports_reason(tmp_path):
 
 
 def test_asar_error_reports_reason(tmp_path, monkeypatch):
-    def boom(main, out, fix_checksum=False, includes=()):
+    def boom(main, out, fix_checksum=False):
         raise RuntimeError("asar failed: boom")
 
     monkeypatch.setattr("tools.shift_build.run_asar", boom)
@@ -2679,3 +2679,26 @@ def test_shift_build_reads_banks_through_the_layout(tmp_path):
     result = shift_build(rom, str(root), AT, str(out2))
     assert result.ok, result.reason
     assert out2.read_bytes() == expected
+
+
+def test_assemble_lines_never_reads_assets_outside_the_tree(tmp_path):
+    from tools.shift_build import assemble_lines
+
+    project = tmp_path / "project"
+    asm = project / "asm"
+    (asm / "engine").mkdir(parents=True)
+    (project / "assets").mkdir()
+    (project / "assets" / "deep.bin").write_bytes(b"\x07")
+    (project / "assets" / "top.bin").write_bytes(b"\x08")
+    (project / "assets" / "payload_a.bin").write_bytes(b"\x01")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "deep.bin").write_bytes(b"\xEE")
+    (asm / "assets").mkdir()
+    (asm / "assets" / "top.bin").write_bytes(b"\xEE")
+    (asm / "main.asm").write_text('lorom\nincsrc "bank_00.asm"\nincsrc "bank_01.asm"\n')
+    (asm / "bank_00.asm").write_text('org $008000\nincsrc "engine/part.asm"\ndb $01\n')
+    (asm / "engine" / "part.asm").write_text('incbin "../../assets/deep.bin"\nincbin "../../assets/payload_a.bin"\n')
+    (asm / "bank_01.asm").write_text('org $018000\nincbin "../assets/top.bin"\n')
+    built = assemble_lines({"bank_00.asm": ["org $008000", 'incsrc "engine/part.asm"', "db $02"]}, str(asm), {"payload_a": b"\x09"})
+    assert built[:3] == b"\x07\x09\x02"
+    assert built[0x8000] == 0x08

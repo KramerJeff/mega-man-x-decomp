@@ -6,10 +6,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def run_asar(main_asm, out, fix_checksum=False, includes=()):
+def run_asar(main_asm, out, fix_checksum=False):
     asar = os.path.join(ROOT, "tools", "bin", "asar.exe")
     result = subprocess.run(
-        [asar, f"--fix-checksum={'on' if fix_checksum else 'off'}", *(f"-I{path}" for path in includes), str(main_asm), str(out)],
+        [asar, f"--fix-checksum={'on' if fix_checksum else 'off'}", str(main_asm), str(out)],
         capture_output=True,
         text=True,
     )

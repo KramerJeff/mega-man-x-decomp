@@ -137,3 +137,14 @@ def test_unknown_key_is_refused(tmp_path):
     path = _layout(tmp_path, "files:\n  - {path: engine/a.asm, start: reset, end: first, size: 3}\n")
     with pytest.raises(ValueError, match="size"):
         load_layout(path, SYMBOLS)
+
+
+def test_mirror_bank_address_is_canonical(tmp_path):
+    path = _layout(tmp_path, 'files:\n  - {path: engine/a.asm, start: "$80:8000", end: "$80:8001"}\n')
+    assert [(p.bank, p.start, p.end, p.start_name) for p in load_layout(path, SYMBOLS)] == [(0, 0x008000, 0x008001, "reset")]
+
+
+def test_missing_unnamed_label_says_to_give_the_symbol_name():
+    pieces = [Piece("engine/x.asm", 0, 0x008004, 0x008008, None, "between")]
+    with pytest.raises(ValueError, match="symbol name"):
+        split_bank(0, LINES, pieces)

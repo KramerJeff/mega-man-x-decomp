@@ -404,16 +404,38 @@ def _incbin_names(files):
     return {found.group(1) for lines in files.values() for line in lines for found in [INCBIN_ASSET.match(line)] if found}
 
 
-def _folders(asm_dir):
-    return [folder for folder, _, _ in os.walk(asm_dir)]
+INCBIN_LINE = re.compile(r'^incbin "(?:\.\./)+assets/([^"]+)\.bin"$', re.M)
+
+
+def _copy_tree(asm_dir, work, skip, source, overrides):
+    def pin(found):
+        name = found.group(1)
+        if name in overrides:
+            return found.group(0)
+        return f'incbin "{source}/{name}.bin"'
+
+    for folder, _, names in os.walk(asm_dir):
+        target = os.path.join(work, os.path.relpath(folder, asm_dir))
+        os.makedirs(target, exist_ok=True)
+        for name in names:
+            path = os.path.join(folder, name)
+            if os.path.relpath(path, asm_dir).replace("\\", "/") in skip:
+                continue
+            if not name.endswith(".asm"):
+                shutil.copy2(path, os.path.join(target, name))
+                continue
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
+            with open(os.path.join(target, name), "w", encoding="utf-8", newline="\n") as f:
+                f.write(INCBIN_LINE.sub(pin, text) if 'incbin "' in text else text)
 
 
 def assemble_lines(files, asm_dir, assets=None):
     parent = tempfile.mkdtemp(prefix="mmx_asm_")
     try:
         work = os.path.join(parent, "asm")
-        shutil.copytree(asm_dir, work)
         source = os.path.join(os.path.dirname(os.path.abspath(asm_dir)), "assets")
+        _copy_tree(asm_dir, work, set(files), source.replace("\\", "/"), assets or {})
         os.makedirs(os.path.join(parent, "assets"), exist_ok=True)
         for name in sorted(_incbin_names(files)):
             path = os.path.join(source, f"{name}.bin")
@@ -428,7 +450,7 @@ def assemble_lines(files, asm_dir, assets=None):
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write("\n".join(lines) + "\n")
         built = os.path.join(parent, "shifted.sfc")
-        run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True, includes=_folders(os.path.abspath(asm_dir)))
+        run_asar(os.path.join(work, "main.asm"), built, fix_checksum=True)
         with open(built, "rb") as f:
             return f.read()
     finally:

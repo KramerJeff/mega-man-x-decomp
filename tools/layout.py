@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from tools.rom import fmt_addr, parse_snes_addr
+from tools.rom import canonical, fmt_addr, parse_snes_addr
 
 PATH = re.compile(r"(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)*/)+[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.asm$")
 RESERVED = re.compile(r"(?:bank_[0-9a-f]{2}|main)\.asm$")
@@ -27,13 +27,13 @@ class Piece:
 def _resolve(where, value, symbols):
     if isinstance(value, str) and value.startswith("$"):
         try:
-            addr = parse_snes_addr(value)
+            addr = canonical(parse_snes_addr(value))
         except ValueError as error:
             raise ValueError(f"{where}: {error}") from None
         return addr, symbols.name_for(addr)
     addr = symbols.by_name.get(value) if isinstance(value, str) else None
     if addr is not None and addr >> 16 not in (0x7E, 0x7F):
-        return addr, value
+        return canonical(addr), value
     raise ValueError(f"{where}: unknown symbol {value!r}")
 
 
@@ -97,7 +97,8 @@ def _find(lines, piece, addr, name):
     for index, line in enumerate(lines):
         if line in wanted:
             return index
-    raise ValueError(f"layout piece {piece.path}: no label line for {fmt_addr(addr)}")
+    hint = "" if name else "; give the symbol name as the bound, or name the address in symbols/rom.txt"
+    raise ValueError(f"layout piece {piece.path}: no label line for {fmt_addr(addr)}{hint}")
 
 
 def _assets_prefix(path):
