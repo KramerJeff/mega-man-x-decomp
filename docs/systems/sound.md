@@ -8,7 +8,7 @@ Research wave 6 (2026-12-13). The game talks to the sound CPU (SPC700) through t
 
 Entries $03-$0F are all zero and are never used. The streams sit back to back from $09:80DB to $0C:8B4C, with a single spare byte after some of them.
 
-Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_music_1a` ($0A:FF09) and `spc_sample_set_45_brr` ($0B:FB88). `apu_upload` reads a chain as one byte stream and carries Y into the bank byte at $8000, so a crossing can sit anywhere; `shift_build` uses this to shift bank $0A by moving the last byte of `spc_music_1a` into $0B (`shift_blockers.md`, "Bank $0A cascade"). `python -m tools.extract_assets --from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`: one asset per non-driver payload (81 assets, 97,654 bytes), named after the block, and the three bank-crossing payloads are split into `<name>_a` and `<name>_b` at the bank boundary. The emitter refuses an asset that overlaps a payload without lining up with it (start at the payload's first byte or the bank start, end at the payload's end or the bank end). Headers and drivers are not assets; headers are typed `dw` lines between the incbins, and `spc_block_NAME` / `spc_block_NAME_end` sit just before and after each payload's incbin(s).
+Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_music_1a` ($0A:FF09) and `spc_sample_set_45_brr` ($0B:FB88). `apu_upload` reads a chain as one byte stream and carries Y into the bank byte at $8000, so a crossing can sit anywhere; `shift_build` uses this to shift bank $0A by moving the last byte of `spc_music_1a` into $0B (`shift_blockers.md`, "Bank $0A cascade"). `python -m tools.extract_assets --from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`: one asset per non-driver payload without a layout, named after the block, and a bank-crossing payload is split into `<name>_a` and `<name>_b` at the bank boundary. Every payload now has a layout (see "Payload layouts"), so the assets are the layout's pieces: 86 assets, 95,960 bytes. The emitter refuses an asset that overlaps a payload without lining up with it (start at the payload's first byte or the bank start, end at the payload's end or the bank end). Headers and drivers are not assets; headers are typed `dw` lines between the incbins, and `spc_block_NAME` / `spc_block_NAME_end` sit just before and after each payload's incbin(s).
 
 ## Stream format
 
@@ -45,12 +45,12 @@ If a record's music number were 0, the routine would compare X with `wram_apu_lo
 | Upload | Blocks | Sound RAM | Kind |
 | --- | --- | --- | --- |
 | $00 | volume and echo presets (20 bytes) and the driver (2,757 bytes) | $0D90, $02C0-$0D84 | data, driver (entry $02C0) |
-| $01 | sound effect table and sequences (10,884 bytes) | $1C00-$4683 | data |
-| $02 | sample directory, other tables and common BRR samples (31,534 bytes) | $4700-$C22D | samples |
+| $01 | sound effect count, volume byte, pointer table and sequences (10,884 bytes) | $1C00-$4683 | data |
+| $02 | sample directory, instrument table and common BRR samples (31,534 bytes) | $4700-$C22D | samples |
 | $10-$2F | one music block per song (214-3,294 bytes) | $0DB0 | music |
 | $30 | one music block (1,592 bytes), not named by any song record | $0DB0 | music |
 | $31-$3F | one 24-byte music block each, not named by any song record | $0DB0 | music |
-| $40-$48 | sample sets: two or one sample directory entries, a small table, and BRR data (54-4,653 bytes) | $4778-$478F, $4860-$4883, $C300-$E7FE | data, data, samples |
+| $40-$48 | sample sets: two or one sample directory entries, as many instrument records, and BRR data (54-4,653 bytes) | $4778-$478F, $4860-$4883, $C300-$E7FE | data, data, samples |
 
 The sample directory is at $4700 (the driver writes $47 to DSP register DIR at boot, from its table at $0464). Sample sets overwrite directory entries from $1E up and put their BRR data above the common samples, so only one set of stage instruments is loaded at a time on top of the common ones.
 
@@ -58,7 +58,7 @@ The sample directory is at $4700 (the driver writes $47 to DSP register DIR at b
 
 Entry $02C0. It clears $00-$E7, $0100-$01CF (the `setp` loop at $02CC-$02D1) and $0200-$02BF, sets DSP registers through its own write routine ($0D64: register in Y to $F2, value in A to $F3), sets timer 0 to $40 and enables it ($02E0-$02E7), sets port 2 to 1, then loops: it reads port 0 ($046A, read twice until stable), runs the command, echoes a running count on port 2 and the command on port 3, and steps music and effects on each timer 0 tick ($02FC).
 
-Tracing from the entry alone reaches 1,589 bytes. Adding the 16 command handlers (jump table at $0546), the music opcode handlers (32 entries at $08E9, called by pushing a return address and the handler address and then `ret`, $08BB-$08D3) and the push-return target $079C gives 2,518 of the 2,757 bytes as code. The first data in the block is at $0464 (the 420 bytes before it are straight code). The other 239 bytes are eight small tables: $0464 (DSP boot values), $0546 (command jump table), $0896, $08E9 (music opcode table), $0B03, $0B1D, $0C51 and $0D6B (pitch table, the last 26 bytes).
+Tracing from the entry alone reaches 1,589 bytes. Adding the 16 command handlers (jump table at $0546), the music opcode handlers (32 entries at $08E9, called by pushing a return address and the handler address and then `ret`, $08BB-$08D3) and the push-return target $079C gives 2,518 of the 2,757 bytes as code. The first data in the block is at $0464 (the 420 bytes before it are straight code). The other 239 bytes are eight small tables: $0464 (DSP boot values), $0546 (command jump table), $0896 (note lengths and octaves, see "Track bytes"), $08E9 (music opcode table), $0B03 (the DSP registers EVOL left, EVOL right and EON, cleared by $0AED), $0B1D (four sets of eight echo FIR coefficients; $0B06 writes set A to registers $0F, $1F, ..., $7F), $0C51 and $0D6B (pitch table, the last 26 bytes).
 
 ## Commands
 
@@ -75,14 +75,14 @@ In the driver ($048A):
 
 ## Unknown
 
-- What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.
-- The exact meaning of the small tables in the driver, of commands $F5, $F6, $FC-$FF, and of the table sample sets write at $4860.
+- What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each: eight track pointers to eight bytes of $17, the empty-track byte, so they play nothing. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.
+- The exact meaning of the driver table at $0C51 and of commands $F5, $F6 and $FC-$FF.
 - $7E:FFFC is set to $FF at boot and never read by traced code.
 - The unreached bytes at $00:87E8-$00:8821 are a JSL routine like `apu_play_song_long`: it uploads the song's sample sets, then queues command $F5 with the caller's Y as parameter instead of uploading the music. No JSL in the ROM targets it.
 
 ## Payload layouts
 
-A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of items, each with an `at` sound-RAM address and a `kind`. No block has one yet. The items must cover the block exactly with no gaps or overlaps, and each must lie inside the block.
+A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of items, each with an `at` sound-RAM address and a `kind`. Every non-driver block except `spc_driver_volume_presets` has one (Phase 2i Task 6); see "Typed layouts" below. The items must cover the block exactly with no gaps or overlaps, and each must lie inside the block.
 
 - `pointers` (`count`, `order` le or be): sound-RAM words. A word is 0 (stays numeric) or the start of an item in the same upload chain.
 - `directory` (`count`): pairs of a start word and a loop word, little-endian. A start must begin a BRR sample. A loop must lie inside that same sample.
@@ -99,3 +99,78 @@ Chains are found from the ROM: a block belongs to the chain of the blocks that f
 `check_build` prints `spc pointer words: N`, the number of non-zero words written as expressions.
 
 The bank $0A cascade moves the last byte of a crossing `_a` part into `_b`. Refs written from the `_a` label stay correct, and labels after the crossing piece move with the block label. The crossing detection skips the label lines the emitter puts before the `_b` incbin.
+
+## Typed layouts
+
+Phase 2i Task 6 (research wave 13). Each structure below is proved from the driver code; the routine and instruction are named.
+
+### Sample directory
+
+The driver writes $47 to DSP register DIR at boot: `spc_0451` ($0451-$045E) loops Y from 3 to 1 and writes the register at $0463+Y ($2D, $3D, $5D) with the value at $0466+Y ($00, $00, $47), so PMON = 0, NON = 0 and DIR = $47. The directory is at $4700. Each entry is a start word and a loop word, little-endian, as the DSP reads them.
+
+`spc_common_samples` has 43 entries ($00-$2A, $4700-$47AB). They name 23 distinct samples that tile $48AE-$C22D exactly (each walk of 9-byte blocks from a start ends at the block with bit 0 set, right before the next start). Every loop word lies inside its own sample. Entries $1B-$24 (ten, not nine) all point at $AB5D, which works as a placeholder; entries $01/$02, $09/$0A, $0D/$0E, $0F/$10, $11/$12, $13/$14 and $00/$25, $03/$26/$27, $04/$28, $0B/$29 share a sample.
+
+Each sample set ($40-$48) has a directory block of one or two entries, written over the common directory from entry $1E up: sets $40, $41 and $48 at $4778 (entries $1E-$1F), $42 and $43 at $4780 ($20-$21), $44 and $45 at $4788 ($22), $46 and $47 at $478C ($23). Their 14 entries name 10 samples that tile each set's BRR block exactly; sets $40, $42, $43 and $48 use one sample for both entries.
+
+Layout: `directory` (43 in the common block, 1 or 2 in each set directory block) and `brr` (from $48AE in the common block, the whole BRR block of each set). The BRR assets are `spc_common_samples_brr_NN` and `spc_sample_set_NN_brr_brr_MM`, where the index is the first entry of that directory item that names the sample (so in the sets it counts from 0, not from $1E).
+
+### Instrument table
+
+The track opcode $08 handler `spc_0969` reads instrument N at `spc_0974`: `mov y,#$06` / `mul ya` / `adc $A0,#$AC` / `adc $A1,#$47`, so the table is at $47AC with 6-byte records. The loop at $0993 writes record bytes 0-3 to voice registers SRCN, ADSR1, ADSR2 and GAIN ((voice << 4) | 4 to | 7). The record address is kept at $0238+X/$0240+X; the pitch routine at $0D19-$0D58 reads bytes 4 and 5 and multiplies the note pitch by them as a big-endian 16-bit factor with 8 fraction bits (byte 4 is the high byte).
+
+The common block holds 43 records ($47AC-$48AD), one per directory entry; record N's SRCN is N in all but five (37, 38, 39, 40, 41 use samples $00, $03, $03, $04, $0B). The table sample sets write at $4860 is instrument records $1E-$1F; the set instrument blocks at $4860, $486C, $4878 and $487E are records $1E-$1F, $20-$21, $22 and $23, matching their directory entries.
+
+Layout: `records` stride 6, count 43, name `instruments` in the common block (label `spc_common_samples_instruments`); `records` stride 6 with count 1 or 2 in each set instrument block (label `spc_sample_set_NN_instruments_records_AAAA`).
+
+### Sound effect table
+
+`spc_048A` takes a sound number below $F0: `cmp a,$1C00` / `sbc a,$1C00` ($0491-$049A) wraps it by the count byte at $1C00 (177). `mov $A2,#$02` / `mov $A3,#$1C` / `asl a` sets the table base $1C02, and $04A7-$04AE reads the high byte first, so the pointers are big-endian. A zero pointer is ignored (`or a,$A1` / `beq`). The byte at $1C01 ($38) is a volume factor: the opcode $07 handler `spc_0954` multiplies by it (`mov y,$1C01` / `mul ya`) when music, not a sound effect, sets a volume. The driver runs the music voices with bit 7 of $B0 clear ($03B7) and the sound effect voices, X = $50-$57, with it set ($0412).
+
+All 177 entries are inside the block: 12 are $0000 and 165 name 165 distinct sequences at $1D64-$4642, in ascending order. A sequence is a priority byte, then eight big-endian channel pointers read by the loop at $04C5-$0516 (one per voice, voice 7 first); a channel whose first byte is $17 is left alone. All 1,320 channel pointers of the 165 sequences point inside $1D64-$4683.
+
+Layout: `records` stride 2 count 1 `header` ($1C00-$1C01), `records` stride 2 count 177 `sequence_pointers` ($1C02-$1D63), `split` from $1D64. The pointers stay numbers; see "Timing" below.
+
+### Music track pointers
+
+`spc_05A3` sets $A0/$A1 to $0DAF and `spc_05BD` loops X from 7 to 0: `incw $A0`, read the high byte, `incw $A0`, read the low byte, so the music block starts with eight big-endian track pointers at $0DB0-$0DBF, voice 7's pointer first in memory order. A track whose first byte is $17 is skipped (`cmp a,#$17` at $05CB). In all 48 music blocks the 384 pointers are distinct within a block and point inside it; every first pointer is $0DC0, right after the table.
+
+Layout: `records` stride 2 count 8 `track_pointers` ($0DB0-$0DBF), `split` from $0DC0.
+
+### Timing
+
+With the pointers typed (`pointers` items, 549 words cut into one track asset per target) `check_build` took about 2.7 s more (alternating runs: 11.4 s without layouts, 14.2 s with), most of it asar reading 880 more incbins and loading a 957-line `assets.yaml`. That is over the 1 s limit, so the sound effect and music payloads keep one `split` piece each with no cut and their pointer tables are `records`. The sample layouts cost about 0.25 s and stay. `spc pointer words: 114` (86 common directory words and 28 set directory words). Typing the 549 track and sequence pointers needs either a faster asset load and incbin path or a typed pointer that does not cut the split; it is an open issue.
+
+The brief's `label+$NN` fallback form is not possible, because the tool cuts a split at every pointer target; those tables are raw db records.
+
+### Track bytes
+
+`spc_08BB` reads the next track byte. A byte of $20 or more is a note: it goes to the push-return target $079C, where bits 7-5 (1-7) index a length in one of three 7-byte rows at $0896, $089D and $08A4 (picked by voice flag bits $20 and $10), and bits 4-0 are the pitch (0 is a rest) plus an octave offset from the 16-byte table at $08AB. That accounts for all 37 bytes of the $0896 table.
+
+A byte below $20 is an opcode. The dispatcher pushes $08BB as the return address and the handler from $08E9; for opcodes $04 and up it falls into `spc_08D8`, so the first argument byte is already in A when the handler runs. Argument bytes after the opcode:
+
+| Opcode | Handler | Bytes | Meaning (what the code does) |
+| --- | --- | --- | --- |
+| $00-$03 | $0929-$0937 | 0 | toggle or set voice flag bits $20, $40, $10, $08 |
+| $04 | $0A18 | 1 | set voice flag bits |
+| $05 | $093E | 2 | two bytes to $CC/$CD (music) or $0258/$0260+X (sound effect) |
+| $06 | $0951 | 1 | store to $18+X |
+| $07 | $0954 | 1 | volume to $0228+X (music scaled by $1C01) |
+| $08 | $0969 | 1 | instrument |
+| $09 | $09A3 | 1 | low 3 bits of voice flags |
+| $0A | $09AE | 1 | store to $D1 (music only) |
+| $0B | $09B4 | 1 | store to $0218+X |
+| $0C | $09B8 | 1 | store to $0220+X |
+| $0D | $09BC | 1 | store to $0128+X |
+| $0E-$11 | $09C0-$09CC | 3 | loop: count, then a big-endian sound-RAM address. Counter slot $30/$38/$40/$48+X; jump while the count runs, skip the address on the last pass |
+| $12-$15 | $09C0-$09CC | 3 | loop exit: flag byte, then a big-endian sound-RAM address. On the last pass of the matching loop clear its counter, set the flags and jump; otherwise skip the address |
+| $16 | $0A02 | 2 | jump to a big-endian sound-RAM address |
+| $17 | $0A23 | 1 | end of track (drops the dispatcher frames; the byte after it is read but unused) |
+| $18 | $0A5E | 1 | pan (stored plus $80) |
+| $19 | $0A65 | 1 | store a scaled value to $D0 (music only) |
+| $1A | $0A6F | 2 | per-voice setting at $0100/$0108+X |
+| $1B | $0A95 | 2 | echo preset: the second byte times 10 indexes $0D90 |
+| $1C | $0B3D | 1 | bit 0 sets or clears the voice's bit in $CA or $C2 |
+| $1D | $0B57 | 1 | store (byte or $A0) to $0248+X |
+| $1E-$1F | $08E8 | 1 | no effect |
+
+No opcode calls and returns. The opcodes that hold a sound-RAM address are $0E-$15 (bytes 2-3 of the arguments) and $16 (bytes 1-2), all big-endian, all inside the track and sequence data of the same upload. They are not typed: typing them needs a walk of every track and sound effect channel from its pointer, and those pieces stay one `split` each (see "Timing"). The meanings in the table come from what each handler stores; only the lengths and the address operands are needed for typing.

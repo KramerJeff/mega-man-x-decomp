@@ -1102,8 +1102,12 @@ def test_real_rom_shift_bank_0a_cascades_into_0b(rom, real_check, first_placed, 
     grown, bad, unexplained, missed = _classify(real_check, rom, built, at, end, insert)
     assert grown == {"upload_offset": 53} and not bad and not unexplained and not missed
     assert built[snes_to_pc(0x0B8000)] == rom[snes_to_pc(0x0AFFFF)]
-    with open(os.path.join(ROOT, "assets", "spc_music_1a_a.bin"), "rb") as f:
-        assert f.read() == rom[snes_to_pc(0x0AFF09):snes_to_pc(0x0AFF09) + 247]
+    from tools.extract_assets import load_assets
+
+    names = [a.name for a in load_assets(os.path.join(ROOT, "config", "assets.yaml"))]
+    assert "spc_music_1a_part_0dc0_a" in names
+    with open(os.path.join(ROOT, "assets", "spc_music_1a_part_0dc0_a.bin"), "rb") as f:
+        assert f.read() == rom[snes_to_pc(0x0AFF19):snes_to_pc(0x0AFF19) + 231]
 
 
 def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):
@@ -1392,14 +1396,37 @@ def _untyped_db_runs(real_check, bank):
     return runs
 
 
+def _payload_ranges():
+    from tools.spc_trace import load_spc_blocks
+
+    blocks = load_spc_blocks(os.path.join(ROOT, "config", "spc.yaml"))
+    return [(snes_to_pc(b.start), snes_to_pc(b.start) + b.length) for b in blocks if b.kind != "driver"]
+
+
+def _db_bytes(runs, ranges):
+    byte = {}
+    for start, values in runs:
+        for i, value in enumerate(values):
+            pc = snes_to_pc(start + i)
+            if any(lo <= pc < hi for lo, hi in ranges):
+                continue
+            byte[start + i] = value
+    return byte
+
+
+def test_db_bytes_skips_spc_payload_ranges():
+    runs = [(0x018000, [0x12, 0x34, 0x56, 0x78])]
+    pc = snes_to_pc(0x018002)
+    assert _db_bytes(runs, [(pc, pc + 2)]) == {0x018000: 0x12, 0x018001: 0x34}
+    assert _db_bytes(runs, []) == {0x018000 + i: v for i, v in enumerate([0x12, 0x34, 0x56, 0x78])}
+
+
 def _untyped_words(real_check):
     cm = real_check.codemap
     words = []
+    ranges = _payload_ranges()
     for bank in range(0x10):
-        byte = {}
-        for start, values in _untyped_db_runs(real_check, bank):
-            for i, value in enumerate(values):
-                byte[start + i] = value
+        byte = _db_bytes(_untyped_db_runs(real_check, bank), ranges)
         for a in byte:
             if a + 1 in byte:
                 words.append(("db", a, byte[a] | byte[a + 1] << 8))
