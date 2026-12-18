@@ -8,7 +8,7 @@ The tracer gives every instruction a data bank. Only these code ranges run with 
 
 | Range | Routine | Reads |
 | --- | --- | --- |
-| $00:B54C-$00:B566 | weapon palette load (in the routine at $00:B4F2) | 16 colours from each pointer in a weapon palette record |
+| $00:B54C-$00:B566 | stage palette load (in `stage_palettes_load`, $00:B4E7) | 16 colours from each pointer in a weapon palette record |
 | $00:DB80-$00:DC1C, $00:DD3A-$00:DD96 | `stage_object_lists_load` ($00:DB71) and the spawner after it | `stage_object_list_table` and the object entries |
 | $04:8F62-$04:8FC7 | `palette_cycle_update` ($04:8F52), `palette_cycle_start` ($04:8F7D) | `palette_cycle_table`, cycle records, palettes |
 | $04:8FE6-$04:9083 | `object_queue_sprite_tiles` ($04:8FCA) | the sprite set at +$31 and its frames |
@@ -57,7 +57,7 @@ The relative offsets move with the records. The pointers do not: 104 of them, ea
 
 ### Weapon palettes (records in bank $06)
 
-The routine at $00:B4F2 picks a record by `wram_level_id` and the weapon number in $1F0A through `weapon_palette_offsets` ($86:A260). All offsets are relative to $86:A260: 13 words per stage lead to 56 second-level words, which lead to 50 records at $86:A2EA-$86:A551. A record is a list of 3-byte entries ended by $FFFF: a 16-bit pointer into bank $05 to 16 colours, then a slot byte. 172 pointer words, each typed by a `record_pointers` run with bank $05. The relative offsets stay as they are, because bank $06 does not move here.
+`stage_palettes_load` ($00:B4E7) picks a record by `wram_level_id` and the palette variant in $1F0A (`wram_stage_palette_variant`, taken from the checkpoint record; see `checkpoint.md`) through `weapon_palette_offsets` ($86:A260). All offsets are relative to $86:A260: 13 words per stage lead to 56 second-level words, which lead to 50 records at $86:A2EA-$86:A551. A record is a list of 3-byte entries ended by $FFFF: a 16-bit pointer into bank $05 to 16 colours, then a slot byte. 172 pointer words, each typed by a `record_pointers` run with bank $05. The relative offsets stay as they are, because bank $06 does not move here.
 
 ### Stage object lists
 

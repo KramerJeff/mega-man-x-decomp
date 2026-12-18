@@ -54,3 +54,37 @@ Notes:
 2026-12-17: Phase 2i final counts: raw data refs 22, raw indirect 0, raw jumps 0, raw table words 0, data table words 1,100, long data table words 4,355, data pointer immediates 87, spc pointer words 114, spc raw branches 0, spc upload entries typed 60 and numeric 13, spc headers typed 139, the 18 older shifted ROMs unchanged and 24 graphics ROMs added.
 2026-12-18: First real Mesen2 data bank trace imported (intro stage and stage select; no boss, death or password yet): 123 sites, 1 with several data banks ($00:B58F: $95 $98 $99), 0 rejected lines. Yield-dependent refs verified 35, unverified 732, contradicted 0.
 2026-12-18: The user booted `build/shifted_00.sfc` (nop at $00:8000) and played the intro stage; everything looked right.
+2026-12-18: Phase 3a Task 5 (research wave 14): the bank $00 engine is named and split. 158 routines and labels named in bank $00 (79 of the first 80 `name_queue` items; $00:C21B left), 60 RAM ranges added to `symbols/ram.txt`, `direct_pages` hints at the nine other dispatch jumps, nine more `obj` fields and a `player` struct at $0BA8. Notes added: `screen.md`, `dma.md`, `oam.md`, `bg_draw.md`, `camera.md`, `stage_objects.md`, `input.md`, `checkpoint.md`, `stage_select.md`, `pause_menu.md`, `scenes.md`, `gfx_load.md`, `option_and_password.md`, `text_box.md`, `player.md` and `ram_map.md`. Progress: named routines 132 to 289, documented routines 124 to 281, RAM names 126 to 186. Counts: ram operands named 4402 to 5271, ram operands yield-dependent 3714 to 4231, struct operands named 3441 to 9061; hardware operands named 370 and yield-dependent 194 unchanged; all other counts unchanged. Shifted `_00`, `_05` and `_1A` keep afdcece7, d67d9831 and 2bedf42a.
+
+Bank $00 now lives in 26 files under `asm/engine/` (`config/layout.yaml`); `asm/bank_00.asm` keeps $00:CE9A-$00:D1EC (`distance_long` and untraced code), the vectors and the header, and `incsrc`s the rest.
+
+| Old file and range | New file |
+| --- | --- |
+| `asm/bank_00.asm` $00:8000-$00:8098 | `asm/engine/reset.asm` |
+| `asm/bank_00.asm` $00:8099-$00:8167 | `asm/engine/task_scheduler.asm` |
+| `asm/bank_00.asm` $00:8168-$00:852B | `asm/engine/interrupts.asm` |
+| `asm/bank_00.asm` $00:852C-$00:86C5 | `asm/engine/boot.asm` |
+| `asm/bank_00.asm` $00:86C6-$00:88EB | `asm/engine/sound.asm` |
+| `asm/bank_00.asm` $00:88EC-$00:89E0 | `asm/engine/screen.asm` |
+| `asm/bank_00.asm` $00:89E1-$00:8C4D | `asm/engine/dma.asm` |
+| `asm/bank_00.asm` $00:8C4E-$00:A027 | `asm/engine/game_modes.asm` |
+| `asm/bank_00.asm` $00:A028-$00:B070 | `asm/engine/scenes.asm` |
+| `asm/bank_00.asm` $00:B071-$00:B4DC | `asm/engine/gfx_load.asm` |
+| `asm/bank_00.asm` $00:B4DD-$00:B56D | `asm/engine/palette.asm` |
+| `asm/bank_00.asm` $00:B56E-$00:BAC0 | `asm/engine/bg_draw.asm` |
+| `asm/bank_00.asm` $00:BAC1-$00:BCBA | `asm/engine/stage_layout.asm` |
+| `asm/bank_00.asm` $00:BCBB-$00:C423 | `asm/engine/stage_select.asm` |
+| `asm/bank_00.asm` $00:C424-$00:CE99 | `asm/engine/pause_menu.asm` |
+| `asm/bank_00.asm` $00:CE9A-$00:D1EC | `asm/bank_00.asm` (unchanged) |
+| `asm/bank_00.asm` $00:D1ED-$00:D56E | `asm/engine/objects.asm` |
+| `asm/bank_00.asm` $00:D56F-$00:DB3E | `asm/engine/oam.asm` |
+| `asm/bank_00.asm` $00:DB3F-$00:DDDA | `asm/engine/stage_objects.asm` |
+| `asm/bank_00.asm` $00:DDDB-$00:E2BB | `asm/engine/camera.asm` |
+| `asm/bank_00.asm` $00:E2BC-$00:E542 | `asm/engine/demo_input.asm` |
+| `asm/bank_00.asm` $00:E543-$00:E5F6 | `asm/engine/input.asm` |
+| `asm/bank_00.asm` $00:E5F7-$00:E6B0 | `asm/engine/checkpoint.asm` |
+| `asm/bank_00.asm` $00:E6B1-$00:EA06 | `asm/engine/text_box.asm` |
+| `asm/bank_00.asm` $00:EA07-$00:EE84 | `asm/engine/option_mode.asm` |
+| `asm/bank_00.asm` $00:EE85-$00:F31F | `asm/engine/password.asm` |
+| `asm/bank_00.asm` $00:F320-$00:FFA3 | `asm/engine/object_types.asm` |
+| `asm/bank_00.asm` $00:FFA4-$00:FFFF | `asm/bank_00.asm` (unchanged) |

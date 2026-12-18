@@ -1166,4 +1166,29 @@
 
 | Path | Bank | Start | End | Bytes |
 | --- | --- | --- | --- | --- |
-| none | | | | |
+| engine/reset.asm | $00 | reset ($00:8000) | task_scheduler ($00:8099) | 153 |
+| engine/task_scheduler.asm | $00 | task_scheduler ($00:8099) | nmi_handler ($00:8168) | 207 |
+| engine/interrupts.asm | $00 | nmi_handler ($00:8168) | boot_task ($00:852C) | 964 |
+| engine/boot.asm | $00 | boot_task ($00:852C) | apu_upload ($00:86C6) | 410 |
+| engine/sound.asm | $00 | apu_upload ($00:86C6) | init_bg_registers ($00:88EC) | 550 |
+| engine/screen.asm | $00 | init_bg_registers ($00:88EC) | text_print ($00:89E1) | 245 |
+| engine/dma.asm | $00 | text_print ($00:89E1) | main_task_loop ($00:8C4E) | 621 |
+| engine/game_modes.asm | $00 | main_task_loop ($00:8C4E) | final_stage_clear_scene ($00:A028) | 5082 |
+| engine/scenes.asm | $00 | final_stage_clear_scene ($00:A028) | stage_gfx_load_task_start_long ($00:B071) | 4169 |
+| engine/gfx_load.asm | $00 | stage_gfx_load_task_start_long ($00:B071) | stage_palettes_load_long ($00:B4DD) | 1132 |
+| engine/palette.asm | $00 | stage_palettes_load_long ($00:B4DD) | bg1_draw_screen ($00:B56E) | 145 |
+| engine/bg_draw.asm | $00 | bg1_draw_screen ($00:B56E) | stage_layout_load ($00:BAC1) | 1363 |
+| engine/stage_layout.asm | $00 | stage_layout_load ($00:BAC1) | stage_select_frame ($00:BCBB) | 506 |
+| engine/stage_select.asm | $00 | stage_select_frame ($00:BCBB) | pause_menu_frame ($00:C424) | 1897 |
+| engine/pause_menu.asm | $00 | pause_menu_frame ($00:C424) | distance_long ($00:CE9A) | 2678 |
+| engine/objects.asm | $00 | objects_update_all ($00:D1ED) | oam_build ($00:D56F) | 898 |
+| engine/oam.asm | $00 | oam_build ($00:D56F) | object_ram_clear ($00:DB3F) | 1488 |
+| engine/stage_objects.asm | $00 | object_ram_clear ($00:DB3F) | camera_update ($00:DDDB) | 668 |
+| engine/camera.asm | $00 | camera_update ($00:DDDB) | demo_pad_update ($00:E2BC) | 1249 |
+| engine/demo_input.asm | $00 | demo_pad_update ($00:E2BC) | player_pad_update ($00:E543) | 647 |
+| engine/input.asm | $00 | player_pad_update ($00:E543) | checkpoint_place_cameras ($00:E5F7) | 180 |
+| engine/checkpoint.asm | $00 | checkpoint_place_cameras ($00:E5F7) | text_box_task ($00:E6B1) | 186 |
+| engine/text_box.asm | $00 | text_box_task ($00:E6B1) | option_mode_screen ($00:EA07) | 854 |
+| engine/option_mode.asm | $00 | option_mode_screen ($00:EA07) | password_entry_screen ($00:EE85) | 1150 |
+| engine/password.asm | $00 | password_entry_screen ($00:EE85) | $00:F320 | 1179 |
+| engine/object_types.asm | $00 | $00:F320 | nmi_vector_stub ($00:FFA4) | 3204 |

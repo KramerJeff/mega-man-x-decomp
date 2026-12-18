@@ -73,6 +73,21 @@ In the driver ($048A):
 - $FC and $FD: set two signed 16-bit offsets from port 1 (probably tempo and pitch).
 - $F5/$F6 and $FE/$FF: start fades in one direction or the other, with the time taken from ports 2-3.
 
+### Queue entry points
+
+All in bank $00 (`engine/sound.asm`). Each takes the parameter in Y.
+
+| Routine | Address | Queues |
+| --- | --- | --- |
+| `apu_queue_command_ff` | $8867 | command $FF |
+| `apu_queue_command_fe` | $886D | command $FE |
+| `apu_queue_command_f6` | $8873 | command $F6 |
+| `apu_queue_stop_all` | $8879 | command $F0 |
+| `apu_queue_command_long` | $887F | command A, `JSL` entry that keeps X, Y and P |
+| `apu_queue_sound_at_object_long` | $88A2 | sound A with a pan from the object D points at: (object X - `wram_player_x_pos`) / 2, clamped to -127 ... 127 |
+
+`stage_check_pause` queues $FF with parameter $80 as the pause menu opens and `pause_menu_close` queues $FE with parameter $FF (`pause_menu.md`). `apu_queue_sound_at_object_long` has 195 callers in the object banks, so most sound effects from objects pan with their distance from the player.
+
 ## Unknown
 
 - What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each: eight track pointers to eight bytes of $17, the empty-track byte, so they play nothing. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.

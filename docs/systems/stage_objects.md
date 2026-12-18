@@ -1,0 +1,23 @@
+# Stage object spawning
+
+Enemies and other placed objects are not all created at stage start. Each stage has an object list in bank $05 (`bank_05.md`, "Stage object lists"). `stage_object_lists_load` ($DB71) copies the stage's list into a RAM index and records, and the spawner creates an object when its position scrolls into view. The code is in `engine/stage_objects.asm` ($DB3F-$DDDA).
+
+## RAM
+
+| Name | Address | Use |
+| --- | --- | --- |
+| `wram_stage_object_index` | $7E:F800 | One word per 32-pixel column of the stage: the address of the column's first record. Entry n+1 marks the end of column n. |
+| `wram_stage_object_records` | $7E:FA02 | 5-byte records: a spawned flag, a 16-bit Y position, and the 16-bit address of the object's entry in bank $05. |
+
+## Routines
+
+| Routine | Address | What it does |
+| --- | --- | --- |
+| `object_ram_clear` | $DB3F | Zeroes $0BA8-$1F49 with DB 0: the player, every object list, the camera and BG2 objects and the stage state bytes up to $1F49. Scene setups and stage loads call it first. |
+| `stage_object_records_clear` | $DB5A | Zeroes `wram_stage_object_records`. |
+| `stage_objects_spawn_scroll` | $DC36 | Compares the camera with its position last frame (`wram_camera_prev_x`/`_y`). When the camera crosses a 32-pixel column boundary, spawns the column entering on the left or right (from 32 pixels above the screen, $120 pixels tall). When it moves vertically, spawns the 32-pixel strip entering at the top or bottom across ten columns. It first sets $1FFE to $1F20 × 16. |
+| `stage_objects_spawn_column` | $DCDB | For the column at X = `wram_scratch`, walks the column's records and, for each one not yet spawned whose Y lies in `wram_scratch`+2 ... +4, reads the bank $05 entry (DB $85). If the entry's first byte (with the low three bits masked off) is not above $1FFE, it asks `object_find_free_indexed` ($02:82AC) for a slot in the list named by the low nibble, marks the record spawned, and fills the object: Y, type, parameter, X and +$0C (the record address, so `object_delete` can clear the flag). |
+
+So an object comes back after it is deleted and its column scrolls into view again, because `object_delete` clears the spawned flag (`objects.md`).
+
+$1F20 and $1FFE are not named: $1FFE is a threshold against the entry's first byte, set from $1F20, whose writers were not checked.

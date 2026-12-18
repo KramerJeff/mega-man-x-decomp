@@ -917,3 +917,12 @@ offset_tables:
   - {base: "$2F:E96E", end: "$2F:E990", note: sprite_anim_e96e}
 direct_pages:
   - {at: "$00:D53A", struct: obj}
+  - {at: "$00:D2CD", struct: obj}
+  - {at: "$00:D342", struct: obj}
+  - {at: "$00:D359", struct: obj}
+  - {at: "$00:D380", struct: obj}
+  - {at: "$00:D3AB", struct: obj}
+  - {at: "$00:D3CC", struct: obj}
+  - {at: "$00:D437", struct: obj}
+  - {at: "$00:D48A", struct: obj}
+  - {at: "$00:D4E7", struct: obj}

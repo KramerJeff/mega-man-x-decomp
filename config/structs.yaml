@@ -15,3 +15,36 @@ structs:
     - {name: OBJ_SCREEN_FLAGS, offset: 0x0E, size: 1}
     - {name: OBJ_ATTR, offset: 0x11, size: 1}
     - {name: OBJ_SPRITE_LIST, offset: 0x12, size: 1}
+    - {name: OBJ_ANIM, offset: 0x16, size: 1}
+    - {name: OBJ_FRAME, offset: 0x17, size: 1}
+    - {name: OBJ_X_SPEED, offset: 0x1A, size: 2}
+    - {name: OBJ_Y_SPEED, offset: 0x1C, size: 2}
+    - {name: OBJ_GRAVITY, offset: 0x1E, size: 1}
+    - {name: OBJ_HITBOX, offset: 0x20, size: 2}
+    - {name: OBJ_PREV_X, offset: 0x22, size: 2}
+    - {name: OBJ_PREV_Y, offset: 0x24, size: 2}
+    - {name: OBJ_SPRITE_SET, offset: 0x31, size: 2}
+  player:
+    base: 0x0BA8
+    fields:
+    - {name: PLAYER_ACTIVE, offset: 0x00, size: 1}
+    - {name: PLAYER_STATE, offset: 0x01, size: 1}
+    - {name: PLAYER_SUB_STATE, offset: 0x02, size: 1}
+    - {name: PLAYER_X_SUB, offset: 0x04, size: 1}
+    - {name: PLAYER_X_POS, offset: 0x05, size: 2}
+    - {name: PLAYER_Y_SUB, offset: 0x07, size: 1}
+    - {name: PLAYER_Y_POS, offset: 0x08, size: 2}
+    - {name: PLAYER_SCREEN_FLAGS, offset: 0x0E, size: 1}
+    - {name: PLAYER_ATTR, offset: 0x11, size: 1}
+    - {name: PLAYER_SPRITE_LIST, offset: 0x12, size: 1}
+    - {name: PLAYER_ANIM, offset: 0x16, size: 1}
+    - {name: PLAYER_FRAME, offset: 0x17, size: 1}
+    - {name: PLAYER_X_SPEED, offset: 0x1A, size: 2}
+    - {name: PLAYER_Y_SPEED, offset: 0x1C, size: 2}
+    - {name: PLAYER_GRAVITY, offset: 0x1E, size: 1}
+    - {name: PLAYER_HITBOX, offset: 0x20, size: 2}
+    - {name: PLAYER_PREV_X, offset: 0x22, size: 2}
+    - {name: PLAYER_PREV_Y, offset: 0x24, size: 2}
+    - {name: PLAYER_HEALTH, offset: 0x27, size: 1}
+    - {name: PLAYER_WEAPON, offset: 0x33, size: 1}
+    - {name: PLAYER_PAD, offset: 0x36, size: 6}

@@ -1,1 +1,27 @@
-files: []
+files:
+  - {path: engine/reset.asm, start: reset, end: task_scheduler}
+  - {path: engine/task_scheduler.asm, start: task_scheduler, end: nmi_handler}
+  - {path: engine/interrupts.asm, start: nmi_handler, end: boot_task}
+  - {path: engine/boot.asm, start: boot_task, end: apu_upload}
+  - {path: engine/sound.asm, start: apu_upload, end: init_bg_registers}
+  - {path: engine/screen.asm, start: init_bg_registers, end: text_print}
+  - {path: engine/dma.asm, start: text_print, end: main_task_loop}
+  - {path: engine/game_modes.asm, start: main_task_loop, end: final_stage_clear_scene}
+  - {path: engine/scenes.asm, start: final_stage_clear_scene, end: stage_gfx_load_task_start_long}
+  - {path: engine/gfx_load.asm, start: stage_gfx_load_task_start_long, end: stage_palettes_load_long}
+  - {path: engine/palette.asm, start: stage_palettes_load_long, end: bg1_draw_screen}
+  - {path: engine/bg_draw.asm, start: bg1_draw_screen, end: stage_layout_load}
+  - {path: engine/stage_layout.asm, start: stage_layout_load, end: stage_select_frame}
+  - {path: engine/stage_select.asm, start: stage_select_frame, end: pause_menu_frame}
+  - {path: engine/pause_menu.asm, start: pause_menu_frame, end: distance_long}
+  - {path: engine/objects.asm, start: objects_update_all, end: oam_build}
+  - {path: engine/oam.asm, start: oam_build, end: object_ram_clear}
+  - {path: engine/stage_objects.asm, start: object_ram_clear, end: camera_update}
+  - {path: engine/camera.asm, start: camera_update, end: demo_pad_update}
+  - {path: engine/demo_input.asm, start: demo_pad_update, end: player_pad_update}
+  - {path: engine/input.asm, start: player_pad_update, end: checkpoint_place_cameras}
+  - {path: engine/checkpoint.asm, start: checkpoint_place_cameras, end: text_box_task}
+  - {path: engine/text_box.asm, start: text_box_task, end: option_mode_screen}
+  - {path: engine/option_mode.asm, start: option_mode_screen, end: password_entry_screen}
+  - {path: engine/password.asm, start: password_entry_screen, end: "$00:F320"}
+  - {path: engine/object_types.asm, start: "$00:F320", end: nmi_vector_stub}

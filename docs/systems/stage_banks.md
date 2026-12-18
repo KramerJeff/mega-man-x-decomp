@@ -54,7 +54,7 @@ The used values:
 
 ### Layout (bank $12)
 
-$00:BBFF unpacks the layout into $7E:F000. It copies three header bytes (width, height, screen count), then reads pairs of a control byte and a value until a control byte of $FF. The low 7 bits of the control byte are a count. With bit 7 set, the value is written count times; with bit 7 clear, the value, value + 1, and so on. $00:BB54 then copies width × height screen numbers into rows of 32 bytes at $7E:E800 (layer 1) or $7E:EC00 (layer 2), the offsets at `data_068D1C`.
+`stage_layout_unpack` ($00:BBFF) unpacks the layout into $7E:F000. It copies three header bytes (width, height, screen count), then reads pairs of a control byte and a value until a control byte of $FF. The low 7 bits of the control byte are a count. With bit 7 set, the value is written count times; with bit 7 clear, the value, value + 1, and so on. `stage_layer_unpack` ($00:BB54) then copies width × height screen numbers into rows of 32 bytes at $7E:E800 (layer 1) or $7E:EC00 (layer 2), the offsets at `data_068D1C`.
 
 Length: 3 + 2 × pairs + 1. Every one of the 32 layouts unpacks to exactly width × height bytes, and its largest screen number is the screen count minus one.
 
@@ -68,7 +68,7 @@ For each chunk number, $00:BBBB reads four words at chunk × 8 with `LDA [$20],Y
 
 ### Blocks (banks $15, $18-$19)
 
-$00:BA53 and $00:BA8A copy $0B95-$0B97 or $0B98-$0B9A to $1FAD-$1FAF. $00:B6F7 multiplies a block number from $7E:2000 by 8, adds $1FAD, sets the data bank from $1FAF and reads four tile words with `LDA ($1C)`. $04:8288 does the same with the bank from $0B97 or $0B9A. A block is 8 bytes. Length: (largest block number in any chunk table that uses this block table + 1) × 8, but never past the next structure.
+`bg_draw_select_layer1` ($00:BA53) and `bg_draw_select_layer2` ($00:BA8A) copy $0B95-$0B97 or $0B98-$0B9A to $1FAD-$1FAF. $00:B6F7 multiplies a block number from $7E:2000 by 8, adds $1FAD, sets the data bank from $1FAF and reads four tile words with `LDA ($1C)`. $04:8288 does the same with the bank from $0B97 or $0B9A. A block is 8 bytes. Length: (largest block number in any chunk table that uses this block table + 1) × 8, but never past the next structure.
 
 ### Collision (bank $15)
 
@@ -274,7 +274,7 @@ Each possible way to name an address in $12-$19 was checked. None is used beside
 | Site | Instruction | What it is |
 | --- | --- | --- |
 | $00:A352 | `ADC #$93` | sound number ($93 + 0-3) for `apu_queue_sound_long` |
-| $04:A4E2 | `ADC #$93` | sound number ($93 + 0-3) for $00:88A2 |
+| $04:A4E2 | `ADC #$93` | sound number ($93 + 0-3) for `apu_queue_sound_at_object_long` ($00:88A2) |
 | $01:8EB5 | `LDA #$97` | low byte of sprite set $A597 (`sprite_set_player`), stored to +$31 with `#$A5` to +$32 |
 | $01:986D | `CMP #$96` | compares the counter at +$57 |
 | $03:F84C | `LDA #$96` | message number for `text_box_task_start` |
