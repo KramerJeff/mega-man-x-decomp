@@ -35,8 +35,9 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert "spc upload entries typed: 60, numeric: 13" in out and "spc headers typed: 139" in out
     assert f"yield-dependent refs: {real_check.emitted.yield_dependent_refs}" in out
     assert "yield-dependent refs by bank: $06 767" in out
-    assert "yield-dependent refs verified: 0\n" in out and "yield-dependent refs unverified: 767\n" in out
-    assert "contradicted" not in out and "db trace sites" not in out
+    assert "yield-dependent refs verified: 35\n" in out and "yield-dependent refs unverified: 732\n" in out
+    assert "contradicted" not in out
+    assert "db trace sites with several data banks: $00:B58F ($95 $98 $99)\n" in out
     assert real_check.emitted.raw_data_refs == 22 and real_check.emitted.unplaced == 0
     for line in (
         "raw data refs: 22",
