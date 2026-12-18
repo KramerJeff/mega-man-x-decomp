@@ -117,4 +117,12 @@ Each build was written to the scratchpad, not `build/`. Each was checked two way
 - Every byte that differs from the ROM shifted by one is a header checksum byte or one of the typed pointers. Each such pointer grew by one if, and only if, its target moved.
 - Read through the shifted tables, every metasprite frame, every animation structure and every DMA record source gives the same bytes as in the ROM.
 
+`test_real_rom_shift_each_graphics_bank` proves $0D and $2F in every run, and the other sprite and tile banks when `MMX_SHIFT_ALL=1` is set, with the strict classifier. Exact counts of words that grew: $0D 2 operands and 840 long data table words, $0E 763, $0F 733, $10 703, $11 574, $2F 2 operands, 176 long data table words and 1 long record word; 0 bad, 0 unexplained, 0 missed. `test_real_rom_sprite_bank_frames_keep_their_bank` checks that no list word changes its bank byte in the $0D build.
+
+`shift_build` refuses an insert inside a metasprite frame in $0D-$11 (`inside metasprite frame at <frame start>`). It accepts a frame start, a list start (a table start in $0D) and the end padding after the last frame of the bank. Before this rule an insert at `$0D:AA58` was accepted and split a frame.
+
+An insert in bank $2F below $2F:A000 is refused (`untyped bank $05 sprite set entries`), as are banks $2D and $2E (`graphics_banks.md`). The sprite set entries stay untyped, so the refusal replaces a proof that they do not matter.
+
+Bank $2B is not in `GRAPHICS_BANKS`. Its free bytes are the $FF run at the start of the bank ($2B:8000-$2B:AADF), and `shift_build` only drops free bytes at the end of a bank or before a chain header, so it cannot use them. An insert at `$2B:AAE0` (the first asset) finds nothing to remove and is refused (`test_real_rom_bank_2b_has_no_usable_free_byte`).
+
 None of the builds was booted.

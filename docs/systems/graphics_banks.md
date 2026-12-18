@@ -131,7 +131,7 @@ Every other way to name an address in $1A-$2A or $9A-$AA was checked. None is us
 | Bank | Result | Verdict |
 | --- | --- | --- |
 | $2A | built at $2A:82BC | shiftable directly. The removed byte is the last $FF at $2A:FFFF. $2A:82BC-$2A:F908 moves one later, the 14 headers gfx_9b-gfx_a8 grow by one, nothing else changes besides the header checksum, and all 169 streams decompress to the same bytes. sha1 eee4c2951de48eaa675a6d1ab23322ddd3ddf4ba |
-| $1A-$29 | refused before Phase 2i Task 7: no free byte, and the last bytes are not an upload payload; Task 7's cascade chain builds them (`shift_blockers.md`) | shiftable only by a cascade chain. Each of these banks ends with the `_a` part of a crossing stream, and the decompressor crosses banks at any byte, so one byte can move into the next bank all the way to the $FF padding in $2A |
+| $1A-$29 | refused before Phase 2i Task 7: no free byte, and the last bytes are not an upload payload; Task 7's cascade chain builds them, and Task 8 proves them (below) | shiftable only by a cascade chain. Each of these banks ends with the `_a` part of a crossing stream, and the decompressor crosses banks at any byte, so one byte can move into the next bank all the way to the $FF padding in $2A |
 
 Before Phase 2i Task 7 the tool accepted `--at '$2A:8000'`, the start of the asset `gfx_9a_b`, and wrote a ROM (sha1 0a5199c8d54c8b5276cf68b044d0cb41719b79db). That ROM is wrong, and Task 7 refuses the insert (`inside bank-crossing asset gfx_9a`): the `$00` lands inside stream $9A, which then decompresses to different bytes. The only good insert point in $2A is $2A:82BC.
 
@@ -259,8 +259,22 @@ The 60 assets cost no measurable `check_build` time. The 3,600 new labels from t
 
 | Bank | Result | Verdict |
 | --- | --- | --- |
-| $2B | every reference is typed. `--at '$2B:AAE0'` is refused: no free byte at the end. `--at '$2B:8000'` builds (sha1 bb690b1f), but the tool drops the last $FF of the leading run, so nothing moves | not shiftable by `shift_build`. It needs a way to drop a byte from the leading $FF run, or a cascade |
+| $2B | every reference is typed. `--at '$2B:AAE0'` is refused: no free byte at the end (`test_real_rom_bank_2b_has_no_usable_free_byte`). `--at '$2B:8000'` builds (sha1 bb690b1f), but the tool drops the last $FF of the leading run, so nothing moves | not shiftable by `shift_build`, and not in `GRAPHICS_BANKS`. It needs a way to drop a byte from the leading $FF run, or a cascade |
 | $2C | every reference is typed. `--at '$2C:8000'` builds (sha1 be0e6a61): the 29 record words into $2C grow, the last $FF at $2C:FFFF goes, and every record source reads the same bytes | shiftable |
-| $2D | `--at '$2D:8000'` builds (sha1 0b1759d3), but the 96 untyped sprite set entries into $AD:8140-$FEBF no longer point at their tiles | blocked by the sprite set entries |
-| $2E | `--at '$2E:8000'` builds (sha1 4716a557), but the sprite set entries break. Also, the bank has no free byte: the tool removes a $00 at $2E:FFEE, which is tile data, because it treats the 18 trailing $00 bytes as padding | blocked by the sprite set entries and by having no free byte |
-| $2F | `--at '$2F:8000'` builds (sha1 14aeb08e), but the sprite set entries into $AF:8400-$9FFF break. `--at '$2F:A000'` (df32ee57) and `--at '$2F:A210'` (2e1bbcce) are right among known references | shiftable from $2F:A000 up, at a structure start. Blocked below $2F:A000 |
+| $2D | `--at '$2D:8000'` built (sha1 0b1759d3) before Phase 2i Task 8, but the 96 untyped sprite set entries into $AD:8140-$FEBF no longer point at their tiles | refused without `--force` (`untyped bank $05 sprite set entries`), the whole bank |
+| $2E | `--at '$2E:8000'` built (sha1 4716a557) before Phase 2i Task 8, but the sprite set entries break. Also, the bank has no free byte: the tool removed a $00 at $2E:FFEE, which is tile data, because it treated the 18 trailing $00 bytes as padding | refused without `--force`, the whole bank. With `--force` the trailing $00 run is no longer trimmed (it is inside a refused range), so the build stops with `no free space` |
+| $2F | `--at '$2F:8000'` builds (sha1 14aeb08e), but the sprite set entries into $AF:8400-$9FFF break. `--at '$2F:A000'` (df32ee57) and `--at '$2F:A210'` (2e1bbcce) are right among known references | shiftable from $2F:A000 up, at a structure start. `$2F:8000`-`$2F:9FFF` is refused without `--force` (`untyped bank $05 sprite set entries`) |
+
+## Shift proofs (Phase 2i Task 8)
+
+`test_real_rom_shift_each_graphics_bank` builds each bank in `GRAPHICS_BANKS` in memory with the site below, runs the strict classifier (0 bad, 0 unexplained, 0 missed) and pins the exact count of words that grew (`GROWN_INTO`). The suite builds only `SAMPLE_GRAPHICS_BANKS` ($0D, $1A, $2A and $2F); `MMX_SHIFT_ALL=1` builds all 24.
+
+| Banks | Site | Words that grew |
+| --- | --- | --- |
+| $0D | `$0D:8000` | 2 operands, 840 long data table words |
+| $0E-$11 | `$BB:8000` | 763, 733, 703 and 574 long data table words |
+| $1A-$2A | $1A:8000, then the first stream start of each bank (`$1B:B952`, `$1C:9BB6`, and so on to `$2A:82BC`); one cascade chain down to $2A | 169, 156, 155, 152, 149, 140, 129, 119, 113, 100, 87, 72, 62, 47, 30, 23 and 14 long record words |
+| $2C | `$2C:8000` | 29 long record words |
+| $2F | `$2F:A000` | 2 operands, 176 long data table words, 1 long record word |
+
+The sha1 of each build is in `HISTORY.md`. `test_real_rom_bank_1a_cascade_moves_one_byte_into_every_bank_to_2a` checks the first byte of every bank from $1B to $2A and that nothing after $2A:FFFF moves. The trailing-byte trim now refuses a byte inside an asset, a DMA record range (the size and source of the `$86:98C5` and `stage_vram_upload_offsets` records) or a refused range, so `--force` no longer drops tile data at $2E:FFFF.
