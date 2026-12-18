@@ -98,3 +98,21 @@ def test_conditional_branch_to_another_routine_does_not_merge_its_size():
     found = routines(cm)
     assert found[0x8000].size == 4
     assert found[0x8007].size == 3
+
+
+def test_conditional_branch_to_another_routine_adds_it_as_a_callee():
+    cm = build(
+        {0x8000: b"\xEA\xF0\x04\x60\xEA\xEA\xEA\xEA\xEA\x60"},
+        Hints(entries=[Entry(0x8007, True, True)]),
+    )
+    assert routines(cm)[0x8000].callees == {0x8007}
+
+
+def test_fall_through_into_a_routine_start_still_merges():
+    cm = build(
+        {0x8000: b"\xEA\xD0\x01\xEA\x60"},
+        Hints(entries=[Entry(0x8003, True, True)]),
+    )
+    found = routines(cm)
+    assert found[0x8000].size == 5
+    assert found[0x8000].callees == set()

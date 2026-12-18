@@ -3,6 +3,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 
+from tools.rom import canonical
 from tools.trace import INDIRECT_MODES, jump_target, successors
 
 RETURNS = {"RTS", "RTL", "RTI"}
@@ -55,9 +56,9 @@ def _measure(cm, placed, starts, entry):
             continue
         branches = instr.mode in BRANCH_MODES
         for dest, _ in successors(cm, instr):
-            if (mn in TAIL_JUMPS or branches) and dest in starts and dest != entry:
-                if mn in TAIL_JUMPS:
-                    callees.add(dest)
+            leaves = mn in TAIL_JUMPS or (branches and dest == canonical(instr.operand))
+            if leaves and dest in starts and dest != entry:
+                callees.add(dest)
             else:
                 work.append(dest)
     return sum(placed[a].size for a in seen), callees

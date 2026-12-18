@@ -1,5 +1,3 @@
-import re
-
 from tools.check_build import check, compare
 
 

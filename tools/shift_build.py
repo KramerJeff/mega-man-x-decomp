@@ -37,7 +37,7 @@ BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
 UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
 PAYLOAD_PART = re.compile(r'incbin "\.\./assets/(\w+)_([ab])\.bin"$')
-INCBIN_ASSET = re.compile(r'incbin "(?:\.\./)+assets/([^"]+)\.bin"$')
+INCBIN_ASSET = re.compile(r'[ \t]*incbin[ \t]+"(?:\.\./)+assets/([^"]+)\.bin"[ \t]*$')
 BANK_ORG = re.compile(r"org \$([0-9A-Fa-f]{2})8000$")
 ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
 
@@ -427,7 +427,7 @@ def _copy_tree(asm_dir, work, skip, source, overrides):
             with open(path, "r", encoding="utf-8") as f:
                 text = f.read()
             with open(os.path.join(target, name), "w", encoding="utf-8", newline="\n") as f:
-                f.write(INCBIN_LINE.sub(pin, text) if 'incbin "' in text else text)
+                f.write(INCBIN_LINE.sub(pin, text))
 
 
 def assemble_lines(files, asm_dir, assets=None):

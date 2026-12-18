@@ -2713,3 +2713,15 @@ def test_incbin_pinning_accepts_extra_whitespace(tmp_path):
     work = tmp_path / "work"
     _copy_tree(str(asm), str(work), set(), "/src", {"y": b""})
     assert (work / "bank_00.asm").read_text().splitlines() == ['org $008000', '  incbin "/src/x.bin"', 'incbin "../assets/y.bin"']
+
+
+def test_incbin_pinning_rewrites_a_file_with_only_loose_incbin_lines(tmp_path):
+    from tools.shift_build import _copy_tree, _incbin_names
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    (asm / "bank_00.asm").write_text('org $008000\n  incbin   "../assets/x.bin"  \n')
+    work = tmp_path / "work"
+    _copy_tree(str(asm), str(work), set(), "/src", {})
+    assert (work / "bank_00.asm").read_text().splitlines()[1] == '  incbin "/src/x.bin"'
+    assert _incbin_names({"bank_00.asm": ['  incbin   "../assets/x.bin"  ']}) == {"x"}
