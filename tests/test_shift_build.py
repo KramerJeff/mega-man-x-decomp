@@ -1980,3 +1980,15 @@ def test_classifier_refuses_a_three_byte_word_that_would_wrap_into_a_bank_start_
     built = _shifted_bytes(rom, SITE_AT, SITE_PC + 0x9000, new)
     _, bad, _, _ = _classify(fake, rom, built, SITE_AT, SITE_PC + 0x9000)
     assert ("long_record_pointer", snes_to_pc(0x058000)) in bad
+
+
+def test_crossing_payload_accepts_a_layout_part():
+    from tools.shift_build import crossing_payload
+    from tools.spc_trace import SpcBlock
+
+    lines = ["org $0A8000", "db $01", 'incbin "../assets/spc_m_track_0E10_a.bin"']
+    next_lines = ["org $0B8000", 'incbin "../assets/spc_m_track_0E10_b.bin"']
+    blocks = [SpcBlock("spc_m", 0x0AFF09, 0x0DB0, 0x600, "music")]
+    assert crossing_payload(lines, next_lines, blocks) == ("spc_m_track_0E10_a", "spc_m_track_0E10_b")
+    assert crossing_payload(lines, next_lines, [SpcBlock("spc_q", 0x0AFF09, 0x0DB0, 0x600, "music")]) is None
+    assert crossing_payload(lines, next_lines, [SpcBlock("spc_m", 0x0AFF09, 0x0DB0, 0x600, "driver")]) is None

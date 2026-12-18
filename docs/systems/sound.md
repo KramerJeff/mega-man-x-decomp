@@ -79,3 +79,23 @@ In the driver ($048A):
 - The exact meaning of the small tables in the driver, of commands $F5, $F6, $FC-$FF, and of the table sample sets write at $4860.
 - $7E:FFFC is set to $FF at boot and never read by traced code.
 - The unreached bytes at $00:87E8-$00:8821 are a JSL routine like `apu_play_song_long`: it uploads the song's sample sets, then queues command $F5 with the caller's Y as parameter instead of uploading the music. No JSL in the ROM targets it.
+
+## Payload layouts
+
+A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of items, each with an `at` sound-RAM address and a `kind`. No block has one yet. The items must cover the block exactly with no gaps or overlaps, and each must lie inside the block.
+
+- `pointers` (`count`, `order` le or be): sound-RAM words. A word is 0 (stays numeric) or the start of an item in the same upload chain.
+- `directory` (`count`): pairs of a start word and a loop word, little-endian. A start must begin a BRR sample. A loop must lie inside that same sample.
+- `records` (`stride`, `count`, optional `name`): raw bytes, one `db` line per record under the label `<block>_<name>`.
+- `brr`: runs to the next item or the block end. It is cut into one asset per sample, walking 9-byte blocks from each directory start to the block whose header has bit 0 set. The samples must tile the item exactly. Assets are named `<block>_brr_NN`, with NN the first directory index that uses the sample.
+- `split`: runs to the next item or the block end. It is cut at every pointer target. The piece at the item start is `<block>_part_AAAA` unless a pointer names it, and every other piece is `<block>_track_AAAA`.
+
+Asset file names use lowercase hex (`spc_m_track_0dc0`) because asset names must be lower snake_case. The asm labels use uppercase hex (`spc_m_track_0DC0`). A piece that crosses a ROM bank is split into `_a` and `_b`.
+
+Chains are found from the ROM: a block belongs to the chain of the blocks that follow it with a matching 4-byte header. Pointers, directory words and loop words are written as expressions over ROM labels, so the bytes stay the same wherever the bank moves:
+
+`$AAAA+target-spc_block_NAME`, plus `-$8000*((target>>16)-(spc_block_NAME>>16))` when the two labels sit in different banks. `$AAAA` and `spc_block_NAME` belong to the block that holds the target. A loop word inside a sample adds `+$NN` to the sample label. Big-endian words are written as `db (expr)>>8&$FF,(expr)&$FF`.
+
+`check_build` prints `spc pointer words: N`, the number of non-zero words written as expressions.
+
+A shifted build that moves the last byte of a crossing payload (the bank $0A cascade) leaves the `_b` labels where they are, so a pointer to a target inside a `_b` piece would be off by one. This does not matter until a crossing block has a layout.

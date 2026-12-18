@@ -3,6 +3,7 @@ from tools.rom import pc_to_snes, snes_to_pc
 from tools.spc_trace import (
     UPLOAD_BANK_BIAS,
     read_upload_table,
+    resolve_layouts,
     spc_lines,
     spc_trace,
     walk_upload,
@@ -84,6 +85,7 @@ def plan_uploads(rom, spc_blocks, assets, placed, symbols, written, spc_at):
             lines = ([f"{label}:"] if not chain.headers else []) + [f"dw 0, ${chain.entry:04X}"]
             _point(spc_at, chain.end_header, lines, chain.end_header + 4)
             written.spc_headers_typed += len(chain.headers) + 1
+            written.spc_typed_blocks.update(b.name for _, b in chain.headers)
         word = f"{label}&$7FFF"
         if entry.word & 0x8000:
             word = f"({word})|$8000"
@@ -124,6 +126,17 @@ def check_payload_alignment(assets, spc_blocks):
             continue
         lo = snes_to_pc(block.start)
         hi = lo + block.length
+        if block.layout:
+            first = snes_to_pc(block.start) - block.aram
+            parts = {
+                (first + item.at, first + item.end) for item in block.layout if item.kind in ("brr", "split")
+            }
+            for asset in assets:
+                a_lo = snes_to_pc(asset.start)
+                a_hi = a_lo + asset.length
+                if a_lo < hi and lo < a_hi and not any(p_lo <= a_lo and a_hi <= p_hi for p_lo, p_hi in parts):
+                    raise ValueError(f"asset {asset.name}: does not line up with upload block {block.name}")
+            continue
         parts = {(snes_to_pc(s), snes_to_pc(s) + n) for s, n in payload_parts(block)}
         for asset in assets:
             a_lo = snes_to_pc(asset.start)
@@ -161,3 +174,72 @@ def plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at):
         written.spc_raw_branches += spc.raw_branches
         _point(spc_at, block.start, lines, block.end)
     return drivers
+
+
+def _ref_expression(ref):
+    block = ref.block
+    base = f"spc_block_{block.name}"
+    text = f"${block.aram:04X}+{ref.label}"
+    if ref.offset:
+        text += f"+${ref.offset:02X}"
+    text += f"-{base}"
+    if ref.rom >> 16 != block.rom >> 16:
+        text += f"-$8000*(({ref.label}>>16)-({base}>>16))"
+    return text
+
+
+def _words(refs, written):
+    out = []
+    for ref in refs:
+        if ref is None:
+            out.append(("$0000", "$00,$00"))
+            continue
+        written.spc_pointer_words += 1
+        expr = _ref_expression(ref)
+        out.append((expr, f"({expr})>>8&$FF,({expr})&$FF"))
+    return out
+
+
+def _chunks(items, size):
+    return [items[i:i + size] for i in range(0, len(items), size)]
+
+
+def _item_lines(rom, block, item, plan, written):
+    if item.kind == "pointers":
+        words = _words(plan.refs[item.at], written)
+        if item.order == "be":
+            return ["db " + ",".join(w[1] for w in group) for group in _chunks(words, 4)]
+        return ["dw " + ",".join(w[0] for w in group) for group in _chunks(words, 8)]
+    if item.kind == "directory":
+        words = _words(plan.refs[item.at], written)
+        return ["dw " + ", ".join(w[0] for w in group) for group in _chunks(words, 2)]
+    pc = snes_to_pc(block.rom) + item.at - block.aram
+    return [
+        "db " + ",".join(f"${b:02X}" for b in rom[pc + i * item.stride:pc + (i + 1) * item.stride])
+        for i in range(item.count)
+    ]
+
+
+def plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at):
+    typed = [b for b in spc_blocks if b.layout and b.name in written.spc_typed_blocks]
+    if not typed:
+        return
+    table = next((a for a, n in symbols.rom.items() if n == TABLE_SYMBOL), None)
+    plans = resolve_layouts(rom, list(spc_blocks), table)
+    taken = set(names.values()) | set(data_names.values()) | set(symbols.rom.values())
+    seen = set()
+    for block in typed:
+        plan = plans[block.name]
+        items = {item.at: item for item in block.layout}
+        for piece in plan.pieces:
+            if piece.label in taken or piece.label in seen:
+                raise ValueError(f"layout label {piece.label} collides with another label")
+            seen.add(piece.label)
+            if piece.asset is not None:
+                _point(spc_at, piece.rom, [f"{piece.label}:"])
+                continue
+            end = piece.rom + piece.length
+            if pc_to_snes(snes_to_pc(piece.rom) + piece.length - 1) >> 16 != piece.rom >> 16:
+                raise ValueError(f"layout item at ${piece.aram:04X} in block {block.name} crosses a bank boundary")
+            lines = [f"{piece.label}:"] + _item_lines(rom, block, items[piece.item], plan, written)
+            _point(spc_at, piece.rom, lines, end)

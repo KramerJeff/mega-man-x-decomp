@@ -9,7 +9,12 @@ from tools.spc_decode import format_spc, spc_decode
 
 _TOKEN = re.compile(r"\{([a-z])\}")
 _STOPS = {"bra", "jmp", "ret", "reti", "brk", "stop", "sleep"}
-_KEYS = {"name", "rom", "aram", "length", "kind", "entry", "entries", "code_tables", "data"}
+_KEYS = {"name", "rom", "aram", "length", "kind", "entry", "entries", "code_tables", "data", "layout"}
+_ITEM_KEYS = {"at", "kind", "count", "order", "stride", "name"}
+_ITEM_KINDS = ("pointers", "directory", "records", "brr", "split")
+_LABEL = re.compile(r"^[a-z][a-z0-9_]*$")
+BANK_BYTES = 0x8000
+BRR_BLOCK = 9
 _KINDS = ("driver", "music", "samples", "data")
 UPLOAD_BANK_BIAS = 0x89
 MAX_CHAIN = 64
@@ -28,6 +33,17 @@ class SpcMap:
 
 
 @dataclass(frozen=True)
+class SpcLayoutItem:
+    at: int
+    kind: str
+    end: int = 0
+    count: int = 0
+    order: str = "le"
+    stride: int = 0
+    name: str = None
+
+
+@dataclass(frozen=True)
 class SpcBlock:
     name: str
     rom: int
@@ -38,6 +54,7 @@ class SpcBlock:
     entries: tuple = ()
     code_tables: tuple = ()
     data: tuple = ()
+    layout: tuple = ()
 
     @property
     def start(self):
@@ -192,6 +209,84 @@ def _code_tables(entry, where):
     return tuple(tables)
 
 
+def _positive(item, key, where):
+    value = item.get(key)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValueError(f"{where}: layout {item.get('kind')} item needs a positive integer {key}")
+    return value
+
+
+def _layout_item(item, where):
+    if not isinstance(item, dict):
+        raise ValueError(f"{where}: layout items must be mappings")
+    unknown = set(item) - _ITEM_KEYS
+    if unknown:
+        raise ValueError(f"{where}: unknown layout keys {sorted(unknown)}")
+    kind = item.get("kind")
+    if kind not in _ITEM_KINDS:
+        raise ValueError(f"{where}: layout kind {kind!r} must be one of {', '.join(_ITEM_KINDS)}")
+    if "at" not in item:
+        raise ValueError(f"{where}: layout items need at")
+    at = _aram(item["at"], where)
+    allowed = {"at", "kind"} | {"pointers": {"count", "order"}, "directory": {"count"}, "records": {"count", "stride", "name"}}.get(kind, set())
+    extra = set(item) - allowed
+    if extra:
+        raise ValueError(f"{where}: layout {kind} item at ${at:04X} does not take {sorted(extra)}")
+    fields = {}
+    if kind in ("pointers", "directory", "records"):
+        fields["count"] = _positive(item, "count", where)
+    if kind == "records":
+        fields["stride"] = _positive(item, "stride", where)
+        if "name" in item:
+            if not isinstance(item["name"], str) or not _LABEL.match(item["name"]):
+                raise ValueError(f"{where}: records name must be lower snake_case")
+            fields["name"] = item["name"]
+    if kind == "pointers":
+        order = item.get("order", "le")
+        if order not in ("le", "be"):
+            raise ValueError(f"{where}: pointers order must be le or be")
+        fields["order"] = order
+    return at, kind, fields
+
+
+def _layout(raw, name, aram, length, where):
+    if not isinstance(raw, (list, tuple)) or not raw:
+        raise ValueError(f"{where}: layout must be a non-empty list")
+    parsed = sorted((_layout_item(item, where) for item in raw), key=lambda p: p[0])
+    limit = aram + length
+    for at, _, _ in parsed:
+        if not aram <= at < limit:
+            raise ValueError(f"layout item at ${at:04X} is outside block {name}")
+    items = []
+    for i, (at, kind, fields) in enumerate(parsed):
+        if kind == "pointers":
+            span = 2 * fields["count"]
+        elif kind == "directory":
+            span = 4 * fields["count"]
+        elif kind == "records":
+            span = fields["stride"] * fields["count"]
+        else:
+            span = None
+        if span is None:
+            end = parsed[i + 1][0] if i + 1 < len(parsed) else limit
+        else:
+            end = at + span
+        if end > limit:
+            raise ValueError(f"layout item at ${at:04X} is outside block {name}")
+        items.append(SpcLayoutItem(at, kind, end, **fields))
+    for a, b in zip(items, items[1:]):
+        if b.at < a.end or b.at == a.at:
+            raise ValueError(f"layout items at ${a.at:04X} and ${b.at:04X} overlap")
+    cursor = aram
+    for item in items:
+        if item.at != cursor:
+            raise ValueError(f"layout of block {name} leaves ${cursor:04X}-${item.at:04X} uncovered")
+        cursor = item.end
+    if cursor != limit:
+        raise ValueError(f"layout of block {name} leaves ${cursor:04X}-${limit:04X} uncovered")
+    return tuple(items)
+
+
 def _parse_block(entry, index):
     if not isinstance(entry, dict):
         raise ValueError(f"spc block {index}: expected a mapping")
@@ -226,6 +321,10 @@ def _parse_block(entry, index):
     extra["entries"] = _aram_list(entry, "entries", where)
     extra["code_tables"] = _code_tables(entry, where)
     extra["data"] = _aram_list(entry, "data", where)
+    if "layout" in entry:
+        if kind == "driver":
+            raise ValueError(f"{where}: a driver block cannot have a layout")
+        extra["layout"] = _layout(entry["layout"], name, aram, length, where)
     return SpcBlock(name, rom, aram, length, kind, **extra)
 
 
@@ -316,3 +415,219 @@ def walk_upload(rom, blocks, header):
         headers.append((at, block))
         at = pc_to_snes(pc + 4 + length)
     return None
+
+
+@dataclass(frozen=True)
+class LayoutPiece:
+    kind: str
+    label: str
+    aram: int
+    length: int
+    rom: int
+    item: int
+    asset: str = None
+
+
+@dataclass(frozen=True)
+class SpcRef:
+    block: SpcBlock
+    label: str
+    offset: int
+    rom: int
+
+
+@dataclass
+class LayoutPlan:
+    pieces: list = field(default_factory=list)
+    refs: dict = field(default_factory=dict)
+
+
+def stream_rom(block, aram):
+    return pc_to_snes(snes_to_pc(block.rom) + aram - block.aram)
+
+
+def _stream_bytes(rom, block, lo, hi):
+    pc = snes_to_pc(block.rom) + lo - block.aram
+    return rom[pc:pc + hi - lo]
+
+
+def bank_parts(start, length):
+    lo = snes_to_pc(start)
+    hi = lo + length
+    parts = []
+    while lo < hi:
+        cut = min(hi, (lo // BANK_BYTES + 1) * BANK_BYTES)
+        parts.append((pc_to_snes(lo), cut - lo))
+        lo = cut
+    return parts
+
+
+def upload_groups(rom, blocks, table=None):
+    by_rom = {b.rom: b for b in blocks}
+    followers = {}
+    for block in blocks:
+        end_pc = snes_to_pc(block.rom) + block.length
+        follower = by_rom.get(pc_to_snes(end_pc + 4))
+        if (
+            follower is not None
+            and end_pc + 4 <= len(rom)
+            and int.from_bytes(rom[end_pc:end_pc + 2], "little") == follower.length
+            and int.from_bytes(rom[end_pc + 2:end_pc + 4], "little") == follower.aram
+        ):
+            followers[block.name] = follower
+    followed = {f.name for f in followers.values()}
+    numbers = {}
+    if table is not None:
+        for entry in read_upload_table(rom, table):
+            if entry.used:
+                numbers.setdefault(entry.header, entry.index)
+    groups = []
+    for block in blocks:
+        if block.name in followed:
+            continue
+        chain = [block]
+        while chain[-1].name in followers:
+            chain.append(followers[chain[-1].name])
+        groups.append((numbers.get(pc_to_snes(snes_to_pc(block.rom) - 4)), chain))
+    return groups
+
+
+def _item_words(rom, block, item):
+    width = 2 * item.count if item.kind == "pointers" else 4 * item.count
+    data = _stream_bytes(rom, block, item.at, item.at + width)
+    order = "big" if item.order == "be" else "little"
+    return [int.from_bytes(data[i:i + 2], order) for i in range(0, len(data), 2)]
+
+
+def _locate(entries, target, prefer):
+    for block, item in sorted(entries, key=lambda e: e[0] is not prefer):
+        if item.at <= target < item.end:
+            return block, item
+    return None
+
+
+def _walk_sample(rom, block, start, bound):
+    pos = start
+    while True:
+        if pos + BRR_BLOCK > bound:
+            raise ValueError(f"BRR sample at ${start:04X} has no end block before ${bound:04X}")
+        if _stream_bytes(rom, block, pos, pos + 1)[0] & 1:
+            return pos + BRR_BLOCK
+        pos += BRR_BLOCK
+
+
+def _asset_pieces(block, kind, label, aram, length, item_at):
+    parts = bank_parts(stream_rom(block, aram), length)
+    if len(parts) > 26:
+        raise ValueError(f"spc block {block.name}: item at ${item_at:04X} spans too many banks")
+    pieces = []
+    offset = 0
+    for i, (start, size) in enumerate(parts):
+        suffix = "" if len(parts) == 1 else "_" + chr(ord("a") + i)
+        pieces.append(LayoutPiece(kind, label + suffix, aram + offset, size, start, item_at, (label + suffix).lower()))
+        offset += size
+    return pieces
+
+
+def _chain_pieces(rom, chain, number):
+    where = "??" if number is None else f"{number:02X}"
+    entries = [(b, i) for b in chain for i in b.layout]
+    plans = {b.name: LayoutPlan() for b in chain if b.layout}
+    words = {}
+    for block, item in entries:
+        if item.kind in ("pointers", "directory"):
+            words[(block.name, item.at)] = _item_words(rom, block, item)
+    sample_starts = {}
+    cuts = {}
+    for block, item in entries:
+        if item.kind not in ("pointers", "directory"):
+            continue
+        values = words[(block.name, item.at)]
+        step = 2 if item.kind == "directory" else 1
+        for i in range(0, len(values), step):
+            word_at = item.at + 2 * i
+            target = values[i]
+            if target == 0 and item.kind == "pointers":
+                continue
+            found = _locate(entries, target, block)
+            if found is None:
+                raise ValueError(f"pointer at ${word_at:04X} names ${target:04X}, which starts no item in upload {where}")
+            holder, hit = found
+            if item.kind == "directory":
+                if hit.kind != "brr":
+                    raise ValueError(f"directory entry at ${word_at:04X} names ${target:04X}, which is not a BRR sample")
+                sample_starts.setdefault((holder.name, hit.at), {}).setdefault(target, i // 2)
+            elif hit.kind == "split":
+                cuts.setdefault((holder.name, hit.at), set()).add(target)
+            elif hit.kind == "brr":
+                continue
+            elif target != hit.at:
+                raise ValueError(f"pointer at ${word_at:04X} names ${target:04X}, which starts no item in upload {where}")
+    sample_ends = {}
+    for block, item in entries:
+        plan = plans[block.name]
+        bname = block.name.lower()
+        length = item.end - item.at
+        if item.kind in ("pointers", "directory", "records"):
+            label = f"{bname}_{item.name}" if item.name else f"{bname}_{item.kind}_{item.at:04X}"
+            plan.pieces.append(LayoutPiece(item.kind, label, item.at, length, stream_rom(block, item.at), item.at))
+        elif item.kind == "split":
+            points = sorted(cuts.get((block.name, item.at), set()) | {item.at})
+            points.append(item.end)
+            for lo, hi in zip(points, points[1:]):
+                kind = "part" if lo == item.at and lo not in cuts.get((block.name, item.at), ()) else "track"
+                plan.pieces += _asset_pieces(block, kind, f"{bname}_{kind}_{lo:04X}", lo, hi - lo, item.at)
+        else:
+            starts = sample_starts.get((block.name, item.at), {})
+            ordered = sorted(starts)
+            if not ordered or ordered[0] != item.at:
+                raise ValueError(f"BRR item at ${item.at:04X} has no sample starting at ${item.at:04X}")
+            bounds = ordered[1:] + [item.end]
+            for lo, hi in zip(ordered, bounds):
+                end = _walk_sample(rom, block, lo, hi)
+                if end != hi:
+                    raise ValueError(f"BRR sample at ${lo:04X} ends at ${end:04X}, leaving ${end:04X}-${hi:04X} in no sample")
+                sample_ends[(block.name, lo)] = end
+                plan.pieces += _asset_pieces(block, "brr", f"{bname}_brr_{starts[lo]:02X}", lo, hi - lo, item.at)
+    for plan in plans.values():
+        plan.pieces.sort(key=lambda p: p.aram)
+
+    def ref(target, prefer):
+        holder = prefer if any(p.aram <= target < p.aram + p.length for p in plans[prefer.name].pieces) else None
+        if holder is None:
+            holder = next(b for b in chain if b.name in plans and any(p.aram <= target < p.aram + p.length for p in plans[b.name].pieces))
+        piece = next(p for p in plans[holder.name].pieces if p.aram <= target < p.aram + p.length)
+        return SpcRef(holder, piece.label, target - piece.aram, piece.rom)
+
+    for block, item in entries:
+        if item.kind not in ("pointers", "directory"):
+            continue
+        values = words[(block.name, item.at)]
+        out = []
+        for i, target in enumerate(values):
+            if item.kind == "pointers":
+                if target and (_locate(entries, target, block)[1].kind == "brr") and not any(
+                    key[1] == target for key in sample_ends
+                ):
+                    raise ValueError(f"pointer at ${item.at + 2 * i:04X} names ${target:04X}, which starts no item in upload {where}")
+                out.append(ref(target, block) if target else None)
+                continue
+            if i % 2 == 0:
+                out.append(ref(target, block))
+                continue
+            start = values[i - 1]
+            holder = _locate(entries, start, block)[0]
+            end = sample_ends[(holder.name, start)]
+            if not start <= target < end:
+                raise ValueError(f"loop at ${item.at + 2 * i:04X} names ${target:04X}, which is outside the sample at ${start:04X}")
+            out.append(ref(target, holder))
+        plans[block.name].refs[item.at] = out
+    return plans
+
+
+def resolve_layouts(rom, blocks, table=None):
+    plans = {}
+    for number, chain in upload_groups(rom, blocks, table):
+        if any(b.layout for b in chain):
+            plans.update(_chain_pieces(rom, chain, number))
+    return plans

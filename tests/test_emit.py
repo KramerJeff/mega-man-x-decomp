@@ -5,7 +5,7 @@ from tools.decode import decode
 from tools.emit import emit
 from tools.extract_assets import Asset, extract
 from tools.opcodes import OPCODES
-from tools.rom import snes_to_pc
+from tools.rom import pc_to_snes, snes_to_pc
 from tools.symbols import Symbols
 from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, JumpTable, LongDataTable, RecordPointers
 from tools.trace import CodeMap, Entry, Hints, TableUse, trace
@@ -1834,3 +1834,92 @@ def test_check_assets_long_span_sorted_before_short_one_is_found():
     asset = _fake_asset("gfx", 0x018100, 0x018200)
     message = _fake_check([asset], table_lines={0x018050: (0xC0, "dw 1"), 0x0180F0: (4, "dw 2")})
     assert message == "asset gfx: table entry at $018050 inside it"
+
+
+SAMPLE_PAYLOAD = (
+    b"\xAA\xBB\xCC\xDD"
+    + b"\x0C\x47\x27\x47\x30\x47\x30\x47"
+    + (b"\x0C" + b"\x11" * 8) * 3 + b"\x01" + b"\x11" * 8
+    + b"\x0C" + b"\x22" * 8 + b"\x03" + b"\x22" * 8
+)
+SAMPLE_LAYOUT = '[{at: "$4700", kind: split}, {at: "$4704", kind: directory, count: 2}, {at: "$470C", kind: brr}]'
+MUSIC_PAYLOAD = b"\x0D\xC0\x0D\xC8" + bytes(range(1, 29))
+MUSIC_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: split}]'
+CROSS_PAYLOAD = b"\x0D\xB8\x0D\xBD" + bytes(range(1, 11))
+RECORD_PAYLOAD = bytes(range(1, 9)) + b"\x0C" + b"\x01" * 8
+RECORD_LAYOUT = '[{at: "$4700", kind: records, stride: 4, count: 2, name: inst}, {at: "$4708", kind: split}]'
+LAYOUT_CHAINS = [
+    ("spc_x", 0x098020, 0x4700, SAMPLE_PAYLOAD, "samples", SAMPLE_LAYOUT),
+    ("spc_m", 0x098074, 0x0DB0, MUSIC_PAYLOAD, "music", MUSIC_LAYOUT),
+    ("spc_c", 0x09FFF4, 0x0DB0, CROSS_PAYLOAD, "music", MUSIC_LAYOUT),
+    ("spc_r", 0x0980A4, 0x4700, RECORD_PAYLOAD, "data", RECORD_LAYOUT),
+]
+
+
+def _layout_rom():
+    table = b"\x12\x00\x00\x00\x00\x00"
+    chunks = {0x8000: BIAS_CODE, 0x098012: b"\x00\x00\xC0\x02"}
+    for _, rom_at, aram, payload, _, _ in LAYOUT_CHAINS:
+        header = rom_at - 4
+        table += (header & 0xFFFF).to_bytes(2, "little") + b"\x00"
+        chunks[header] = len(payload).to_bytes(2, "little") + aram.to_bytes(2, "little") + payload
+        chunks[pc_to_snes(snes_to_pc(rom_at) + len(payload))] = b"\x00\x00\xC0\x02"
+    chunks[0x098000] = table
+    return make_rom(chunks)
+
+
+@pytest.fixture(scope="module")
+def layout_build(tmp_path_factory):
+    from tools.extract_assets import spc_assets
+    from tools.spc_trace import load_spc_blocks
+
+    tmp_path = tmp_path_factory.mktemp("layout")
+    path = tmp_path / "spc.yaml"
+    path.write_text("".join(
+        f'- {{name: {name}, rom: "${rom_at >> 16:02X}:{rom_at & 0xFFFF:04X}", aram: "${aram:04X}", length: {len(payload)}, kind: {kind}, layout: {layout}}}\n'
+        for name, rom_at, aram, payload, kind, layout in LAYOUT_CHAINS
+    ))
+    rom = _layout_rom()
+    blocks = load_spc_blocks(str(path))
+    assets = spc_assets(blocks, rom)
+    extract(rom, assets, str(tmp_path / "assets"))
+    emitted = emit(rom, trace(rom, [Entry(0x8000, False, False)], Hints()), _upload_symbols(), tmp_path / "asm", assets, blocks)
+    text = (tmp_path / "asm" / "bank_09.asm").read_text()
+    return rom, emitted, text, assemble(tmp_path / "asm" / "main.asm")
+
+
+def test_directory_word_emits_a_sound_ram_expression(layout_build):
+    rom, emitted, text, built = layout_build
+    assert "dw $4700+spc_x_brr_00-spc_block_spc_x, " in text
+    assert "dw $4700+spc_x_brr_01-spc_block_spc_x, $4700+spc_x_brr_01-spc_block_spc_x" in text
+    assert 'incbin "../assets/spc_x_brr_00.bin"' in text and "spc_x_brr_00:" in text
+    assert emitted.spc_pointer_words == 8
+    assert built == rom
+
+
+def test_loop_word_inside_a_sample_uses_label_plus_offset(layout_build):
+    rom, _, text, built = layout_build
+    loop_line = next(line for line in text.splitlines() if "+$1B" in line)
+    assert loop_line.endswith("$4700+spc_x_brr_00+$1B-spc_block_spc_x")
+    assert built == rom
+
+
+def test_big_endian_pointer_emits_the_high_byte_first(layout_build):
+    rom, _, text, built = layout_build
+    assert "db ($0DB0+spc_m_track_0DC0-spc_block_spc_m)>>8&$FF,($0DB0+spc_m_track_0DC0-spc_block_spc_m)&$FF" in text
+    assert "spc_m_track_0DC8:" in text
+    assert built == rom
+
+
+def test_pointer_to_a_target_across_a_bank_subtracts_8000_per_bank(layout_build):
+    rom, _, text, built = layout_build
+    line = next(line for line in text.splitlines() if "spc_c_track_0DBD" in line and line.startswith("db"))
+    assert "-$8000*((spc_c_track_0DBD>>16)-(spc_block_spc_c>>16))" in line
+    assert 'incbin "../assets/spc_c_track_0db8_a.bin"' in text
+    assert built == rom
+
+
+def test_records_are_one_db_line_per_record_under_a_label(layout_build):
+    rom, _, text, built = layout_build
+    assert "spc_r_inst:\ndb $01,$02,$03,$04\ndb $05,$06,$07,$08\n" in text
+    assert built == rom

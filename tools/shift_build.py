@@ -124,7 +124,7 @@ def crossing_payload(lines, next_lines, spc_blocks):
     if not last or not first or last.group(2) != "a" or first.group(2) != "b" or last.group(1) != first.group(1):
         return None
     name = last.group(1)
-    if not any(b.name == name and b.kind != "driver" for b in spc_blocks):
+    if not any(b.kind != "driver" and (name == b.name or name.startswith(b.name.lower() + "_")) for b in spc_blocks):
         return None
     return f"{name}_a", f"{name}_b"
 

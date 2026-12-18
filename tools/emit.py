@@ -13,7 +13,7 @@ from tools.emit_data import (
     plan_data_pointers,
     split_mirror,
 )
-from tools.emit_spc import BIAS_DEFINE, bias_overrides, check_payload_alignment, plan_spc, plan_uploads
+from tools.emit_spc import BIAS_DEFINE, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
 from tools.rom import canonical, pc_or_none, snes_to_pc
 
 VECTORS_START = 0xFFE4
@@ -69,6 +69,7 @@ class Emitted(list):
     def __init__(self, *args):
         super().__init__(*args)
         self.upload_chains = []
+        self.spc_typed_blocks = set()
 
     skipped = 0
     unplaced = 0
@@ -102,6 +103,7 @@ class Emitted(list):
     yield_ref_sites = frozenset()
     spc_code_bytes = 0
     spc_raw_branches = 0
+    spc_pointer_words = 0
     spc_upload_entries_typed = 0
     spc_upload_entries_numeric = 0
     spc_headers_typed = 0
@@ -597,6 +599,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
             overrides[a] = f"{mn}.w #{text}&$FFFF"
     check_payload_alignment(assets, spc_blocks)
     drivers = plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
+    plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)
     asset_at = {a.start: a for a in assets}
     mark_data = False

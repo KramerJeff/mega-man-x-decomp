@@ -111,3 +111,9 @@ def test_check_build_prints_contradicted_refs_and_split_sites(tmp_path, monkeypa
     assert "yield-dependent refs unverified: 1\n" in out
     assert "yield-dependent refs contradicted: 1\n" in out
     assert "db trace sites with several data banks: $00:8027 ($80 $92)\n" in out
+
+
+def test_check_build_prints_spc_pointer_words(real_check, capsys):
+    assert check(result=real_check.build) == 0
+    out = capsys.readouterr().out
+    assert out.index("spc code bytes:") < out.index("spc pointer words: 0\n")
