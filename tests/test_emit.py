@@ -1816,3 +1816,21 @@ def test_check_assets_lowest_label_reported_first():
     asset = _fake_asset("gfx", 0x018100, 0x018200)
     message = _fake_check([asset], names={0x018180: "b", 0x018150: "a"})
     assert message == "asset gfx: label a at $018150 inside it"
+
+
+def test_check_assets_overlapping_spans_report_first_inserted():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], table_lines={0x018180: (4, "dw 1"), 0x0180FE: (4, "dw 2")})
+    assert message == "asset gfx: table entry at $018180 inside it"
+
+
+def test_check_assets_long_earlier_span_behind_short_later_one():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], table_lines={0x0180F0: (0x20, "dw 1"), 0x018050: (4, "dw 2")})
+    assert message == "asset gfx: table entry at $0180F0 inside it"
+
+
+def test_check_assets_long_span_sorted_before_short_one_is_found():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], table_lines={0x018050: (0xC0, "dw 1"), 0x0180F0: (4, "dw 2")})
+    assert message == "asset gfx: table entry at $018050 inside it"
