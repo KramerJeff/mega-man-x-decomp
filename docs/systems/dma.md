@@ -14,3 +14,5 @@ A DMA queue record is 8 bytes: VMAIN ($80), VRAM word address, byte count, sourc
 | `vram_inline_queue_tile_pair` | $CD78 | Adds an inline record of two words: the word in `wram_scratch`+4 and the same word with bit 14 set (vertical flip), at the VRAM address in `wram_scratch`+6. Used by `pause_draw_sub_tank`. |
 
 The clears that go through `wram_vram_clear_mask` are in `screen.md`. The tilemap drawing that fills the WRAM queue is in `bg_draw.md`. The graphics set loads that fill the DMA queue are in `gfx_load.md`.
+
+`vram_dma_load_wait` ($E9C2, in `text_box.md`) keeps printing `lda.w $1F25` because its only caller is `text_box_task`, and the loop yields through `task_yield`: a task resumes with the bank of whichever task yielded before it, the Mesen trace has no resume inside the loop (it only waits once the load reaches $40), and no data_banks hint can be proved for every task that might run just before it.
