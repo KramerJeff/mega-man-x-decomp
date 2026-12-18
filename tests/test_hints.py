@@ -789,3 +789,42 @@ def test_index_registers_x_and_y_across_files_merge(tmp_path):
     )
     (tmp_path / "config" / "structs.yaml").write_text(STRUCTS, encoding="utf-8")
     assert len(hints_module.load_project_hints(str(tmp_path)).index_registers) == 2
+
+
+def test_indexed_bases_hint_loads(tmp_path):
+    from tools.hints import IndexedBase
+
+    hints = load_hints(write(tmp_path, 'indexed_bases:\n- {at: "$01:94E0", symbol: wram_weapon_energy}\n- {at: "$00:C947", symbol: sram_probe}\n'))
+    assert hints.indexed_bases == [IndexedBase(0x0194E0, "wram_weapon_energy"), IndexedBase(0xC947, "sram_probe")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'indexed_bases:\n- {at: "$00:8000"}\n',
+        'indexed_bases:\n- {symbol: wram_a}\n',
+        'indexed_bases:\n- {at: "$00:8000", symbol: 5}\n',
+        'indexed_bases:\n- {at: "$00:8000", symbol: Wram-A}\n',
+        'indexed_bases:\n- {at: "$00:8000", symbol: wram_a, extra: 1}\n',
+        'indexed_bases:\n- {at: "$00:8000", symbol: wram_a}\n- {at: "$00:8000", symbol: wram_b}\n',
+    ],
+)
+def test_indexed_bases_hint_rejects_bad_entries(tmp_path, text):
+    with pytest.raises(ValueError):
+        load_hints(write(tmp_path, text))
+
+
+def test_indexed_bases_duplicate_across_files_errors(tmp_path):
+    line = 'indexed_bases:\n- {at: "$00:8000", symbol: wram_a}\n'
+    write_project(tmp_path, line, line)
+    with pytest.raises(ValueError, match="indexed_bases"):
+        hints_module.load_project_hints(str(tmp_path))
+
+
+def test_indexed_bases_across_files_merge(tmp_path):
+    write_project(
+        tmp_path,
+        'indexed_bases:\n- {at: "$00:8000", symbol: wram_a}\n',
+        'indexed_bases:\n- {at: "$00:8010", symbol: wram_b}\n',
+    )
+    assert [b.symbol for b in hints_module.load_project_hints(str(tmp_path)).indexed_bases] == ["wram_a", "wram_b"]

@@ -1808,3 +1808,12 @@ def test_trace_project_tracks_with_project_structs(tmp_path):
     assert tr.trace_project(rom, str(tmp_path)).index_regs[0x8005] == {"x": "obj"}
     (tmp_path / "config" / "structs.yaml").unlink()
     assert tr.trace_project(rom, str(tmp_path)).index_regs == {}
+
+
+def test_indexed_bases_reach_the_code_map():
+    from tools.hints import IndexedBase
+
+    hints = Hints(indexed_bases=[IndexedBase(0x8000, "wram_a"), IndexedBase(0x9000, "wram_b")])
+    cm = run_index({0x8000: b"\xBD\x00\x00\x60"}, hints)
+    assert cm.indexed_bases == {0x8000: "wram_a", 0x9000: "wram_b"}
+    assert cm.unused_hints == [("indexed_base", "$00:9000")]

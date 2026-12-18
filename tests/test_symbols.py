@@ -140,3 +140,33 @@ def test_rom_file_rejects_non_rom_addresses(tmp_path, line):
 def test_rom_file_accepts_last_rom_byte(tmp_path):
     sym = write(tmp_path, "foo = $2F:FFFF\n")
     assert sym.name_for(0x2FFFFF) == "foo"
+
+
+def test_sram_line_loads(tmp_path):
+    sym = write(tmp_path, "", "sram_probe = $70:0800 ; 0x1\nsram_last = $7D:7FFF\n")
+    assert sym.name_for(0x700800) == "sram_probe"
+    assert sym.addr_for("sram_probe") == 0x700800
+    assert sym.name_for(0x7D7FFF) == "sram_last"
+    assert sym.size_for("sram_probe") == 1
+
+
+@pytest.mark.parametrize("line", ["sram_probe = $70:8000\n", "sram_probe = $7D:FFFF\n", "sram_probe = $6F:0000\n"])
+def test_sram_names_outside_the_sram_window_are_refused(tmp_path, line):
+    with pytest.raises(SymbolError):
+        write(tmp_path, "", line)
+
+
+def test_sram_name_does_not_shadow_rom_mirror(tmp_path):
+    sym = write(tmp_path, "foo = $01:8917\n", "sram_probe = $70:0800\n")
+    assert sym.name_for(0x700800) == "sram_probe"
+    assert sym.name_for(0x018917) == "foo"
+    assert sym.name_for(0x708800) is None
+
+
+def test_mlb_export_names_sram(tmp_path):
+    sym = Symbols(ram={0x700800: "sram_probe", 0x710004: "sram_far"})
+    out = tmp_path / "out.mlb"
+    export_mlb(sym, str(out))
+    lines = out.read_text().splitlines()
+    assert "SnesSaveRam:800:sram_probe" in lines
+    assert "SnesSaveRam:8004:sram_far" in lines

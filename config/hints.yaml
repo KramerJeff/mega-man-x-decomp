@@ -926,3 +926,17 @@ direct_pages:
   - {at: "$00:D437", struct: obj}
   - {at: "$00:D48A", struct: obj}
   - {at: "$00:D4E7", struct: obj}
+indexed_bases:
+  - {at: "$00:AFF6", symbol: wram_weapon_energy}
+  - {at: "$00:C947", symbol: wram_weapon_energy}
+  - {at: "$00:D918", symbol: wram_weapon_energy}
+  - {at: "$00:D91D", symbol: wram_weapon_energy}
+  - {at: "$01:94E0", symbol: wram_weapon_energy}
+  - {at: "$01:94F7", symbol: wram_weapon_energy}
+  - {at: "$01:9507", symbol: wram_weapon_energy}
+  - {at: "$01:9519", symbol: wram_weapon_energy}
+  - {at: "$01:9A07", symbol: wram_weapon_energy}
+  - {at: "$01:9A2D", symbol: wram_weapon_energy}
+  - {at: "$01:E062", symbol: wram_weapon_energy}
+  - {at: "$01:E12B", symbol: wram_weapon_energy}
+  - {at: "$01:E154", symbol: wram_weapon_energy}

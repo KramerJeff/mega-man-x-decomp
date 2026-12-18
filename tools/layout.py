@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import yaml
 
 from tools.rom import canonical, fmt_addr, parse_snes_addr
+from tools.symbols import is_ram_address
 
 PATH = re.compile(r"(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)*/)+[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.asm$")
 RESERVED = re.compile(r"(?:bank_[0-9a-f]{2}|main)\.asm$")
@@ -32,7 +33,7 @@ def _resolve(where, value, symbols):
             raise ValueError(f"{where}: {error}") from None
         return addr, symbols.name_for(addr)
     addr = symbols.by_name.get(value) if isinstance(value, str) else None
-    if addr is not None and addr >> 16 not in (0x7E, 0x7F):
+    if addr is not None and not is_ram_address(addr):
         return canonical(addr), value
     raise ValueError(f"{where}: unknown symbol {value!r}")
 

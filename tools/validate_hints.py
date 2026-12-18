@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from tools.decode import decode, instr_size
 from tools.hints import HALF_LOADS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
+from tools.symbols import load_symbols
 from tools.trace import trace_project
 
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
@@ -304,7 +305,21 @@ def _data_pointer_problems(rom, hints, cm, placed, inside):
     return problems
 
 
-def validate(rom, hints, cm):
+def _indexed_base_problem(instr, symbol, symbols):
+    if instr.mode not in ("absolute_x", "absolute_y", "long_x"):
+        return Problem("indexed_base_not_indexed", instr.addr, f"{instr.mnemonic} {instr.mode} is not an indexed absolute or long instruction")
+    if symbols is None:
+        return None
+    target = symbols.by_name.get(symbol)
+    if target is None or symbols.ram.get(target) != symbol:
+        return Problem("indexed_base_unknown_symbol", instr.addr, f"{symbol} is not a RAM name")
+    operand = instr.operand if instr.mode == "long_x" else (target & 0xFF0000) | instr.operand
+    if abs(operand - target) > 0xFF:
+        return Problem("indexed_base_out_of_range", instr.addr, f"operand is {abs(operand - target)} bytes from {symbol}, more than $FF")
+    return None
+
+
+def validate(rom, hints, cm, symbols=None):
     problems = []
     placed = cm.placed_instrs()
     inside = {a + b for a, i in placed.items() for b in range(1, i.size)}
@@ -402,13 +417,22 @@ def validate(rom, hints, cm):
             problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
         elif cm.flags[at][1]:
             problems.append(Problem("index_at_x8", at, "the index registers are 8-bit at the hint site"))
+    for b in hints.indexed_bases:
+        at = canonical(b.at)
+        instr = cm.instrs.get(at)
+        if instr is None:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            continue
+        found = _indexed_base_problem(instr, b.symbol, symbols)
+        if found is not None:
+            problems.append(found)
     return problems
 
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rom = load_rom(rom_path())
-    problems = validate(rom, load_project_hints(root), trace_project(rom, root))
+    problems = validate(rom, load_project_hints(root), trace_project(rom, root), load_symbols(os.path.join(root, "symbols")))
     for p in problems:
         print(f"{p.kind} {fmt_addr(p.at)}: {p.detail}")
     sys.exit(1 if problems else 0)

@@ -66,6 +66,7 @@ class CodeMap:
     db_trace_origins: dict = field(default_factory=dict)
     direct_page: dict = field(default_factory=dict)
     index_regs: dict = field(default_factory=dict)
+    indexed_bases: dict = field(default_factory=dict)
 
     def strict_db(self, addr):
         if addr in self.traced_data_bank:
@@ -410,6 +411,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
     _apply_db_trace(cm, hints, db_trace)
     cm.direct_page = track_direct_page(cm, hints)
     cm.index_regs = track_index_registers(cm, hints, structs or {})
+    cm.indexed_bases = {canonical(b.at): b.symbol for b in hints.indexed_bases}
     return cm
 
 
@@ -1177,6 +1179,11 @@ def _unused_hints(hints, used, cm):
         declared.add(("index_register", addr))
         if addr in cm.instrs:
             used.add(("index_register", addr))
+    for b in hints.indexed_bases:
+        addr = canonical(b.at)
+        declared.add(("indexed_base", addr))
+        if addr in cm.instrs:
+            used.add(("indexed_base", addr))
     for a in hints.data_banks:
         addr = canonical(a)
         declared.add(("data_bank", addr))

@@ -122,6 +122,12 @@ class IndexRegister:
 
 
 @dataclass
+class IndexedBase:
+    at: int
+    symbol: str
+
+
+@dataclass
 class Hints:
     jump_tables: list = field(default_factory=list)
     returns: dict = field(default_factory=dict)
@@ -141,6 +147,7 @@ class Hints:
     long_data_tables: list = field(default_factory=list)
     direct_pages: list = field(default_factory=list)
     index_registers: list = field(default_factory=list)
+    indexed_bases: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -174,6 +181,7 @@ SECTIONS = {
     "long_data_tables",
     "direct_pages",
     "index_registers",
+    "indexed_bases",
 }
 
 ITEM_KEYS = {
@@ -191,6 +199,7 @@ ITEM_KEYS = {
     "long_data_tables": ("table", "count"),
     "direct_pages": ("at",),
     "index_registers": ("at", "reg", "struct"),
+    "indexed_bases": ("at", "symbol"),
 }
 OPTIONAL_KEYS = {
     "code_tables": ("stride", "long"),
@@ -315,6 +324,13 @@ def _index_register(where, item):
     if not isinstance(item["struct"], str) or not SNAKE_CASE.match(item["struct"]):
         raise ValueError(f"{where}: struct {item['struct']!r} must be a snake_case struct name")
     return IndexRegister(at, item["reg"], item["struct"])
+
+
+def _indexed_base(where, item):
+    at = _addr(where, "at", item["at"])
+    if not isinstance(item["symbol"], str) or not SNAKE_CASE.match(item["symbol"]):
+        raise ValueError(f"{where}: symbol {item['symbol']!r} must be a snake_case symbol name")
+    return IndexedBase(at, item["symbol"])
 
 
 def check_index_register_structs(hints, structs):
@@ -539,6 +555,7 @@ def load_hints(path):
         if key in seen_index:
             raise ValueError(f"index_registers {fmt_addr(key[0])} {i.reg} is listed twice")
         seen_index.add(key)
+    indexed_bases = [_indexed_base(where, b) for _, where, b in _items(raw, "indexed_bases")]
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -555,6 +572,7 @@ def load_hints(path):
     _check_unique("jump_tables", (t.at for t in tables))
     _check_unique("entries", (e.addr for e in entries))
     _check_unique("direct_pages", (d.at for d in direct_pages))
+    _check_unique("indexed_bases", (b.at for b in indexed_bases))
     _check_unique("reject", reject)
     _check_unique("code_pointers", (p.at for p in pointers))
     _check_unique("code_tables", (t.table for t in code_tables))
@@ -583,7 +601,7 @@ def load_hints(path):
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
         record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
-        long_data_tables, direct_pages, index_registers,
+        long_data_tables, direct_pages, index_registers, indexed_bases,
     )
 
 
@@ -626,6 +644,8 @@ def _keyed(hints):
         keyed[("index_registers", canonical(i.at), i.reg)] = i
     for d in hints.direct_pages:
         keyed[("direct_pages", canonical(d.at))] = d
+    for b in hints.indexed_bases:
+        keyed[("indexed_bases", canonical(b.at))] = b
     return keyed
 
 
@@ -657,6 +677,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.long_data_tables + second.long_data_tables,
         first.direct_pages + second.direct_pages,
         first.index_registers + second.index_registers,
+        first.indexed_bases + second.indexed_bases,
     )
 
 

@@ -227,6 +227,17 @@ The handler for $1D08-list type $0A ($01:FE96, stub $00:F612) has a step at $01:
 
 `LDA $00:804E` then `CMP $40:804E`, and if they differ `STZ $1F9B`. On a real cartridge bank $40 mirrors bank $00, so the values match. This looks like a check against copiers or wrong mappers. $1F9B is the flag `game_modes.md` lists as non-zero once the intro stage is done.
 
+Four more checks of the same kind write to SRAM space. Each one reads a byte at $70:xxxx, adds one, writes it back and reads it again. If the second read equals what was written it adds one to a counter (to $FF at most); if not it takes one off (to 0 at least). Each counter is a signed byte, so it is negative after 128 passes. Mega Man X has no SRAM on the cartridge, so a write to bank $70 should not stick on a real cartridge and the counters should stay at 0; on hardware that does keep the byte (a copier with RAM there) they climb. The reason is inferred from this behaviour; nothing in the game says it.
+
+| Name | Where | Counter | What a negative counter does |
+| --- | --- | --- | --- |
+| `sram_copy_check_player_update` ($70:0800) | `player_update`, every frame, $01:816B-$01:8174 | player byte $83 ($0C2B) | $28 is set to 5 instead of 1 at $01:AC20, and a scratch mask is 3 instead of 7 at $04:B183 |
+| `sram_copy_check_player_state` ($70:0804) | one player sub-state, $01:852B-$01:8534 | $1F9E | `PLAYER_GRAVITY` is overwritten at $01:84A7 (when bit 0 is clear), `wram_checkpoint` is cleared at $01:9671, an object's overlap branch is skipped at $03:815F, and a byte doubles at $04:AE9A |
+| `sram_copy_check_player_damage` ($70:0505) | the player-hit path, $04:9D07-$04:9D10 | $1F9F | a value from the routine at $04:9086 is ORed into the pad data on frames with bit 7 of the frame counter set at $00:9A75, and `OBJ_X_SPEED` is zeroed at $01:A312 |
+| `sram_copy_check_spawn_1928` ($70:1000) | the spawn routine for a $1928-list object, $04:A472-$04:A47B | $1F9D | `wram_stage_exit` is set at $01:A2B5, `wram_intro_stage_done` is cleared at $01:A4F9, bits $0C of $0BD4 are set at $08:9851, and $26 is set to 6 instead of $F0 at $02:E41D |
+
+The `INC $1F9D` at $04:8FD7 and $04:A3CE each follow a code-byte comparison. The code-byte checks in `data_tables.md` set bit 7 of $1F9E on a mismatch, and $04:9FAE does the same to $1F9F. The "should" above is the reading of the code, not something run on hardware.
+
 ## Still unreached
 
 One indirect stop is left, plus the expected `PLP` at $00:80F4:

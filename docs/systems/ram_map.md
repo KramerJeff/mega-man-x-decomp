@@ -4,6 +4,10 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 
 | Range | Name | Size | Note |
 | --- | --- | --- | --- |
+| $70:0505 | `sram_copy_check_player_damage` | 0x1 | `objects.md`, "Copy check" |
+| $70:0800 | `sram_copy_check_player_update` | 0x1 | `objects.md`, "Copy check" |
+| $70:0804 | `sram_copy_check_player_state` | 0x1 | `objects.md`, "Copy check" |
+| $70:1000 | `sram_copy_check_spawn_1928` | 0x1 | `objects.md`, "Copy check" |
 | $7E:0000-$7E:000F | `wram_scratch` | 0x10 | `bg_draw.md` |
 | $7E:0030 | `wram_task_state` | 0x1 | `task_scheduler.md` |
 | $7E:0031 | `wram_task_timer` | 0x1 | `task_scheduler.md` |
@@ -156,8 +160,8 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1F7E | `wram_capsule_visit_count` | 0x1 | none |
 | $7E:1F80 | `wram_lives` | 0x1 | `game_modes.md` |
 | $7E:1F81 | `wram_checkpoint` | 0x1 | `checkpoint.md` |
-| $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md`; indexed reads of `wram_weapon_energy` print as `wram_sub_tanks+2,x`/`+3,x`, see below |
-| $7E:1F87-$7E:1F96 | `wram_weapon_energy` | 0x10 | `pause_menu.md`; indexed reads of `wram_weapon_energy` print as `wram_sub_tanks+2,x`/`+3,x`, see below |
+| $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md`; 7 indexed reads of `wram_weapon_energy` still print as `wram_sub_tanks+2,x`/`+3,x`, see "Indexed names" |
+| $7E:1F87-$7E:1F96 | `wram_weapon_energy` | 0x10 | `pause_menu.md`; 13 indexed reads print relative to it through `indexed_bases`, see "Indexed names" |
 | $7E:1F99 | `wram_upgrade_flags` | 0x1 | `pause_menu.md` |
 | $7E:1F9A | `wram_max_health` | 0x1 | `player.md` |
 | $7E:1F9B | `wram_intro_stage_done` | 0x1 | `game_modes.md` |
@@ -191,4 +195,34 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7F:8400 | `wram_demo_state` | 0x1 | `input.md` |
 | $7F:B400-$7F:B589 | `wram_sprite_state_save` | 0x18a | `oam.md` |
 
-Indexed operands are named by their base address. Code that reads `wram_weapon_energy` with X or Y = weapon × 2 or level × 2 often uses a base of $1F85 or $1F86, so it prints as `wram_sub_tanks+2,x` or `wram_sub_tanks+3,x` although it reaches `wram_weapon_energy` ($1F87) and up, not the sub tanks. See `docs/ISSUES.md` (2026-12-18).
+## SRAM names
+
+`symbols/ram.txt` also takes names at $70:0000-$7D:7FFF. Long operands in that range, and absolute operands under a data bank of $70-$7D below $8000, are named like RAM and counted in `ram operands named`. The four names so far are the copy check probes in `objects.md`. `python -m tools.symbols export` writes them to the Mesen label file as `SnesSaveRam` offsets (bank - $70) × $8000 + address.
+
+## Indexed names
+
+An indexed operand is named by its base address. Code that reads `wram_weapon_energy` with X or Y = weapon × 2 or level × 2 often uses a base of $1F85 or $1F86, so it would print as `wram_sub_tanks+2,x` or `wram_sub_tanks+3,x` although it reaches `wram_weapon_energy` ($1F87) and up, not the sub tanks.
+
+The hint key `indexed_bases` (`at`, `symbol`) names one such instruction relative to a RAM symbol instead: `lda.w wram_weapon_energy-2,x` for base $1F85, `lda.w wram_weapon_energy-1,x` for base $1F86. It changes only the name; the bytes are the same. A site gets a hint only when the index is shown to be at least 2 for base $1F85, or at least 1 for base $1F86 (weapon 0 is the buster and has no energy word; the words start at weapon 1, $1F87).
+
+`wram_selected_weapon` ($0BDB, `PLAYER_WEAPON`) is always even. Its writers are `sta` of 2 × the menu cursor at $00:CE3A, `sta` of 2 × the level at $00:AFF0, `stz` at $07:CCF2 and $08:D6CE, and the weapon switch at $01:9A01-$01:9A29, which steps it by 2, stores $10 or stores 0. The 18 writes to direct byte $33 in $00:A7C6-$00:AFC5 are the scene's own byte under D = $0E68, not the weapon.
+
+| Site | Base | Index and why it is at least 2 (or 1 for $1F86) |
+| --- | --- | --- |
+| $00:AFF6 | $1F86 | X = 2 × `wram_level_id`. This runs in the weapon get scene, which `stage_clear` starts only when `wram_boss_intro_skipped` ($1FA0) is 0. `stage_intro_check` ($00:95A6) sets it for stage 0, for stages 9 and up and for beaten stages, so the level is 1-8. |
+| $00:C947 | $1F86 | X = 2 × level. `BEQ` on level 0 at $00:C93F and a `BCS` on 9 and up before the `ASL`, so the level is 1-8. |
+| $00:D918, $00:D91D | $1F86 | Y = `wram_selected_weapon`, taken after `BNE` at $00:D90F skips weapon 0. |
+| $01:94E0, $01:94F7, $01:9507, $01:9519 | $1F85 | X = `PLAYER_WEAPON` read after the `BEQ` at $01:94DA skips weapon 0. It is even, so at least 2. |
+| $01:9A07, $01:9A2D | $1F86 | X = `PLAYER_WEAPON` after the weapon switch. Left: weapon 0 is replaced by $10 and a value of 2 goes to 0 first, so it steps down only from 4 or more to 2 or more. Right: it steps up by 2 from a value other than $10, so it is at least 2. |
+| $01:E062 | $1F86 | Y = `wram_selected_weapon`, reached only by the `BNE` at $01:E058. |
+| $01:E12B, $01:E154 | $1F85 | X starts at 2 at $01:E129 and the loop only adds 2. |
+
+Left as they were, because the index is not shown to be at least 2:
+
+| Site | Prints as | Why it is not proved |
+| --- | --- | --- |
+| $01:E0A9, $01:E0CE | `wram_sub_tanks+2,y` | Y = `wram_selected_weapon` in the next state of the same object. The check for weapon 0 is in an earlier state and weapon switching is skipped only through `wram_obj_skip_player`, so a change in between is not ruled out. |
+| $00:D94E, $00:D95E, $00:D9A4, $00:D9AB | `wram_sub_tanks+3,y` | The weapon is read again on later frames than the check at $00:D90F, and the switch at $01:9A14 can set it to 0 (both shoulder buttons). |
+| $04:AAE6 | `wram_sub_tanks+3,x` | X = 2 × `wram_level_id` with only a check for 9 and up. Level 0 (the intro stage) is not excluded here, and its nine callers were not traced. |
+
+The `stz.w wram_sub_tanks+2` and `+3` operands that are not indexed are the sub tanks themselves and stay as they are.

@@ -14,6 +14,11 @@ class SymbolError(Exception):
     pass
 
 
+def is_ram_address(addr):
+    bank = addr >> 16
+    return bank in (0x7E, 0x7F) or (0x70 <= bank <= 0x7D and (addr & 0xFFFF) < 0x8000)
+
+
 class Symbols:
     def __init__(self, rom=None, ram=None, sizes=None):
         self.rom = {canonical(a): n for a, n in (rom or {}).items()}
@@ -27,7 +32,7 @@ class Symbols:
                 self.by_name[name] = addr
 
     def name_for(self, addr):
-        if (addr >> 16) in (0x7E, 0x7F):
+        if is_ram_address(addr):
             return self.ram.get(addr)
         return self.rom.get(canonical(addr))
 
@@ -55,8 +60,7 @@ def parse_file(path, is_ram, rom, ram, sizes, names):
         if not LABEL.match(name):
             raise SymbolError(f"{base}:{number}: invalid label name {name}")
         addr = (int(bank, 16) << 16) | int(offset, 16)
-        bank_value = addr >> 16
-        if is_ram and bank_value not in (0x7E, 0x7F):
+        if is_ram and not is_ram_address(addr):
             raise SymbolError(f"{base}:{number}: not a RAM address: {raw}")
         if not is_ram and not is_rom_address(addr):
             raise SymbolError(f"{base}:{number}: not a ROM address: {raw}")
@@ -84,7 +88,10 @@ def export_mlb(sym, path):
     for addr in sorted(sym.rom):
         lines.append(f"SnesPrgRom:{snes_to_pc(addr):X}:{sym.rom[addr]}")
     for addr in sorted(sym.ram):
-        lines.append(f"SnesWorkRam:{addr - 0x7E0000:X}:{sym.ram[addr]}")
+        if addr >> 16 < 0x7E:
+            lines.append(f"SnesSaveRam:{(addr >> 16) * 0x8000 - 0x380000 + (addr & 0xFFFF):X}:{sym.ram[addr]}")
+        else:
+            lines.append(f"SnesWorkRam:{addr - 0x7E0000:X}:{sym.ram[addr]}")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 

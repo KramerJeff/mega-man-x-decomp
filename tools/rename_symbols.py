@@ -112,6 +112,16 @@ def rename(pairs, root, dry_run=False):
         replaced = bound.sub(lambda m: m.group(1) + mapping[m.group(2)], text)
         if replaced != text:
             new_texts[layout_path] = replaced
+    indexed = re.compile(
+        r"(\bsymbol:\s*[\"']?)(" + "|".join(re.escape(o) for o in mapping) + r")(?![A-Za-z0-9_])"
+    )
+    for name in ("hints.yaml", "hints_generated.yaml"):
+        path = os.path.join(root, "config", name)
+        if os.path.exists(path):
+            text = read(path)
+            replaced = indexed.sub(lambda m: m.group(1) + mapping[m.group(2)], text)
+            if replaced != text:
+                new_texts[path] = replaced
     for path in sorted(glob.glob(os.path.join(root, "docs", "**", "*.md"), recursive=True)):
         text = read(path)
         replaced = word.sub(lambda m: mapping[m.group(1)], text)

@@ -1,3 +1,7 @@
+sram_copy_check_player_damage = $70:0505 ; 0x1
+sram_copy_check_player_update = $70:0800 ; 0x1
+sram_copy_check_player_state = $70:0804 ; 0x1
+sram_copy_check_spawn_1928 = $70:1000 ; 0x1
 wram_scratch = $7E:0000 ; 0x10
 wram_task_state = $7E:0030 ; 0x1
 wram_task_timer = $7E:0031 ; 0x1

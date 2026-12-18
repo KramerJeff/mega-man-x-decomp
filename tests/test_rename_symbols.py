@@ -172,3 +172,38 @@ def test_rename_updates_layout_bounds_only(tmp_path):
     )
     pieces = load_layout(str(layout), load_symbols(str(tmp_path / "symbols")))
     assert pieces[0].start_name == "game_boot"
+
+
+def test_rename_updates_indexed_bases_symbols(tmp_path):
+    root = build(tmp_path)
+    (tmp_path / "config").mkdir()
+    hints = tmp_path / "config" / "hints.yaml"
+    hints.write_text(
+        "indexed_bases:\n"
+        '- {at: "$01:94E0", symbol: wram_b}\n'
+        '- {at: "$01:94F7", symbol: "wram_b"}\n'
+        '- {at: "$01:9507", symbol: wram_b_extra}\n'
+        'returns:\n  "$00:8000": [true, true]\n'
+        "# wram_b stays in notes\n"
+    )
+    dry = rename([("wram_b", "wram_c")], root, dry_run=True)
+    assert str(hints) in dry
+    changed = rename([("wram_b", "wram_c")], root)
+    assert str(hints) in changed
+    assert hints.read_text() == (
+        "indexed_bases:\n"
+        '- {at: "$01:94E0", symbol: wram_c}\n'
+        '- {at: "$01:94F7", symbol: "wram_c"}\n'
+        '- {at: "$01:9507", symbol: wram_b_extra}\n'
+        'returns:\n  "$00:8000": [true, true]\n'
+        "# wram_b stays in notes\n"
+    )
+
+
+def test_rename_without_indexed_bases_leaves_hints_alone(tmp_path):
+    root = build(tmp_path)
+    (tmp_path / "config").mkdir()
+    hints = tmp_path / "config" / "hints.yaml"
+    hints.write_text("indexed_bases:\n- {at: \"$01:94E0\", symbol: wram_a}\n")
+    changed = rename([("wram_b", "wram_c")], root)
+    assert str(hints) not in changed
