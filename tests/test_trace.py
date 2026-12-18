@@ -1525,3 +1525,44 @@ def test_direct_pages_hint_value_forces_number():
 
     cm = run({0x8000: b"\xEA\xA5\x01\x60"}, Hints(direct_pages=[DirectPage(0x8001, 0x0E68, None)]))
     assert cm.direct_page[0x8001] == 0x0E68
+
+
+def test_callee_whose_callee_changes_d_leaves_it_unknown_after_call():
+    cm = run({
+        0x8000: b"\xF4\xA8\x0B\x2B\x20\x00\x90\xA5\x01\x60",
+        0x9000: b"\x20\x00\x91\x60",
+        0x9100: b"\xF4\x00\x10\x2B\x60",
+    })
+    assert cm.direct_page[0x9000] == 0x0BA8
+    assert 0x9003 not in cm.direct_page
+    assert 0x8007 not in cm.direct_page
+
+
+def test_tail_jump_into_callee_that_changes_d_leaves_it_unknown_after_call():
+    cm = run({
+        0x8000: b"\xF4\xA8\x0B\x2B\x20\x00\x90\xA5\x01\x20\x00\x91\x60",
+        0x9000: b"\x4C\x00\x91",
+        0x9100: b"\xF4\x00\x10\x2B\x60",
+    })
+    assert cm.direct_page[0x9000] == 0x0BA8
+    assert 0x8007 not in cm.direct_page
+
+
+def test_direct_pages_hint_stops_at_pea_pld():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, "obj")])
+    cm = run({0x8000: b"\xEA\xA5\x01\xF4\x00\x10\x2B\xA5\x01\x60"}, hints)
+    assert cm.direct_page[0x8001] == "obj"
+    assert cm.direct_page[0x8006] == "obj"
+    assert cm.direct_page[0x8007] == 0x1000
+
+
+def test_direct_pages_hint_stops_at_tcd_with_unknown_a():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, "obj")])
+    cm = run({0x8000: b"\xEA\xA5\x01\x7B\x5B\xA5\x01\x60"}, hints)
+    assert cm.direct_page[0x8001] == "obj"
+    assert cm.direct_page[0x8004] == "obj"
+    assert 0x8005 not in cm.direct_page

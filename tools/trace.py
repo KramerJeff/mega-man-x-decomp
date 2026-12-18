@@ -494,6 +494,22 @@ def _meet(old, new):
     return db, _meet_stack(old[1], new[1]), imm
 
 
+class _Flow:
+    def __init__(self, instrs, meet):
+        self.instrs = instrs
+        self.meet = meet
+        self.states = {}
+        self.work = []
+
+    def join(self, addr, state):
+        if addr not in self.instrs:
+            return
+        merged = self.meet(self.states.get(addr), state)
+        if merged != self.states.get(addr):
+            self.states[addr] = merged
+            self.work.append(addr)
+
+
 def _push(stack, items):
     return (stack + tuple(items))[-STACK_CAP:]
 
@@ -502,44 +518,48 @@ def _pop(stack, count):
     return stack[:-count] if count <= len(stack) else ()
 
 
-def _step(instr, m8, x8, db, stack, imm):
+PUSH_UNKNOWN = {"PHB": 1, "PHP": 1, "PHD": 2, "PEI": 2, "PER": 2}
+PULL_FIXED = {"PLB": 1, "PLP": 1, "PLD": 2}
+
+
+def _stack_step(instr, m8, x8, stack, imm, pushed=None):
     mn = instr.mnemonic
-    new_imm = None
+    if pushed is not None:
+        return _push(stack, pushed), None
     if mn == "PHK":
-        stack = _push(stack, [MIRROR_BIT | (instr.addr >> 16)])
-    elif mn == "PHB":
-        stack = _push(stack, [db])
-    elif mn == "PEA":
-        stack = _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF])
-    elif mn in ("PHA", "PHX", "PHY"):
+        return _push(stack, [MIRROR_BIT | (instr.addr >> 16)]), None
+    if mn == "PEA":
+        return _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF]), None
+    if mn in ("PHA", "PHX", "PHY"):
         reg = mn[2]
         wide = not (m8 if reg == "A" else x8)
         if imm is not None and imm[0] == reg and imm[2] == wide:
             value = imm[1]
-            stack = _push(stack, [value >> 8, value & 0xFF] if wide else [value])
-        else:
-            stack = _push(stack, [None] * (2 if wide else 1))
-    elif mn == "PLB":
+            return _push(stack, [value >> 8, value & 0xFF] if wide else [value]), None
+        return _push(stack, [None] * (2 if wide else 1)), None
+    if mn in PUSH_UNKNOWN:
+        return _push(stack, [None] * PUSH_UNKNOWN[mn]), None
+    if mn in PULL_FIXED:
+        return _pop(stack, PULL_FIXED[mn]), None
+    if mn == "PLA":
+        return _pop(stack, 1 if m8 else 2), None
+    if mn in ("PLX", "PLY"):
+        return _pop(stack, 1 if x8 else 2), None
+    if mn in ("TCS", "TXS"):
+        return (), None
+    if mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
+        return stack, (mn[2], instr.operand, instr.size == 3)
+    return stack, None
+
+
+def _step(instr, m8, x8, db, stack, imm):
+    mn = instr.mnemonic
+    pushed = [db] if mn == "PHB" else None
+    if mn == "PLB":
         db = stack[-1] if stack else None
-        stack = _pop(stack, 1)
-    elif mn == "PHP":
-        stack = _push(stack, [None])
-    elif mn == "PLP":
-        stack = _pop(stack, 1)
-    elif mn == "PLA":
-        stack = _pop(stack, 1 if m8 else 2)
-    elif mn in ("PLX", "PLY"):
-        stack = _pop(stack, 1 if x8 else 2)
-    elif mn in ("PHD", "PEI", "PER"):
-        stack = _push(stack, [None, None])
-    elif mn == "PLD":
-        stack = _pop(stack, 2)
-    elif mn in ("TCS", "TXS"):
-        stack = ()
     elif mn in ("MVN", "MVP"):
         db = instr.operand & 0xFF
-    elif mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
-        new_imm = (mn[2], instr.operand, instr.size == 3)
+    stack, new_imm = _stack_step(instr, m8, x8, stack, imm, pushed)
     return db, stack, new_imm
 
 
@@ -658,17 +678,9 @@ def _with_resume(values, resume, after):
 
 
 def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=True, view=None):
-    states = {}
-    work = []
+    flow = _Flow(cm.instrs, _meet_sets)
+    states, work, join = flow.states, flow.work, flow.join
     exits = set()
-
-    def join(addr, state):
-        if addr not in cm.instrs:
-            return
-        merged = _meet_sets(states.get(addr), state)
-        if merged != states.get(addr):
-            states[addr] = merged
-            work.append(addr)
 
     join(entry, (frozenset({ENTRY_DB}), (), None))
     while work:
@@ -772,8 +784,8 @@ def _keep_rule_data_bank(cm, hints):
 
 def _track(cm, hints, summaries, view=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
-    states = {}
-    work = []
+    flow = _Flow(cm.instrs, _meet)
+    states, work, join = flow.states, flow.work, flow.join
     site_values = set()
     yield_returns = set()
     yield_db = [YIELD_DB]
@@ -793,14 +805,6 @@ def _track(cm, hints, summaries, view=None):
             yield_db[0] = new
             for dest, stack in yield_returns:
                 join(dest, (new, stack, None))
-
-    def join(addr, state):
-        if addr not in cm.instrs:
-            return
-        merged = _meet(states.get(addr), state)
-        if merged != states.get(addr):
-            states[addr] = merged
-            work.append(addr)
 
     for addr in cm.seeds:
         join(addr, (None, (), None))
@@ -868,49 +872,13 @@ def _d_pull(stack):
 
 def _step_d(instr, m8, x8, d, stack, imm):
     mn = instr.mnemonic
-    new_imm = None
-    if mn == "PHD":
-        stack = _push(stack, _d_bytes(d))
-    elif mn == "PLD":
+    pushed = _d_bytes(d) if mn == "PHD" else None
+    if mn == "PLD":
         d = _d_pull(stack)
-        stack = _pop(stack, 2)
     elif mn == "TCD":
         d = imm[1] if imm is not None and imm[0] == "A" and imm[2] else None
-    elif mn == "PHK":
-        stack = _push(stack, [MIRROR_BIT | (instr.addr >> 16)])
-    elif mn == "PEA":
-        stack = _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF])
-    elif mn in ("PHA", "PHX", "PHY"):
-        reg = mn[2]
-        wide = not (m8 if reg == "A" else x8)
-        if imm is not None and imm[0] == reg and imm[2] == wide:
-            value = imm[1]
-            stack = _push(stack, [value >> 8, value & 0xFF] if wide else [value])
-        else:
-            stack = _push(stack, [None] * (2 if wide else 1))
-    elif mn in ("PHB", "PHP"):
-        stack = _push(stack, [None])
-    elif mn in ("PLB", "PLP"):
-        stack = _pop(stack, 1)
-    elif mn == "PLA":
-        stack = _pop(stack, 1 if m8 else 2)
-    elif mn in ("PLX", "PLY"):
-        stack = _pop(stack, 1 if x8 else 2)
-    elif mn in ("PEI", "PER"):
-        stack = _push(stack, [None, None])
-    elif mn in ("TCS", "TXS"):
-        stack = ()
-    elif mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
-        new_imm = (mn[2], instr.operand, instr.size == 3)
+    stack, new_imm = _stack_step(instr, m8, x8, stack, imm, pushed)
     return d, stack, new_imm
-
-
-def _meet_d(old, new):
-    if old is None:
-        return new
-    d = old[0] if old[0] == new[0] else None
-    imm = old[2] if old[2] == new[2] else None
-    return d, _meet_stack(old[1], new[1]), imm
 
 
 def _keeps_d(summaries, callees):
@@ -918,17 +886,9 @@ def _keeps_d(summaries, callees):
 
 
 def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
-    states = {}
-    work = []
+    flow = _Flow(cm.instrs, _meet)
+    states, work, join = flow.states, flow.work, flow.join
     keeps = True
-
-    def join(addr, state):
-        if addr not in cm.instrs:
-            return
-        merged = _meet_d(states.get(addr), state)
-        if merged != states.get(addr):
-            states[addr] = merged
-            work.append(addr)
 
     join(entry, (ENTRY_D, (), None))
     while work and keeps:
@@ -999,16 +959,8 @@ def summarize_callee_d(cm, hints):
 def track_direct_page(cm, hints):
     forced = _forced_direct_pages(hints)
     summaries = summarize_callee_d(cm, hints)
-    states = {}
-    work = []
-
-    def join(addr, state):
-        if addr not in cm.instrs:
-            return
-        merged = _meet_d(states.get(addr), state)
-        if merged != states.get(addr):
-            states[addr] = merged
-            work.append(addr)
+    flow = _Flow(cm.instrs, _meet)
+    states, work, join = flow.states, flow.work, flow.join
 
     for addr in cm.seeds:
         join(addr, (None, (), None))
