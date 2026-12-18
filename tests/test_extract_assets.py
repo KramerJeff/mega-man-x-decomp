@@ -187,3 +187,12 @@ def test_split_item_is_cut_at_every_pointer_target(tmp_path):
     assets = spc_assets(load_spc_blocks(_spc(tmp_path, text)), make_rom({0x098020: payload}))
     assert [a.name for a in assets] == ["spc_m_part_0db4", "spc_m_track_0dc0", "spc_m_track_0dc8"]
     assert [a.length for a in assets] == [12, 8, 8]
+
+
+def test_zero_directory_entry_is_named_a_directory_entry(tmp_path):
+    from tools.extract_assets import spc_assets
+
+    payload = bytearray(BRR_PAYLOAD)
+    payload[4:6] = b"\x00\x00"
+    with pytest.raises(ValueError, match=r"directory entry at \$4704 names \$0000, which starts no item"):
+        spc_assets(_brr_blocks(tmp_path), _brr_rom(bytes(payload)))

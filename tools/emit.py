@@ -13,7 +13,7 @@ from tools.emit_data import (
     plan_data_pointers,
     split_mirror,
 )
-from tools.emit_spc import BIAS_DEFINE, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
+from tools.emit_spc import BIAS_DEFINE, TABLE_SYMBOL, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
 from tools.rom import canonical, pc_or_none, snes_to_pc
 
 VECTORS_START = 0xFFE4
@@ -597,7 +597,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark):
             overrides[a] = f"pea.w {text}&$FFFF"
         else:
             overrides[a] = f"{mn}.w #{text}&$FFFF"
-    check_payload_alignment(assets, spc_blocks)
+    check_payload_alignment(assets, spc_blocks, rom, next((a for a, n in symbols.rom.items() if n == TABLE_SYMBOL), None))
     drivers = plan_spc(rom, spc_blocks, assets, names, data_names, written, spc_at)
     plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at)
     _check_assets(list(assets) + drivers, placed, names, data_names, table_lines, symbols)

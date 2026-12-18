@@ -426,6 +426,7 @@ class LayoutPiece:
     rom: int
     item: int
     asset: str = None
+    first: str = None
 
 
 @dataclass(frozen=True)
@@ -524,7 +525,7 @@ def _asset_pieces(block, kind, label, aram, length, item_at):
     offset = 0
     for i, (start, size) in enumerate(parts):
         suffix = "" if len(parts) == 1 else "_" + chr(ord("a") + i)
-        pieces.append(LayoutPiece(kind, label + suffix, aram + offset, size, start, item_at, (label + suffix).lower()))
+        pieces.append(LayoutPiece(kind, label + suffix, aram + offset, size, start, item_at, (label + suffix).lower(), label + "_a" if i else None))
         offset += size
     return pieces
 
@@ -551,7 +552,8 @@ def _chain_pieces(rom, chain, number):
                 continue
             found = _locate(entries, target, block)
             if found is None:
-                raise ValueError(f"pointer at ${word_at:04X} names ${target:04X}, which starts no item in upload {where}")
+                noun = "directory entry" if item.kind == "directory" else "pointer"
+                raise ValueError(f"{noun} at ${word_at:04X} names ${target:04X}, which starts no item in upload {where}")
             holder, hit = found
             if item.kind == "directory":
                 if hit.kind != "brr":
@@ -597,6 +599,8 @@ def _chain_pieces(rom, chain, number):
         if holder is None:
             holder = next(b for b in chain if b.name in plans and any(p.aram <= target < p.aram + p.length for p in plans[b.name].pieces))
         piece = next(p for p in plans[holder.name].pieces if p.aram <= target < p.aram + p.length)
+        if piece.first:
+            piece = next(p for p in plans[holder.name].pieces if p.label == piece.first)
         return SpcRef(holder, piece.label, target - piece.aram, piece.rom)
 
     for block, item in entries:
@@ -606,9 +610,8 @@ def _chain_pieces(rom, chain, number):
         out = []
         for i, target in enumerate(values):
             if item.kind == "pointers":
-                if target and (_locate(entries, target, block)[1].kind == "brr") and not any(
-                    key[1] == target for key in sample_ends
-                ):
+                located = _locate(entries, target, block) if target else None
+                if located is not None and located[1].kind == "brr" and (located[0].name, target) not in sample_ends:
                     raise ValueError(f"pointer at ${item.at + 2 * i:04X} names ${target:04X}, which starts no item in upload {where}")
                 out.append(ref(target, block) if target else None)
                 continue

@@ -90,12 +90,12 @@ A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of
 - `brr`: runs to the next item or the block end. It is cut into one asset per sample, walking 9-byte blocks from each directory start to the block whose header has bit 0 set. The samples must tile the item exactly. Assets are named `<block>_brr_NN`, with NN the first directory index that uses the sample.
 - `split`: runs to the next item or the block end. It is cut at every pointer target. The piece at the item start is `<block>_part_AAAA` unless a pointer names it, and every other piece is `<block>_track_AAAA`.
 
-Asset file names use lowercase hex (`spc_m_track_0dc0`) because asset names must be lower snake_case. The asm labels use uppercase hex (`spc_m_track_0DC0`). A piece that crosses a ROM bank is split into `_a` and `_b`.
+Asset file names use lowercase hex (`spc_m_track_0dc0`) because asset names must be lower snake_case. The asm labels use uppercase hex (`spc_m_track_0DC0`). A piece that crosses a ROM bank is split into `_a` and `_b`. The emitter refuses a layout block that is not in a typed upload chain, and an asset that overlaps a layout block must equal one of the planned pieces.
 
 Chains are found from the ROM: a block belongs to the chain of the blocks that follow it with a matching 4-byte header. Pointers, directory words and loop words are written as expressions over ROM labels, so the bytes stay the same wherever the bank moves:
 
-`$AAAA+target-spc_block_NAME`, plus `-$8000*((target>>16)-(spc_block_NAME>>16))` when the two labels sit in different banks. `$AAAA` and `spc_block_NAME` belong to the block that holds the target. A loop word inside a sample adds `+$NN` to the sample label. Big-endian words are written as `db (expr)>>8&$FF,(expr)&$FF`.
+`$AAAA+target-spc_block_NAME`, plus `-$8000*((target>>16)-(spc_block_NAME>>16))` when the two labels sit in different banks. `$AAAA` and `spc_block_NAME` belong to the block that holds the target. A loop word inside a sample adds `+$NN` to the sample label. A ref into the `_b` part of a crossing piece is written from the `_a` label plus the offset from the start of the whole piece, with no bank term, because label arithmetic from `_a` still counts the stream distance. Big-endian words are written as `db (expr)>>8&$FF,(expr)&$FF`.
 
 `check_build` prints `spc pointer words: N`, the number of non-zero words written as expressions.
 
-A shifted build that moves the last byte of a crossing payload (the bank $0A cascade) leaves the `_b` labels where they are, so a pointer to a target inside a `_b` piece would be off by one. This does not matter until a crossing block has a layout.
+The bank $0A cascade moves the last byte of a crossing `_a` part into `_b`. Refs written from the `_a` label stay correct, and labels after the crossing piece move with the block label. The crossing detection skips the label lines the emitter puts before the `_b` incbin.

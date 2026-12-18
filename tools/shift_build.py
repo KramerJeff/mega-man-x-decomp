@@ -116,15 +116,35 @@ def shift_lines(lines, index, data):
     return trimmed
 
 
+LABEL_LINE = re.compile(r"[A-Za-z_]\w*:$")
+ASSET_SUFFIX = re.compile(r"(brr_[0-9a-f]{2}|part_[0-9a-f]{4}|track_[0-9a-f]{4})$")
+
+
+def _planned_asset(name, spc_blocks):
+    lowered = name.lower()
+    for block in spc_blocks:
+        if block.kind == "driver":
+            continue
+        own = block.name.lower()
+        if lowered == own or (lowered.startswith(own + "_") and ASSET_SUFFIX.match(lowered[len(own) + 1:])):
+            return True
+    return False
+
+
 def crossing_payload(lines, next_lines, spc_blocks):
     if not lines or not next_lines or len(next_lines) < 2 or not BANK_ORG.match(next_lines[0]):
         return None
+    following = 1
+    while following < len(next_lines) and LABEL_LINE.match(next_lines[following]):
+        following += 1
+    if following >= len(next_lines):
+        return None
     last = PAYLOAD_PART.match(lines[-1])
-    first = PAYLOAD_PART.match(next_lines[1])
+    first = PAYLOAD_PART.match(next_lines[following])
     if not last or not first or last.group(2) != "a" or first.group(2) != "b" or last.group(1) != first.group(1):
         return None
     name = last.group(1)
-    if not any(b.kind != "driver" and (name == b.name or name.startswith(b.name.lower() + "_")) for b in spc_blocks):
+    if not _planned_asset(name, spc_blocks):
         return None
     return f"{name}_a", f"{name}_b"
 

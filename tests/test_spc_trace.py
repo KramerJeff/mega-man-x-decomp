@@ -304,3 +304,24 @@ def test_pointer_to_no_item_names_the_upload(tmp_path):
     blocks = _load(tmp_path, _block(name="spc_x", rom='"$09:8020"', aram='"$4700"', length=16, kind="data", layout=layout))
     with pytest.raises(ValueError, match=r"pointer at \$4700 names \$4708, which starts no item in upload 02"):
         resolve_layouts(_pointer_rom(), blocks, 0x098000)
+
+
+def test_pointer_into_a_sample_needs_a_start_in_the_same_block(tmp_path):
+    from tests.helpers import make_rom
+    from tools.spc_trace import resolve_layouts
+
+    block_a = b"\x06\x47\x06\x47" + b"\x15\x47" + (b"\x0C" + b"\x11" * 8) + b"\x01" + b"\x11" * 8
+    block_b = b"\x15\x47\x15\x47" + bytes(17) + b"\x01" + b"\x22" * 8
+    rom = make_rom({
+        0x098020: block_a,
+        0x098020 + len(block_a): b"\x1E\x00\x00\x47",
+        0x098020 + len(block_a) + 4: block_b,
+    })
+    layout_a = '[{at: "$4700", kind: directory, count: 1}, {at: "$4704", kind: pointers, count: 1}, {at: "$4706", kind: brr}]'
+    layout_b = '[{at: "$4700", kind: directory, count: 1}, {at: "$4704", kind: records, stride: 17, count: 1}, {at: "$4715", kind: brr}]'
+    text = (
+        _block(name="spc_a", rom='"$09:8020"', aram='"$4700"', length=len(block_a), kind="samples", layout=layout_a)
+        + _block(name="spc_b", rom=f'"$09:{0x8020 + len(block_a) + 4:04X}"', aram='"$4700"', length=len(block_b), kind="samples", layout=layout_b)
+    )
+    with pytest.raises(ValueError, match=r"pointer at \$4704 names \$4715, which starts no item"):
+        resolve_layouts(rom, _load(tmp_path, text), None)

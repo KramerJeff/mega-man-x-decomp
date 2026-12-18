@@ -120,28 +120,34 @@ def bias_overrides(placed, data_plan, table):
     return overrides
 
 
-def check_payload_alignment(assets, spc_blocks):
+def _table_address(symbols):
+    return next((a for a, n in symbols.rom.items() if n == TABLE_SYMBOL), None)
+
+
+def check_payload_alignment(assets, spc_blocks, rom=None, table=None):
+    plans = resolve_layouts(rom, list(spc_blocks), table) if rom is not None and any(b.layout for b in spc_blocks) else {}
     for block in spc_blocks:
         if block.kind == "driver":
             continue
         lo = snes_to_pc(block.start)
         hi = lo + block.length
-        if block.layout:
-            first = snes_to_pc(block.start) - block.aram
-            parts = {
-                (first + item.at, first + item.end) for item in block.layout if item.kind in ("brr", "split")
-            }
-            for asset in assets:
-                a_lo = snes_to_pc(asset.start)
-                a_hi = a_lo + asset.length
-                if a_lo < hi and lo < a_hi and not any(p_lo <= a_lo and a_hi <= p_hi for p_lo, p_hi in parts):
-                    raise ValueError(f"asset {asset.name}: does not line up with upload block {block.name}")
-            continue
-        parts = {(snes_to_pc(s), snes_to_pc(s) + n) for s, n in payload_parts(block)}
+        if block.layout and block.name in plans:
+            parts = {(snes_to_pc(p.rom), snes_to_pc(p.rom) + p.length) for p in plans[block.name].pieces if p.asset is not None}
+        elif block.layout:
+            first = lo - block.aram
+            parts = {(first + i.at, first + i.end) for i in block.layout if i.kind in ("brr", "split")}
+        else:
+            parts = {(snes_to_pc(s), snes_to_pc(s) + n) for s, n in payload_parts(block)}
         for asset in assets:
             a_lo = snes_to_pc(asset.start)
             a_hi = a_lo + asset.length
-            if a_lo < hi and lo < a_hi and (a_lo, a_hi) not in parts:
+            if a_lo >= hi or lo >= a_hi:
+                continue
+            if block.layout and block.name not in plans:
+                fits = any(p_lo <= a_lo and a_hi <= p_hi for p_lo, p_hi in parts)
+            else:
+                fits = (a_lo, a_hi) in parts
+            if not fits:
                 raise ValueError(f"asset {asset.name}: does not line up with upload block {block.name}")
 
 
@@ -221,10 +227,13 @@ def _item_lines(rom, block, item, plan, written):
 
 
 def plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at):
-    typed = [b for b in spc_blocks if b.layout and b.name in written.spc_typed_blocks]
+    for block in spc_blocks:
+        if block.layout and block.name not in written.spc_typed_blocks:
+            raise ValueError(f"layout block {block.name} is not in a typed upload chain")
+    typed = [b for b in spc_blocks if b.layout]
     if not typed:
         return
-    table = next((a for a, n in symbols.rom.items() if n == TABLE_SYMBOL), None)
+    table = _table_address(symbols)
     plans = resolve_layouts(rom, list(spc_blocks), table)
     taken = set(names.values()) | set(data_names.values()) | set(symbols.rom.values())
     seen = set()

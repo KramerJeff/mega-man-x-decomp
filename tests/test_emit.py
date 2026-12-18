@@ -1845,13 +1845,19 @@ SAMPLE_PAYLOAD = (
 SAMPLE_LAYOUT = '[{at: "$4700", kind: split}, {at: "$4704", kind: directory, count: 2}, {at: "$470C", kind: brr}]'
 MUSIC_PAYLOAD = b"\x0D\xC0\x0D\xC8" + bytes(range(1, 29))
 MUSIC_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: split}]'
-CROSS_PAYLOAD = b"\x0D\xB8\x0D\xBD" + bytes(range(1, 11))
+CROSS_PAYLOAD = (
+    b"\x0D\xB8\x0D\xE5"
+    + b"\xB8\x0D\xD3\x0D"
+    + (b"\x0C" + b"\x33" * 8) * 4 + b"\x01" + b"\x33" * 8
+    + b"\x44" * 4
+)
+CROSS_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: directory, count: 1}, {at: "$0DB8", kind: brr}, {at: "$0DE5", kind: split}]'
 RECORD_PAYLOAD = bytes(range(1, 9)) + b"\x0C" + b"\x01" * 8
 RECORD_LAYOUT = '[{at: "$4700", kind: records, stride: 4, count: 2, name: inst}, {at: "$4708", kind: split}]'
 LAYOUT_CHAINS = [
     ("spc_x", 0x098020, 0x4700, SAMPLE_PAYLOAD, "samples", SAMPLE_LAYOUT),
     ("spc_m", 0x098074, 0x0DB0, MUSIC_PAYLOAD, "music", MUSIC_LAYOUT),
-    ("spc_c", 0x09FFF4, 0x0DB0, CROSS_PAYLOAD, "music", MUSIC_LAYOUT),
+    ("spc_c", 0x09FFF4, 0x0DB0, CROSS_PAYLOAD, "music", CROSS_LAYOUT),
     ("spc_r", 0x0980A4, 0x4700, RECORD_PAYLOAD, "data", RECORD_LAYOUT),
 ]
 
@@ -1885,41 +1891,101 @@ def layout_build(tmp_path_factory):
     extract(rom, assets, str(tmp_path / "assets"))
     emitted = emit(rom, trace(rom, [Entry(0x8000, False, False)], Hints()), _upload_symbols(), tmp_path / "asm", assets, blocks)
     text = (tmp_path / "asm" / "bank_09.asm").read_text()
-    return rom, emitted, text, assemble(tmp_path / "asm" / "main.asm")
+    return rom, emitted, text, assemble(tmp_path / "asm" / "main.asm"), tmp_path, blocks
 
 
 def test_directory_word_emits_a_sound_ram_expression(layout_build):
-    rom, emitted, text, built = layout_build
+    rom, emitted, text, built, _, _ = layout_build
     assert "dw $4700+spc_x_brr_00-spc_block_spc_x, " in text
     assert "dw $4700+spc_x_brr_01-spc_block_spc_x, $4700+spc_x_brr_01-spc_block_spc_x" in text
     assert 'incbin "../assets/spc_x_brr_00.bin"' in text and "spc_x_brr_00:" in text
-    assert emitted.spc_pointer_words == 8
+    assert emitted.spc_pointer_words == 10
     assert built == rom
 
 
 def test_loop_word_inside_a_sample_uses_label_plus_offset(layout_build):
-    rom, _, text, built = layout_build
+    rom, _, text, built, _, _ = layout_build
     loop_line = next(line for line in text.splitlines() if "+$1B" in line)
     assert loop_line.endswith("$4700+spc_x_brr_00+$1B-spc_block_spc_x")
     assert built == rom
 
 
 def test_big_endian_pointer_emits_the_high_byte_first(layout_build):
-    rom, _, text, built = layout_build
+    rom, _, text, built, _, _ = layout_build
     assert "db ($0DB0+spc_m_track_0DC0-spc_block_spc_m)>>8&$FF,($0DB0+spc_m_track_0DC0-spc_block_spc_m)&$FF" in text
     assert "spc_m_track_0DC8:" in text
     assert built == rom
 
 
 def test_pointer_to_a_target_across_a_bank_subtracts_8000_per_bank(layout_build):
-    rom, _, text, built = layout_build
-    line = next(line for line in text.splitlines() if "spc_c_track_0DBD" in line and line.startswith("db"))
-    assert "-$8000*((spc_c_track_0DBD>>16)-(spc_block_spc_c>>16))" in line
-    assert 'incbin "../assets/spc_c_track_0db8_a.bin"' in text
+    rom, _, text, built, _, _ = layout_build
+    line = next(line for line in text.splitlines() if "spc_c_track_0DE5" in line and line.startswith("db"))
+    assert "-$8000*((spc_c_track_0DE5>>16)-(spc_block_spc_c>>16))" in line
+    assert 'incbin "../assets/spc_c_brr_00_a.bin"' in text
     assert built == rom
+
+
+def test_loop_word_inside_the_second_bank_part_is_written_from_the_first_part_label(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    line = next(line for line in text.splitlines() if line.startswith("dw") and "spc_c_brr_00_a" in line and "+$1B" in line)
+    assert "spc_c_brr_00_b" not in line and ">>16" not in line
+    assert built == rom
+
+
+def test_crossing_payload_reads_real_emit_output_with_label_lines(layout_build):
+    from tools.shift_build import crossing_payload
+
+    _, _, text, _, tmp_path, blocks = layout_build
+    lines = text.splitlines()
+    next_lines = (tmp_path / "asm" / "bank_0A.asm").read_text().splitlines()
+    assert next_lines[1] == "spc_c_brr_00_b:"
+    assert crossing_payload(lines, next_lines, blocks) == ("spc_c_brr_00_a", "spc_c_brr_00_b")
+
+
+def test_cascade_keeps_a_pointer_into_the_second_part_correct(layout_build):
+    import shutil
+
+    from tools.shift_build import cascade_lines, crossing_payload
+
+    rom, _, text, _, tmp_path, blocks = layout_build
+    work = tmp_path.parent / (tmp_path.name + "_cascade")
+    shutil.copytree(tmp_path, work)
+    lines = text.splitlines()
+    next_lines = (work / "asm" / "bank_0A.asm").read_text().splitlines()
+    names = crossing_payload(lines, next_lines, blocks)
+    payloads = [(work / "assets" / f"{n}.bin").read_bytes() for n in names]
+    cascade = cascade_lines(lines, next_lines, 1, *payloads)
+    assert cascade is not None
+    for name, content in cascade.files.items():
+        (work / "asm" / name).write_text("\n".join(content) + "\n")
+    for name, content in cascade.assets.items():
+        (work / "assets" / f"{name}.bin").write_bytes(content)
+    shifted = assemble(work / "asm" / "main.asm")
+    assert b"\x0D\xB8\x0D\xE5\xB8\x0D\xD3\x0D" in shifted
+    assert shifted != rom
 
 
 def test_records_are_one_db_line_per_record_under_a_label(layout_build):
-    rom, _, text, built = layout_build
+    rom, _, text, built, _, _ = layout_build
     assert "spc_r_inst:\ndb $01,$02,$03,$04\ndb $05,$06,$07,$08\n" in text
     assert built == rom
+
+
+def test_assets_that_merge_planned_samples_do_not_line_up(layout_build):
+    from tools.emit_spc import check_payload_alignment
+
+    rom, _, _, _, _, blocks = layout_build
+    merged = [Asset("merged", 0x09802C, 54, "samples")]
+    with pytest.raises(ValueError, match="merged: does not line up"):
+        check_payload_alignment(merged, blocks, rom, 0x098000)
+    planned = [Asset("spc_x_brr_00", 0x09802C, 36, "samples"), Asset("spc_x_brr_01", 0x098050, 18, "samples")]
+    check_payload_alignment(planned, blocks, rom, 0x098000)
+
+
+def test_layout_block_outside_a_typed_chain_is_an_error(layout_build):
+    from tools.emit import Emitted
+    from tools.emit_spc import plan_layouts
+
+    rom, _, _, _, _, blocks = layout_build
+    with pytest.raises(ValueError, match="spc_x is not in a typed upload chain"):
+        plan_layouts(rom, blocks, _upload_symbols(), {}, {}, Emitted(), {})
