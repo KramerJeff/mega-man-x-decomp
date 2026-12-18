@@ -1,6 +1,6 @@
 # Stage select
 
-`stage_select_frame` ($BCBB) runs once a frame from `play_stage_select` (`game_modes.md`). It points D at $1E48 (the camera object's RAM, free during the menu) and jumps on +$01 through the table at $BCD9. The code is in `engine/stage_select.asm` ($BCBB-$C423). Offsets below are from $1E48.
+`stage_select_frame` ($BCBB) runs once a frame from `play_stage_select` (`game_modes.md`). It points D at $1E48 (the camera object's RAM, free during the menu) and jumps on +$01 through the table at $BCD9. The code is in `engine/stage_select.asm` ($BCBB-$C41A). Offsets below are from $1E48.
 
 | State | Routine | What it does |
 | --- | --- | --- |

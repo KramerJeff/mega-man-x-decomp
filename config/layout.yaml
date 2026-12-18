@@ -12,8 +12,8 @@ files:
   - {path: engine/palette.asm, start: stage_palettes_load_long, end: bg1_draw_screen}
   - {path: engine/bg_draw.asm, start: bg1_draw_screen, end: stage_layout_load}
   - {path: engine/stage_layout.asm, start: stage_layout_load, end: stage_select_frame}
-  - {path: engine/stage_select.asm, start: stage_select_frame, end: pause_menu_frame}
-  - {path: engine/pause_menu.asm, start: pause_menu_frame, end: distance_long}
+  - {path: engine/stage_select.asm, start: stage_select_frame, end: pause_menu_state_reset}
+  - {path: engine/pause_menu.asm, start: pause_menu_state_reset, end: distance_long}
   - {path: engine/objects.asm, start: objects_update_all, end: oam_build}
   - {path: engine/oam.asm, start: oam_build, end: object_ram_clear}
   - {path: engine/stage_objects.asm, start: object_ram_clear, end: camera_update}

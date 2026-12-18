@@ -1,6 +1,6 @@
 # Pause menu
 
-The weapon menu that opens when the player presses the pause action during a stage. The code is in `engine/pause_menu.asm` ($C424-$CE99).
+The weapon menu that opens when the player presses the pause action during a stage. The code is in `engine/pause_menu.asm` ($C41B-$CE99).
 
 ## Opening
 
@@ -10,7 +10,7 @@ The weapon menu that opens when the player presses the pause action during a sta
 2. saves the sprite state (`sprite_state_save`, `oam.md`) and builds OAM once more;
 3. queues $F1 again, fades out with `fade_out_steps` (X = 1, Y = 2), kills tasks 1 and 6 (`task_kill_mask` with $42);
 4. keeps `wram_nmi_frame_mode` in `wram_state_timer` ($D7) and clears it, queues command $FF with parameter $80 (`apu_queue_command_ff`);
-5. jumps to `pause_menu_state_reset` ($C41B, at the end of `engine/stage_select.asm`), which clears $1EC9 and $1ECA, the menu's state and sub-state (D = $1EC8 below).
+5. jumps to `pause_menu_state_reset` ($C41B, at the start of `engine/pause_menu.asm`), which clears $1EC9 and $1ECA, the menu's state and sub-state (D = $1EC8 below).
 
 `stage_play_frame` then runs `pause_menu_frame` while $1F24 is set (`game_modes.md`).
 
