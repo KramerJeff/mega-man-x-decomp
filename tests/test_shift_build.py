@@ -618,7 +618,7 @@ REFUSED_STAGE_BANKS = [0x13, 0x14]
 LONG_WORDS_INTO = {0x12: 74, 0x15: 78, 0x16: 61, 0x17: 13, 0x18: 38, 0x19: 31}
 BANK_12_ZEROS = (0x12FFCF, 0x12FFFF)
 GRAPHICS_BANKS = [0x0D, 0x0E, 0x0F, 0x10, 0x11] + list(range(0x1A, 0x2B)) + [0x2C, 0x2F]
-SAMPLE_GRAPHICS_BANKS = [0x0D, 0x1A, 0x2A, 0x2F]
+SAMPLE_GRAPHICS_BANKS = [0x0D, 0x29, 0x2A, 0x2F]
 BLOCKED_GRAPHICS_BANKS = [0x2D, 0x2E]
 BUILT_GRAPHICS_BANKS = GRAPHICS_BANKS if os.environ.get("MMX_SHIFT_ALL") == "1" else SAMPLE_GRAPHICS_BANKS
 GRAPHICS_CHAIN_END = 0x2A
@@ -2479,6 +2479,14 @@ def test_real_rom_shift_each_graphics_bank(rom, real_check, first_placed, shifte
     assert grown == GROWN_INTO[bank], grown
 
 
+def test_real_rom_bank_29_cascade_moves_one_byte_into_bank_2a(rom, shifted):
+    if 0x29 not in BUILT_GRAPHICS_BANKS:
+        pytest.skip("bank $29 is not built")
+    built = shifted(0x29)
+    assert built[snes_to_pc(0x2A8000)] == rom[snes_to_pc(0x2A8000) - 1]
+    assert built[snes_to_pc(0x2AFFFF)] == 0xFF and built[snes_to_pc(0x2B8000):] == rom[snes_to_pc(0x2B8000):]
+
+
 def test_real_rom_bank_1a_cascade_moves_one_byte_into_every_bank_to_2a(rom, shifted):
     if 0x1A not in BUILT_GRAPHICS_BANKS:
         pytest.skip("bank $1A is not built")
@@ -2570,3 +2578,34 @@ def test_real_rom_mark_checker_answers_a_fixed_sample_of_sites_unchanged(mark_ch
     refused = sum(1 for _, problem in results if problem)
     digest = hashlib.sha1(repr(results).encode()).hexdigest()
     assert (len(results), refused, digest) == (2699, 2568, "40d03569861f1747c2cdc9ba6fbd3c0f046dc638")
+
+
+def test_assemble_lines_copies_only_the_assets_named_by_incbin_lines(tmp_path, monkeypatch):
+    import shutil
+
+    from tools import shift_build as module
+
+    asm = tmp_path / "asm"
+    asm.mkdir()
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "used.bin").write_bytes(b"\x01\x02")
+    (assets / "other.bin").write_bytes(b"\x03")
+    (assets / "beside.bin").write_bytes(b"\x06")
+    (assets / "payload_a.bin").write_bytes(b"\x04")
+    (asm / "main.asm").write_text('lorom\nincsrc "bank_00.asm"\nincsrc "bank_01.asm"\n')
+    lines = ["org $008000", 'incbin "../assets/used.bin"', 'incbin "../assets/payload_a.bin"', "db $05"]
+    (asm / "bank_00.asm").write_text("\n".join(lines) + "\n")
+    (asm / "bank_01.asm").write_text('org $018000\nincbin "../assets/beside.bin"\n')
+    copied = []
+    real = shutil.rmtree
+
+    def spy(path, *args, **kwargs):
+        if os.path.isdir(os.path.join(path, "assets")):
+            copied.append(sorted(os.listdir(os.path.join(path, "assets"))))
+        real(path, *args, **kwargs)
+
+    monkeypatch.setattr(module.shutil, "rmtree", spy)
+    built = module.assemble_lines({"bank_00.asm": lines}, str(asm), {"payload_a": b"\x09"})
+    assert built[:4] == b"\x01\x02\x09\x05"
+    assert copied == [["payload_a.bin", "used.bin"]]

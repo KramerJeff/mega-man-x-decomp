@@ -35,6 +35,7 @@ BYTE = re.compile(r"\$([0-9A-Fa-f]{2})")
 CHAIN_END = re.compile(r"dw 0, \$[0-9A-F]{4}$")
 UPLOAD_LABEL = re.compile(r"spc_upload_[0-9a-f]+:$")
 PAYLOAD_PART = re.compile(r'incbin "\.\./assets/(\w+)_([ab])\.bin"$')
+INCBIN_ASSET = re.compile(r'incbin "\.\./assets/([^"]+)\.bin"$')
 BANK_ORG = re.compile(r"org \$([0-9A-Fa-f]{2})8000$")
 ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
 
@@ -416,16 +417,21 @@ def _overlay_main(asm_dir, names):
     return out
 
 
+def _incbin_names(files):
+    return {found.group(1) for lines in files.values() for line in lines for found in [INCBIN_ASSET.match(line)] if found}
+
+
 def assemble_lines(files, asm_dir, assets=None):
     parent = tempfile.mkdtemp(prefix="mmx_asm_")
     try:
         work = os.path.join(parent, "asm")
         os.makedirs(work)
         source = os.path.join(os.path.dirname(os.path.abspath(asm_dir)), "assets")
-        if os.path.isdir(source):
-            shutil.copytree(source, os.path.join(parent, "assets"))
-        if assets:
-            os.makedirs(os.path.join(parent, "assets"), exist_ok=True)
+        os.makedirs(os.path.join(parent, "assets"), exist_ok=True)
+        for name in sorted(_incbin_names(files)):
+            path = os.path.join(source, f"{name}.bin")
+            if name not in (assets or {}) and os.path.exists(path):
+                shutil.copy2(path, os.path.join(parent, "assets", f"{name}.bin"))
         for name, data in (assets or {}).items():
             with open(os.path.join(parent, "assets", f"{name}.bin"), "wb") as f:
                 f.write(data)
