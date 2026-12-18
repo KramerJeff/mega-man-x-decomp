@@ -8,6 +8,7 @@ UPPER_SNAKE = re.compile(r"[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$")
 SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 FIELD_KEYS = {"name", "offset", "size"}
 STRUCT_KEYS = {"base", "fields"}
+LIST_KEYS = {"base", "stride", "count"}
 
 
 @dataclass
@@ -18,10 +19,25 @@ class Field:
 
 
 @dataclass
+class SlotList:
+    base: int
+    stride: int
+    count: int
+
+    def __post_init__(self):
+        for key in ("base", "stride", "count"):
+            if not _is_int(getattr(self, key)) or getattr(self, key) < 1:
+                raise ValueError(f"slot list: {key} {getattr(self, key)!r} must be a positive integer")
+        if self.base + self.stride * (self.count - 1) > 0xFFFF:
+            raise ValueError(f"slot list at ${self.base:04X}: count {self.count} runs past the word range")
+
+
+@dataclass
 class Struct:
     name: str
     base: int | None
     fields: list = field(default_factory=list)
+    lists: list = field(default_factory=list)
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not SNAKE_CASE.match(self.name):
@@ -50,6 +66,12 @@ class Struct:
     def prefix(self):
         return self.name.upper() + "_"
 
+    def slot_starts(self):
+        return {l.base + k * l.stride for l in self.lists for k in range(l.count)}
+
+    def strides(self):
+        return {l.stride for l in self.lists}
+
     def field_at(self, offset):
         for f in self.fields:
             if f.offset <= offset < f.offset + f.size:
@@ -67,6 +89,19 @@ def _field(where, raw):
     return Field(raw["name"], raw["offset"], raw["size"])
 
 
+def _list(where, raw):
+    if not isinstance(raw, dict) or set(raw) != LIST_KEYS:
+        raise ValueError(f"{where}: a list needs exactly base, stride and count")
+    return SlotList(raw["base"], raw["stride"], raw["count"])
+
+
+def slot_struct(structs, value):
+    for struct in structs.values():
+        if struct.base == value or value in struct.slot_starts():
+            return struct.name
+    return None
+
+
 def load_structs(path):
     if not os.path.exists(path):
         return {}
@@ -82,11 +117,18 @@ def load_structs(path):
     owners = {}
     for name, body in table.items():
         where = f"struct {name}"
-        if not isinstance(body, dict) or set(body) != STRUCT_KEYS:
-            raise ValueError(f"{where}: needs exactly base and fields")
+        if not isinstance(body, dict) or not STRUCT_KEYS <= set(body) <= STRUCT_KEYS | {"lists"}:
+            raise ValueError(f"{where}: needs base and fields, and may have lists")
         if not isinstance(body["fields"], list):
             raise ValueError(f"{where}: fields must be a list")
-        struct = Struct(name, body["base"], [_field(where, f) for f in body["fields"]])
+        if not isinstance(body.get("lists", []), list):
+            raise ValueError(f"{where}: lists must be a list")
+        struct = Struct(
+            name,
+            body["base"],
+            [_field(where, f) for f in body["fields"]],
+            [_list(where, l) for l in body.get("lists", [])],
+        )
         if struct.base is not None:
             if struct.base in bases:
                 raise ValueError(f"structs {bases[struct.base]} and {name} share base ${struct.base:04X}")

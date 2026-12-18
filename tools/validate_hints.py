@@ -396,6 +396,10 @@ def validate(rom, hints, cm):
         at = canonical(d.at)
         if at not in cm.instrs:
             problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+    for i in hints.index_registers:
+        at = canonical(i.at)
+        if at not in cm.instrs:
+            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
     return problems
 
 

@@ -24,6 +24,16 @@ structs:
     - {name: OBJ_PREV_X, offset: 0x22, size: 2}
     - {name: OBJ_PREV_Y, offset: 0x24, size: 2}
     - {name: OBJ_SPRITE_SET, offset: 0x31, size: 2}
+    lists:
+    - {base: 0x0C38, stride: 0x20, count: 3}
+    - {base: 0x0C98, stride: 0x20, count: 12}
+    - {base: 0x0E18, stride: 0x40, count: 1}
+    - {base: 0x0E68, stride: 0x40, count: 15}
+    - {base: 0x1228, stride: 0x40, count: 8}
+    - {base: 0x1428, stride: 0x40, count: 8}
+    - {base: 0x1628, stride: 0x30, count: 16}
+    - {base: 0x1928, stride: 0x20, count: 31}
+    - {base: 0x1D08, stride: 0x10, count: 16}
   player:
     base: 0x0BA8
     fields:

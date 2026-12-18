@@ -138,7 +138,7 @@ def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
 def test_check_build_prints_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nstruct operands named: 9061\n" in out
+    assert "\nstruct operands named: 9054\n" in out
     assert out.index("hardware operands yield-dependent:") < out.index("struct operands named:")
 
 
@@ -156,3 +156,10 @@ def test_check_build_splits_files_by_the_layout_config(tmp_path, monkeypatch):
     assert build(rom=rom, root=str(tmp_path)).message is None
     assert (tmp_path / "asm" / "boot" / "reset.asm").read_text() == "reset:\nnop\n"
     assert 'incsrc "boot/reset.asm"' in (tmp_path / "asm" / "bank_00.asm").read_text()
+
+
+def test_check_build_prints_index_struct_operand_count(real_check, capsys):
+    assert check(result=real_check.build) == 0
+    out = capsys.readouterr().out
+    assert "\nindex struct operands named: 108\n" in out
+    assert out.index("\nstruct operands named:") < out.index("\nindex struct operands named:")

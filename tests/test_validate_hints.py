@@ -812,3 +812,12 @@ def test_direct_pages_on_non_instruction_flagged():
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     hints = Hints(direct_pages=[DirectPage(0x8001, 0x0BA8, None)])
     assert validate(rom, hints, cm)[0].kind == "at_not_traced"
+
+
+def test_index_registers_on_non_instruction_flagged():
+    from tools.hints import IndexRegister
+
+    rom = make_rom({0x8000: b"\xA5\x01\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    hints = Hints(index_registers=[IndexRegister(0x8001, "x", "obj")])
+    assert validate(rom, hints, cm)[0].kind == "at_not_traced"

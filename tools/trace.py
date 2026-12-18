@@ -7,6 +7,7 @@ from tools.decode import decode, instr_size
 from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
+from tools.structs import load_project_structs, slot_struct
 
 
 @dataclass
@@ -64,6 +65,7 @@ class CodeMap:
     db_trace_split: dict = field(default_factory=dict)
     db_trace_origins: dict = field(default_factory=dict)
     direct_page: dict = field(default_factory=dict)
+    index_regs: dict = field(default_factory=dict)
 
     def strict_db(self, addr):
         if addr in self.traced_data_bank:
@@ -135,7 +137,7 @@ def _guess_table(rom, instr):
     return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
 
 
-def trace(rom, entries, hints, auto_tables=True, db_trace=None):
+def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
     cm = CodeMap.empty()
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
@@ -407,6 +409,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None):
     cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     _apply_db_trace(cm, hints, db_trace)
     cm.direct_page = track_direct_page(cm, hints)
+    cm.index_regs = track_index_registers(cm, hints, structs or {})
     return cm
 
 
@@ -845,6 +848,8 @@ def _track(cm, hints, summaries, view=None):
 
 
 ENTRY_D = ("entry_d",)
+ENTRY_X = ("entry_x",)
+ENTRY_Y = ("entry_y",)
 
 
 def _forced_direct_pages(hints):
@@ -881,37 +886,186 @@ def _step_d(instr, m8, x8, d, stack, imm):
     return d, stack, new_imm
 
 
-def _keeps_d(summaries, callees):
-    return bool(callees) and all(summaries.get(c, False) for c in callees)
+def _meet_regs(old, new):
+    if old is None:
+        return new
+    regs = tuple(a if a == b else None for a, b in zip(old[0], new[0]))
+    imm = old[2] if old[2] == new[2] else None
+    return regs, _meet_stack(old[1], new[1]), imm
 
 
-def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
-    flow = _Flow(cm.instrs, _meet)
+class _DirectPageTracker:
+    tracked = 1
+
+    def __init__(self, hints):
+        self.forced = _forced_direct_pages(hints)
+        self.entry = (ENTRY_D,)
+        self.unknown = (None,)
+
+    def enter(self, cm, addr, regs):
+        if addr in self.forced:
+            return (self.forced[addr],)
+        return regs
+
+    def step(self, cm, instr, m8, x8, regs, stack, imm):
+        d, stack, imm = _step_d(instr, m8, x8, regs[0], stack, imm)
+        return (d,), stack, imm
+
+    def call_entry(self, regs):
+        return regs
+
+    def after_call(self, regs, keeps):
+        return (regs[0] if keeps[0] else None,)
+
+    def result(self, regs):
+        return regs[0]
+
+
+INDEX_FLAG_WRITERS = {"PLP", "XCE", "RTI", "MVN", "MVP"}
+X_WRITERS = {"INX", "DEX", "TSX"}
+Y_WRITERS = {"INY", "DEY"}
+
+
+def _index_bytes(value):
+    return [("ix", value, "hi"), ("ix", value, "lo")]
+
+
+def _index_pull(stack, structs):
+    if len(stack) < 2:
+        return None
+    hi, lo = stack[-2], stack[-1]
+    if isinstance(hi, int) and isinstance(lo, int):
+        return slot_struct(structs, (hi << 8) | lo)
+    if isinstance(hi, tuple) and isinstance(lo, tuple) and hi[0] == lo[0] == "ix" and hi[2] == "hi" and lo[2] == "lo" and hi[1] == lo[1]:
+        return hi[1]
+    return None
+
+
+class _IndexTracker:
+    tracked = 2
+
+    def __init__(self, hints, structs):
+        self.structs = structs
+        self.forced = {}
+        for i in hints.index_registers:
+            self.forced.setdefault(canonical(i.at), {})[i.reg] = i.struct
+        self.entry = (ENTRY_X, ENTRY_Y, None)
+        self.unknown = (None, None, None)
+
+    def enter(self, cm, addr, regs):
+        x, y, a = regs
+        if cm.flags[addr][1]:
+            x = y = None
+        forced = self.forced.get(addr)
+        if forced:
+            x = forced.get("x", x)
+            y = forced.get("y", y)
+        return x, y, a
+
+    def _accumulator(self, instr, m8, x8, x, y, a, d):
+        mn = instr.mnemonic
+        wide_imm = instr.mode == "immediate_m" and instr.size == 3
+        if mn == "TDC":
+            found = d if isinstance(d, str) and d in self.structs else None
+            if isinstance(d, int):
+                found = slot_struct(self.structs, d)
+            return (found, False) if found else None
+        if mn in ("TXA", "TYA") and not m8 and not x8:
+            source = x if mn == "TXA" else y
+            return (source, False) if isinstance(source, str) else None
+        if mn == "LDA" and wide_imm:
+            found = slot_struct(self.structs, instr.operand)
+            return (found, False) if found else None
+        if mn == "CLC" and a is not None:
+            return a[0], True
+        if mn == "ADC" and wide_imm and a is not None and a[1]:
+            struct = self.structs.get(a[0])
+            if struct is not None and instr.operand in struct.strides():
+                return a[0], False
+        return None
+
+    def step(self, cm, instr, m8, x8, regs, stack, imm):
+        x, y, a = regs
+        mn = instr.mnemonic
+        pushed = None
+        if mn in ("PHX", "PHY") and not x8:
+            value = x if mn == "PHX" else y
+            if value is not None:
+                pushed = _index_bytes(value)
+        new_a = self._accumulator(instr, m8, x8, x, y, a, cm.direct_page.get(instr.addr))
+        if mn in ("PLX", "PLY"):
+            pulled = None if x8 else _index_pull(stack, self.structs)
+            if mn == "PLX":
+                x = pulled
+            else:
+                y = pulled
+        elif mn == "LDX":
+            x = slot_struct(self.structs, instr.operand) if instr.mode == "immediate_x" and instr.size == 3 else None
+        elif mn == "LDY":
+            y = slot_struct(self.structs, instr.operand) if instr.mode == "immediate_x" and instr.size == 3 else None
+        elif mn == "TAX":
+            x = a[0] if a is not None else None
+        elif mn == "TAY":
+            y = a[0] if a is not None else None
+        elif mn == "TXY":
+            y = x
+        elif mn == "TYX":
+            x = y
+        elif mn in X_WRITERS:
+            x = None
+        elif mn in Y_WRITERS:
+            y = None
+        elif mn in INDEX_FLAG_WRITERS or (mn in ("SEP", "REP") and instr.operand & 0x10):
+            x = y = None
+        if x8:
+            x = y = None
+        stack, imm = _stack_step(instr, m8, x8, stack, imm, pushed)
+        return (x, y, new_a), stack, imm
+
+    def call_entry(self, regs):
+        return regs[0], regs[1], None
+
+    def after_call(self, regs, keeps):
+        return regs[0] if keeps[0] else None, regs[1] if keeps[1] else None, None
+
+    def result(self, regs):
+        found = {r: v for r, v in (("x", regs[0]), ("y", regs[1])) if isinstance(v, str)}
+        return found or None
+
+
+def _keeps(summaries, callees, width):
+    if not callees:
+        return (False,) * width
+    return tuple(all(summaries.get(c, (False,) * width)[i] for c in callees) for i in range(width))
+
+
+def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
+    width = tracker.tracked
+    flow = _Flow(cm.instrs, _meet_regs)
     states, work, join = flow.states, flow.work, flow.join
-    keeps = True
+    keeps = (True,) * width
 
-    join(entry, (ENTRY_D, (), None))
-    while work and keeps:
+    join(entry, (tracker.entry, (), None))
+    while work and any(keeps):
         addr = work.pop()
         instr = cm.instrs[addr]
-        d, stack, imm = states[addr]
-        if addr in forced:
-            d = forced[addr]
+        regs, stack, imm = states[addr]
+        regs = tracker.enter(cm, addr, regs)
         mn = instr.mnemonic
         if mn in ("RTS", "RTL"):
-            keeps = d == ENTRY_D
+            keeps = tuple(k and regs[i] == tracker.entry[i] for i, k in enumerate(keeps))
             continue
         if mn in ("TCS", "TXS"):
-            keeps = False
+            keeps = (False,) * width
             continue
         m8, x8 = cm.flags[addr]
-        out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
+        out_regs, out_stack, out_imm = tracker.step(cm, instr, m8, x8, regs, stack, imm)
         if mn in ("JSR", "JSL"):
             callees = _call_targets(cm, instr)
             reads.update(callees)
             after = instr.addr + instr.size
             after += cm.inline_data.get(after, 0)
-            join(after, (d if _keeps_d(summaries, callees) else None, stack, None))
+            join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), stack, None))
         elif mn in ("JMP", "JML"):
             if instr.mode in INDIRECT_MODES:
                 targets = cm.indirect_targets.get(instr.addr, [])
@@ -922,72 +1076,82 @@ def _routine_keeps_d(cm, entry, forced, summaries, callee_set, reads):
                     continue
                 if dest in callee_set:
                     reads.add(dest)
-                    if not (summaries.get(dest, False) and d == ENTRY_D):
-                        keeps = False
+                    kept = summaries.get(dest, (False,) * width)
+                    keeps = tuple(k and kept[i] and regs[i] == tracker.entry[i] for i, k in enumerate(keeps))
                 else:
-                    join(dest, (out_d, out_stack, out_imm))
+                    join(dest, (out_regs, out_stack, out_imm))
         else:
             for dest, _ in successors(cm, instr):
-                join(dest, (out_d, out_stack, out_imm))
+                join(dest, (out_regs, out_stack, out_imm))
     return keeps
 
 
-def summarize_callee_d(cm, hints):
-    forced = _forced_direct_pages(hints)
+def _summarize_regs(cm, tracker):
+    width = tracker.tracked
     callee_set = set()
     for instr in cm.instrs.values():
         if instr.mnemonic in ("JSR", "JSL"):
             callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
-    summaries = {c: True for c in callee_set}
+    summaries = {c: (True,) * width for c in callee_set}
     readers = {}
     pending = set(callee_set)
     while pending:
         callee = min(pending)
         pending.discard(callee)
-        if not summaries[callee]:
+        if not any(summaries[callee]):
             continue
         reads = set()
-        keeps = _routine_keeps_d(cm, callee, forced, summaries, callee_set, reads)
+        keeps = _routine_keeps(cm, tracker, callee, summaries, callee_set, reads)
         for read in reads:
             readers.setdefault(read, set()).add(callee)
-        if not keeps:
-            summaries[callee] = False
+        keeps = tuple(a and b for a, b in zip(summaries[callee], keeps))
+        if keeps != summaries[callee]:
+            summaries[callee] = keeps
             pending |= readers.get(callee, set())
     return summaries
 
 
-def track_direct_page(cm, hints):
-    forced = _forced_direct_pages(hints)
-    summaries = summarize_callee_d(cm, hints)
-    flow = _Flow(cm.instrs, _meet)
+def _track_regs(cm, tracker):
+    summaries = _summarize_regs(cm, tracker)
+    width = tracker.tracked
+    flow = _Flow(cm.instrs, _meet_regs)
     states, work, join = flow.states, flow.work, flow.join
 
     for addr in cm.seeds:
-        join(addr, (None, (), None))
+        join(addr, (tracker.unknown, (), None))
     while work:
         addr = work.pop()
         instr = cm.instrs[addr]
-        d, stack, imm = states[addr]
-        if addr in forced:
-            d = forced[addr]
+        regs, stack, imm = states[addr]
+        regs = tracker.enter(cm, addr, regs)
         m8, x8 = cm.flags[addr]
-        out_d, out_stack, out_imm = _step_d(instr, m8, x8, d, stack, imm)
+        out_regs, out_stack, out_imm = tracker.step(cm, instr, m8, x8, regs, stack, imm)
         for dest in _edge_targets(cm, instr, cm.data_bank.get(addr)):
-            join(dest, (None, (), None))
+            join(dest, (tracker.unknown, (), None))
         for dest, is_call in successors(cm, instr):
             if is_call:
-                join(dest, (d, (), None))
+                join(dest, (tracker.call_entry(regs), (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                join(dest, (d if _keeps_d(summaries, _call_targets(cm, instr)) else None, stack, None))
+                keeps = _keeps(summaries, _call_targets(cm, instr), width)
+                join(dest, (tracker.after_call(regs, keeps), stack, None))
             else:
-                join(dest, (out_d, out_stack, out_imm))
+                join(dest, (out_regs, out_stack, out_imm))
     result = {}
     for addr in cm.instrs:
         state = states.get(addr)
-        d = forced.get(addr, state[0] if state else None)
-        if d is not None:
-            result[addr] = d
+        regs = tracker.enter(cm, addr, state[0] if state else tracker.unknown)
+        value = tracker.result(regs)
+        if value is not None:
+            result[addr] = value
     return result
+
+
+def track_direct_page(cm, hints):
+    return _track_regs(cm, _DirectPageTracker(hints))
+
+
+def track_index_registers(cm, hints, structs):
+    return _track_regs(cm, _IndexTracker(hints, structs))
 
 
 def _unused_hints(hints, used, cm):
@@ -1008,6 +1172,11 @@ def _unused_hints(hints, used, cm):
         declared.add(("direct_page", addr))
         if addr in cm.instrs:
             used.add(("direct_page", addr))
+    for i in hints.index_registers:
+        addr = canonical(i.at)
+        declared.add(("index_register", addr))
+        if addr in cm.instrs:
+            used.add(("index_register", addr))
     for a in hints.data_banks:
         addr = canonical(a)
         declared.add(("data_bank", addr))
@@ -1073,7 +1242,7 @@ def project_db_trace(rom, root):
 def trace_project(rom, root):
     hints = load_project_hints(root)
     entries, _ = vector_entries(rom)
-    return trace(rom, entries, hints, db_trace=project_db_trace(rom, root))
+    return trace(rom, entries, hints, db_trace=project_db_trace(rom, root), structs=load_project_structs(root))
 
 
 def summarize(cm):
