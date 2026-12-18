@@ -101,7 +101,3 @@ def load_structs(path):
 
 def load_project_structs(root):
     return load_structs(os.path.join(root, "config", "structs.yaml"))
-
-
-def field_names(structs):
-    return {f.name for s in structs.values() for f in s.fields}

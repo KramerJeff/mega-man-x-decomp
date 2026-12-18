@@ -1,11 +1,10 @@
 import os
-import re
 from dataclasses import dataclass, field
 
 import yaml
 
 from tools.rom import canonical, fmt_addr, parse_snes_addr, pc_or_none
-from tools.structs import load_project_structs
+from tools.structs import SNAKE_CASE, load_project_structs
 
 
 @dataclass
@@ -272,7 +271,6 @@ def _record_pointers(where, r):
 
 
 HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
-SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 
 
 def _offset_table(where, o):

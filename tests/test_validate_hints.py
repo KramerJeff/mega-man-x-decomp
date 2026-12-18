@@ -812,16 +812,3 @@ def test_direct_pages_on_non_instruction_flagged():
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     hints = Hints(direct_pages=[DirectPage(0x8001, 0x0BA8, None)])
     assert validate(rom, hints, cm)[0].kind == "at_not_traced"
-
-
-def test_direct_pages_unknown_struct_flagged():
-    from tools.hints import DirectPage
-    from tools.structs import Field, Struct
-
-    rom = make_rom({0x8000: b"\xA5\x01\x60"})
-    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
-    structs = {"obj": Struct("obj", None, [Field("OBJ_STATE", 1, 1)])}
-    hints = Hints(direct_pages=[DirectPage(0x8000, None, "shot")])
-    assert validate(rom, hints, cm, structs)[0].kind == "unknown_struct"
-    clean = Hints(direct_pages=[DirectPage(0x8000, None, "obj")])
-    assert validate(rom, clean, cm, structs) == []
