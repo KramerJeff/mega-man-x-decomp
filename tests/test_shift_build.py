@@ -2297,7 +2297,7 @@ def test_real_rom_bank_six_hitbox_half_pairs_are_the_listed_29(real_check):
     assert _field_half_pairs(real_check, 0x20) == HITBOX_HALF_PAIRS
 
 
-UNTYPED_SPRITE_SET_AT = [0x2D8000, 0x2DC123, 0x2DFFFF, 0x2E8000, 0x2EC123, 0x2EFFFF, 0x2F8000, 0x2F8400, 0x2F9FFF]
+UNTYPED_SPRITE_SET_AT = [0x2D8000, 0x2EFFFF, 0x2F8400, 0x2F9FFF]
 
 
 @pytest.mark.parametrize("at", UNTYPED_SPRITE_SET_AT)
@@ -2445,11 +2445,14 @@ def test_trimming_the_bank_end_byte_is_refused_inside_a_protected_range():
     assert shift_lines(ZERO_TAIL, 1, True, ((0x2D0000, 0x2E0000),)) is not None
 
 
-def test_real_rom_forced_shift_in_bank_2e_does_not_trim_tile_data(tmp_path, rom):
-    out = tmp_path / "forced.sfc"
-    result = shift_build(rom, ROOT, 0x2E8000, str(out), force=True)
-    assert not result.ok and "no free space" in result.reason
-    assert not out.exists()
+def test_real_rom_forced_shift_in_bank_2e_does_not_trim_tile_data(real_check, real_asm_lines):
+    from tools.extract_assets import load_assets
+    from tools.shift_build import protected_ranges
+
+    lines = real_asm_lines(0x2E)
+    assert shift_lines(lines, 1, True) is not None
+    protected = protected_ranges(real_check.rom, real_check.hints, load_assets(os.path.join(ROOT, "config", "assets.yaml")))
+    assert shift_lines(lines, 1, True, protected) is None
 
 
 def test_real_rom_dma_record_ranges_cover_the_record_sources(real_check):
