@@ -1,3 +1,4 @@
+from bisect import bisect_left
 import os
 from dataclasses import dataclass, field
 
@@ -374,11 +375,12 @@ def _render_bank(ctx, bank):
     asset_at = ctx.asset_at
     spc_at = ctx.spc_at
 
+    mark_at = ctx.mark[0] if ctx.mark else None
+    all_points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) | {mark_at} if a is not None)
+
     def data_lines(start_addr, end_addr):
         cursor = start_addr
-        mark_at = ctx.mark[0] if ctx.mark else None
-        points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) | {mark_at} if a is not None and start_addr <= a < end_addr)
-        for at in points:
+        for at in all_points[bisect_left(all_points, start_addr):bisect_left(all_points, end_addr)]:
             if at > cursor:
                 pc = snes_to_pc(cursor)
                 yield from _db_lines(rom[pc:pc + at - cursor])
@@ -420,17 +422,37 @@ def _render_bank(ctx, bank):
 
 def _check_assets(assets, placed, names, data_names, table_lines, symbols):
     label_addrs = sorted(set(names) | set(data_names) | set(symbols.rom))
-    spans = [(at, at + size) for at, (size, _) in table_lines.items()]
+    ordered = sorted((at, index, at + size) for index, (at, (size, _)) in enumerate(table_lines.items()))
+    span_starts = [lo for lo, _, _ in ordered]
+    reach = []
+    top = 0
+    for _, _, hi in ordered:
+        top = max(top, hi)
+        reach.append(top)
+    covered = placed.covered
+    rom_symbols = symbols.rom
     for asset in assets:
-        for b in range(asset.start, asset.end):
-            if b in placed.covered:
-                raise ValueError(f"asset {asset.name}: instruction at ${placed.covered[b]:06X} overlaps it")
-        for a in label_addrs:
-            if asset.start < a < asset.end or (a == asset.start and a in symbols.rom and a not in names and a not in data_names):
-                raise ValueError(f"asset {asset.name}: label {symbols.rom.get(a) or names.get(a) or data_names.get(a)} at ${a:06X} inside it")
-        for lo, hi in spans:
-            if lo < asset.end and asset.start < hi:
-                raise ValueError(f"asset {asset.name}: table entry at ${lo:06X} inside it")
+        start = asset.start
+        end = asset.end
+        for b in range(start, end):
+            if b in covered:
+                raise ValueError(f"asset {asset.name}: instruction at ${covered[b]:06X} overlaps it")
+        first = bisect_left(label_addrs, start)
+        if first < len(label_addrs) and label_addrs[first] == start:
+            if start in rom_symbols and start not in names and start not in data_names:
+                raise ValueError(f"asset {asset.name}: label {rom_symbols.get(start) or names.get(start) or data_names.get(start)} at ${start:06X} inside it")
+            first += 1
+        for a in label_addrs[first:bisect_left(label_addrs, end)]:
+            raise ValueError(f"asset {asset.name}: label {rom_symbols.get(a) or names.get(a) or data_names.get(a)} at ${a:06X} inside it")
+        i = bisect_left(span_starts, end) - 1
+        best = None
+        while i >= 0 and reach[i] > start:
+            lo, index, hi = ordered[i]
+            if hi > start and (best is None or index < best[0]):
+                best = (index, lo)
+            i -= 1
+        if best is not None:
+            raise ValueError(f"asset {asset.name}: table entry at ${best[1]:06X} inside it")
 
 
 def _address(addr):

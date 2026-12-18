@@ -1767,3 +1767,52 @@ def test_interior_read_of_a_long_record_pointer_uses_its_label_offset(tmp_path):
     assert "lda.w data_008011+1,y" in (tmp_path / "bank_00.asm").read_text()
     assert result.raw_data_refs == 0
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def _fake_check(assets, covered=None, names=None, data_names=None, table_lines=None, rom_symbols=None):
+    from types import SimpleNamespace
+    from tools.emit import _check_assets
+    placed = SimpleNamespace(covered=covered or {})
+    symbols = SimpleNamespace(rom=rom_symbols or {})
+    try:
+        _check_assets(assets, placed, names or {}, data_names or {}, table_lines or {}, symbols)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+def _fake_asset(name, start, end):
+    from types import SimpleNamespace
+    return SimpleNamespace(name=name, start=start, end=end)
+
+
+def test_check_assets_reports_interior_label():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    assert _fake_check([asset], names={0x018150: "loc"}) == "asset gfx: label loc at $018150 inside it"
+
+
+def test_check_assets_reports_symbol_at_start_only():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    assert _fake_check([asset], rom_symbols={0x018100: "sym"}) == "asset gfx: label sym at $018100 inside it"
+    assert _fake_check([asset], names={0x018100: "loc"}, rom_symbols={0x018100: "sym"}) is None
+    assert _fake_check([asset], data_names={0x018100: "d"}) is None
+    assert _fake_check([asset], names={0x018200: "loc"}) is None
+
+
+def test_check_assets_reports_overlapping_table_span():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    assert _fake_check([asset], table_lines={0x0180FE: (4, "dw 1")}) == "asset gfx: table entry at $0180FE inside it"
+    assert _fake_check([asset], table_lines={0x0180FC: (4, "dw 1")}) is None
+    assert _fake_check([asset], table_lines={0x018200: (4, "dw 1")}) is None
+
+
+def test_check_assets_label_error_precedes_table_error():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], names={0x018150: "loc"}, table_lines={0x0180FE: (4, "dw 1")})
+    assert message == "asset gfx: label loc at $018150 inside it"
+
+
+def test_check_assets_lowest_label_reported_first():
+    asset = _fake_asset("gfx", 0x018100, 0x018200)
+    message = _fake_check([asset], names={0x018180: "b", 0x018150: "a"})
+    assert message == "asset gfx: label a at $018150 inside it"
