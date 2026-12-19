@@ -358,4 +358,36 @@ void bg_draw_locate(MmxState *s);
 void bg_draw_select_layer1(MmxState *s);
 void bg_draw_select_layer2(MmxState *s);
 
+void player_anim_step_keep_frame(MmxState *s);
+void player_anim_step(MmxState *s);
+void player_set_normal_anims(MmxState *s);
+void player_set_stun_anims(MmxState *s);
+void player_break_wall_block(MmxState *s);
+void player_set_slope_speed(MmxState *s);
+void player_steer_x(MmxState *s);
+void player_low_health_check(MmxState *s);
+void player_probe_slide_wall(MmxState *s);
+void player_apply_push_x(MmxState *s);
+void player_test_dash_held(MmxState *s);
+void player_spawn_armor_parts(MmxState *s);
+void player_spawn_kick_spark(MmxState *s);
+void player_set_normal_hitbox(MmxState *s);
+void player_spawn_death_effect(MmxState *s);
+void player_spawn_level_8_idle_effect(MmxState *s);
+void player_head_break_blocks(MmxState *s);
+void player_break_ceiling_block(MmxState *s);
+void player_spawn_block_debris_side(MmxState *s);
+void player_spawn_block_debris_above(MmxState *s);
+void player_find_ladder(MmxState *s);
+void player_weapon_autofire(MmxState *s);
+void player_spawn_ring_effect(MmxState *s);
+void player_hadouken_input(MmxState *s);
+void player_hadouken_wait_down(MmxState *s);
+void player_hadouken_wait_diag(MmxState *s);
+void player_hadouken_wait_forward(MmxState *s);
+void player_hadouken_wait_fire(MmxState *s);
+void player_test_hadouken_allowed(MmxState *s);
+void player_spawn_hadouken_shot(MmxState *s);
+void player_spawn_ending_object(MmxState *s);
+
 #endif
