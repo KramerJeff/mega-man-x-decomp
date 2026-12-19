@@ -1662,6 +1662,180 @@ static bool test_player_enter_and_dash(Snes *snes, const uint8_t *rom, size_t ro
     return true;
 }
 
+static bool test_player_effects_and_charge(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0150u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0140u);
+    mmx_dp_w8(&in, OBJ_ATTR, 0x42u);
+    if (!run_rom_routine(snes, &in, 0x019A93u, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_spawn_victory_effect(&actual);
+    if (!compare_states("player_spawn_victory_effect", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0134u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0258u);
+    mmx_dp_w16(&in, PLAYER_PREV_Y, 0x0250u);
+    mmx_dp_w8(&in, PLAYER_HEALTH, 0x10u);
+    mmx_wram_w16(&in, WRAM_STAGE_COLLISION_PTR, 0xC000u);
+    mmx_wram_w8(&in, WRAM_STAGE_COLLISION_PTR + 2u, 0x7Eu);
+    mmx_wram_w8(&in, 0xC000u, 0x0Eu);
+    if (!run_rom_routine(snes, &in, 0x019ACCu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_water_surface_check(&actual);
+    if (!compare_states("player_water_surface_check", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0160u);
+    mmx_dp_w8(&in, 0x74u, 0x05u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x2345u);
+    if (!run_rom_routine(snes, &in, 0x019B2Du, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_spawn_splash_bubbles(&actual);
+    if (!compare_states("player_spawn_splash_bubbles", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0160u);
+    mmx_dp_w8(&in, PLAYER_UNDERWATER, 0x01u);
+    mmx_dp_w8(&in, PLAYER_HEALTH, 0x10u);
+    mmx_dp_w8(&in, 0x71u, 0x3Bu);
+    mmx_dp_w8(&in, PLAYER_FACING, 0x40u);
+    if (!run_rom_routine(snes, &in, 0x019B7Bu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_spawn_breath_bubbles(&actual);
+    if (!compare_states("player_spawn_breath_bubbles", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0160u);
+    mmx_dp_w8(&in, OBJ_ATTR, 0x42u);
+    mmx_dp_w8(&in, 0x4Eu, 0x40u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x04u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x4567u);
+    if (!run_rom_routine(snes, &in, 0x019BBFu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_spawn_slide_dust(&actual);
+    if (!compare_states("player_spawn_slide_dust", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0160u);
+    mmx_dp_w8(&in, OBJ_ATTR, 0x02u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x04u);
+    mmx_wram_w16(&in, WRAM_STAGE_COLLISION_PTR, 0xC000u);
+    mmx_wram_w8(&in, WRAM_STAGE_COLLISION_PTR + 2u, 0x7Eu);
+    mmx_wram_w8(&in, 0xC000u, 0x00u);
+    if (!run_rom_routine(snes, &in, 0x019C15u, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_spawn_dash_dust(&actual);
+    if (!compare_states("player_spawn_dash_dust", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    in.a = 0x0003u;
+    mmx_dp_w8(&in, OBJ_ATTR, 0x42u);
+    if (!run_rom_routine(snes, &in, 0x019C70u, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_spawn_state_overlay(&actual);
+    if (!compare_states("player_spawn_state_overlay", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.db = 0x86;
+    mmx_wram_w16(&in, WRAM_PALETTE_BUFFER + 0x00u, 0x0000u);
+    mmx_wram_w16(&in, WRAM_PALETTE_BUFFER + 0x02u, 0x7FFFu);
+    mmx_wram_w16(&in, WRAM_PALETTE_BUFFER + 0x20u, 0x39CEu);
+    if (!run_rom_routine(snes, &in, 0x019C8Fu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    palette_brighten_step(&actual);
+    if (!compare_states("palette_brighten_step", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    static const struct {
+        uint8_t cstate;
+        uint8_t ctimer;
+        uint8_t clevel;
+        uint8_t cflash;
+        uint8_t pad1;
+    } charge_cases[] = {
+        {0x00, 0x00, 0x00, 0x00, 0x40},
+        {0x02, 0x97, 0x00, 0x00, 0x40},
+        {0x02, 0xA0, 0x00, 0x00, 0x00},
+        {0x04, 0x50, 0x03, 0x01, 0x40},
+        {0x04, 0x01, 0x02, 0x02, 0x40},
+        {0x04, 0x10, 0x02, 0x01, 0x00},
+    };
+    for (size_t i = 0; i < sizeof(charge_cases) / sizeof(charge_cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        mmx_wram_w8(&in, WRAM_UPGRADE_FLAGS, 0x02u);
+        mmx_dp_w8(&in, PLAYER_HEALTH, 0x10u);
+        mmx_dp_w8(&in, OBJ_SCREEN_FLAGS, 0x81u);
+        mmx_dp_w8(&in, PLAYER_CHARGE_STATE, charge_cases[i].cstate);
+        mmx_dp_w8(&in, PLAYER_CHARGE_TIMER, charge_cases[i].ctimer);
+        mmx_dp_w8(&in, PLAYER_CHARGE_LEVEL, charge_cases[i].clevel);
+        mmx_dp_w8(&in, PLAYER_CHARGE_FLASH_TIMER, charge_cases[i].cflash);
+        mmx_dp_w8(&in, PLAYER_PAD + 1u, charge_cases[i].pad1);
+        if (!run_rom_routine(snes, &in, 0x0197D2u, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_charge_update(&actual);
+        if (!compare_states("player_charge_update", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -1755,6 +1929,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_player_enter_and_dash(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_player_effects_and_charge(snes, rom, rom_size)) {
         failures++;
     }
 

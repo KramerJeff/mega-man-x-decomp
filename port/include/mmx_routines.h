@@ -88,6 +88,11 @@ void vram_dma_list_queue_long(MmxState *s);
 
 void player_shots_cancel(MmxState *s);
 void player_weapon_switch(MmxState *s);
+void player_charge_update(MmxState *s);
+void player_charge_wait_hold(MmxState *s);
+void player_charge_level_1(MmxState *s);
+void player_charge_level_2(MmxState *s);
+void player_test_shot_blocked(MmxState *s);
 
 void object_face_player(MmxState *s);
 
@@ -155,6 +160,18 @@ void player_double_tap_wait_first(MmxState *s);
 void player_double_tap_check_second(MmxState *s);
 void player_test_dash_allowed(MmxState *s);
 void player_dash_button(MmxState *s);
+void player_probe_tile(MmxState *s);
+void player_load_weapon_palette(MmxState *s);
+void player_spawn_charge_effect(MmxState *s);
+void player_spawn_victory_effect(MmxState *s);
+void player_water_surface_check(MmxState *s);
+void player_spawn_splash_bubbles(MmxState *s);
+void player_spawn_breath_bubbles(MmxState *s);
+void player_spawn_slide_dust(MmxState *s);
+void player_spawn_dash_dust(MmxState *s);
+void player_test_tile_11_below(MmxState *s);
+void player_spawn_state_overlay(MmxState *s);
+void palette_brighten_step(MmxState *s);
 
 void object_mark_player_contact_always(MmxState *s);
 void player_test_wall_near(MmxState *s);
