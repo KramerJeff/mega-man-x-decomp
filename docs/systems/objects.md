@@ -722,3 +722,9 @@ Code bytes are 192,568 of 1,572,864. Not yet looked at: what each type is, the o
 ## Bank $06 object handler (Wave 22)
 
 - `obj_1928_type_35` ($06:E3A0, called via `obj_1928_type_35_stub` $00:F53E): the sole traced code routine in bank $06; starts animation from `OBJ_PARAM` on first run and switches to animation 5 when `OBJ_PARAM == 4` and `OBJ_Y_SPEED` is negative.
+
+## Bank $01 item, $1928 and $1D08 states named in Wave 23
+
+- Items: `item_01_state_wait_pickup` ($01:DF00), `item_01_collect_unfreeze` ($01:E0E2), `item_03_state_init` ($01:E184), `item_03_state_follow` ($01:E1AE), `item_03_sub_sync_init` ($01:E228), `item_03_sub_sync_pos` ($01:E299), `item_03_sub_anim_3_or_8` ($01:E2B7), `item_03_sub_check_parent_36` ($01:E2D5), `item_04_state_wait_pickup` ($01:E377), `item_05_collected_unfreeze` ($01:E69E), `item_15_state_init` ($01:EBCB), `item_15_state_anim_sound` ($01:EC05), `item_15_state_wait_timer` ($01:EC27), `item_15_state_finish_anim` ($01:EC3D).
+- $1928: `obj_1928_01_state_init` ($01:EE37), `obj_1928_04_state_fall` ($01:EF5F), `obj_1928_05_state_init` ($01:EF87), `obj_1928_05_sub_fall` ($01:EFE9), `obj_1928_0d_state_fall` ($01:F2B9), `obj_1928_16_sub_patch_10` ($01:F53B).
+- $1D08: `obj_1d08_03_sub_slide_400` ($01:F8BC), `obj_1d08_03_sub_slide_500` ($01:F8D5), `obj_1d08_04_state_init` ($01:F944), `obj_1d08_04_sub_wait_trigger` ($01:F95A), `obj_1d08_04_param_color_math_4b` ($01:FA76), `obj_1d08_04_param_reset_layers` ($01:FA8D), `obj_1d08_04_param_clear_item_0e` ($01:FA9E), `obj_1d08_04_param_clear_item_0f` ($01:FB43), `obj_1d08_04_param_clear_item_13` ($01:FBA8), `obj_1d08_04_param_clear_item_14` ($01:FC0D), `obj_1d08_04_param_color_math_7f` ($01:FC34).
