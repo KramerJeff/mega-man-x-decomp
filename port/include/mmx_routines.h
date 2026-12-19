@@ -894,5 +894,26 @@ void obj_1928_43_state_loop(MmxState *s);
 void obj_1928_type_3f(MmxState *s);
 void obj_1928_3f_state_init(MmxState *s);
 void obj_1928_3f_state_follow(MmxState *s);
+void obj_1928_type_06(MmxState *s);
+void obj_1928_type_07(MmxState *s);
+void obj_1928_type_30(MmxState *s);
+void obj_1928_type_45(MmxState *s);
+void obj_1928_45_state_init(MmxState *s);
+void obj_1928_45_state_update(MmxState *s);
+void obj_1928_type_3e(MmxState *s);
+void obj_1928_3e_state_init(MmxState *s);
+void obj_1928_3e_state_wait(MmxState *s);
+void obj_1928_3e_state_anim_step(MmxState *s);
+void item_type_10(MmxState *s);
+void item_10_state_init(MmxState *s);
+void item_10_state_wait_trigger(MmxState *s);
+void item_10_state_fall(MmxState *s);
+void item_type_12(MmxState *s);
+void item_12_state_init(MmxState *s);
+void item_12_state_descend(MmxState *s);
+void item_12_state_idle(MmxState *s);
+void item_12_state_flash(MmxState *s);
+void item_12_state_ascend(MmxState *s);
+void item_12_fill_bg3_map(MmxState *s);
 
 #endif
