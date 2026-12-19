@@ -137,3 +137,41 @@ files:
   - {path: enemies/enemy_shot_30.asm, start: enemy_shot_type_30, end: obj_1928_type_06}
   - {path: objects/obj_1928_bank_08.asm, start: obj_1928_type_06, end: obj_1d08_type_0c}
   - {path: objects/obj_1d08_bank_08.asm, start: obj_1d08_type_0c, end: obj_1d08_type_0d}
+  - {path: enemies/enemy_shots_bank_01.asm, start: enemy_shot_type_00, end: boss_chill_penguin}
+  - {path: enemies/type_04.asm, start: enemy_type_04, end: enemy_type_06}
+  - {path: enemies/type_06.asm, start: enemy_type_06, end: boss_launch_octopus}
+  - {path: enemies/type_08.asm, start: enemy_type_08, end: enemy_type_09}
+  - {path: enemies/type_09.asm, start: enemy_type_09, end: enemy_type_0b}
+  - {path: enemies/type_0b.asm, start: enemy_type_0b, end: enemy_type_10}
+  - {path: enemies/type_10.asm, start: enemy_type_10, end: enemy_type_11}
+  - {path: enemies/type_11.asm, start: enemy_type_11, end: enemy_type_12}
+  - {path: enemies/type_12.asm, start: enemy_type_12, end: item_type_01}
+  - {path: objects/items_bank_01.asm, start: item_type_01, end: obj_1928_type_01}
+  - {path: objects/obj_1928_bank_01.asm, start: obj_1928_type_01, end: obj_1d08_type_00}
+  - {path: objects/obj_1d08_bank_01.asm, start: obj_1d08_type_00, end: obj_1d08_type_0b}
+  - {path: enemies/enemy_shots_bank_02.asm, start: enemy_shot_type_09, end: enemy_type_0e}
+  - {path: enemies/type_0e.asm, start: enemy_type_0e, end: enemy_type_0f}
+  - {path: enemies/type_0f.asm, start: enemy_type_0f, end: enemy_type_13}
+  - {path: enemies/type_13.asm, start: enemy_type_13, end: enemy_shot_type_02}
+  - {path: enemies/enemy_shot_02.asm, start: enemy_shot_type_02, end: enemy_type_15}
+  - {path: enemies/type_15.asm, start: enemy_type_15, end: enemy_type_19}
+  - {path: enemies/type_19.asm, start: enemy_type_19, end: enemy_type_1b}
+  - {path: enemies/type_1b.asm, start: enemy_type_1b, end: enemy_type_1c}
+  - {path: enemies/type_1c.asm, start: enemy_type_1c, end: enemy_type_1d}
+  - {path: enemies/type_1d.asm, start: enemy_type_1d, end: enemy_type_1e}
+  - {path: enemies/type_1e.asm, start: enemy_type_1e, end: enemy_type_1f}
+  - {path: enemies/type_1f.asm, start: enemy_type_1f, end: enemy_type_20}
+  - {path: enemies/type_20.asm, start: enemy_type_20, end: enemy_type_21}
+  - {path: enemies/type_21.asm, start: enemy_type_21, end: enemy_type_22}
+  - {path: enemies/type_22.asm, start: enemy_type_22, end: enemy_type_23}
+  - {path: enemies/type_23.asm, start: enemy_type_23, end: enemy_type_24}
+  - {path: enemies/type_24.asm, start: enemy_type_24, end: enemy_type_25}
+  - {path: enemies/type_25.asm, start: enemy_type_25, end: enemy_type_26}
+  - {path: enemies/type_26.asm, start: enemy_type_26, end: enemy_type_27}
+  - {path: enemies/type_27.asm, start: enemy_type_27, end: enemy_type_28}
+  - {path: enemies/type_28.asm, start: enemy_type_28, end: enemy_type_29}
+  - {path: enemies/type_29.asm, start: enemy_type_29, end: boss_63}
+  - {path: objects/obj_1928_3c.asm, start: obj_1928_type_3c, end: item_type_02}
+  - {path: objects/items_bank_02.asm, start: item_type_02, end: obj_1928_type_10}
+  - {path: objects/obj_1928_bank_02.asm, start: obj_1928_type_10, end: obj_1d08_type_0e}
+  - {path: objects/obj_1d08_bank_02.asm, start: obj_1d08_type_0e, end: obj_1d08_type_22}

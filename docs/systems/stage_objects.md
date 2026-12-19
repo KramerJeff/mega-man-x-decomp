@@ -21,3 +21,5 @@ Enemies and other placed objects are not all created at stage start. Each stage 
 So an object comes back after it is deleted and its column scrolls into view again, because `object_delete` clears the spawned flag (`objects.md`).
 
 $1F20 and $1FFE are not named: $1FFE is a threshold against the entry's first byte, set from $1F20, whose writers were not checked.
+
+The handlers of the types the lists place are described in `enemies.md` (bank $01 and $02 types in "Banks $01 and $02", wave 19). `obj_1d08_type_0b`, placed in levels 0-10, is the checkpoint marker (`checkpoint.md`, "Checkpoint markers").

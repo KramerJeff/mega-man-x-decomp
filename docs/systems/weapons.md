@@ -91,6 +91,8 @@ Shared by them: `player_shot_init` (state 2, attributes from the player's bits 4
 
 The other types are in bank $03, except type $0D (`player_shot_type_0d`, $02:83B0): 2 (the arm level), 3 (the full charge), 4 (the hadouken, spawned by `player_spawn_hadouken_shot`), 7-$0E and $10-$17 (the Maverick weapons), and $1D (the companion of type 2).
 
+Type $0D is slot 7's plain shot (BOOMERANG CUTTER, slot + 6). Wave 19 named two of its helpers: `player_shot_0d_speed_from_angle` ($02:84F2) turns the angle in A into X and Y speeds in `wram_scratch` and `wram_scratch+2`, 2.25 times the speed pair at $06:EE37 for that angle (a signed shift keeps the sign); `player_shot_0d_grab_item` ($02:8538) lists the items of types 1, 2, 4, 5 and $0B (`item_table_collect_pickups`, $04:AC6D, which writes their slot addresses from $0000 and returns twice the count in Y) and, when one that is not already held overlaps the shot, keeps its slot in +$0C, marks the item's +$28 and sets sprite list 2; after that each frame it moves the item to the shot's position.
+
 ## Player shots in bank $03
 
 Phase 3c wave 17 named the bank $03 shot handlers. They are in `asm/weapons/shots_bank_03.asm` ($03:898E-$03:A604). A Maverick weapon's plain shot is type slot + 6 and its charged shot type slot + $0F (`player_shot_pick_type` above), so slot 1 fires types 7 and $10, slot 8 types $0E and $17. Phase 3c wave 18 proved slot = level; the weapon of each slot is in the table in `stage_banks.md` (level to weapon to boss) and `bosses.md`. The table below names the slot and the weapon.

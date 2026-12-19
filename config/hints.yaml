@@ -956,6 +956,15 @@ direct_pages:
   - {at: "$02:EF14", struct: obj_1928_18}
   - {at: "$07:8A7E", struct: boomer_kuwanger}
   - {at: "$07:A45F", struct: enemy_37}
+  - {at: "$01:E16B", struct: item_03}
+  - {at: "$02:A341", struct: enemy_1d}
+  - {at: "$02:85A2", struct: enemy_shot_09}
+  - {at: "$02:EBC8", struct: item_0c}
+  - {at: "$01:F091", struct: obj_1928_0a}
+  - {at: "$01:F36E", struct: obj_1928_0f}
+  - {at: "$01:F437", struct: obj_1928_12}
+  - {at: "$02:FCB0", struct: obj_1d08_10}
+  - {at: "$02:FD0A", struct: obj_1d08_11}
 index_registers:
   - {at: "$04:90BA", reg: x, struct: obj}
   - {at: "$04:92AE", reg: x, struct: obj}
