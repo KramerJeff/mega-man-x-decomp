@@ -812,3 +812,68 @@ def test_direct_pages_on_non_instruction_flagged():
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     hints = Hints(direct_pages=[DirectPage(0x8001, 0x0BA8, None)])
     assert validate(rom, hints, cm)[0].kind == "at_not_traced"
+
+
+def test_index_registers_on_non_instruction_flagged():
+    from tools.hints import IndexRegister
+
+    rom = make_rom({0x8000: b"\xA5\x01\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    hints = Hints(index_registers=[IndexRegister(0x8001, "x", "obj")])
+    assert validate(rom, hints, cm)[0].kind == "at_not_traced"
+
+
+def test_index_registers_at_x8_instruction_flagged():
+    from tools.hints import IndexRegister
+
+    rom = make_rom({0x8000: b"\xEA\xEA\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    hints = Hints(index_registers=[IndexRegister(0x8001, "x", "obj")])
+    assert [p.kind for p in validate(rom, hints, cm)] == ["index_at_x8"]
+    wide = trace(rom, [Entry(0x8000, True, False)], Hints())
+    assert validate(rom, hints, wide) == []
+
+
+def _indexed(code, symbol="wram_weapon_energy", at=0x8000, ram=None):
+    from tools.hints import IndexedBase
+    from tools.symbols import Symbols
+
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    symbols = Symbols(ram={0x7E1F87: "wram_weapon_energy"} if ram is None else ram, rom={0x018000: "some_routine"})
+    return validate(rom, Hints(indexed_bases=[IndexedBase(at, symbol)]), cm, symbols)
+
+
+def test_indexed_bases_clean():
+    assert _indexed(b"\xBD\x85\x1F") == []
+    assert _indexed(b"\xB9\x86\x1F") == []
+    assert _indexed(b"\xBF\x85\x1F\x7E") == []
+
+
+def test_indexed_bases_on_non_instruction_flagged():
+    assert [p.kind for p in _indexed(b"\xBD\x85\x1F", at=0x8001)] == ["at_not_traced"]
+
+
+def test_indexed_bases_on_non_indexed_instruction_flagged():
+    assert [p.kind for p in _indexed(b"\xAD\x85\x1F")] == ["indexed_base_not_indexed"]
+    assert [p.kind for p in _indexed(b"\xA5\x85")] == ["indexed_base_not_indexed"]
+
+
+def test_indexed_bases_unknown_symbol_flagged():
+    assert [p.kind for p in _indexed(b"\xBD\x85\x1F", symbol="wram_missing")] == ["indexed_base_unknown_symbol"]
+    assert [p.kind for p in _indexed(b"\xBD\x85\x1F", symbol="some_routine")] == ["indexed_base_unknown_symbol"]
+
+
+def test_indexed_bases_distance_limit():
+    assert _indexed(b"\xBD\x88\x1E") == []
+    assert [p.kind for p in _indexed(b"\xBD\x87\x1E")] == ["indexed_base_out_of_range"]
+    assert _indexed(b"\xBD\x86\x20") == []
+    assert [p.kind for p in _indexed(b"\xBD\x87\x20")] == ["indexed_base_out_of_range"]
+
+
+def test_indexed_bases_without_symbols_skips_the_symbol_checks():
+    from tools.hints import IndexedBase
+
+    rom = make_rom({0x8000: b"\xBD\x85\x1F\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    assert validate(rom, Hints(indexed_bases=[IndexedBase(0x8000, "wram_missing")]), cm) == []

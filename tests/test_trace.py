@@ -1566,3 +1566,295 @@ def test_direct_pages_hint_stops_at_tcd_with_unknown_a():
     assert cm.direct_page[0x8001] == "obj"
     assert cm.direct_page[0x8004] == "obj"
     assert 0x8005 not in cm.direct_page
+
+
+def _index_structs():
+    from tools.structs import Field, SlotList, Struct
+
+    obj = Struct(
+        "obj",
+        None,
+        [Field("OBJ_STATE", 1, 1)],
+        [SlotList(0x0E68, 0x40, 15), SlotList(0x1228, 0x40, 8), SlotList(0x1628, 0x30, 16)],
+    )
+    return {"obj": obj, "player": Struct("player", 0x0BA8, [Field("PLAYER_STATE", 1, 1)])}
+
+
+def run_index(chunks, hints=None, structs=None, m8=True, x8=True):
+    structs = _index_structs() if structs is None else structs
+    return trace(make_rom(chunks), [Entry(0x8000, m8, x8)], hints or Hints(), structs=structs)
+
+
+def test_ldx_slot_start_sets_index_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xBD\x00\x00\x60"})
+    assert cm.index_regs[0x8005] == {"x": "obj"}
+    assert 0x8002 not in cm.index_regs
+
+
+def test_ldy_slot_start_sets_index_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA0\xA8\x0B\xB9\x00\x00\x60"})
+    assert cm.index_regs[0x8005] == {"y": "player"}
+
+
+def test_ldx_non_slot_start_is_unknown():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x29\x16\xBD\x00\x00\x60"})
+    assert 0x8005 not in cm.index_regs
+
+
+def test_ldx_8bit_is_not_a_slot():
+    from tools.structs import SlotList, Struct
+
+    structs = {"obj": Struct("obj", None, [], [SlotList(0x28, 0x10, 2)])}
+    cm = run_index({0x8000: b"\xA2\x28\xBD\x02\x00\x60"}, structs=structs)
+    assert 0x8002 not in cm.index_regs
+    wide = run_index({0x8000: b"\xC2\x30\xA2\x28\x00\xBD\x02\x00\x60"}, structs=structs)
+    assert wide.index_regs[0x8005] == {"x": "obj"}
+
+
+def test_no_structs_tracks_nothing():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xBD\x00\x00\x60"}, structs={})
+    assert cm.index_regs == {}
+
+
+SLOT_LOOP = bytes.fromhex("C230A2680E" "BD0000" "8A18" "694000" "AA" "E02812" "90F2" "60")
+
+
+def test_slot_loop_keeps_struct():
+    cm = run_index({0x8000: SLOT_LOOP})
+    assert cm.index_regs[0x8005] == {"x": "obj"}
+    assert cm.index_regs[0x8011] == {"x": "obj"}
+
+
+def test_wrong_step_loses_struct():
+    cm = run_index({0x8000: SLOT_LOOP.replace(b"\x69\x40\x00", b"\x69\x02\x00")})
+    assert 0x8005 not in cm.index_regs
+
+
+def test_step_without_clc_loses_struct():
+    cm = run_index({0x8000: bytes.fromhex("C230A2680E" "BD0000" "8A" "694000" "AA" "BD0000" "60")})
+    assert cm.index_regs[0x8005] == {"x": "obj"}
+    assert 0x800F not in cm.index_regs
+
+
+def test_step_in_8bit_accumulator_loses_struct():
+    cm = run_index({0x8000: bytes.fromhex("C210A2680E" "8A18" "6940" "AA" "BD0000" "60")}, m8=True, x8=False)
+    assert 0x800A not in cm.index_regs
+
+
+def test_ldx_from_field_is_unknown():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8002, None, "obj")])
+    hints.direct_pages[0].at = 0x8005
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xA6\x20\xBD\x02\x00\x60"}, hints)
+    assert cm.index_regs[0x8005] == {"x": "obj"}
+    assert 0x8007 not in cm.index_regs
+
+
+def test_inx_loses_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xE8\xBD\x00\x00\x60"})
+    assert 0x8006 not in cm.index_regs
+
+
+def test_txy_copies_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\x9B\xB9\x00\x00\x60"})
+    assert cm.index_regs[0x8006] == {"x": "obj", "y": "obj"}
+
+
+def test_tyx_copies_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA0\x28\x16\xBB\xBD\x00\x00\x60"})
+    assert cm.index_regs[0x8006] == {"x": "obj", "y": "obj"}
+
+
+def test_phx_plx_round_trip_keeps_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xDA\xA2\x00\x00\xFA\xBD\x00\x00\x60"})
+    assert cm.index_regs[0x800A] == {"x": "obj"}
+
+
+def test_phx_ply_moves_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xDA\x7A\xB9\x00\x00\x60"})
+    assert cm.index_regs[0x8007] == {"x": "obj", "y": "obj"}
+
+
+def test_plx_of_unknown_is_unknown():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xFA\xBD\x00\x00\x60"})
+    assert 0x8006 not in cm.index_regs
+
+
+def test_tsx_loses_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xBA\xBD\x00\x00\x60"})
+    assert 0x8006 not in cm.index_regs
+
+
+def test_sep_x_flag_loses_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xE2\x10\xC2\x10\xBD\x00\x00\x60"})
+    assert 0x800A not in cm.index_regs
+
+
+def test_callee_that_writes_x_loses_it():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\x22\x00\x90\x00\xBD\x00\x00\x60", 0x9000: b"\xA2\x28\x16\x6B"})
+    assert 0x8009 not in cm.index_regs
+
+
+def test_callee_that_leaves_x_alone_keeps_it():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\x22\x00\x90\x00\xBD\x00\x00\x60", 0x9000: b"\xEA\x6B"})
+    assert cm.index_regs[0x8009] == {"x": "obj"}
+
+
+def test_callee_that_saves_x_keeps_it():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\x20\x00\x90\xBD\x00\x00\x60", 0x9000: b"\xDA\xA2\x00\x00\xFA\x60"})
+    assert cm.index_regs[0x8008] == {"x": "obj"}
+
+
+def test_callee_whose_callee_writes_y_loses_it():
+    cm = run_index({
+        0x8000: b"\xC2\x30\xA0\x28\x16\x20\x00\x90\xB9\x00\x00\x60",
+        0x9000: b"\x20\x00\x91\x60",
+        0x9100: b"\xC8\x60",
+    })
+    assert 0x8008 not in cm.index_regs
+
+
+def test_callee_that_yields_loses_both():
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\xA0\x28\x16\x20\x00\x90\xBD\x00\x00\x60", 0x9000: b"\x1B\x60"})
+    assert 0x800B not in cm.index_regs
+
+
+def test_tail_jump_into_callee_that_writes_x_loses_it():
+    cm = run_index({
+        0x8000: b"\xC2\x30\xA2\x28\x16\x20\x00\x90\xBD\x00\x00\x60",
+        0x9000: b"\x4C\x00\x91",
+        0x9100: b"\xE8\x60",
+    })
+    assert 0x8008 not in cm.index_regs
+
+
+def test_tdc_tax_copies_struct_d():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8002, None, "obj")])
+    cm = run_index({0x8000: b"\xC2\x30\x7B\xAA\xBD\x00\x00\x60"}, hints)
+    assert cm.index_regs[0x8004] == {"x": "obj"}
+
+
+def test_tdc_tay_copies_number_d_slot_start():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8002, 0x0EA8, None)])
+    cm = run_index({0x8000: b"\xC2\x30\x7B\xA8\xB9\x00\x00\x60"}, hints)
+    assert cm.index_regs[0x8004] == {"y": "obj"}
+
+
+def test_tdc_tax_with_unknown_d_is_unknown():
+    cm = run_index({0x8000: b"\xC2\x30\x7B\xAA\xBD\x00\x00\x60"})
+    assert 0x8004 not in cm.index_regs
+
+
+def test_lda_slot_start_tax_sets_struct():
+    cm = run_index({0x8000: b"\xC2\x30\xA9\x28\x16\xAA\xBD\x00\x00\x60"})
+    assert cm.index_regs[0x8006] == {"x": "obj"}
+
+
+def test_index_registers_hint_forces_struct():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x8002, "x", "obj")])
+    cm = run_index({0x8000: b"\xC2\x30\xBD\x00\x00\xA6\x20\xBD\x00\x00\x60"}, hints)
+    assert 0x8000 not in cm.index_regs
+    assert cm.index_regs[0x8002] == {"x": "obj"}
+    assert cm.index_regs[0x8005] == {"x": "obj"}
+    assert 0x8007 not in cm.index_regs
+
+
+def test_index_registers_hint_forces_y_beside_x():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x8002, "x", "obj"), IndexRegister(0x8002, "y", "player")])
+    cm = run_index({0x8000: b"\xC2\x30\xBD\x00\x00\x60"}, hints)
+    assert cm.index_regs[0x8002] == {"x": "obj", "y": "player"}
+
+
+def test_index_registers_hint_is_used():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x8002, "x", "obj"), IndexRegister(0x9000, "x", "obj")])
+    cm = run_index({0x8000: b"\xC2\x30\xBD\x00\x00\x60"}, hints)
+    assert cm.unused_hints == [("index_register", "$00:9000")]
+
+
+def test_entry_index_is_meet_of_callers():
+    cm = run_index({
+        0x8000: b"\xC2\x30\xA2\x28\x16\x20\x00\x90\xA6\x20\x20\x00\x90\x60",
+        0x9000: b"\xBD\x00\x00\x60",
+    })
+    assert 0x9000 not in cm.index_regs
+    same = run_index({
+        0x8000: b"\xC2\x30\xA2\x28\x16\x20\x00\x90\x20\x00\x90\x60",
+        0x9000: b"\xBD\x00\x00\x60",
+    })
+    assert same.index_regs[0x9000] == {"x": "obj"}
+
+
+def test_trace_project_tracks_with_project_structs(tmp_path):
+    import tools.trace as tr
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text("")
+    (tmp_path / "config" / "structs.yaml").write_text(
+        "structs:\n  obj:\n    base: null\n    fields:\n    - {name: OBJ_STATE, offset: 1, size: 1}\n"
+        "    lists:\n    - {base: 0x1628, stride: 0x30, count: 16}\n"
+    )
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: b"\xC2\x30\xA2\x28\x16\xBD\x00\x00\x60"})
+    assert tr.trace_project(rom, str(tmp_path)).index_regs[0x8005] == {"x": "obj"}
+    (tmp_path / "config" / "structs.yaml").unlink()
+    assert tr.trace_project(rom, str(tmp_path)).index_regs == {}
+
+
+def test_indexed_bases_reach_the_code_map():
+    from tools.hints import IndexedBase
+
+    hints = Hints(indexed_bases=[IndexedBase(0x8000, "wram_a"), IndexedBase(0x9000, "wram_b")])
+    cm = run_index({0x8000: b"\xBD\x00\x00\x60"}, hints)
+    assert cm.indexed_bases == {0x8000: "wram_a", 0x9000: "wram_b"}
+    assert cm.unused_hints == [("indexed_base", "$00:9000")]
+
+
+def test_direct_pages_hint_at_callee_entry_keeps_caller_d_after_call():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x9000, None, "obj")])
+    cm = run({0x8000: b"\xF4\xA8\x0B\x2B\x20\x00\x90\xA5\x01\x60", 0x9000: b"\xA5\x01\x60"}, hints)
+    assert cm.direct_page[0x9000] == "obj"
+    assert cm.direct_page[0x8007] == 0x0BA8
+
+
+def test_index_registers_hint_at_callee_entry_keeps_caller_x_after_call():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x9000, "x", "obj")])
+    cm = run_index({0x8000: b"\xC2\x30\xA2\xA8\x0B\x20\x00\x90\xBD\x00\x00\x60", 0x9000: b"\xEA\x60"}, hints)
+    assert cm.index_regs[0x9000] == {"x": "obj"}
+    assert cm.index_regs[0x8008] == {"x": "player"}
+
+
+def test_callee_with_forced_d_hint_that_writes_d_leaves_it_unknown_after_call():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x9000, 0x0BA8, None)])
+    cm = run({
+        0x8000: b"\xF4\xA8\x0B\x2B\x20\x00\x90\xA5\x01\x60",
+        0x9000: b"\xC2\x20\xA9\x00\x10\x5B\x60",
+    }, hints)
+    assert cm.direct_page[0x9000] == 0x0BA8
+    assert 0x8007 not in cm.direct_page
+
+
+def test_callee_with_forced_x_hint_that_writes_x_loses_it_after_call():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x9000, "x", "obj")])
+    cm = run_index({
+        0x8000: b"\xC2\x30\xA2\x28\x16\x20\x00\x90\xBD\x00\x00\x60",
+        0x9000: b"\xA2\x00\x00\x60",
+    }, hints)
+    assert 0x8008 not in cm.index_regs

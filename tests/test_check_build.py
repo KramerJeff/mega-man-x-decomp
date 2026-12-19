@@ -123,14 +123,14 @@ def test_check_build_prints_spc_pointer_words(real_check, capsys):
 def test_check_build_prints_operand_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nram operands named: 5278\n" in out
+    assert "\nram operands named: 5735\n" in out
     assert "\nhardware operands named: 370\n" in out
 
 
 def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nram operands yield-dependent: 4231\n" in out
+    assert "\nram operands yield-dependent: 4560\n" in out
     assert "\nhardware operands yield-dependent: 194\n" in out
     assert out.index("hardware operands named:") < out.index("ram operands yield-dependent:") < out.index("hardware operands yield-dependent:")
 
@@ -138,7 +138,7 @@ def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
 def test_check_build_prints_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nstruct operands named: 9061\n" in out
+    assert "\nstruct operands named: 11079\n" in out
     assert out.index("hardware operands yield-dependent:") < out.index("struct operands named:")
 
 
@@ -156,3 +156,11 @@ def test_check_build_splits_files_by_the_layout_config(tmp_path, monkeypatch):
     assert build(rom=rom, root=str(tmp_path)).message is None
     assert (tmp_path / "asm" / "boot" / "reset.asm").read_text() == "reset:\nnop\n"
     assert 'incsrc "boot/reset.asm"' in (tmp_path / "asm" / "bank_00.asm").read_text()
+
+
+def test_check_build_prints_index_struct_operand_count(real_check, capsys):
+    assert check(result=real_check.build) == 0
+    out = capsys.readouterr().out
+    assert "\nindex struct operands named: 230\n" in out
+    assert "\nindex struct operands yield-dependent: 110\n" in out
+    assert out.index("\nstruct operands named:") < out.index("\nindex struct operands named:")

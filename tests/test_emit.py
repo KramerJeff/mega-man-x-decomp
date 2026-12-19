@@ -2182,11 +2182,11 @@ def test_direct_operand_uses_struct_field(tmp_path):
 
 def test_direct_operand_modes_use_field_and_offset(tmp_path):
     rom, result, lines = _direct_build(tmp_path, b"\xB5\x06\xB1\x05\xA7\x00\xD4\x05", "obj")
-    assert "lda.b OBJ_X_POS+1,x" in lines
+    assert "lda.b $06,x" in lines
     assert "lda.b (OBJ_X_POS),y" in lines
     assert "lda.b [OBJ_ACTIVE]" in lines
     assert "pei.b (OBJ_X_POS)" in lines
-    assert result.struct_operands == 4
+    assert result.struct_operands == 3
     assert assemble(tmp_path / "main.asm") == rom
 
 
@@ -2294,3 +2294,235 @@ def test_layout_piece_past_the_rom_is_refused(tmp_path):
     rom, cm, symbols = _split_rom()
     with pytest.raises(ValueError, match=r"bank \$05, past the end of the ROM"):
         emit(rom, cm, symbols, tmp_path, layout=[Piece("engine/far.asm", 5, 0x058000, 0x058010, None, None)])
+
+
+def _slot_structs():
+    from tools.structs import Field, Struct
+
+    fields = [Field("OBJ_ACTIVE", 0, 1), Field("OBJ_STATE", 1, 1), Field("OBJ_TYPE", 0x0A, 1)]
+    return {"obj": Struct("obj", None, fields)}
+
+
+def _index_build(tmp_path, code, regs, db=0, d=None):
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: db for a in cm.instrs} if db is not None else {}
+    cm.direct_page = {a: d for a in cm.instrs} if d is not None else {}
+    cm.index_regs = {a: dict(regs) for a in cm.instrs} if regs else {}
+    result = emit(rom, cm, Symbols(ram={}), tmp_path, structs=_slot_structs())
+    return rom, result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_absolute_x_slot_field_is_named(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xBD\x0A\x00", {"x": "obj"})
+    assert "lda.w OBJ_TYPE,x" in lines
+    assert result.index_struct_operands == 1
+    assert result.struct_operands == 0
+    assert (tmp_path / "structs.asm").read_text().splitlines() == ["OBJ_TYPE = $0A"]
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_absolute_y_uses_the_y_register(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xB9\x01\x00\xBD\x01\x00", {"y": "obj"})
+    assert "lda.w OBJ_STATE,y" in lines
+    assert "lda.w $0001,x" in lines
+    assert result.index_struct_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_absolute_x_inner_offset_is_named_with_plus(tmp_path):
+    from tools.structs import Field, Struct
+
+    rom = make_rom({0x8000: b"\xBD\x06\x00\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: 0 for a in cm.instrs}
+    cm.index_regs = {a: {"x": "obj"} for a in cm.instrs}
+    emit(rom, cm, Symbols(ram={}), tmp_path, structs={"obj": Struct("obj", None, [Field("OBJ_X_POS", 5, 2)])})
+    assert "lda.w OBJ_X_POS+1,x" in (tmp_path / "bank_00.asm").read_text().splitlines()
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_absolute_x_no_field_stays_numeric(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xBD\x03\x00", {"x": "obj"})
+    assert "lda.w $0003,x" in lines
+    assert result.index_struct_operands == 0
+
+
+def test_absolute_x_unknown_stays_numeric(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xBD\x0A\x00", {})
+    assert "lda.w $000A,x" in lines
+    assert result.index_struct_operands == 0
+
+
+def test_absolute_x_db_7f_stays_numeric(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xBD\x0A\x00", {"x": "obj"}, db=0x7F)
+    assert "lda.w $000A,x" in lines
+    assert result.index_struct_operands == 0
+
+
+def test_absolute_x_db_unknown_stays_numeric(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xBD\x0A\x00", {"x": "obj"}, db=None)
+    assert "lda.w $000A,x" in lines
+    assert result.index_struct_operands == 0
+
+
+def test_absolute_x_db_mirror_is_named(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xBD\x0A\x00", {"x": "obj"}, db=0x80)
+    assert "lda.w OBJ_TYPE,x" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_absolute_x_db_7e_is_named(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xBD\x0A\x00", {"x": "obj"}, db=0x7E)
+    assert "lda.w OBJ_TYPE,x" in lines
+
+
+def test_absolute_x_above_page_zero_is_not_a_slot_field(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xBD\x0A\x01", {"x": "obj"})
+    assert "lda.w $010A,x" in lines
+    assert result.index_struct_operands == 0
+
+
+def test_direct_x_d_zero_slot_field_is_named(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xB5\x01\x96\x00", {"x": "obj", "y": "obj"}, d=0)
+    assert "lda.b OBJ_STATE,x" in lines
+    assert "stx.b OBJ_ACTIVE,y" in lines
+    assert result.index_struct_operands == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_x_d_zero_without_index_stays_numeric(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xB5\x01", {}, d=0)
+    assert "lda.b $01,x" in lines
+    assert result.index_struct_operands == 0
+
+
+def test_direct_x_struct_d_stays_numeric(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xD5\x00\xB5\x01", {"x": "obj"}, d="obj")
+    assert "cmp.b $00,x" in lines
+    assert "lda.b $01,x" in lines
+    assert result.struct_operands == 0
+    assert result.index_struct_operands == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_x_indirect_struct_d_stays_numeric(tmp_path):
+    rom, result, lines = _index_build(tmp_path, b"\xA1\x01", {"x": "obj"}, d="obj")
+    assert "lda.b ($01,x)" in lines
+    assert result.struct_operands == 0
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_plain_with_struct_d_is_still_named(tmp_path):
+    _, result, lines = _index_build(tmp_path, b"\xA5\x01\xB1\x00", {"x": "obj"}, d="obj")
+    assert "lda.b OBJ_STATE" in lines
+    assert "lda.b (OBJ_ACTIVE),y" in lines
+    assert result.struct_operands == 2
+
+
+def test_index_named_operands_assemble_to_same_bytes(tmp_path):
+    code = b"\xBD\x0A\x00\xB9\x01\x00\x9D\x00\x00\xBF\x0A\x00\x7E\xB5\x01\x95\x00"
+    rom, result, lines = _index_build(tmp_path, code, {"x": "obj", "y": "obj"}, d=0)
+    assert result.index_struct_operands == 5
+    assert "lda.l $7E000A,x" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+WEAPON_RAM = {0x7E1F83: "wram_sub_tanks", 0x7E1F87: "wram_weapon_energy"}
+WEAPON_SIZES = {"wram_sub_tanks": 4, "wram_weapon_energy": 16}
+
+
+def _indexed_build(tmp_path, code, bases, db=0x00, ram=None, sizes=None):
+    from tools.hints import IndexedBase
+
+    rom = make_rom({0x8000: code + b"\x60"})
+    hints = Hints(indexed_bases=[IndexedBase(at, symbol) for at, symbol in bases])
+    cm = trace(rom, [Entry(0x8000, True, True)], hints)
+    cm.data_bank = {a: db for a in cm.instrs} if db is not None else {}
+    result = emit(rom, cm, Symbols(ram=WEAPON_RAM if ram is None else ram, sizes=WEAPON_SIZES if sizes is None else sizes), tmp_path)
+    return rom, result, (tmp_path / "bank_00.asm").read_text().splitlines()
+
+
+def test_indexed_bases_writes_relative_name(tmp_path):
+    rom, result, lines = _indexed_build(tmp_path, b"\xBD\x85\x1F", [(0x8000, "wram_weapon_energy")])
+    assert "lda.w wram_weapon_energy-2,x" in lines
+    assert result.ram_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_indexed_bases_default_name_without_hint(tmp_path):
+    _, _, lines = _indexed_build(tmp_path, b"\xBD\x85\x1F", [])
+    assert "lda.w wram_sub_tanks+2,x" in lines
+
+
+def test_indexed_bases_uses_plus_and_the_y_register(tmp_path):
+    code = b"\xB9\x86\x1F\x99\x88\x1F\xB9\x87\x1F"
+    rom, _, lines = _indexed_build(tmp_path, code, [(0x8000, "wram_weapon_energy"), (0x8003, "wram_weapon_energy"), (0x8006, "wram_weapon_energy")])
+    assert "lda.w wram_weapon_energy-1,y" in lines
+    assert "sta.w wram_weapon_energy+1,y" in lines
+    assert "lda.w wram_weapon_energy,y" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_indexed_bases_assemble_to_same_bytes(tmp_path):
+    code = b"\xBD\x85\x1F\xB9\x86\x1F\x9D\x85\x1F\xBF\x85\x1F\x7E"
+    bases = [(0x8000, "wram_weapon_energy"), (0x8003, "wram_weapon_energy"), (0x8006, "wram_weapon_energy"), (0x8009, "wram_weapon_energy")]
+    rom, result, lines = _indexed_build(tmp_path, code, bases)
+    assert "lda.l wram_weapon_energy-2,x" in lines
+    assert result.ram_operands == 4
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_indexed_bases_needs_a_known_data_bank(tmp_path):
+    _, result, lines = _indexed_build(tmp_path, b"\xBD\x85\x1F", [(0x8000, "wram_weapon_energy")], db=None)
+    assert "lda.w $1F85,x" in lines
+    assert result.ram_operands == 0
+
+
+def test_indexed_bases_ignores_a_non_indexed_instruction(tmp_path):
+    _, _, lines = _indexed_build(tmp_path, b"\xAD\x85\x1F", [(0x8000, "wram_weapon_energy")])
+    assert "lda.w wram_sub_tanks+2" in lines
+
+
+def test_indexed_bases_ignores_a_far_symbol(tmp_path):
+    ram = {0x7E1F87: "wram_weapon_energy", 0x7E1E00: "wram_far"}
+    _, _, lines = _indexed_build(tmp_path, b"\xBD\x87\x1E\xBD\x87\x1F", [(0x8000, "wram_weapon_energy")], ram=ram, sizes={"wram_far": 1})
+    assert "lda.w $1E87,x" in lines
+
+
+def test_indexed_bases_ignores_a_symbol_that_is_not_ram(tmp_path):
+    _, _, lines = _indexed_build(tmp_path, b"\xBD\x85\x1F", [(0x8000, "missing_symbol")])
+    assert "lda.w wram_sub_tanks+2,x" in lines
+
+
+SRAM = {0x700800: "sram_test"}
+
+
+def test_long_sram_operand_named(tmp_path):
+    rom, result, lines = _operand_build(tmp_path, b"\x8F\x00\x08\x70\xAF\x00\x08\x70", None, SRAM)
+    assert "sta.l sram_test" in lines
+    assert "lda.l sram_test" in lines
+    assert result.ram_operands == 2
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_sram_operand_inside_sized_symbol_uses_offset(tmp_path):
+    rom, _, lines = _operand_build(tmp_path, b"\xAF\x02\x08\x70", None, SRAM, {"sram_test": 4})
+    assert "lda.l sram_test+2" in lines
+    assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_long_sram_operand_above_the_sram_window_not_named(tmp_path):
+    _, _, lines = _operand_build(tmp_path, b"\xAF\x00\x88\x70", None, SRAM)
+    assert "lda.l $708800" in lines
+
+
+def test_absolute_sram_operand_needs_an_sram_data_bank(tmp_path):
+    rom, result, lines = _operand_build(tmp_path, b"\xAD\x00\x08", 0x70, SRAM)
+    assert "lda.w sram_test" in lines
+    assert result.ram_operands == 1
+    assert assemble(tmp_path / "main.asm") == rom
+    _, _, lines = _operand_build(tmp_path, b"\xAD\x00\x08", 0x00, SRAM)
+    assert "lda.w $0800" in lines
+    _, _, lines = _operand_build(tmp_path, b"\xAD\x00\x08", None, SRAM)
+    assert "lda.w $0800" in lines

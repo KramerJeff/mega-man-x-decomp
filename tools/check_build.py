@@ -115,6 +115,8 @@ def check(no_emit=False, result=None, root=None):
         print(f"ram operands yield-dependent: {result.emitted.ram_operands_yield}")
         print(f"hardware operands yield-dependent: {result.emitted.hardware_operands_yield}")
         print(f"struct operands named: {result.emitted.struct_operands}")
+        print(f"index struct operands named: {result.emitted.index_struct_operands}")
+        print(f"index struct operands yield-dependent: {result.emitted.index_struct_operands_yield}")
         print(f"data pointer immediates: {result.emitted.data_pointer_immediates}")
         print(f"tables skipped: {result.emitted.tables_skipped}")
         print(f"spc code bytes: {result.emitted.spc_code_bytes}")

@@ -72,7 +72,7 @@ For each chunk number, $00:BBBB reads four words at chunk × 8 with `LDA [$20],Y
 
 ### Collision (bank $15)
 
-$01:F1AA, $02:EEE0, $03:BE4B and $04:90D5 load the word at $7E:2000,X (a layer 1 block number) into Y, set `$10-$12` from $0B92-$0B94, and read `LDA [$10],Y` / `AND #$00FF`. One byte per block. Length: the largest block number in any chunk table that draws from the entry's layer 1 block table, plus one, but never past the next structure.
+`obj_1928_0c_tile_above` ($01:F1AA), $02:EEE0, $03:BE4B and $04:90D5 load the word at $7E:2000,X (a layer 1 block number) into Y, set `$10-$12` from $0B92-$0B94, and read `LDA [$10],Y` / `AND #$00FF`. One byte per block. Length: the largest block number in any chunk table that draws from the entry's layer 1 block table, plus one, but never past the next structure.
 
 ### Rule for lengths
 

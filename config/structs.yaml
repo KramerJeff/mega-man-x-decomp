@@ -13,32 +13,57 @@ structs:
     - {name: OBJ_PARAM, offset: 0x0B, size: 1}
     - {name: OBJ_SPAWN_FLAG_ADDR, offset: 0x0C, size: 2}
     - {name: OBJ_SCREEN_FLAGS, offset: 0x0E, size: 1}
+    - {name: OBJ_ANIM_FLAGS, offset: 0x0F, size: 1}
     - {name: OBJ_ATTR, offset: 0x11, size: 1}
     - {name: OBJ_SPRITE_LIST, offset: 0x12, size: 1}
+    - {name: OBJ_ANIM_TIMER, offset: 0x13, size: 1}
+    - {name: OBJ_ANIM_STEP, offset: 0x14, size: 2}
     - {name: OBJ_ANIM, offset: 0x16, size: 1}
     - {name: OBJ_FRAME, offset: 0x17, size: 1}
+    - {name: OBJ_TILE_BASE, offset: 0x18, size: 1}
     - {name: OBJ_X_SPEED, offset: 0x1A, size: 2}
     - {name: OBJ_Y_SPEED, offset: 0x1C, size: 2}
     - {name: OBJ_GRAVITY, offset: 0x1E, size: 1}
+    - {name: OBJ_X_ACCEL, offset: 0x1F, size: 1}
     - {name: OBJ_HITBOX, offset: 0x20, size: 2}
     - {name: OBJ_PREV_X, offset: 0x22, size: 2}
     - {name: OBJ_PREV_Y, offset: 0x24, size: 2}
+    - {name: OBJ_PROBE_X, offset: 0x29, size: 1}
+    - {name: OBJ_PROBE_Y, offset: 0x2A, size: 1}
+    - {name: OBJ_TERRAIN_FLAGS, offset: 0x2B, size: 1}
+    - {name: OBJ_WALL_TILE, offset: 0x2D, size: 1}
+    - {name: OBJ_VERTICAL_TILE, offset: 0x2E, size: 1}
     - {name: OBJ_SPRITE_SET, offset: 0x31, size: 2}
+    lists:
+    - {base: 0x0C38, stride: 0x20, count: 3}
+    - {base: 0x0C98, stride: 0x20, count: 12}
+    - {base: 0x0E18, stride: 0x40, count: 1}
+    - {base: 0x0E68, stride: 0x40, count: 15}
+    - {base: 0x1228, stride: 0x40, count: 8}
+    - {base: 0x1428, stride: 0x40, count: 8}
+    - {base: 0x1628, stride: 0x30, count: 16}
+    - {base: 0x1928, stride: 0x20, count: 31}
+    - {base: 0x1D08, stride: 0x10, count: 16}
   player:
     base: 0x0BA8
     fields:
     - {name: PLAYER_ACTIVE, offset: 0x00, size: 1}
     - {name: PLAYER_STATE, offset: 0x01, size: 1}
     - {name: PLAYER_SUB_STATE, offset: 0x02, size: 1}
+    - {name: PLAYER_STEP, offset: 0x03, size: 1}
     - {name: PLAYER_X_SUB, offset: 0x04, size: 1}
     - {name: PLAYER_X_POS, offset: 0x05, size: 2}
     - {name: PLAYER_Y_SUB, offset: 0x07, size: 1}
     - {name: PLAYER_Y_POS, offset: 0x08, size: 2}
     - {name: PLAYER_SCREEN_FLAGS, offset: 0x0E, size: 1}
+    - {name: PLAYER_ANIM_FLAGS, offset: 0x0F, size: 1}
     - {name: PLAYER_ATTR, offset: 0x11, size: 1}
     - {name: PLAYER_SPRITE_LIST, offset: 0x12, size: 1}
+    - {name: PLAYER_ANIM_TIMER, offset: 0x13, size: 1}
+    - {name: PLAYER_ANIM_STEP, offset: 0x14, size: 2}
     - {name: PLAYER_ANIM, offset: 0x16, size: 1}
     - {name: PLAYER_FRAME, offset: 0x17, size: 1}
+    - {name: PLAYER_TILE_BASE, offset: 0x18, size: 1}
     - {name: PLAYER_X_SPEED, offset: 0x1A, size: 2}
     - {name: PLAYER_Y_SPEED, offset: 0x1C, size: 2}
     - {name: PLAYER_GRAVITY, offset: 0x1E, size: 1}
@@ -46,5 +71,43 @@ structs:
     - {name: PLAYER_PREV_X, offset: 0x22, size: 2}
     - {name: PLAYER_PREV_Y, offset: 0x24, size: 2}
     - {name: PLAYER_HEALTH, offset: 0x27, size: 1}
+    - {name: PLAYER_PROBE_X, offset: 0x29, size: 1}
+    - {name: PLAYER_PROBE_Y, offset: 0x2A, size: 1}
+    - {name: PLAYER_TERRAIN_FLAGS, offset: 0x2B, size: 1}
+    - {name: PLAYER_CONTACT_FLAGS, offset: 0x2C, size: 1}
+    - {name: PLAYER_WALL_TILE, offset: 0x2D, size: 1}
+    - {name: PLAYER_VERTICAL_TILE, offset: 0x2E, size: 1}
+    - {name: PLAYER_FLOOR_SNAP_OFF, offset: 0x2F, size: 1}
+    - {name: PLAYER_INVULNERABLE, offset: 0x30, size: 1}
+    - {name: PLAYER_SPRITE_SET, offset: 0x31, size: 2}
     - {name: PLAYER_WEAPON, offset: 0x33, size: 1}
+    - {name: PLAYER_SHOT_COUNT, offset: 0x35, size: 1}
     - {name: PLAYER_PAD, offset: 0x36, size: 6}
+    - {name: PLAYER_SHOOT_POSE_TIMER, offset: 0x50, size: 1}
+    - {name: PLAYER_DASH_TIMER, offset: 0x52, size: 1}
+    - {name: PLAYER_DASH_MOMENTUM, offset: 0x55, size: 1}
+    - {name: PLAYER_DASH_KICK_TIMER, offset: 0x56, size: 1}
+    - {name: PLAYER_CHARGE_TIMER, offset: 0x57, size: 1}
+    - {name: PLAYER_CHARGE_STATE, offset: 0x58, size: 1}
+    - {name: PLAYER_SHOT_LEVEL, offset: 0x59, size: 1}
+    - {name: PLAYER_CHARGE_FLASH_TIMER, offset: 0x5A, size: 1}
+    - {name: PLAYER_CHARGE_LEVEL, offset: 0x5B, size: 1}
+    - {name: PLAYER_RUN_SPEED, offset: 0x5C, size: 2}
+    - {name: PLAYER_SOLID_FLAGS, offset: 0x5E, size: 1}
+    - {name: PLAYER_MAX_FALL_SPEED, offset: 0x5F, size: 2}
+    - {name: PLAYER_DASH_SHOT_COUNT, offset: 0x63, size: 1}
+    - {name: PLAYER_TERRAIN_OFF, offset: 0x64, size: 1}
+    - {name: PLAYER_SHOT_LIMIT, offset: 0x67, size: 1}
+    - {name: PLAYER_FACING, offset: 0x69, size: 1}
+    - {name: PLAYER_HIT_RECOVERY_TIMER, offset: 0x6B, size: 1}
+    - {name: PLAYER_SCRIPT_HOLD, offset: 0x6E, size: 1}
+    - {name: PLAYER_SHOOT_ANIM_OFFSET, offset: 0x6F, size: 1}
+    - {name: PLAYER_UNDERWATER, offset: 0x70, size: 1}
+    - {name: PLAYER_LOW_HEALTH_ANIM, offset: 0x73, size: 1}
+    - {name: PLAYER_PUSH_X_SPEED, offset: 0x79, size: 2}
+    - {name: PLAYER_CHARGE_SHOT_COUNT, offset: 0x7D, size: 1}
+    - {name: PLAYER_HADOUKEN_STEP, offset: 0x7F, size: 1}
+    - {name: PLAYER_HADOUKEN_TIMER, offset: 0x80, size: 1}
+    - {name: PLAYER_COPY_CHECK_COUNT, offset: 0x83, size: 1}
+    - {name: PLAYER_KNOCKDOWN_TIMER, offset: 0x85, size: 1}
+    - {name: PLAYER_FORCED_PAD, offset: 0x8C, size: 1}

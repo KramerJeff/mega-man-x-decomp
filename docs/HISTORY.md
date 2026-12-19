@@ -89,3 +89,46 @@ Bank $00 now lives in 26 files under `asm/engine/` (`config/layout.yaml`); `asm/
 | `asm/bank_00.asm` $00:F320-$00:FFA3 | `asm/engine/object_types.asm` |
 | `asm/bank_00.asm` $00:FFA4-$00:FFFF | `asm/bank_00.asm` (unchanged) |
 2026-12-18: Phase 3a Task 5 fix round 1: 26 more bank $00 names for the camera, BG2 scroll, stage select, scene, pause and text box states that notes gave only by address (184 in all); the action bit layout in `input.md` corrected; `docs/ISSUES.md` logs indexed `wram_weapon_energy` reads printed as `wram_sub_tanks+2,x`. Progress: named routines 311, documented routines 304. Operand counts and the three shifted sha1s unchanged.
+
+2026-12-18: Phase 3b Task 3 (research wave 15): the shared object helpers in banks $02 and $04 are named and split. 94 routines named in banks $02 and $04 (the 68 bank $02/$04 routines among the first 120 `name_queue` lines, the 12 that notes gave only by address, and 14 neighbours: `block_map_write`, `terrain_test_vertical`, `terrain_ceiling_probe`, `terrain_floor_probe` and ten `player_set_sub_state_*` siblings), 19 RAM ranges added (player sub-state, hit damage, terrain and contact flags, saved sub-state, the camera shake bytes and the three copy check counters), 10 `obj` and 10 `player` fields, `direct_pages` hints at 22 helper entries and through the terrain engine, and 58 `index_registers` hints in the terrain engine and the shot-hit loop. `tools/trace.py` now ignores forced hint values when it decides whether a routine keeps D or X for its caller. Notes added: `collision.md` and `animation.md`; `objects.md` gained the bank $02/$04 helper lists and the corrected copy check counters. Progress: named routines 311 to 405, documented routines 304 to 398, RAM names 190 to 209, named labels 344 to 438, documented labels 337 to 431. Counts: ram operands named 5290 to 5580, ram operands yield-dependent 4231 to 4409, struct operands named 9054 to 10656, index struct operands named 108 to 230, index struct operands yield-dependent 108 to 110; all other counts unchanged. Shifted `_00`, `_05` and `_1A` keep afdcece7, d67d9831 and 2bedf42a.
+
+The helpers now live in seven files under `asm/objects/` (`config/layout.yaml`).
+
+| Old file and range | New file |
+| --- | --- |
+| `asm/bank_02.asm` $02:8000-$02:806D | `asm/bank_02.asm` (unchanged) |
+| `asm/bank_02.asm` $02:806E-$02:8173 | `asm/objects/visibility.asm` |
+| `asm/bank_02.asm` $02:8174-$02:827C | `asm/objects/movement.asm` |
+| `asm/bank_02.asm` $02:827D-$02:82AB | `asm/bank_02.asm` (unchanged, `enemy_init_common`) |
+| `asm/bank_02.asm` $02:82AC-$02:83AF | `asm/objects/slots.asm` |
+| `asm/bank_02.asm` $02:83B0-$02:FFFF | `asm/bank_02.asm` (unchanged) |
+| `asm/bank_04.asm` $04:8000-$04:8EE9 | `asm/bank_04.asm` (unchanged) |
+| `asm/bank_04.asm` $04:8EEA-$04:8F51 | `asm/objects/animation.asm` |
+| `asm/bank_04.asm` $04:8F52-$04:909F | `asm/bank_04.asm` (unchanged) |
+| `asm/bank_04.asm` $04:90A0-$04:9A01 | `asm/objects/terrain.asm` |
+| `asm/bank_04.asm` $04:9A02-$04:9B02 | `asm/bank_04.asm` (unchanged) |
+| `asm/bank_04.asm` $04:9B03-$04:9F18 | `asm/objects/collision.asm` |
+| `asm/bank_04.asm` $04:9F19-$04:A080 | `asm/objects/player_control.asm` |
+| `asm/bank_04.asm` $04:A081-$04:FFFF | `asm/bank_04.asm` (unchanged) |
+
+2026-12-18: Phase 3b Task 4 (research wave 16): the player state machine and weapons in bank $01 are named and split. 178 names, 175 in bank $01 and 3 in bank $04 (`player_set_sub_state_1c`, `player_restore_sub_state_1c`, `player_set_sub_state_46`): the first 80 `name_queue --bank '$01'` lines, the handlers of the 36 sub-states behind `player_update`'s two jump tables (35 handlers: $1E and $46 share one), the bank $01 routines notes gave only by address, and the `player_enter_*`, effect and shot helpers those reach (17 of the names are labels that other routines enter with `JMP` or by falling through, not `JSR` starts). 12 RAM names added (`wram_player_step`, `wram_player_invulnerable`, `wram_player_charge_state`, `wram_player_max_fall_speed`, `wram_player_dash_shot_count`, `wram_player_shot_limit`, `wram_player_script_hold`, `wram_player_underwater`, `wram_player_charge_shot_count`, `wram_player_knockdown_timer`, `wram_shot_fired_type`, `wram_ending_flag`) and two renamed (`wram_player_blink_timer` to `wram_player_anim_timer`, `wram_player_state_flags` to `wram_player_solid_flags`). 33 `player` fields. No hints and no tool changes. Notes: `player.md` gained the state machine, its diagram, the fields and the helpers; `weapons.md` is new; `objects.md` gained the wave 16 bank $01 handler list; `checkpoint.md` and `stage_select.md` name their bank $01 routines; `docs/ISSUES.md` logs the `wram_armor_parts_data` overlap. Progress: named routines 405 to 567, documented routines 398 to 567, RAM names 209 to 221, named labels 438 to 617, documented labels 431 to 617. Counts: ram operands named 5580 to 5735, ram operands yield-dependent 4409 to 4560, struct operands named 10656 to 11079; all other counts unchanged. Shifted `_00`, `_05` and `_1A` keep afdcece7, d67d9831 and 2bedf42a.
+
+The player and weapon code now lives in nine files under `asm/player/` and `asm/weapons/` (`config/layout.yaml`).
+
+| Old file and range | New file |
+| --- | --- |
+| `asm/bank_01.asm` $01:8000-$01:812D | `asm/bank_01.asm` (unchanged) |
+| `asm/bank_01.asm` $01:812E-$01:82ED | `asm/player/update.asm` |
+| `asm/bank_01.asm` $01:82EE-$01:93B1 | `asm/player/states.asm` |
+| `asm/bank_01.asm` $01:93B2-$01:953F | `asm/weapons/fire.asm` |
+| `asm/bank_01.asm` $01:9540-$01:95D5 | `asm/bank_01.asm` (unchanged) |
+| `asm/bank_01.asm` $01:95D6-$01:971B | `asm/player/enter.asm` |
+| `asm/bank_01.asm` $01:971C-$01:97D1 | `asm/player/dash.asm` |
+| `asm/bank_01.asm` $01:97D2-$01:98FB | `asm/weapons/charge.asm` |
+| `asm/bank_01.asm` $01:98FC-$01:99D2 | `asm/bank_01.asm` (unchanged) |
+| `asm/bank_01.asm` $01:99D3-$01:9A6F | `asm/weapons/switch.asm` |
+| `asm/bank_01.asm` $01:9A70-$01:9A92 | `asm/bank_01.asm` (unchanged) |
+| `asm/bank_01.asm` $01:9A93-$01:9CDC | `asm/player/effects.asm` |
+| `asm/bank_01.asm` $01:9CDD-$01:A227 | `asm/bank_01.asm` (unchanged) |
+| `asm/bank_01.asm` $01:A228-$01:A7A2 | `asm/weapons/shots.asm` |
+| `asm/bank_01.asm` $01:A7A3-$01:FFFF | `asm/bank_01.asm` (unchanged) |

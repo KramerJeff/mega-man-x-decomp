@@ -17,6 +17,7 @@ from tools.hardware import HARDWARE
 from tools.layout import split_bank, write_lines
 from tools.emit_spc import BIAS_DEFINE, TABLE_SYMBOL, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
 from tools.rom import canonical, pc_or_none, snes_to_pc
+from tools.symbols import is_ram_address
 
 METASPRITE_BANKS = range(0x0D, 0x12)
 VECTORS_START = 0xFFE4
@@ -110,6 +111,8 @@ class Emitted(list):
     ram_operands_yield = 0
     hardware_operands_yield = 0
     struct_operands = 0
+    index_struct_operands = 0
+    index_struct_operands_yield = 0
     ram_defs = ()
     hardware_defs = ()
     struct_defs = ()
@@ -162,24 +165,44 @@ class RamNames:
         return None
 
 
-def ram_operand(ram, addr, db, mode):
+def ram_address(addr, db, mode):
     if mode in LONG_MODES:
-        if addr >> 16 not in (0x7E, 0x7F):
-            return None
-        return ram.name(addr)
+        return addr if is_ram_address(addr) else None
     if mode not in OPERAND_MODES:
         return None
+    if db is not None and 0x70 <= db <= 0x7D and addr < 0x8000:
+        return (db << 16) | addr
     if addr < 0x2000:
         if mode in INDEXED_ABSOLUTE and addr < 0x0100:
             return None
         if db == 0x7F:
-            return ram.name(0x7F0000 | addr)
+            return 0x7F0000 | addr
         if db is not None and (db in SYSTEM_BANKS or db == 0x7E):
-            return ram.name(0x7E0000 | addr)
+            return 0x7E0000 | addr
         return None
     if db in (0x7E, 0x7F):
-        return ram.name((db << 16) | addr)
+        return (db << 16) | addr
     return None
+
+
+def ram_operand(ram, addr, db, mode):
+    full = ram_address(addr, db, mode)
+    return ram.name(full) if full is not None else None
+
+
+INDEXED_BASE_MODES = ("absolute_x", "absolute_y", "long_x")
+
+
+def indexed_base_operand(symbols, symbol, addr, db, mode):
+    if mode not in INDEXED_BASE_MODES or symbols.ram.get(symbols.by_name.get(symbol)) != symbol:
+        return None
+    full = ram_address(addr, db, mode)
+    if full is None:
+        return None
+    distance = full - symbols.addr_for(symbol)
+    if abs(distance) > 0xFF:
+        return None
+    return symbol, f"{symbol}{distance:+d}" if distance else symbol
 
 
 def struct_operand(structs, offset, d):
@@ -196,12 +219,29 @@ def struct_operand(structs, offset, d):
     return name, f"{name}+{inner}" if inner else name
 
 
-def direct_operand(ram, structs, offset, d, mode):
+INDEX_REGISTER = {"direct_x": "x", "direct_y": "y", "absolute_x": "x", "absolute_y": "y"}
+
+
+def index_operand(structs, offset, regs, mode):
+    struct = structs.get(regs.get(INDEX_REGISTER[mode])) if regs else None
+    found = struct.field_at(offset) if struct is not None else None
+    if found is None:
+        return None
+    name, inner = found
+    return name, f"{name}+{inner}" if inner else name
+
+
+def direct_operand(ram, structs, offset, d, mode, regs=None):
     if mode not in DIRECT_MODES or d is None:
         return None
+    if mode == "direct_x_indirect" and d != 0:
+        return None
+    if mode in ("direct_x", "direct_y"):
+        if isinstance(d, int) and d == 0:
+            found = index_operand(structs, offset, regs, mode)
+            return ("index", *found) if found else None
+        return None
     if d == 0 and not isinstance(d, str):
-        if mode in ("direct_x", "direct_y"):
-            return None
         found = ram.name(0x7E0000 | offset)
         return ("ram", *found) if found else None
     found = struct_operand(structs, offset, d)
@@ -650,13 +690,16 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
     for instr in (i for group in placed.by_bank.values() for i in group):
         addr = instr.addr
         if instr.mode in DIRECT_MODES and addr not in overrides:
-            found = direct_operand(ram, structs, instr.operand, cm.direct_page.get(addr), instr.mode)
+            found = direct_operand(ram, structs, instr.operand, cm.direct_page.get(addr), instr.mode, cm.index_regs.get(addr))
             if found is None:
                 continue
             kind, base, text = found
             if kind == "ram":
                 ram_defs[base] = symbols.addr_for(base)
                 written.ram_operands += 1
+            elif kind == "index":
+                struct_defs[base] = offsets[base]
+                written.index_struct_operands += 1
             else:
                 struct_defs[base] = offsets[base]
                 written.struct_operands += 1
@@ -675,7 +718,20 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
         if db is None:
             db = cm.label_db(addr)
         from_keep = instr.mode not in LONG_MODES and cm.strict_db(addr) is None and addr in cm.keep_data_bank
-        found = ram_operand(ram, instr.operand, db, instr.mode)
+        if instr.mode in INDEXED_ABSOLUTE and instr.operand < 0x0100 and db is not None and (db in SYSTEM_BANKS or db == 0x7E):
+            found = index_operand(structs, instr.operand, cm.index_regs.get(addr), instr.mode)
+            if found is not None:
+                base, text = found
+                struct_defs[base] = offsets[base]
+                written.index_struct_operands += 1
+                written.index_struct_operands_yield += from_keep
+                operands[addr] = text
+                continue
+        found = None
+        if addr in cm.indexed_bases:
+            found = indexed_base_operand(symbols, cm.indexed_bases[addr], instr.operand, db, instr.mode)
+        if found is None:
+            found = ram_operand(ram, instr.operand, db, instr.mode)
         if found is not None:
             base, text = found
             ram_defs[base] = symbols.addr_for(base)

@@ -40,7 +40,7 @@ Verdict: not shiftable yet. The insert the plan uses, at $06:E3A0, still has 6 r
 
 ### Camera regions
 
-The routine at $01:F6B8 reads `camera_region_table` by `wram_level_id` (index 2 × $1F7A), adds 2 × the spawn parameter +$0B, and reads the second-level word with `LDA $0000,X` (DB $86). That word is a region record:
+`obj_1d08_00_load_region` ($01:F6B8) reads `camera_region_table` by `wram_level_id` (index 2 × $1F7A), adds 2 × the spawn parameter +$0B, and reads the second-level word with `LDA $0000,X` (DB $86). That word is a region record:
 
 - 4 words: right, left, bottom and top bounds. The routine skips the record when `wram_player_x_pos` ≥ word 0 or < word 1, or `wram_player_y_pos` ≥ word 2 or < word 3.
 - bytes, ended by $00: each byte n (1-70) selects entry n-1 of `camera_region_writes`, whose RAM address ($1E5E, $1E60, $1E68 or $1E6E) gets the value. These sit next to `wram_obj_camera_x` ($1E4D), so they are probably camera limits.

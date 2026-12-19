@@ -40,3 +40,5 @@ The other eight are not level entries. Entry 0 (`code_00BFFE`), entry 3 (`code_0
 | `stage_select_hdma_channels_add` | $C35F | Takes four free HDMA channel records and copies their setup from bank $06 with `MVN`, then fills the line count bytes of the $7F:D000/$7F:D100 tables with $90. |
 
 `$C21B` (unnamed) sets +$0E to $10 when +$03 is 0, the cursor is not 9, and the bit for the cursor in `data_069B8B` ($01, $80, $04, $08, $10, $40, $20, $02 for cursors 1-8) is set in +$0D. What +$0D holds was not found, so the routine stays unnamed.
+
+`stage_select_cursor_update` ($01:8000, named in Phase 3b wave 16) runs the cursor object at $0E68 with D = $0E68; `stage_select_state_chosen` and the input state call it every frame. Its first state sets the attributes and starts animation 0. After that, whenever $1E4C or $1E4F differs from the camera's last position, it puts the object at the X from `data_06A6B6` + $1E4C and the Y from `data_06A6BA` + $1E4F, snaps it to ($80, $70) with animation 1 when it is within $20 of that point, and otherwise starts animation 0. It then advances the animation and updates visibility.
