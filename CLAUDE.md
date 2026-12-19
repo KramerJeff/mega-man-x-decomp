@@ -18,7 +18,7 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m pytest -n 0` (the same suite run serially, about 100 seconds; `-p no:xdist` fails because `pytest.ini` passes `-n`)
 - `python -m pytest -m "not real_rom"` (fast edit loop, about 20 seconds; skips every test that uses the real ROM or the session `real_check` fixture)
 - `python -m tools.suggest [--bank $BB] [--limit N]`
-- `python -m tools.validate_hints` (checks every hint; must print nothing)
+- `python -m tools.validate_hints` (checks every hint; must print nothing); `--redundant` lists `direct_pages` and `index_registers` hints the tracker already proves, removing candidates one at a time (slow, about 15 minutes; not part of the gate)
 - `python tools/check_build.py [--no-emit]`
 - `python -m tools.trace`
 - `python -m tools.symbols export`

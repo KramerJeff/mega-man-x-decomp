@@ -1922,3 +1922,38 @@ def test_index_meet_uses_common_struct():
         structs=_variant_structs(),
     )
     assert cm.index_regs[0x9000] == {"x": "enemy"}
+
+
+def _x_and_d_caller():
+    return bytes.fromhex("A22816" "F4A80B" "2B" "200090" "A501" "BD0000" "60")
+
+
+def _run_probe(callee):
+    return trace(make_rom({0x8000: _x_and_d_caller(), 0x9000: callee}), [Entry(0x8000, True, False)], Hints(), structs=_index_structs())
+
+
+def test_shared_tail_plx_restores_wide_x():
+    entry_a = bytes.fromhex("0B" "DA" "08" "E220" "C210" "4C0092")
+    entry_b = bytes.fromhex("0B" "DA" "08" "C230" "E220" "4C0092")
+    tail = bytes.fromhex("28" "FA" "2B" "60")
+    chunks = {0x8000: _x_and_d_caller().replace(b"\x00\x90", b"\x00\x91"), 0x9000: entry_b, 0x9100: entry_a, 0x9200: tail}
+    cm = trace(make_rom(chunks), [Entry(0x8000, True, False), Entry(0x9000, False, True)], Hints(), structs=_index_structs())
+    assert cm.flags[0x9201] == (False, True)
+    assert cm.direct_page[0x800A] == 0x0BA8
+    assert cm.index_regs[0x800C] == {"x": "obj"}
+
+
+def test_plx_without_matching_phx_loses_x():
+    cm = _run_probe(bytes.fromhex("0B" "08" "28" "FA" "2B" "60"))
+    assert 0x800C not in cm.index_regs
+    assert 0x800A not in cm.direct_page
+
+
+def test_plx_after_pha_loses_x():
+    cm = _run_probe(bytes.fromhex("48" "FA" "60"))
+    assert 0x800C not in cm.index_regs
+
+
+def test_width_change_without_plp_loses_x():
+    cm = _run_probe(bytes.fromhex("DA" "E210" "FA" "C210" "60"))
+    assert 0x800C not in cm.index_regs

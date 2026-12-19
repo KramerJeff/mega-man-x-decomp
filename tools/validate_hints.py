@@ -1,12 +1,14 @@
+import argparse
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from tools.decode import decode, instr_size
 from tools.hints import HALF_LOADS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.symbols import load_symbols
-from tools.trace import trace_project
+from tools.structs import load_project_structs
+from tools.trace import track_direct_page, track_index_registers, trace_project
 
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
 ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
@@ -429,10 +431,39 @@ def validate(rom, hints, cm, symbols=None):
     return problems
 
 
+def redundant_hints(cm, hints, structs):
+    found = []
+    current = hints
+    for hint in list(hints.direct_pages):
+        at = canonical(hint.at)
+        wanted = hint.value if hint.struct is None else hint.struct
+        trial = replace(current, direct_pages=[h for h in current.direct_pages if h is not hint])
+        if track_direct_page(cm, trial, structs).get(at) == wanted:
+            found.append(Problem("redundant_direct_page", at, f"the tracker already computes {wanted} without it"))
+            current = trial
+    tracked = replace(cm, direct_page=track_direct_page(cm, current, structs))
+    for hint in list(hints.index_registers):
+        at = canonical(hint.at)
+        trial = replace(current, index_registers=[h for h in current.index_registers if h is not hint])
+        if track_index_registers(tracked, trial, structs).get(at, {}).get(hint.reg) == hint.struct:
+            found.append(Problem("redundant_index_register", at, f"the tracker already computes {hint.struct} without it"))
+            current = trial
+    return found
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--redundant", action="store_true")
+    args = parser.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rom = load_rom(rom_path())
-    problems = validate(rom, load_project_hints(root), trace_project(rom, root), load_symbols(os.path.join(root, "symbols")))
+    hints = load_project_hints(root)
+    cm = trace_project(rom, root)
+    if args.redundant:
+        for p in redundant_hints(cm, hints, load_project_structs(root)):
+            print(f"{p.kind} {fmt_addr(p.at)}: {p.detail}")
+        sys.exit(0)
+    problems = validate(rom, hints, cm, load_symbols(os.path.join(root, "symbols")))
     for p in problems:
         print(f"{p.kind} {fmt_addr(p.at)}: {p.detail}")
     sys.exit(1 if problems else 0)
