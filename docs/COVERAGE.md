@@ -1196,9 +1196,15 @@
 | objects/movement.asm | $02 | object_apply_accel_down_left ($02:8174) | enemy_init_common ($02:827D) | 265 |
 | objects/slots.asm | $02 | object_find_free_indexed ($02:82AC) | player_shot_type_0d ($02:83B0) | 260 |
 | objects/animation.asm | $04 | object_anim_advance ($04:8EEA) | palette_cycle_update ($04:8F52) | 104 |
+| objects/palette_and_sprites.asm | $04 | palette_cycle_update ($04:8F52) | object_probe_tile_long ($04:90A0) | 334 |
 | objects/terrain.asm | $04 | object_probe_tile_long ($04:90A0) | object_mark_player_contact_always ($04:9A02) | 2402 |
+| objects/walls_and_slopes.asm | $04 | object_mark_player_contact_always ($04:9A02) | enemy_contact_damage ($04:9B03) | 257 |
 | objects/collision.asm | $04 | enemy_contact_damage ($04:9B03) | player_set_sub_state_16 ($04:9F19) | 1046 |
 | objects/player_control.asm | $04 | player_set_sub_state_16 ($04:9F19) | object_angle_to_player ($04:A081) | 360 |
+| objects/helpers_bank_04.asm | $04 | object_angle_to_player ($04:A081) | boss_defeat_step ($04:A677) | 1526 |
+| objects/boss_defeat.asm | $04 | boss_defeat_step ($04:A677) | object_mark_player_contact ($04:AB56) | 1247 |
+| objects/platform_and_arc.asm | $04 | object_mark_player_contact ($04:AB56) | enemy_type_03 ($04:AE47) | 753 |
+| enemies/type_03.asm | $04 | enemy_type_03 ($04:AE47) | tile_patch_stage_offsets ($04:B8AC) | 2661 |
 | player/update.asm | $01 | player_update ($01:812E) | player_state_stand ($01:82EE) | 448 |
 | player/states.asm | $01 | player_state_stand ($01:82EE) | player_fire_keep_frame ($01:93B2) | 4292 |
 | weapons/fire.asm | $01 | player_fire_keep_frame ($01:93B2) | player_anim_step_keep_frame ($01:9540) | 398 |

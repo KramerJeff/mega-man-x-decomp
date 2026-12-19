@@ -41,3 +41,10 @@ D is the object at $0E68. States, table $ABB4:
 ## The ending (`ending_loop`, $A50A)
 
 `ending_setup` ($A538) is state 0 of the 8-state table at $A528: brightness 0, graphics lists $72, $74, $76 and $20, DMA list $6A (`vram_dma_list_queue`), palettes $12 and $1F4, then more set-up.
+
+## Wave 20 routines
+
+- Final stage clear (`$A028-$A509`): `final_stage_clear_play_music` ($A177), `final_stage_clear_wait_text` ($A1A1), `final_stage_clear_player_update` ($A1B4; states `final_stage_clear_player_wait` $A219, `final_stage_clear_player_done` $A241), `final_stage_clear_fortress_update` ($A242; states `final_stage_clear_fortress_hold` $A2A9, `final_stage_clear_fortress_done` $A2B6), `final_stage_clear_effects_update` ($A2B7), `final_stage_clear_effect_step` ($A2D6), `final_stage_clear_spawn_explosion` ($A300), `final_stage_clear_bg_obj_update` ($A35B; states `final_stage_clear_bg_obj_wait` $A3A5, `final_stage_clear_bg_obj_anim` $A41A, `final_stage_clear_bg_obj_done` $A42A), `final_stage_clear_cliff_update` ($A42B), `final_stage_clear_queue_armor_tiles` ($A45C), `final_stage_clear_set_hdma_table` ($A4F9).
+- Ending (`$A50A-$A637`): `ending_state_palette_2a` ($A5E3), `ending_state_palette_28` ($A5F6), `ending_state_palette_24` ($A609), `ending_state_done` ($A637).
+- Opening (`$A638-$AB99`): `opening_sub_wait_step_2` ($A758), `opening_sub_wait_step_3` ($A76A), `opening_sub_wait_step_4` ($A77C), `opening_sub_show_screen` ($A7A8), `opening_sub_fade_coldata` ($A849); `obj_1928_type_3d` states `obj_1928_3d_state_run` ($A96D; sub-states `obj_1928_3d_sub_1` $A9AA, `obj_1928_3d_sub_2` $AA16, `obj_1928_3d_sub_3` $AA82, `obj_1928_3d_sub_4` $AAEE, `obj_1928_3d_sub_4_end` $AB31) and `obj_1928_3d_state_delete` ($AB3E); `obj_1928_type_40` states `obj_1928_40_state_move` ($AB82) and `obj_1928_40_state_delete` ($AB96).
+- Weapon get (`$AB9A-$B070`): `weapon_get_sub_finish_wait` ($AEFA), `weapon_get_scroll_layers` ($AF16), `weapon_get_setup_player` ($AFC0).

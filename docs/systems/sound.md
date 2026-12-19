@@ -88,6 +88,27 @@ All in bank $00 (`engine/sound.asm`). Each takes the parameter in Y.
 
 `stage_check_pause` queues $FF with parameter $80 as the pause menu opens and `pause_menu_close` queues $FE with parameter $FF (`pause_menu.md`). `apu_queue_sound_at_object_long` has 195 callers in the object banks, so most sound effects from objects pan with their distance from the player.
 
+## Requests from the game
+
+Wave 20 (2026-12-19) audited every APU port ($2140-$2143) and sound queue (`wram_apu_*`) write in banks $00-$04. All CPU-side sound code lives in `asm/engine/sound.asm` (plus cold-boot initialization in `boot_task`).
+
+| Entry point | Address | Arguments | RAM / ports written | Callers by system |
+| --- | --- | --- | --- | --- |
+| `apu_upload` | $00:86C6 | A = upload number ($00-$48), Y = command ($F9/$FA) | `wram_apu_queue`, `wram_apu_queue_write`, `wram_apu_queue_read`, `wram_apu_handshake`, `APUIO0`-`APUIO3` | 5 (`boot_task` × 3, `apu_play_song`, `apu_upload_song_samples`) |
+| `apu_play_song` | $00:87B0 | A = song number ($10-$2F) | `wram_apu_loaded_song`, via `apu_upload` / `apu_queue_sound` | 7 (`boot_task`, `apu_play_song_long`, `title_screen_setup`, game modes × 3, `weapon_get_scene_setup`) |
+| `apu_play_song_long` | $00:87A2 | A = song number ($10-$2F), JSL | same as `apu_play_song` | 54 (bank $00 scenes/menus 7, bank $01 7, bank $02 3, bank $03 5, bank $07 9, bank $08 23) |
+| `apu_upload_song_samples` | $00:87D6 | Y = offset in `song_records` | via `apu_upload` ($F9) | 1 (`apu_play_song`) |
+| `apu_send_queued_command` | $00:8822 | none (called from NMI) | `wram_apu_handshake`, `wram_apu_queue_read`, `APUIO0`-`APUIO3` | 1 (`nmi_handler`) |
+| `apu_queue_command_ff` | $00:8867 | Y = fade parameter | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`stage_check_pause`) |
+| `apu_queue_command_fe` | $00:886D | Y = fade parameter | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`boot_task`) |
+| `apu_queue_command_f6` | $00:8873 | Y = fade speed | `wram_apu_queue`, `wram_apu_queue_write` | 9 (game modes, `stage_player_dead`, `stage_clear_fade_music`, `stage_clear_scene_play`, stage select, option mode, `password_entry_close`, `password_display_close`) |
+| `apu_queue_stop_all` | $00:8879 | Y = parameter | `wram_apu_queue`, `wram_apu_queue_write` | 5 (`boot_task`, `boot_check_skip`, `title_screen_wait_for_demo`, option mode × 2) |
+| `apu_queue_command_long` | $00:887F | A = command, Y = parameter, JSL | `wram_apu_queue`, `wram_apu_queue_write` | 39 (bank $00 7, bank $01 3, bank $02 1, bank $03 4, bank $04 `boss_defeat_state_hold` 1, bank $07 4, bank $08 19) |
+| `apu_queue_sound` | $00:888B | A = sound number (pan 0) | `wram_apu_queue`, `wram_apu_queue_write` | 16 (bank $00: boot, `apu_play_song`, attract, title, boss intro, death, pause × 2, opening, text box, option mode × 4) |
+| `apu_queue_command` | $00:888F | A = command, Y = parameter | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`apu_queue_command_long`, plus branches from `apu_queue_command_*` and fall-through from `apu_queue_sound`) |
+| `apu_queue_sound_at_object_long` | $00:88A2 | A = sound number, D = object slot, JSL | `wram_apu_queue`, `wram_apu_queue_write` | 195 (bank $01 20, bank $02 25, bank $03 41, bank $04 9, bank $07 47, bank $08 53) |
+| `apu_queue_sound_long` | $00:88CD | A = sound number (pan 0), JSL | `wram_apu_queue`, `wram_apu_queue_write` | 127 (bank $00 32, bank $01 48, bank $02 12, bank $03 11, bank $04 2, bank $07 8, bank $08 14) |
+
 ## Unknown
 
 - What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each: eight track pointers to eight bytes of $17, the empty-track byte, so they play nothing. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.

@@ -19,7 +19,7 @@ The whole block is `wram_sprite_lists` ($0920, $180 bytes).
 
 ## `oam_build` ($D56F)
 
-1. Runs three helpers at $D7CE, $D8F5 and $DA0E (not studied; $D7CE jumps on $1F11 and writes fixed sprites, so they look like screen overlays).
+1. Runs the three HUD bar builders: `hud_health_bar_update` ($D7CE, state in $1F11, hidden state `hud_health_bar_hidden` $D8EC), `hud_weapon_bar_update` ($D8F5, state in $1F12, hidden state `hud_weapon_bar_hidden` $D9F9) and `hud_boss_bar_update` ($DA0E, state in $1F10 when $1F0E is nonzero, hidden state `hud_boss_bar_hidden` $DA0D).
 2. Sets the data bank to $8D (the metasprite lists, `sprite_banks.md`).
 3. `oam_draw_lists_front` ($D5DF) draws lists 0, 1 and 2.
 4. `oam_draw_obj_list_0c38` ($D66B) draws the three $0C38-list objects that are active and on screen, then `oam_draw_player` ($D69C) draws the player at $0BA8 if its +$0E is set.

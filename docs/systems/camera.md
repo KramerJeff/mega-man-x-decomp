@@ -15,12 +15,12 @@ The stage select, the password screens and the final scene also point D at $1E48
 
 `camera_update` points D at $1E48 and:
 
-1. Runs the state from the table at $DE13 (state 4 is a lone `RTS`).
+1. Runs the state from the table at $DE13 (state 4 is `camera_state_frozen`, $DE3F, a lone `RTS`).
    - `camera_state_init` ($DE19), state 0: saves the position in +$22/+$24, copies the area limits +$0E, +$10, +$12, +$14 to +$16, +$18, +$20, +$26, sets +$0A to 2 and the step limit +$0C to 8, and goes to state 2.
    - `camera_state_follow` ($DE40), state 2: saves the position, then `camera_follow_player_y` ($DEBC) and `camera_follow_player_x` ($DE9D) move the camera so the player stays inside a dead zone (+$28-+$2A below the camera top, +$2C-+$2E right of its left edge). `camera_limit_step_x` ($DE7E) and `camera_limit_step_y` ($DE5F) cap the move at +$0C pixels a frame either way, and `camera_clamp_to_area` ($E0DE) ends the state.
    - `camera_clamp_to_area` keeps X between +$0E and +$10 and Y between +$12 and +$14. At the left or right limit it also pushes the player back inside the screen (8 pixels from the edge). When the camera sits at the bottom limit and the player, still alive, is more than $100 pixels below the camera top, it writes $7F to $0BCE and calls `player_take_damage` ($04:9F2F, `objects.md`), which kills the player.
 2. If bit 0 of +$30 is set, `camera_shake_x` ($E153); if bit 1, `camera_shake_y` ($E184). Each counts +$31 (or +$32) down to the end of the shake, flips a sign bit every +$36 (+$37) frames and adds +$3A (+$3B) to the position on alternate halves. At the end it clears its bit of +$30.
-3. Runs $E1B5 (area bounds, not studied).
+3. Runs `camera_approach_target_bounds` ($E1B5), stepping active area limits +$0E/+$10/+$12/+$14 toward target bounds +$16/+$18/+$20/+$26 by +$0A pixels a frame while keeping the player inside the dead zone.
 4. If +$00 is set, `bg1_draw_scroll_edges` (`bg_draw.md`).
 5. Copies X and Y to the BG1 scroll shadows.
 
@@ -33,8 +33,8 @@ The stage select, the password screens and the final scene also point D at $1E48
 | 0 | `bg2_scroll_state_init` $DF1A | Goes to state 2. |
 | 2 | `bg2_scroll_state_parallax` $DF23 | Parallax: `bg2_parallax_y` and `bg2_parallax_x` (half the camera position plus +$0A / +$0C), then `bg2_scroll_limit_step`. |
 | 4 | `bg2_scroll_state_offset` $DFB4 | Camera position plus +$0A / +$0C, then `bg2_scroll_limit_step`. |
-| 6 | `bg2_scroll_state_slide_in` $DFDA | Slide in: saves Y in +$1C, adds $100, then moves up 16 pixels a frame until it is back; then returns to the state saved in +$03 and clears `wram_bg2_slide_active` ($1F27). |
-| 8 | `bg2_scroll_state_redraw_rows` $E036 | Redraws the layer one row a frame (`bg2_draw_row_at`) while running the state saved in +$03, for 16 rows ($100 pixels), then returns to that state. |
+| 6 | `bg2_scroll_state_slide_in` $DFDA | Slide in: `bg2_scroll_slide_in_init` ($DFE3) saves Y in +$1C and adds $100, then state 2 moves up 16 pixels a frame until it is back, returns to the state saved in +$03 and clears `wram_bg2_slide_active` ($1F27). |
+| 8 | `bg2_scroll_state_redraw_rows` $E036 | `bg2_scroll_redraw_rows_init` ($E03F) snapshots the position; state 2 redraws the layer one row a frame (`bg2_draw_row_at`) while running the state saved in +$03, for 16 rows ($100 pixels), then returns to that state. |
 | $A | `bg2_scroll_state_redraw_columns` $E077 | Clears +$00, then redraws the layer one column a frame (`bg2_draw_column_at`) across $200 pixels. Meanwhile and afterwards it sets X to (camera X AND $1FF) + +$0A and Y to camera Y + +$0C; it never leaves this state by itself. |
 | $C | `bg2_scroll_state_frozen` $DF22 | Nothing. |
 | $E | `bg2_scroll_state_parallax_x` $DFC7 | Parallax X, camera Y plus +$0C, then `bg2_scroll_limit_step`. |

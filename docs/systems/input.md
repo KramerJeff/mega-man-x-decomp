@@ -18,7 +18,7 @@ NMI reads the joypads into `wram_pad1_*` and `wram_pad2_*` (`boot_and_interrupts
 
 `demo_pad_update` ($E2BC) is the demo's version: it keeps the same held / last frame / pressed layout but takes the held word from the recorded demo data that `title_screen_wait_for_demo` copied to $7F:8406 and on, instead of the pad. `demo_play` calls it. Its two states at $E3C1 and $E438 start and step the playback; $E3C1 copies the demo's start state, including the level, the checkpoint and the frame counter, from $7F:840A-$7F:840C, and calls `demo_load_progress` ($E4FF), which copies the sub tanks, maximum health, upgrades, heart tanks and weapon energies the demo was recorded with from $7F:8410 onward.
 
-`wram_demo_state` ($7F:8400) is the playback state; `demo_play` ends the demo when it reads 4 (`game_modes.md`).
+`wram_demo_state` ($7F:8400) is the playback state; `demo_play` ends the demo when it reads 4 (`game_modes.md`). `demo_pad_clear` ($E4AF) zeroes `wram_player_pad_data` (held, last frame and pressed).
 
 ## RAM
 

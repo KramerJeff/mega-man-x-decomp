@@ -20,14 +20,22 @@ Two kinds of collision run on objects: terrain tests against the layer 1 block m
 | `object_probe_tile_long` / `object_probe_tile` | $04:90A0 / $04:90A4 | Entered with D = the slot. Copies D to X, sets D = 0 and falls into `terrain_probe_tile`. Callers set the probe offset in +$29/+$2A first. |
 | `terrain_probe_tile` | $04:90B3 | With D = 0 and X = the slot, adds the signed probe offsets +$29 (`OBJ_PROBE_X`) and +$2A (`OBJ_PROBE_Y`) to the position in scratch $00/$02, finds the block with `block_map_offset_at`, and returns the tile byte of that block from the collision table at [`wram_stage_collision_ptr`]. |
 | `block_map_write_long` / `block_map_write` | $04:9111 / $04:9115 | Writes the word in scratch $08 into `wram_layer1_block_map` at the point in $00/$02. Used by enemy shot 9 (`enemy_shot_09_redraw_block`) to change a block. |
+| `block_map_inc_long` / `block_map_inc` | $04:9129 / $04:912D | Increments the layer 1 block number in `wram_layer1_block_map` at `wram_scratch`/`wram_scratch+2`. Called by `player_break_ceiling_block` and `player_break_wall_block`. |
+| `block_map_layer2_offset_at` | $04:915E | Same as `block_map_offset_at`, reading the layer 2 screen map at `$7E:EC00`. Called by `tile_patch_apply_at`. |
 | `block_map_offset_at_long` / `block_map_offset_at` | $04:9156 / $04:916A | Turns the point in scratch $00/$02 into an offset into `wram_layer1_block_map`. |
 | `terrain_test_walls` | $04:92AC | If the object moved horizontally, probes three points on the leading side of the terrain box (middle, upper, lower) through `terrain_wall_probe`, stopping at the first hit. |
 | `terrain_apply_push` | $04:9308 | If scratch $14 is set, writes the corrected position in $10/$12 back to +$05/+$08. |
 | `terrain_wall_probe` | $04:9315 | Reads the tile, stores it in +$2D (`OBJ_WALL_TILE`), and calls the handler for the tile type through `jtbl_04935D`. On a hit it sets bit 0 (probe to the right) or bit 1 (left) of +$2B and pushes the object out; otherwise it clears that bit. |
 | `terrain_test_vertical` | $04:91ED | Picks the ceiling test when the object moved up (or Y speed is positive with no movement) and the floor test otherwise. Each probes three points across the box (middle, left, right). |
 | `terrain_ceiling_probe` | $04:9473 | Tile into +$2E (`OBJ_VERTICAL_TILE`), handler through `jtbl_0494A9`; sets or clears bit 3 of +$2B. |
-| `terrain_floor_probe` | $04:95C4 | Tile into +$2E, handler through `jtbl_04961C` (floors and slopes); sets or clears bit 2 of +$2B. Scratch $08 holds a snap distance (4, 6 when $1F1C is set, 0 when +$2F is set) with bit 7 set for the middle probe. |
+| `terrain_floor_probe` | $04:95C4 | Tile into +$2E, then falls into `terrain_floor_dispatch` ($04:95E6) which runs `jtbl_04961C` (floors and slopes), sets or clears bit 2 of +$2B, and calls `terrain_floor_clear_player_flags` ($04:994C) on hit. Scratch $08 holds a snap distance (4, 6 when $1F1C is set, 0 when +$2F is set) with bit 7 set for the middle probe. |
 | `terrain_tile_empty` | $04:977A | `LDA #$00` / `RTS`: most entries of the three tile tables point here. |
+
+### Tile handlers (Wave 20)
+
+- Wall table `jtbl_04935D`: `terrain_wall_solid` ($04:93DD, tiles $35-$3D), `terrain_wall_ladder` ($04:93FF, tile $11), `terrain_wall_spike_armored` ($04:942B, tile $34), `terrain_wall_hazard_8` ($04:943F, tile $3E), `terrain_wall_spike_fatal` ($04:944B, tile $3F).
+- Ceiling table `jtbl_0494A9`: `terrain_ceiling_air` ($04:9529, tiles $00/$0F/$10), `terrain_ceiling_solid` ($04:9542, tiles $35-$3D), `terrain_ceiling_water` ($04:9557, tiles $0D/$0E), `terrain_ceiling_tile_11` ($04:9575, tile $11), `terrain_ceiling_spike_armored` ($04:957C, tile $34), `terrain_ceiling_hazard_8` ($04:9590, tile $3E), `terrain_ceiling_spike_fatal` ($04:959C, tile $3F).
+- Floor table `jtbl_04961C`: `terrain_floor_air` ($04:969C), `terrain_floor_solid` ($04:96B5), 1:2 slopes `terrain_floor_slope_up_half_lo` ($04:96D3), `terrain_floor_slope_up_half_hi` ($04:96EB), `terrain_floor_slope_down_half_hi` ($04:9733), `terrain_floor_slope_down_half_lo` ($04:9745), 1:4 slopes `terrain_floor_slope_up_quarter_0` ($04:977D), `terrain_floor_slope_up_quarter_1` ($04:9781), `terrain_floor_slope_up_quarter_2` ($04:9785), `terrain_floor_slope_up_quarter_3` ($04:9789), `terrain_floor_slope_down_quarter_3` ($04:97CD), `terrain_floor_slope_down_quarter_2` ($04:97D1), `terrain_floor_slope_down_quarter_1` ($04:97D5), `terrain_floor_slope_down_quarter_0` ($04:97D9), `terrain_floor_reprobe_above` ($04:9816), `terrain_floor_water` ($04:987E), `terrain_floor_spike_armored` ($04:989C), `terrain_floor_hazard_8` ($04:98B0), `terrain_floor_spike_fatal` ($04:98BC), `terrain_floor_conveyor_right` ($04:98FA), `terrain_floor_conveyor_left` ($04:9908), `terrain_floor_tile_11` ($04:992C).
 
 Tile types are the low 6 bits of the collision byte. $34-$3F are solid walls in `jtbl_04935D`; the other two tables pick ceilings, floors and the slope shapes.
 
@@ -38,7 +46,8 @@ Tile types are the low 6 bits of the collision byte. $34-$3F are solid walls in 
 | Routine | Address | What it does |
 | --- | --- | --- |
 | `player_test_ceiling` | $04:9958 | Tests for a solid tile above the player's head. Tile $3C passes when bit 0 of `wram_upgrade_flags` is set. |
-| `player_test_wall_near` | $04:9A24 | Looks for a wall within 8 pixels on each side: right gives Y = 0, left gives Y = $40. |
+| `player_test_wall_ahead` | $04:99AF | Probes upper and lower wall points in front of the player's facing direction and checks `PLAYER_CONTACT_FLAGS` bits 0/1. |
+| `player_test_wall_near` | $04:9A24 | Calls `player_test_wall_right` ($04:9A36) and `player_test_wall_left` ($04:9A43) to look for a wall within 8 pixels on each side: right gives Y = 0, left gives Y = $40. |
 | `object_floor_slope_class` | $04:9AAB | Turns the floor tile in +$2E into a slope class. |
 | `object_floor_slope_index` | $04:9ACD | The same class, mirrored by the X speed sign or the facing through the table at $06:BB9A. |
 
@@ -48,9 +57,11 @@ Tile types are the low 6 bits of the collision byte. $34-$3F are solid walls in 
 
 | Routine | Address | What it does |
 | --- | --- | --- |
-| `enemy_contact_damage` | $04:9B03 | If the enemy has health (+$27), is on screen and $1F0C is 0, tests it against the player ($0BA8), or against the ride armor ($0E18) when the player rides one. A player hit goes to $04:9D07: the damage copy check (`objects.md`), then health minus the enemy's +$26 and sub-state $0E (hurt) or $0C (dead). A ride armor hit goes to $04:9D83. |
+| `enemy_contact_damage` | $04:9B03 | If the enemy has health (+$27), is on screen and $1F0C is 0, tests it against the player ($0BA8), or against the ride armor ($0E18) when the player rides one. A player hit goes to `enemy_contact_hit_player` ($04:9D07): the damage copy check (`objects.md`), then health minus the enemy's +$26 and sub-state $0E (hurt) or $0C (dead). A ride armor hit goes to `enemy_contact_hit_ride_armor` ($04:9D83). `player_apply_hit_damage` ($04:9F2A) is the shared tail of `player_take_damage` without entering the hurt state. |
 | `enemy_test_player_shots` | $04:9B43 | Loops over the player shot list $1228-$1427 and calls `enemy_take_shot_hit` on the first active shot that overlaps. |
-| `enemy_take_shot_hit` | $04:9E15 | Entered with X = the shot slot. Saves X in $1F1E, looks up the damage the shot type does to this enemy in `damage_table_offsets` ($06:EF37, `bank_06.md`) and applies it. |
+| `enemy_test_other_enemies` | $04:9B7E | Loops over the enemy list $0E68-$1227 (skipping self) and returns the first overlapping enemy's type in A and slot in `wram_scratch`. |
+| `object_test_enemy_shots` | $04:9BC8 | Loops over the enemy shot list $1428-$1627; deletes an overlapping shot whose +$28 is nonzero (returning 1), or returns with N set when +$28 is 0. |
+| `enemy_take_shot_hit` | $04:9E15 | Entered with X = the shot slot. Saves X in $1F1E, looks up the damage the shot type does to this enemy in `damage_table_offsets` ($06:EF37, `bank_06.md`) and applies it, calling `object_hitbox_overlap_center` ($04:A54E) for the hit spark position. Special negative entries dispatch `jtbl_049EEA`: `enemy_shot_hit_deflect` ($04:9EEE) and `enemy_shot_hit_absorb` ($04:9F10). |
 | `object_mark_player_contact` | $04:AB56 | If bit 7 of `wram_player_contact_flags` ($0BD4) is clear and the object overlaps the player, sets bit 7 and bit 6 by side. |
 | `object_mark_player_contact_always` | $04:9A02 | The same without the bit 7 test. |
 | `enemy_28_mark_player_contact` | $02:D87C | The same with hitbox $CD96 swapped in for the test. |

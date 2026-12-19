@@ -703,3 +703,12 @@ Other stops:
 - $01:A274, $01:A290: targets of the broken calls above.
 
 Code bytes are 192,568 of 1,572,864. Not yet looked at: what each type is, the objects at $1E48 and $1E88, `player_update`, the sprite queue behind `object_update_visibility`, and code only reached through pointers in data (for example level scripts).
+
+## Bank $04 helpers and empty type stubs (Wave 20)
+
+- Enemy item drops (`jtbl_04A39C` in `objects/helpers_bank_04.asm`): `enemy_drop_item_01_0` ($04:A3AC, weapon energy param 0), `enemy_drop_item_01_1` ($04:A3B0, weapon energy param 1), `enemy_drop_item_02_0` ($04:A3B5, item type 2 param 0), `enemy_drop_item_02_2` ($04:A3B9, item type 2 param 2), `enemy_drop_extra_life_jump` ($04:A3BE -> `enemy_drop_extra_life` $04:A3FC, item type 4), `enemy_drop_item_05_jump` ($04:A3C1, item type 5).
+- `object_spawn_enemy_4a` ($04:A44A): spawns enemy type `$4A` at caller's X/Y.
+- Boss defeat states (`boss_defeat_step`, `jtbl_04A67C` in `objects/boss_defeat.asm`): `boss_defeat_state_hold` ($04:A696), `boss_defeat_state_tint_red` ($04:A6D5), `boss_defeat_state_flash_wait` ($04:A793), `boss_defeat_state_restore_tint` ($04:A7CA), `boss_defeat_state_flash_white` ($04:A7FC), `boss_defeat_state_fade_to_white` ($04:A833), `boss_defeat_state_fade_boss_white` ($04:A921), `boss_defeat_state_restore_palette` ($04:A967), `boss_defeat_award_weapon` ($04:A9EF), `boss_defeat_state_done` ($04:AA45).
+- `prng_step_signed_count` ($04:AC35, `objects/platform_and_arc.asm`): randomly steps a signed counter (1..2 or $81..$82) and flips sign at 3.
+- `object_solve_arc_speed` ($04:ACBE, `objects/platform_and_arc.asm`): binary searches `data_06BBD7` using `arc_solver_lookup_velocity` ($04:ADF5), `arc_solver_flight_time` ($04:AD75) and `arc_solver_test_x_reach` ($04:AD54) to compute initial X/Y velocity for a parabolic arc.
+- Empty `RTS` type-table stubs in `engine/object_types.asm`: `item_type_06_stub` ($00:F368), `obj_1928_type_00_stub` ($00:F445), `obj_1928_type_14_stub` ($00:F4A5), `obj_1928_type_15_stub` ($00:F4A6), `obj_1928_type_1d_stub` ($00:F4CA), `enemy_type_00_stub` ($00:F9B5).

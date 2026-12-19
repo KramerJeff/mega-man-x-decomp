@@ -22,7 +22,7 @@ The weapon menu that opens when the player presses the pause action during a sta
 | --- | --- | --- |
 | 0 | $C43E | Saves $0300-$03FF (the first half of `wram_palette_buffer`) to $7F:C000, clears +$21 and the BG1 scroll shadows, then sets up the menu screen (not studied further). |
 | 2 | $C4C6 | Fades in with `fade_in_steps` (X = 1, Y = 2), then state 4. Calls `pause_armor_parts_show`. |
-| 4 | $C4DB | Input. Calls `pause_armor_parts_show` each frame. |
+| 4 | `pause_menu_state_active` ($C4DB) | Calls `pause_armor_parts_show` each frame, then dispatches `jtbl_00C4E3`: sub-state 0 is `pause_menu_sub_select` ($C4E7 -> `pause_menu_handle_input`, $C67F). |
 | 6 | `pause_menu_close` ($C4ED) | Queues command $FE with parameter $FF (`apu_queue_command_long`), fades out (plain `fade_out` when +$21 is set, otherwise the fast fade), restores the camera position from +$05/+$08 and continues the close. |
 
 ## Weapon cursor
@@ -48,3 +48,18 @@ The fixed values $0B, $0C and $0D are the menu's other entries. `pause_weapon_hd
 | `pause_armor_part_update` | $C910 | Object step with D = the slot: on the first call places it at X $80, Y $A0, sets +$16 from `data_06A03A` by the parameter, attributes $33, and starts animation $22 ($04:8F07); then refreshes its visibility each frame. |
 
 The four bytes at $1F83 are taken to be the sub tanks because the menu draws them as four tanks whose fill is the low four bits, shown only once bit 7 is set.
+
+## Screen setup, restore and helpers (Wave 20)
+
+| Routine | Address | What it does |
+| --- | --- | --- |
+| `pause_menu_load_screen` | $C57A | Blanks screen, backs up VRAM $5800 via `pause_menu_backup_vram_5800`, loads pause graphics/palettes and decompresses stage icon tiles. |
+| `pause_menu_restore_stage` | $C601 | Blanks screen, restores VRAM $5800 via `pause_menu_restore_vram_5800`, redraws BG1 and reloads stage tiles and palettes. |
+| `pause_menu_can_escape_stage` | $C93C | Returns with carry/flags set for stages 1-8 when the stage's boss is already beaten. |
+| `pause_menu_save_hdma` / `pause_menu_restore_hdma` | $C958 / $C985 | Copies the `$0AA1` HDMA channel table to/from `$7F:B600`; `save` clears HDMA channels and `HDMAEN`. |
+| `pause_menu_save_ppu_state` / `pause_menu_restore_ppu_state` | $C998 / $CA1B | Saves/restores screen layers, color math, `BGMODE`, `NMI` frame mode and player/`$0C38` attributes around the menu. |
+| `pause_menu_draw_weapon_bars` | $CA80 | Writes weapon energy bar tiles directly to VRAM using `data_06A0F3`. |
+| `pause_menu_draw_lives` | $CC0B | Writes the two-tile lives digit to VRAM `$5AD9`/`$5AF9`. |
+| `pause_menu_compact_sub_tanks` | $CDA1 | Shifts non-empty sub-tanks left in `wram_sub_tanks` after an earlier tank is drained. |
+| `pause_menu_backup_vram_5800` / `pause_menu_restore_vram_5800` | $CDC5 / $CDF8 | DMAs `$1000` bytes between VRAM `$5800` and `$7F:A400`. |
+| `pause_menu_apply_weapon` | $CE28 | When the selected weapon changes, calls `pause_menu_release_held_pickups` ($CE81, clears +$28 on active pickups), updates `wram_player_weapon`, queues weapon VRAM/palette, cancels active shots and updates `wram_player_shot_limit`. |
