@@ -3133,6 +3133,87 @@ static bool test_player_helpers_bank_01(Snes *snes, const uint8_t *rom, size_t r
     return true;
 }
 
+static void init_player_state_base(MmxState *in, const uint8_t *rom, size_t rom_size) {
+    init_state(in, rom, rom_size);
+    in->dp = 0x0BA8u;
+    in->db = 0x86u;
+    in->m8 = true;
+    in->x8 = true;
+    mmx_wram_w16(in, 0x0BA8u + OBJ_X_POS, 0x0080u);
+    mmx_wram_w16(in, 0x0BA8u + OBJ_Y_POS, 0x0080u);
+    mmx_wram_w16(in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+    mmx_wram_w16(in, 0x0BA8u + PLAYER_RUN_SPEED, 0x0178u);
+    mmx_wram_w16(in, 0x0BA8u + PLAYER_MAX_FALL_SPEED, 0xFA80u);
+    mmx_wram_w8(in, 0x0BA8u + PLAYER_FACING, 0x40u);
+    mmx_wram_w8(in, 0x0BA8u + PLAYER_SHOOT_ANIM_OFFSET, 0x22u);
+    mmx_wram_w8(in, 0x0BA8u + PLAYER_SHOOT_POSE_TIMER, 0xFFu);
+    mmx_wram_w8(in, 0x0BA8u + PLAYER_SOLID_FLAGS, 0x04u);
+    setup_terrain_tile(in, 0x7000u, 0x00u);
+}
+
+static bool test_player_states_part1(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    struct {
+        const char *name;
+        uint32_t addr;
+        void (*fn)(MmxState *);
+        uint8_t sub;
+        uint8_t step;
+        uint8_t pad1;
+        uint8_t pad5;
+        uint8_t solid;
+    } cases[] = {
+        { "stand_init", 0x0182EEu, player_state_stand, 0x00u, 0x00u, 0x00u, 0x00u, 0x04u },
+        { "stand_walk", 0x0182EEu, player_state_stand, 0x00u, 0x02u, 0x01u, 0x00u, 0x04u },
+        { "stand_jump", 0x0182EEu, player_state_stand, 0x00u, 0x02u, 0x80u, 0x80u, 0x04u },
+        { "stand_fall", 0x0182EEu, player_state_stand, 0x00u, 0x02u, 0x00u, 0x00u, 0x00u },
+        { "walk_start_init", 0x01839Du, player_state_walk_start, 0x02u, 0x00u, 0x01u, 0x00u, 0x04u },
+        { "walk_init", 0x018408u, player_state_walk, 0x04u, 0x00u, 0x01u, 0x00u, 0x04u },
+        { "walk_jump", 0x018408u, player_state_walk, 0x04u, 0x02u, 0x81u, 0x80u, 0x04u },
+        { "jump_init", 0x018486u, player_state_jump, 0x06u, 0x00u, 0x81u, 0x00u, 0x00u },
+        { "jump_release", 0x018486u, player_state_jump, 0x06u, 0x02u, 0x00u, 0x00u, 0x00u },
+        { "fall_init", 0x018522u, player_state_fall, 0x08u, 0x00u, 0x01u, 0x00u, 0x00u },
+        { "fall_land", 0x018522u, player_state_fall, 0x08u, 0x02u, 0x00u, 0x00u, 0x04u },
+        { "land_init", 0x018600u, player_state_land, 0x0Au, 0x00u, 0x00u, 0x00u, 0x04u },
+        { "hurt_init", 0x01865Bu, player_state_hurt, 0x0Eu, 0x00u, 0x00u, 0x00u, 0x00u },
+        { "hurt_step", 0x01865Bu, player_state_hurt, 0x0Eu, 0x02u, 0x00u, 0x00u, 0x04u },
+        { "wall_kick_init", 0x018718u, player_state_wall_kick, 0x10u, 0x00u, 0x80u, 0x00u, 0x00u },
+        { "wall_kick_rise", 0x018718u, player_state_wall_kick, 0x10u, 0x04u, 0x80u, 0x00u, 0x00u },
+        { "wall_slide_init", 0x01883Eu, player_state_wall_slide, 0x12u, 0x00u, 0x01u, 0x00u, 0x01u },
+        { "dash_init", 0x01890Eu, player_state_dash, 0x14u, 0x00u, 0x01u, 0x00u, 0x04u },
+        { "dash_end_init", 0x0189AAu, player_state_dash_end, 0x20u, 0x00u, 0x00u, 0x00u, 0x04u },
+        { "warp_in_start", 0x0189FAu, player_state_warp_in, 0x22u, 0x00u, 0x00u, 0x00u, 0x00u },
+        { "warp_in_fall", 0x0189FAu, player_state_warp_in, 0x22u, 0x02u, 0x00u, 0x00u, 0x04u },
+        { "dead_init", 0x018A4Fu, player_state_dead, 0x0Cu, 0x00u, 0x00u, 0x00u, 0x00u },
+        { "dead_flash", 0x018A4Fu, player_state_dead, 0x0Cu, 0x02u, 0x00u, 0x00u, 0x00u },
+        { "dead_orbs", 0x018A4Fu, player_state_dead, 0x0Cu, 0x04u, 0x00u, 0x00u, 0x00u },
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_player_state_base(&in, rom, rom_size);
+        mmx_wram_w8(&in, 0x0BA8u + OBJ_SUB_STATE, cases[i].sub);
+        mmx_wram_w8(&in, 0x0BA8u + PLAYER_STEP, cases[i].step);
+        mmx_wram_w8(&in, 0x0BA8u + PLAYER_PAD + 1u, cases[i].pad1);
+        mmx_wram_w8(&in, 0x0BA8u + PLAYER_PAD + 5u, cases[i].pad5);
+        mmx_wram_w8(&in, 0x0BA8u + PLAYER_SOLID_FLAGS, cases[i].solid);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_SPEED, 0x0400u);
+        mmx_wram_w8(&in, 0x0BA8u + 0x4Eu, 0x04u);
+        mmx_wram_w8(&in, 0x0BA8u + 0x4Fu, 0x40u);
+        mmx_wram_w8(&in, 0x0BA8u + 0x8Bu, 0x01u);
+        if (!run_rom_routine(snes, &in, cases[i].addr, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        cases[i].fn(&actual);
+        if (!compare_states(cases[i].name, &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -3250,6 +3331,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_player_helpers_bank_01(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_player_states_part1(snes, rom, rom_size)) {
         failures++;
     }
 

@@ -2,14 +2,20 @@
 
 void player_set_state_speed(MmxState *s) {
     uint8_t sub = mmx_dp_r8(s, OBJ_SUB_STATE);
-    mmx_wram_w8(s, WRAM_SCRATCH, sub);
+    if (s->m8) {
+        mmx_wram_w8(s, WRAM_SCRATCH, sub);
+    } else {
+        mmx_wram_w16(s, WRAM_SCRATCH, mmx_dp_r16(s, OBJ_SUB_STATE));
+    }
     uint8_t idx = (uint8_t)((sub << 1) + sub);
     uint16_t xspd = mmx_rom_r16(s, s->db, (uint16_t)(0xB9B1u + idx));
     if (!(mmx_dp_r8(s, PLAYER_FACING) & 0x40u)) {
         xspd = (uint16_t)(0u - xspd);
     }
     mmx_dp_w16(s, OBJ_X_SPEED, xspd);
-    mmx_dp_w16(s, OBJ_Y_SPEED, mmx_rom_r16(s, s->db, (uint16_t)(0xB9B3u + idx)));
+    uint16_t yspd = mmx_rom_r16(s, s->db, (uint16_t)(0xB9B3u + idx));
+    s->a = yspd;
+    mmx_dp_w16(s, OBJ_Y_SPEED, yspd);
     mmx_dp_w8(s, OBJ_GRAVITY, mmx_rom_r8(s, s->db, (uint16_t)(0xB9B5u + idx)));
     if (mmx_rom_r8(s, 0x81u, 0x853Du) != mmx_rom_r8(s, 0x81u, 0x9674u)) {
         mmx_wram_w8(s, WRAM_COPY_CHECK_STATE_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_COPY_CHECK_STATE_COUNT) | 0x80u));
@@ -21,8 +27,12 @@ void player_face_dpad(MmxState *s) {
     uint8_t pad = mmx_dp_r8(s, PLAYER_PAD + 1u);
     if (pad & 0x02u) {
         mmx_dp_w8(s, PLAYER_FACING, 0x00u);
+        s->z = false;
     } else if (pad & 0x01u) {
         mmx_dp_w8(s, PLAYER_FACING, 0x40u);
+        s->z = false;
+    } else {
+        s->z = true;
     }
 }
 
@@ -668,6 +678,7 @@ void player_steer_x(MmxState *s) {
         if ((mmx_dp_r8(s, PLAYER_FACING) & 0x40u) == 0u) {
             spd = (uint16_t)(0u - spd);
         }
+        s->a = spd;
         mmx_dp_w16(s, OBJ_X_SPEED, spd);
     }
 
