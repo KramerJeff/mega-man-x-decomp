@@ -1550,6 +1550,118 @@ static bool test_dma_and_weapon_switch(Snes *snes, const uint8_t *rom, size_t ro
     return true;
 }
 
+static bool test_player_enter_and_dash(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    static const uint8_t wall_tiles[] = {0x00, 0x35};
+    for (size_t i = 0; i < 2; i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        mmx_dp_w16(&in, OBJ_X_POS, 0x0134u);
+        mmx_dp_w16(&in, OBJ_Y_POS, 0x0258u);
+        mmx_dp_w16(&in, OBJ_HITBOX, 0x8000u);
+        mmx_dp_w8(&in, OBJ_ATTR, 0x40u);
+        mmx_wram_w16(&in, WRAM_STAGE_COLLISION_PTR, 0xC000u);
+        mmx_wram_w8(&in, WRAM_STAGE_COLLISION_PTR + 2u, 0x7Eu);
+        mmx_wram_w8(&in, 0xC000u, wall_tiles[i]);
+        if (!run_rom_routine(snes, &in, 0x0499AFu, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_test_wall_ahead(&actual);
+        if (expected.c != actual.c || !compare_states("player_test_wall_ahead", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    static const RoutineEntry enters[] = {
+        {"player_set_state_speed", 0x019934u, player_set_state_speed},
+        {"player_face_dpad", 0x019580u, player_face_dpad},
+        {"player_enter_stand", 0x0195D6u, player_enter_stand},
+        {"player_enter_walk", 0x0195E1u, player_enter_walk},
+        {"player_enter_jump", 0x0195ECu, player_enter_jump},
+        {"player_enter_fall", 0x019662u, player_enter_fall},
+        {"player_enter_land", 0x01966Fu, player_enter_land},
+        {"player_enter_hurt", 0x019686u, player_enter_hurt},
+        {"player_enter_wall_kick", 0x019691u, player_enter_wall_kick},
+        {"player_enter_wall_slide", 0x0196A3u, player_enter_wall_slide},
+        {"player_enter_dash", 0x0196C3u, player_enter_dash},
+        {"player_enter_frozen", 0x0196CCu, player_enter_frozen},
+        {"player_kill", 0x0196D5u, player_kill},
+        {"player_enter_stage_clear", 0x0196E6u, player_enter_stage_clear},
+        {"player_enter_ladder_grab", 0x0196EFu, player_enter_ladder_grab},
+        {"player_enter_ladder_top_exit", 0x0196F8u, player_enter_ladder_top_exit},
+        {"player_enter_ladder_top_enter", 0x019701u, player_enter_ladder_top_enter},
+        {"player_enter_ladder", 0x01970Au, player_enter_ladder},
+        {"player_enter_dash_end", 0x019713u, player_enter_dash_end},
+    };
+    for (size_t r = 0; r < sizeof(enters) / sizeof(enters[0]); r++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        in.y = 0x0040u;
+        mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+        mmx_dp_w8(&in, 0x03u, 0x05u);
+        mmx_dp_w8(&in, PLAYER_HEALTH, 0x10u);
+        mmx_dp_w8(&in, PLAYER_DASH_MOMENTUM, 0x01u);
+        mmx_dp_w8(&in, PLAYER_PAD + 1u, 0x01u);
+        mmx_dp_w16(&in, OBJ_X_SPEED, 0x01C8u);
+        mmx_dp_w8(&in, 0x69u, 0x40u);
+        if (!run_rom_routine(snes, &in, enters[r].addr, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        enters[r].fn(&actual);
+        if (!compare_states(enters[r].name, &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    for (uint8_t step = 0; step <= 2; step += 2) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        mmx_wram_w8(&in, WRAM_UPGRADE_FLAGS, 0x08u);
+        mmx_dp_w8(&in, 0x54u, step);
+        mmx_dp_w8(&in, 0x53u, 0x01u);
+        mmx_dp_w8(&in, 0x51u, 0x05u);
+        mmx_dp_w8(&in, PLAYER_PAD + 5u, 0x01u);
+        mmx_dp_w8(&in, PLAYER_PAD + 1u, 0x01u);
+        mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+        mmx_dp_w16(&in, OBJ_HITBOX, 0x8000u);
+        mmx_wram_w16(&in, WRAM_STAGE_COLLISION_PTR, 0xC000u);
+        mmx_wram_w8(&in, WRAM_STAGE_COLLISION_PTR + 2u, 0x7Eu);
+        if (!run_rom_routine(snes, &in, 0x01971Cu, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_double_tap_dash(&actual);
+        if (!compare_states("player_double_tap_dash", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    mmx_wram_w8(&in, WRAM_UPGRADE_FLAGS, 0x08u);
+    mmx_dp_w8(&in, PLAYER_PAD + 4u, 0x80u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0x8000u);
+    mmx_wram_w16(&in, WRAM_STAGE_COLLISION_PTR, 0xC000u);
+    mmx_wram_w8(&in, WRAM_STAGE_COLLISION_PTR + 2u, 0x7Eu);
+    if (!run_rom_routine(snes, &in, 0x019793u, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_dash_button(&actual);
+    if (!compare_states("player_dash_button", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -1640,6 +1752,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_dma_and_weapon_switch(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_player_enter_and_dash(snes, rom, rom_size)) {
         failures++;
     }
 

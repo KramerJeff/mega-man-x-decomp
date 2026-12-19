@@ -115,3 +115,38 @@ void block_map_inc(MmxState *s) {
 void block_map_inc_long(MmxState *s) {
     block_map_inc(s);
 }
+
+void player_test_wall_ahead(MmxState *s) {
+    uint16_t hb = mmx_dp_r16(s, OBJ_HITBOX);
+    uint8_t bank = s->db;
+    uint8_t attr = mmx_dp_r8(s, OBJ_ATTR);
+    uint8_t w = (uint8_t)(mmx_rom_r8(s, bank, (uint16_t)(hb + 7u)) + 1u);
+    if (!(attr & 0x40u)) {
+        w = (uint8_t)(0u - w);
+    }
+    mmx_dp_w8(s, OBJ_PROBE_X, (uint8_t)(w + mmx_rom_r8(s, bank, (uint16_t)(hb + 5u))));
+
+    uint8_t y6 = mmx_rom_r8(s, bank, (uint16_t)(hb + 6u));
+    uint8_t y8 = mmx_rom_r8(s, bank, (uint16_t)(hb + 8u));
+    uint8_t y9 = mmx_rom_r8(s, bank, (uint16_t)(hb + 9u));
+
+    mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)(y6 + y8 - y9));
+    object_probe_tile(s);
+    if ((s->a & 0x3Fu) >= 0x34u) {
+        s->c = true;
+        s->x8 = true;
+        return;
+    }
+
+    mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)(y6 - y8 + y9));
+    object_probe_tile(s);
+    if ((s->a & 0x3Fu) >= 0x34u) {
+        s->c = true;
+        s->x8 = true;
+        return;
+    }
+
+    uint8_t mask = (attr & 0x40u) ? 0x01u : 0x02u;
+    s->c = ((mmx_dp_r8(s, PLAYER_CONTACT_FLAGS) & mask) != 0u);
+    s->x8 = true;
+}
