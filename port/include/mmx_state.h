@@ -10,6 +10,24 @@
 #define WRAM_SCRATCH 0x0000u
 #define WRAM_PRNG 0x0BA6u
 
+#define OBJ_ACTIVE 0x00u
+#define OBJ_STATE 0x01u
+#define OBJ_SUB_STATE 0x02u
+#define OBJ_X_SUB 0x04u
+#define OBJ_X_POS 0x05u
+#define OBJ_Y_SUB 0x07u
+#define OBJ_Y_POS 0x08u
+#define OBJ_TYPE 0x0Au
+#define OBJ_PARAM 0x0Bu
+#define OBJ_SPAWN_FLAG_ADDR 0x0Cu
+#define OBJ_SCREEN_FLAGS 0x0Eu
+#define OBJ_ANIM_FLAGS 0x0Fu
+#define OBJ_ATTR 0x11u
+#define OBJ_X_SPEED 0x1Au
+#define OBJ_Y_SPEED 0x1Cu
+#define OBJ_GRAVITY 0x1Eu
+#define OBJ_X_ACCEL 0x1Fu
+
 typedef struct {
     uint8_t wram[MMX_WRAM_SIZE];
     const uint8_t *rom;

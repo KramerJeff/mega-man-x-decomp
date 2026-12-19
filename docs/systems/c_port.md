@@ -14,3 +14,6 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 ## Ported Routines
 
 - `prng_next` (`$04:9086`, `port/src/prng.c`): advances `wram_prng` (`$7E:0BA6`) via `v * 3`, updates high/low bytes, and leaves `(lo << 8) | next_lo` in `A` while preserving processor flags.
+- `distance_long` (`$00:CE9A`, `port/src/math.c`): computes integer Euclidean distance between `(wram_scratch+0, wram_scratch+2)` and `(wram_scratch+4, wram_scratch+6)` using the hardware 8x8 multiplier scaling loop and writes the result to `wram_scratch+0`.
+- `port/src/movement.c` (9 routines, 100% of `asm/objects/movement.asm`): `object_apply_accel_down_left`, `object_apply_accel_down_right`, `object_apply_accel_up_left`, `object_apply_accel_up_right`, `object_apply_accel_down`, `object_apply_accel_up`, `object_apply_speed`, `object_apply_speed_x`, `object_apply_speed_y`.
+- `port/src/slots.c` (12 routines, 100% of `asm/objects/slots.asm`): `object_find_free_indexed`, `item_table_find_free`, `obj_list_1928_find_free`, `obj_list_0c98_find_free`, `obj_list_1d08_find_free`, `enemy_table_find_free`, `player_shot_table_find_free`, `enemy_shot_table_find_free`, `object_delete_mark_record`, `object_delete`, `object_delete_keep_record`, `object_delete_clear_2c`.

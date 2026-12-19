@@ -30,6 +30,9 @@ target_include_directories(lakesnes PUBLIC ${lakesnes_SOURCE_DIR}/snes)
 
 add_library(mmx_port STATIC
   src/prng.c
+  src/math.c
+  src/movement.c
+  src/slots.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
