@@ -2268,6 +2268,134 @@ static bool test_oam_and_hud(Snes *snes, const uint8_t *rom, size_t rom_size) {
     return true;
 }
 
+static void setup_terrain_tile(MmxState *s, uint16_t col_addr, uint8_t tile_val) {
+    mmx_wram_w16(s, WRAM_STAGE_COLLISION_PTR, col_addr);
+    mmx_wram_w8(s, WRAM_STAGE_COLLISION_PTR + 2u, 0x7Eu);
+    mmx_wram_w8(s, 0xE800u, 0x00u);
+    for (uint32_t i = 0; i < 0x200u; i += 2u) {
+        mmx_wram_w16(s, WRAM_LAYER1_BLOCK_MAP + i, 0x0001u);
+    }
+    mmx_wram_w8(s, (uint32_t)(col_addr + 1u), tile_val);
+}
+
+static bool test_terrain_collision(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    const uint8_t ceil_tiles[4] = { 0x00u, 0x34u, 0x3Cu, 0x3Cu };
+    const uint8_t ceil_upg[4] = { 0x00u, 0x00u, 0x00u, 0x01u };
+    for (int i = 0; i < 4; i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8u;
+        in.db = 0x85u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_X_POS, 0x0048u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_POS, 0x0048u);
+        mmx_wram_w8(&in, WRAM_UPGRADE_FLAGS, ceil_upg[i]);
+        setup_terrain_tile(&in, 0x7000u, ceil_tiles[i]);
+        if (!run_rom_routine(snes, &in, 0x049958u, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_test_ceiling(&actual);
+        if (!compare_states("player_test_ceiling", &expected, &actual, REG_DP | REG_DB, in.sp) ||
+            actual.c != expected.c || actual.x8 != expected.x8) {
+            fprintf(stderr, "FAIL player_test_ceiling: c=%d/%d x8=%d/%d\n", expected.c, actual.c, expected.x8, actual.x8);
+            return false;
+        }
+    }
+
+    const uint8_t wall_tiles[6] = { 0x34u, 0x11u, 0x33u, 0x33u, 0x3Eu, 0x3Fu };
+    for (int i = 0; i < 6; i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8u;
+        in.db = 0x85u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_X_POS, (i % 2 == 0) ? 0x0052u : 0x004Eu);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_PREV_X, 0x0050u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_POS, 0x0050u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_PREV_Y, 0x0050u);
+        mmx_wram_w8(&in, 0x0BA8u + OBJ_ATTR, 0x42u);
+        mmx_wram_w8(&in, 0x1F1Cu, 0x80u);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY + 15u, (i == 3) ? 0x40u : 0x00u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+        setup_terrain_tile(&in, 0x7000u, wall_tiles[i]);
+        if (!run_rom_routine(snes, &in, 0x0491BEu, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        object_collide_terrain(&actual);
+        if (!compare_states("object_collide_terrain_wall", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+            return false;
+        }
+    }
+
+    const uint8_t ceil_col_tiles[7] = { 0x00u, 0x34u, 0x0Du, 0x11u, 0x33u, 0x3Eu, 0x3Fu };
+    for (int i = 0; i < 7; i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8u;
+        in.db = 0x85u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_X_POS, 0x0050u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_PREV_X, 0x0050u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_POS, 0x004Cu);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_PREV_Y, 0x0050u);
+        mmx_wram_w8(&in, 0x1F1Cu, 0x80u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+        setup_terrain_tile(&in, 0x7000u, ceil_col_tiles[i]);
+        if (!run_rom_routine(snes, &in, 0x0491BEu, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        object_collide_terrain(&actual);
+        if (!compare_states("object_collide_terrain_ceil", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+            return false;
+        }
+    }
+
+    const uint8_t floor_tiles[25] = {
+        0x00u, 0x34u, 0x0Du, 0x11u, 0x37u, 0x38u, 0x39u, 0x3Au, 0x33u, 0x3Eu, 0x3Fu,
+        0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u, 0x09u, 0x0Au, 0x0Bu, 0x0Cu,
+        0x41u, 0x43u
+    };
+    for (int i = 0; i < 25; i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8u;
+        in.db = 0x85u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_X_POS, 0x0058u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_PREV_X, 0x0058u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_POS, 0x0054u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_PREV_Y, 0x0050u);
+        mmx_wram_w8(&in, 0x1F1Cu, 0x80u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+        setup_terrain_tile(&in, 0x7000u, floor_tiles[i]);
+        if (floor_tiles[i] == 0x39u || floor_tiles[i] == 0x3Au) {
+            for (uint32_t j = 0; j < 0xC0u; j += 2u) {
+                mmx_wram_w16(&in, WRAM_LAYER1_BLOCK_MAP + j, 0x0002u);
+            }
+            mmx_wram_w8(&in, 0x7002u, 0x34u);
+        }
+        if (!run_rom_routine(snes, &in, 0x019D67u, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_collide_terrain(&actual);
+        if (!compare_states("player_collide_terrain_floor", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -2373,6 +2501,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_oam_and_hud(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_terrain_collision(snes, rom, rom_size)) {
         failures++;
     }
 
