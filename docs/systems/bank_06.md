@@ -190,7 +190,7 @@ The count 117 rests on the structure, not on a proved range of ids. Word 0 is $9
 
 ### `$86:A03F`: 14 words
 
-`pause_weapon_hdma_set` ($00:C770) reads `data_06A03F` with X = 2 × $0A and stores the word to $0AA4, then `#$86` to $0AA6 and $0AA7. The 14 words point at HDMA tables $A05B-$A0E6, and the first target $A05B is $A03F + 28, so the table has exactly 14 words. $0A is the weapon menu cursor: it starts as `wram_selected_weapon`/2 and the cursor routines `pause_cursor_other_column` ($00:C787), `pause_cursor_prev` ($00:C7F6) and `pause_cursor_next` ($00:C856) only store values 0-13 (`CMP #$0E` wraps to 0; the fixed values are $0B, $0C and $0D).
+`pause_weapon_hdma_set` ($00:C770) reads `data_06A03F` with X = 2 × $0A and stores the word to $0AA4, then `#$86` to $0AA6 and $0AA7. The 14 words point at HDMA tables $A05B-$A0E6, and the first target $A05B is $A03F + 28, so the table has exactly 14 words. $0A is the weapon menu cursor: it starts as `wram_player_weapon`/2 and the cursor routines `pause_cursor_other_column` ($00:C787), `pause_cursor_prev` ($00:C7F6) and `pause_cursor_next` ($00:C856) only store values 0-13 (`CMP #$0E` wraps to 0; the fixed values are $0B, $0C and $0D).
 
 ### Indirect-HDMA bases
 

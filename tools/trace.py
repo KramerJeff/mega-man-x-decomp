@@ -2,12 +2,13 @@ import hashlib
 import heapq
 import os
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from tools.decode import decode, instr_size
 from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
-from tools.structs import load_project_structs, slot_struct
+from tools.structs import common_struct, load_project_structs, slot_struct
 
 
 @dataclass
@@ -409,7 +410,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
     }
     cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     _apply_db_trace(cm, hints, db_trace)
-    cm.direct_page = track_direct_page(cm, hints)
+    cm.direct_page = track_direct_page(cm, hints, structs)
     cm.index_regs = track_index_registers(cm, hints, structs or {})
     cm.indexed_bases = {canonical(b.at): b.symbol for b in hints.indexed_bases}
     return cm
@@ -515,6 +516,17 @@ class _Flow:
             self.work.append(addr)
 
 
+class _Pushed(NamedTuple):
+    value: object
+    reg: str
+    size: int
+    kept: bool = False
+
+
+def _unwrap(item):
+    return item.value if isinstance(item, _Pushed) else item
+
+
 def _push(stack, items):
     return (stack + tuple(items))[-STACK_CAP:]
 
@@ -523,33 +535,73 @@ def _pop(stack, count):
     return stack[:-count] if count <= len(stack) else ()
 
 
-PUSH_UNKNOWN = {"PHB": 1, "PHP": 1, "PHD": 2, "PEI": 2, "PER": 2}
-PULL_FIXED = {"PLB": 1, "PLP": 1, "PLD": 2}
+def _tag(values, reg):
+    return [_Pushed(v, reg, len(values)) for v in values]
+
+
+PUSH_UNKNOWN = {"PHB": 1, "PEI": 2, "PER": 2}
+PULL_FIXED = {"PLB": 1, "PLD": 2}
+PUSH_REG = {"PHD": "D", "PHX": "X", "PHY": "Y", "PHA": "A"}
+FLAG_RESET = {"SEP", "REP", "XCE", "RTI"}
+
+
+def _pull_size(stack, reg, decoded):
+    top = stack[-1] if stack else None
+    if isinstance(top, _Pushed) and top.reg == reg and top.size != decoded and top.kept:
+        run = stack[-top.size:]
+        if len(run) == top.size and all(isinstance(i, _Pushed) and i.reg == reg and i.size == top.size and i.kept for i in run):
+            return top.size
+    return decoded
+
+
+def _clear_stamps(stack):
+    return tuple(i._replace(kept=False) if isinstance(i, _Pushed) else i for i in stack)
+
+
+def _restore_flags(stack):
+    if not stack or not isinstance(stack[-1], _Pushed) or stack[-1].reg != "P":
+        return _pop(_clear_stamps(stack), 1)
+    m8, x8 = stack[-1].value
+    rest = list(stack[:-1])
+    for i, item in enumerate(rest):
+        if not isinstance(item, _Pushed) or item.reg not in ("A", "X", "Y"):
+            continue
+        narrow = m8 if item.reg == "A" else x8
+        rest[i] = item._replace(kept=(item.size == 1) == narrow)
+    return tuple(rest)
 
 
 def _stack_step(instr, m8, x8, stack, imm, pushed=None):
     mn = instr.mnemonic
+    if mn in FLAG_RESET:
+        stack = tuple(i._replace(kept=False) if isinstance(i, _Pushed) else i for i in stack)
     if pushed is not None:
-        return _push(stack, pushed), None
+        return _push(stack, _tag(pushed, PUSH_REG[mn]) if mn in PUSH_REG else pushed), None
     if mn == "PHK":
         return _push(stack, [MIRROR_BIT | (instr.addr >> 16)]), None
     if mn == "PEA":
         return _push(stack, [(instr.operand >> 8) & 0xFF, instr.operand & 0xFF]), None
+    if mn == "PHP":
+        return _push(stack, [_Pushed((m8, x8), "P", 1)]), None
     if mn in ("PHA", "PHX", "PHY"):
         reg = mn[2]
         wide = not (m8 if reg == "A" else x8)
         if imm is not None and imm[0] == reg and imm[2] == wide:
             value = imm[1]
-            return _push(stack, [value >> 8, value & 0xFF] if wide else [value]), None
-        return _push(stack, [None] * (2 if wide else 1)), None
+            return _push(stack, _tag([value >> 8, value & 0xFF] if wide else [value], reg)), None
+        return _push(stack, _tag([None] * (2 if wide else 1), reg)), None
+    if mn == "PHD":
+        return _push(stack, _tag([None, None], "D")), None
     if mn in PUSH_UNKNOWN:
         return _push(stack, [None] * PUSH_UNKNOWN[mn]), None
+    if mn == "PLP":
+        return _restore_flags(stack), None
     if mn in PULL_FIXED:
         return _pop(stack, PULL_FIXED[mn]), None
     if mn == "PLA":
-        return _pop(stack, 1 if m8 else 2), None
+        return _pop(stack, _pull_size(stack, "A", 1 if m8 else 2)), None
     if mn in ("PLX", "PLY"):
-        return _pop(stack, 1 if x8 else 2), None
+        return _pop(stack, _pull_size(stack, mn[2], 1 if x8 else 2)), None
     if mn in ("TCS", "TXS"):
         return (), None
     if mn in ("LDA", "LDX", "LDY") and instr.mode in ("immediate_m", "immediate_x"):
@@ -561,7 +613,7 @@ def _step(instr, m8, x8, db, stack, imm):
     mn = instr.mnemonic
     pushed = [db] if mn == "PHB" else None
     if mn == "PLB":
-        db = stack[-1] if stack else None
+        db = _unwrap(stack[-1]) if stack else None
     elif mn in ("MVN", "MVP"):
         db = instr.operand & 0xFF
     stack, new_imm = _stack_step(instr, m8, x8, stack, imm, pushed)
@@ -869,7 +921,7 @@ def _d_bytes(d):
 def _d_pull(stack):
     if len(stack) < 2:
         return None
-    hi, lo = stack[-2], stack[-1]
+    hi, lo = _unwrap(stack[-2]), _unwrap(stack[-1])
     if isinstance(hi, int) and isinstance(lo, int):
         return (hi << 8) | lo
     if isinstance(hi, tuple) and isinstance(lo, tuple) and hi[2] == "hi" and lo[2] == "lo" and hi[1] == lo[1]:
@@ -888,18 +940,35 @@ def _step_d(instr, m8, x8, d, stack, imm):
     return d, stack, new_imm
 
 
-def _meet_regs(old, new):
-    if old is None:
-        return new
-    regs = tuple(a if a == b else None for a, b in zip(old[0], new[0]))
-    imm = old[2] if old[2] == new[2] else None
-    return regs, _meet_stack(old[1], new[1]), imm
+def _meet_value(structs, a, b):
+    if a == b:
+        return a
+    if isinstance(a, str) and isinstance(b, str):
+        return common_struct(structs, a, b)
+    if isinstance(a, str) and isinstance(b, int) and not isinstance(b, bool):
+        a, b = b, a
+    if isinstance(a, int) and not isinstance(a, bool) and isinstance(b, str):
+        slot = slot_struct(structs, a)
+        return common_struct(structs, b, slot) if slot is not None else None
+    return None
+
+
+def _regs_meet(structs):
+    def meet(old, new):
+        if old is None:
+            return new
+        regs = tuple(_meet_value(structs, a, b) for a, b in zip(old[0], new[0]))
+        imm = old[2] if old[2] == new[2] else None
+        return regs, _meet_stack(old[1], new[1]), imm
+
+    return meet
 
 
 class _DirectPageTracker:
     tracked = 1
 
-    def __init__(self, hints):
+    def __init__(self, hints, structs=None):
+        self.meet = _regs_meet(structs or {})
         self.forced = _forced_direct_pages(hints)
         self.entry = (ENTRY_D,)
         self.unknown = (None,)
@@ -935,7 +1004,7 @@ def _index_bytes(value):
 def _index_pull(stack, structs):
     if len(stack) < 2:
         return None
-    hi, lo = stack[-2], stack[-1]
+    hi, lo = _unwrap(stack[-2]), _unwrap(stack[-1])
     if isinstance(hi, int) and isinstance(lo, int):
         return slot_struct(structs, (hi << 8) | lo)
     if isinstance(hi, tuple) and isinstance(lo, tuple) and hi[0] == lo[0] == "ix" and hi[2] == "hi" and lo[2] == "lo" and hi[1] == lo[1]:
@@ -948,21 +1017,22 @@ class _IndexTracker:
 
     def __init__(self, hints, structs):
         self.structs = structs
+        self.meet = _regs_meet(structs)
         self.forced = {}
         for i in hints.index_registers:
             self.forced.setdefault(canonical(i.at), {})[i.reg] = i.struct
-        self.entry = (ENTRY_X, ENTRY_Y, None)
-        self.unknown = (None, None, None)
+        self.entry = (ENTRY_X, ENTRY_Y, None, None)
+        self.unknown = (None, None, None, None)
 
     def enter(self, cm, addr, regs, forced=True):
-        x, y, a = regs
-        if cm.flags[addr][1]:
+        x, y, a, wide = regs
+        if cm.flags[addr][1] and not wide:
             x = y = None
         forced = self.forced.get(addr) if forced else None
         if forced:
             x = forced.get("x", x)
             y = forced.get("y", y)
-        return x, y, a
+        return x, y, a, wide
 
     def _accumulator(self, instr, m8, x8, x, y, a, d):
         mn = instr.mnemonic
@@ -987,7 +1057,7 @@ class _IndexTracker:
         return None
 
     def step(self, cm, instr, m8, x8, regs, stack, imm):
-        x, y, a = regs
+        x, y, a, wide = regs
         mn = instr.mnemonic
         pushed = None
         if mn in ("PHX", "PHY") and not x8:
@@ -996,7 +1066,10 @@ class _IndexTracker:
                 pushed = _index_bytes(value)
         new_a = self._accumulator(instr, m8, x8, x, y, a, cm.direct_page.get(instr.addr))
         if mn in ("PLX", "PLY"):
-            pulled = None if x8 else _index_pull(stack, self.structs)
+            size = _pull_size(stack, mn[2], 1 if x8 else 2)
+            pulled = None if size == 1 else _index_pull(stack, self.structs)
+            if size == 2 and x8:
+                wide = True
             if mn == "PLX":
                 x = pulled
             else:
@@ -1019,16 +1092,18 @@ class _IndexTracker:
             y = None
         elif mn in INDEX_FLAG_WRITERS or (mn in ("SEP", "REP") and instr.operand & 0x10):
             x = y = None
-        if x8:
+        if mn in INDEX_FLAG_WRITERS or mn in ("SEP", "REP"):
+            wide = None
+        if x8 and not wide:
             x = y = None
         stack, imm = _stack_step(instr, m8, x8, stack, imm, pushed)
-        return (x, y, new_a), stack, imm
+        return (x, y, new_a, wide), stack, imm
 
     def call_entry(self, regs):
-        return regs[0], regs[1], None
+        return regs[0], regs[1], None, None
 
     def after_call(self, regs, keeps):
-        return regs[0] if keeps[0] else None, regs[1] if keeps[1] else None, None
+        return regs[0] if keeps[0] else None, regs[1] if keeps[1] else None, None, None
 
     def result(self, regs):
         found = {r: v for r, v in (("x", regs[0]), ("y", regs[1])) if isinstance(v, str)}
@@ -1043,7 +1118,7 @@ def _keeps(summaries, callees, width):
 
 def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
     width = tracker.tracked
-    flow = _Flow(cm.instrs, _meet_regs)
+    flow = _Flow(cm.instrs, tracker.meet)
     states, work, join = flow.states, flow.work, flow.join
     keeps = (True,) * width
 
@@ -1067,7 +1142,7 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
             reads.update(callees)
             after = instr.addr + instr.size
             after += cm.inline_data.get(after, 0)
-            join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), stack, None))
+            join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), _clear_stamps(stack), None))
         elif mn in ("JMP", "JML"):
             if instr.mode in INDIRECT_MODES:
                 targets = cm.indirect_targets.get(instr.addr, [])
@@ -1116,7 +1191,7 @@ def _summarize_regs(cm, tracker):
 def _track_regs(cm, tracker):
     summaries = _summarize_regs(cm, tracker)
     width = tracker.tracked
-    flow = _Flow(cm.instrs, _meet_regs)
+    flow = _Flow(cm.instrs, tracker.meet)
     states, work, join = flow.states, flow.work, flow.join
 
     for addr in cm.seeds:
@@ -1135,7 +1210,7 @@ def _track_regs(cm, tracker):
                 join(dest, (tracker.call_entry(regs), (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
                 keeps = _keeps(summaries, _call_targets(cm, instr), width)
-                join(dest, (tracker.after_call(regs, keeps), stack, None))
+                join(dest, (tracker.after_call(regs, keeps), _clear_stamps(stack), None))
             else:
                 join(dest, (out_regs, out_stack, out_imm))
     result = {}
@@ -1148,8 +1223,8 @@ def _track_regs(cm, tracker):
     return result
 
 
-def track_direct_page(cm, hints):
-    return _track_regs(cm, _DirectPageTracker(hints))
+def track_direct_page(cm, hints, structs=None):
+    return _track_regs(cm, _DirectPageTracker(hints, structs))
 
 
 def track_index_registers(cm, hints, structs):

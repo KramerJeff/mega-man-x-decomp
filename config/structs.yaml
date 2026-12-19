@@ -110,4 +110,132 @@ structs:
     - {name: PLAYER_HADOUKEN_TIMER, offset: 0x80, size: 1}
     - {name: PLAYER_COPY_CHECK_COUNT, offset: 0x83, size: 1}
     - {name: PLAYER_KNOCKDOWN_TIMER, offset: 0x85, size: 1}
+    - {name: PLAYER_CONTACT_IMMUNE, offset: 0x88, size: 1}
+    - {name: PLAYER_SHOT_INVULNERABLE, offset: 0x89, size: 1}
+    - {name: PLAYER_HIT_IMMUNE, offset: 0x8A, size: 1}
     - {name: PLAYER_FORCED_PAD, offset: 0x8C, size: 1}
+    - {name: PLAYER_HADOUKEN_COUNT, offset: 0x8D, size: 1}
+  armor:
+    extends: obj
+    drop: [OBJ_SPRITE_SET, OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: ARMOR_HEALTH, offset: 0x27, size: 1}
+    - {name: ARMOR_EFFECT_COUNT, offset: 0x31, size: 1}
+    - {name: ARMOR_FACING, offset: 0x33, size: 1}
+  ride_armor:
+    extends: armor
+    drop: [OBJ_TYPE]
+    fields:
+    - {name: RIDE_ARMOR_FLAGS, offset: 0x0A, size: 1}
+    - {name: RIDE_ARMOR_TAP_TIMER, offset: 0x0C, size: 1}
+    - {name: RIDE_ARMOR_TAP_DIR, offset: 0x0D, size: 1}
+    - {name: RIDE_ARMOR_PAD_HELD, offset: 0x36, size: 2}
+    - {name: RIDE_ARMOR_PAD_PRESSED, offset: 0x3A, size: 2}
+    - {name: RIDE_ARMOR_DESTROY_STEP, offset: 0x3E, size: 1}
+    - {name: RIDE_ARMOR_KNOCKBACK_STEP, offset: 0x40, size: 1}
+  enemy_01:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: ENEMY_01_FACING, offset: 0x33, size: 1}
+  enemy_2c:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: ENEMY_2C_CELL_X, offset: 0x31, size: 1}
+    - {name: ENEMY_2C_CELL_Y, offset: 0x32, size: 1}
+    - {name: ENEMY_2C_DEATH_TIMER, offset: 0x33, size: 1}
+  item_13:
+    extends: obj
+    drop: [OBJ_GRAVITY, OBJ_X_ACCEL]
+    fields:
+    - {name: ITEM_13_BASE_X, offset: 0x1E, size: 2}
+  obj_1d08_05:
+    extends: obj
+    drop: [OBJ_SCREEN_FLAGS, OBJ_ANIM_FLAGS]
+    fields:
+    - {name: OBJ_1D08_05_SPAWN_TIMER, offset: 0x0E, size: 2}
+  obj_1d08_1e:
+    extends: obj
+    drop: [OBJ_ANIM_FLAGS]
+    fields:
+    - {name: OBJ_1D08_1E_SPAWNED, offset: 0x0F, size: 1}
+  obj_1928_27:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR, OBJ_ANIM_FLAGS, OBJ_ANIM_STEP]
+    fields:
+    - {name: OBJ_1928_27_WAVE_PHASE, offset: 0x0C, size: 2}
+    - {name: OBJ_1928_27_BUFFER, offset: 0x0F, size: 2}
+    - {name: OBJ_1928_27_WAVE_TIMER, offset: 0x14, size: 2}
+  obj_1928_18:
+    extends: obj
+    drop: [OBJ_X_ACCEL]
+    fields:
+    - {name: OBJ_1928_18_LAST_PLAYER_SUB_STATE, offset: 0x1F, size: 1}
+  boomer_kuwanger:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: BOOMER_KUWANGER_DASH_FRAMES, offset: 0x31, size: 1}
+    - {name: BOOMER_KUWANGER_REPEAT_COUNT, offset: 0x32, size: 1}
+  enemy_37:
+    extends: obj
+    drop: [OBJ_Y_SPEED, OBJ_GRAVITY, OBJ_X_ACCEL, OBJ_TERRAIN_FLAGS, OBJ_WALL_TILE]
+    fields:
+    - {name: ENEMY_37_REFUSED, offset: 0x1C, size: 1}
+    - {name: ENEMY_37_WINDOW_X_OFFSET, offset: 0x1E, size: 1}
+    - {name: ENEMY_37_WINDOW_INSET, offset: 0x1F, size: 1}
+    - {name: ENEMY_37_BUFFER, offset: 0x2B, size: 2}
+    - {name: ENEMY_37_WINDOW_BIT, offset: 0x2D, size: 1}
+  item_03:
+    extends: obj
+    drop: [OBJ_PROBE_X, OBJ_PROBE_Y]
+    fields:
+    - {name: ITEM_03_PARENT_SLOT, offset: 0x29, size: 2}
+  enemy_1d:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: ENEMY_1D_HOME_X, offset: 0x31, size: 2}
+  enemy_shot_09:
+    extends: obj
+    drop: [OBJ_X_ACCEL, OBJ_SPRITE_SET]
+    fields:
+    - {name: ENEMY_SHOT_09_BLOCK_SHAPE, offset: 0x1F, size: 1}
+    - {name: ENEMY_SHOT_09_LINKS, offset: 0x31, size: 14}
+  item_0c:
+    extends: obj
+    drop: [OBJ_X_SPEED]
+    fields:
+    - {name: ITEM_0C_ENEMY_SLOT, offset: 0x1A, size: 2}
+  obj_1928_0a:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_0A_TIMER, offset: 0x0C, size: 1}
+  obj_1928_0f:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_0F_PARENT_SLOT, offset: 0x0C, size: 2}
+  obj_1928_12:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_12_TIMER, offset: 0x0C, size: 1}
+  obj_1d08_10:
+    extends: obj
+    drop: [OBJ_X_SUB, OBJ_X_POS, OBJ_Y_SUB]
+    fields:
+    - {name: OBJ_1D08_10_SCROLL, offset: 0x04, size: 2}
+    - {name: OBJ_1D08_10_INDEX, offset: 0x06, size: 1}
+    - {name: OBJ_1D08_10_TIMER, offset: 0x07, size: 1}
+  obj_1d08_11:
+    extends: obj
+    drop: [OBJ_X_SUB, OBJ_X_POS, OBJ_Y_SUB, OBJ_Y_POS, OBJ_PARAM]
+    fields:
+    - {name: OBJ_1D08_11_SHOWN_STEP, offset: 0x04, size: 1}
+    - {name: OBJ_1D08_11_PREV_POINT, offset: 0x05, size: 2}
+    - {name: OBJ_1D08_11_DISTANCE, offset: 0x07, size: 2}
+    - {name: OBJ_1D08_11_DEATH_WAIT, offset: 0x09, size: 1}
+    - {name: OBJ_1D08_11_STEP, offset: 0x0B, size: 1}

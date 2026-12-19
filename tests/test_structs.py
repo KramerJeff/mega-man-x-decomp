@@ -140,3 +140,115 @@ def test_project_slot_lists_are_seeded():
     assert slot_struct(structs, 0x1D08 + 15 * 0x10) == "obj"
     assert slot_struct(structs, 0x0E18) == "obj"
     assert slot_struct(structs, 0x0BA8) == "player"
+
+
+VARIANTS = (
+    "structs:\n"
+    "  obj:\n"
+    "    base: null\n"
+    "    fields:\n"
+    "    - {name: OBJ_STATE, offset: 1, size: 1}\n"
+    "    - {name: OBJ_X_POS, offset: 5, size: 2}\n"
+    "    - {name: OBJ_ANIM_FLAGS, offset: 0x0F, size: 1}\n"
+    "  enemy:\n"
+    "    extends: obj\n"
+    "    fields:\n"
+    "    - {name: ENEMY_HP, offset: 0x20, size: 1}\n"
+    "  enemy_05:\n"
+    "    extends: enemy\n"
+    "    drop: [OBJ_ANIM_FLAGS]\n"
+    "    fields:\n"
+    "    - {name: ENEMY_05_TIMER_HI, offset: 0x0F, size: 1}\n"
+    "  item:\n"
+    "    extends: obj\n"
+    "    fields: []\n"
+)
+
+
+def test_variant_inherits_parent_fields(tmp_path):
+    structs = load_structs(write(tmp_path, VARIANTS))
+    enemy_05 = structs["enemy_05"]
+    assert enemy_05.field_at(5) == ("OBJ_X_POS", 0)
+    assert enemy_05.field_at(0x20) == ("ENEMY_HP", 0)
+    assert [f.name for f in enemy_05.all_fields()] == ["OBJ_STATE", "OBJ_X_POS", "ENEMY_HP", "ENEMY_05_TIMER_HI"]
+    assert structs["obj"].field_at(0x20) is None
+
+
+def test_variant_drops_field(tmp_path):
+    text = VARIANTS.replace("    - {name: ENEMY_05_TIMER_HI, offset: 0x0F, size: 1}\n", "").replace(
+        "    drop: [OBJ_ANIM_FLAGS]\n    fields:\n", "    drop: [OBJ_ANIM_FLAGS]\n    fields: []\n"
+    )
+    structs = load_structs(write(tmp_path, text))
+    assert structs["enemy_05"].field_at(0x0F) is None
+    assert structs["enemy"].field_at(0x0F) == ("OBJ_ANIM_FLAGS", 0)
+
+
+def test_variant_own_field_fills_dropped_offset(tmp_path):
+    structs = load_structs(write(tmp_path, VARIANTS))
+    assert structs["enemy_05"].field_at(0x0F) == ("ENEMY_05_TIMER_HI", 0)
+
+
+def test_variant_rejects_unknown_parent(tmp_path):
+    text = VARIANTS.replace("extends: enemy\n", "extends: nothing\n")
+    with pytest.raises(ValueError, match="nothing"):
+        load_structs(write(tmp_path, text))
+
+
+def test_variant_rejects_cycle(tmp_path):
+    text = (
+        "structs:\n"
+        "  a:\n    extends: b\n    fields: []\n"
+        "  b:\n    extends: a\n    fields: []\n"
+    )
+    with pytest.raises(ValueError, match="cycle"):
+        load_structs(write(tmp_path, text))
+
+
+def test_variant_rejects_drop_not_in_parent(tmp_path):
+    text = VARIANTS.replace("drop: [OBJ_ANIM_FLAGS]", "drop: [OBJ_NOPE]")
+    with pytest.raises(ValueError, match="OBJ_NOPE"):
+        load_structs(write(tmp_path, text))
+
+
+def test_variant_rejects_overlap_with_kept_field(tmp_path):
+    text = VARIANTS.replace("    drop: [OBJ_ANIM_FLAGS]\n", "")
+    with pytest.raises(ValueError, match="overlap"):
+        load_structs(write(tmp_path, text))
+
+
+def test_variant_rejects_lists(tmp_path):
+    text = VARIANTS.replace(
+        "  item:\n    extends: obj\n    fields: []\n",
+        "  item:\n    extends: obj\n    fields: []\n    lists:\n    - {base: 0x1628, stride: 0x30, count: 4}\n",
+    )
+    with pytest.raises(ValueError, match="lists"):
+        load_structs(write(tmp_path, text))
+
+
+def test_variant_rejects_base(tmp_path):
+    text = VARIANTS.replace("  item:\n    extends: obj\n", "  item:\n    extends: obj\n    base: 0x100\n")
+    with pytest.raises(ValueError, match="base"):
+        load_structs(write(tmp_path, text))
+
+
+def test_ancestors_list_self_first(tmp_path):
+    structs = load_structs(write(tmp_path, VARIANTS))
+    assert structs["enemy_05"].ancestors() == ["enemy_05", "enemy", "obj"]
+    assert structs["obj"].ancestors() == ["obj"]
+
+
+def test_common_struct_finds_nearest_ancestor(tmp_path):
+    from tools.structs import common_struct
+
+    structs = load_structs(write(tmp_path, VARIANTS))
+    assert common_struct(structs, "enemy_05", "item") == "obj"
+    assert common_struct(structs, "enemy_05", "enemy") == "enemy"
+    assert common_struct(structs, "enemy", "enemy") == "enemy"
+    other = load_structs(write(tmp_path, VARIANTS + "  other:\n    base: null\n    fields: []\n"))
+    assert common_struct(other, "enemy_05", "other") is None
+
+
+def test_variant_rejects_non_string_drop(tmp_path):
+    text = VARIANTS.replace("drop: [OBJ_ANIM_FLAGS]", "drop: [5]")
+    with pytest.raises(ValueError, match="drop entries must be strings"):
+        load_structs(write(tmp_path, text))

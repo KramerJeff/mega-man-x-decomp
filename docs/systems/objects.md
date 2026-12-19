@@ -19,7 +19,7 @@ Each list is a run of equal-sized slots. The update loop points the direct page 
 | $1928 list | $1928 | $20 | 31 | $00:F3B9 | 70 | $1F17 | `wram_obj_list_1928` |
 | $1D08 list | $1D08 | $10 | 16 | $00:F59A | 35 | $1F18 | `wram_obj_list_1d08` |
 
-The names for enemies, shots and items were already in `symbols/ram.txt`. The other lists are named by address until their contents are known. `wram_armor_parts_data` used to cover $0C30-$0C8F, over the $0C38 list. It is now 8 bytes: bank $04 and others use $0C30-$0C37 as single bytes, the player object is reached at $0BA8 (`PEA $0BA8`), and the $0C38 loop runs from $0C38 to below $0C98. The list is `wram_obj_list_0c38`.
+The names for enemies, shots and items were already in `symbols/ram.txt`. The other lists are named by address until their contents are known. The old RAM name `wram_armor_parts_data` used to cover $0C30-$0C8F, over the $0C38 list. An earlier wave cut it to 8 bytes: bank $04 and others use $0C30-$0C37 as single bytes, the player object is reached at $0BA8 (`PEA $0BA8`), and the $0C38 loop runs from $0C38 to below $0C98. The list is `wram_obj_list_0c38`. Wave 17 split the 8 bytes into the player fields +$88, +$89, +$8A and +$8D (`player.md`).
 
 ## Slot fields
 
@@ -40,12 +40,14 @@ Fields the dispatcher and the shared helpers use:
 | +$12 | Sprite list selector for `object_update_visibility`. |
 | +$22, +$24 | X and Y from the last frame. Saved before the handler runs in the enemy, shot and item lists. |
 
-The field names describe the meaning the engine and the shared helpers use. A handler that never calls those helpers may reuse the bytes for something else, and the emitter still prints the field name there. Examples:
+The field names describe the meaning the engine and the shared helpers use. A handler that never calls those helpers may reuse the bytes for something else, and the emitter prints the field name there unless the handler has a variant. Examples:
 
-- $1D08 type 5 (`code_01FC57`): +$0F is the high byte of a word timer (the word at +$0E).
-- $1D08 handler `code_02FE7B`: +$0F is a flag that says the object has already spawned something.
-- $1928 handler `code_02F7C8`: stores 4 in +$14 and toggles +$0F every frame.
-- $1928 handler `code_02EF23`: stores $FF, then `wram_player_sub_state`, in +$1F.
+- $1D08 type 5 (`obj_1d08_type_05`): +$0F is the high byte of a word timer (the word at +$0E).
+- $1D08 handler `obj_1d08_type_1e`: +$0F is a flag that says the object has already spawned something.
+- $1928 handler `obj_1928_type_27`: stores 4 in +$14 and toggles +$0F every frame.
+- $1928 handler `obj_1928_type_18`: stores $FF, then `wram_player_sub_state`, in +$1F (the first branch target of the handler, after it deletes duplicates of its own type).
+
+Phase 3c Task 1 added struct variants, and wave 17 gave the bank $03 handlers that reuse bytes their own variant (`enemies.md`, "Variants"). Wave 18 gave the four handlers above variants that hold through all of their code: `obj_1d08_05`, `obj_1d08_1e`, `obj_1928_27` and `obj_1928_18`, each picked by a `direct_pages` hint at its entry (`enemies.md`, "Banks $07 and $08", "Variants"), and named their helpers (`obj_1d08_05_test_player_near`, `obj_1928_27_write_wave_table`, `obj_1928_27_build_hdma_table`, `obj_1928_18_spawn_splash`). The bank $07 and $08 object code is in `enemies.md` and `bosses.md`. The bank $03 object code (ride armor, enemies, enemy shots, items, $1928 and $1D08 handlers) is in `enemies.md`, the bank $03 player shots in `weapons.md`.
 
 ## Field pointers and speeds (+$1A, +$1C, +$20, +$27, +$31)
 
@@ -93,7 +95,7 @@ The held loop for enemy shots (`enemy_shot_table_update_held`) starts at $1228, 
 
 ### Direct page hint
 
-The emitter names direct page operands with the `obj` struct in `config/structs.yaml` (fields from "Slot fields" above). The trace cannot follow D through the slot loops: each loop sets D with `TCD` from `TDC` plus the stride, so D is unknown at the loop head. One `direct_pages` hint in `config/hints.yaml` sets D to `obj` at `enemy_dispatch` ($00:D53A). It is reached only from the two enemy loops that `objects_update_all` runs, `enemy_table_update` (falling through from `enemy_dispatch_save_pos`) and `enemy_table_update_held`, and both have just pointed D at an enemy slot ($0E68 to $1228). From there D flows through the `JMP (jtbl_00F8DD,X)` into the enemy type stubs and their handlers. A routine that other callers reach with a different or unknown D gets an unknown D, and D after a call stays known only when the callee returns with the D it was entered with.
+The emitter names direct page operands with the `obj` struct in `config/structs.yaml` (fields from "Slot fields" above). The trace cannot follow D through the slot loops: each loop sets D with `TCD` from `TDC` plus the stride, so D is unknown at the loop head. One `direct_pages` hint in `config/hints.yaml` sets D to `obj` at `enemy_dispatch` ($00:D53A). It is reached only from the two enemy loops that `objects_update_all` runs, `enemy_table_update` (falling through from `enemy_dispatch_save_pos`) and `enemy_table_update_held`, and both have just pointed D at an enemy slot ($0E68 to $1228). From there D flows through the `JMP (jtbl_00F8DD,X)` into the enemy type stubs and their handlers. A routine that other callers reach with a different or unknown D gets an unknown D, and D after a call stays known only when the callee returns with the D it was entered with. `tools/emit.py` names a direct operand only when D is a struct or equals a struct `base`, not a slot-start number, so the ride-armor code at `ride_armor_main` ($03:8000, D = $0E18) stayed numeric, while the helpers it shares got `OBJ_*` names because the tracker meets $0E18 with `obj`. Wave 17 forces D to the `ride_armor` variant at `ride_armor_main` (`enemies.md`, "Variants").
 
 Phase 3a added the same hint at the other nine dispatch jumps: $00:D2CD (`obj_list_0c38_update`), $00:D342 (`item_dispatch`), $00:D359 and $00:D380 (the two $1928 loops), $00:D3AB and $00:D3CC (the two $1D08 loops), $00:D437 (`player_shot_dispatch`), $00:D48A (`obj_list_0c98_dispatch`) and $00:D4E7 (`enemy_shot_dispatch`). Each is the `JMP (table,X)` of a loop that has just pointed D at one of its slots, so every type handler the dispatcher reaches now starts with D = `obj`. Struct operands named went from 3441 to 6078 with these hints.
 
@@ -159,7 +161,12 @@ Phase 3b wave 15 (2026-12-18) named the bank $04 helpers that object handlers ca
 | `object_angle_to_player` | $04:A081 | Direction from the object to the player, through `angle_between_points`. |
 | `angle_between_points` | $04:A09C | Direction index between two points from the table at $06:BB5A. |
 | `enemy_table_collect_same_type` | $04:A1D5 | Writes the slot address of every other active enemy with the caller's type (+$0A) to a word list at $7E:0000; Y ends as twice the count (the caller's own slot is written but then overwritten). `obj_list_1d08_collect_same_type` ($04:A20A) and `obj_list_1928_collect_same_type` ($04:A23F) do the same for their lists. |
+| `enemy_table_clear` | $04:A18C | Clears every enemy slot (active, sub-state, health and screen bytes). Named in wave 19. |
+| `enemy_table_clear_except_48` | $04:A1AB | The same, but skips enemies of type $48 (`item_type_16` uses it). Named in wave 19. |
+| `item_table_clear` | $04:A274 | Clears every item slot. Named in wave 19. |
 | `enemy_shot_table_clear` | $04:A290 | Clears every enemy shot slot. |
+| `item_table_collect_pickups` | $04:AC6D | Writes the slot address of every item of type 1, 2, 4, 5 or $0B to a word list at $7E:0000; Y ends as twice the count. `player_shot_0d_grab_item` uses it (`weapons.md`). Named in wave 19. |
+| `object_take_hit_from_fired_shot` | $04:9DCD | In `objects/collision.asm`: spawns a player shot of the type just fired (`wram_shot_fired_type` - 1) at the object with its hitbox, then runs `enemy_take_shot_hit` and `shot_spawn_hit_effect` for that shot. `enemy_type_1d` calls it. With `wram_shot_fired_type` 0 the type would be -1, and the next instruction (`bmi` to itself at $04:9DDC) then loops forever; its one caller tests the byte for 0 first, so the loop is never reached. Named in wave 19. |
 | `player_shots_cancel` | $04:A2AC | Clears the player shots except type $1B and the $0C98 list except type 1, plus related player bytes. |
 | `camera_shake_x_start` / `camera_shake_y_start` | $04:A316 / $04:A338 | Start a horizontal or vertical shake with amount 3 and period 1; the `_at` forms (`camera_shake_x_start_at`, $04:A31F, and `camera_shake_y_start_at`, $04:A341) take the values from the caller. They set bit 0 or 1 of `wram_camera_shake_flags` ($1E78); the other shake bytes are named in `ram_map.md` (see `camera.md`). |
 | `enemy_drop_item` | $04:A384 | Picks a weighted random drop from the table at $06:BB9F and runs it through `jtbl_04A39C`. |
@@ -190,7 +197,10 @@ Routines that one handler (or one type's family) calls, named in wave 15 because
 | `enemy_28_set_hitbox` | $02:D978 | Enemy type $28: sets +$20 to $CDA4. |
 | `item_type_09` | $02:E727 | Item type 9's handler: jumps on the state through its table. |
 | `item_09_spawn_fragments` | $02:EA5C | Item type 9: spawns 8 objects of $1928 type $23. |
+| `item_09_test_player_landed` | $02:E9ED | Item type 9 (wave 19): when the player overlaps it, stands on ground (terrain bit 2), is above it (the overlap result in `wram_scratch+2` is negative) and within $10 in X, stops it, sets X accel $30 and +$2F = $1E, and plays sound $22. |
+| `item_09_spawn_obj_1928_22` | $02:EA2E | Item type 9 (wave 19): spawns a $1928 type $22 (parameter 2) at its position, with the attributes from $06:DA4A + Y. |
 | `obj_1928_type_17_tile_above` | $02:EEE0 | $1928 type $17: reads the collision tile at (X, Y - $12). |
+| `enemy_type_03` | $04:AE47 | Enemy type 3's handler (stub `enemy_type_03_stub`); jumps on its state through three entries. Named in wave 19 so that its stub could be named after it. |
 | `enemy_03_build_hdma_table` | $04:B483 | Enemy type 3: builds an HDMA table at $7F:D000. |
 | `enemy_03_aim_x_speed` | $04:B5A9 | Enemy type 3: sets the X speed toward the player, at most $500. |
 | `enemy_03_random_16` | $04:B5DA | Enemy type 3: `prng_next` AND $F. |
@@ -199,7 +209,7 @@ Routines that one handler (or one type's family) calls, named in wave 15 because
 
 ### Bank $01 handlers and helpers (wave 16)
 
-Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high in `name_queue`, and their helpers. A handler is named by its list and type (`item_type_01`, `enemy_type_02`, `player_shot_type_00`, `obj_1928_type_01`); where the type's job is known, the table says so. The player and its shots are in `player.md` and `weapons.md`.
+Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high in `name_queue`, and their helpers. A handler is named by its list and type (`item_type_01`, `boss_chill_penguin`, `player_shot_type_00`, `obj_1928_type_01`); where the type's job is known, the table says so. The player and its shots are in `player.md` and `weapons.md`.
 
 | Routine | Address | What it does |
 | --- | --- | --- |
@@ -212,15 +222,15 @@ Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high 
 | `weapon_energy_refill_owned` | $01:E11A | Adds the units in +$27 to the owned weapons in slot order, each up to $1C00, with sound $0D (`weapons.md`). |
 | `item_write_blocks_2x3` | $01:E8DB | Writes six blocks (two columns of three, 16 pixels apart) at the X held in +$1A and Y - 16, Y and Y + 16, from the 12-byte record at $06:D913 + 12 × (parameter AND $7F), redrawing each (`block_map_write_long`, `bg1_draw_block_long`). |
 | `item_write_level_blocks_2x3` | $01:E83C | The same shape with three block words from $06:D8CB + 6 × `wram_level_id`, each used for both columns. |
-| `enemy_type_02` | $01:B516 | Enemy type 2, a boss (its first state calls `boss_exit_if_beaten`). |
-| `enemy_02_pick_next_action` | $01:C019 | Picks the next sub-state at random from $06:C45B (row = sub-state × 8, column = `prng_next` AND $F). |
-| `enemy_02_fire_on_frame` | $01:BF16 | When the frame byte has bit 7 set (it clears it) and bit 7 of the animation flags is set, spawns enemy shot type $1A (parameter 0) $1A pixels in front and 2 pixels up. |
-| `enemy_02_spawn_shot` | $01:BF5C | Spawns enemy shot type $1A (parameter 1) at the X offset in scratch $00, 16 pixels up. |
-| `enemy_type_04` | $01:C034 | Enemy type 4; jumps on its state. |
+| `boss_chill_penguin` | $01:B516 | Enemy type 2, a boss (its first state calls `boss_exit_if_beaten`). |
+| `chill_penguin_pick_next_action` | $01:C019 | Picks the next sub-state at random from $06:C45B (row = sub-state × 8, column = `prng_next` AND $F). |
+| `chill_penguin_fire_on_frame` | $01:BF16 | When the frame byte has bit 7 set (it clears it) and bit 7 of the animation flags is set, spawns enemy shot type $1A (parameter 0) $1A pixels in front and 2 pixels up. |
+| `chill_penguin_spawn_shot` | $01:BF5C | Spawns enemy shot type $1A (parameter 1) at the X offset in scratch $00, 16 pixels up. |
+| `enemy_type_04` | $01:C034 | Enemy type 4; jumps on its state. `enemy_04_spawn_shot_03` ($01:C20A) starts enemy shot type 3 16 pixels in front and 16 up. |
 | `enemy_06_test_player_near` | $01:C411 | Swaps in hitbox $C5E7, tests it against the player and returns 1 on overlap. |
 | `enemy_06_spawn_fragments` | $01:C3CB | Spawns three $1928 type 1 objects with offsets and speeds from $06:C5EF. |
-| `enemy_type_07` | $01:C433 | Enemy type 7, a boss (calls `boss_exit_if_beaten`); it also uses `player_set_sub_state_16` and `player_set_sub_state_8`. |
-| `enemy_07_anim_start` | $01:CA45 | Starts the animation from $06:C61B + A (+5 when +$36 is set). |
+| `boss_launch_octopus` | $01:C433 | Enemy type 7, a boss (calls `boss_exit_if_beaten`); it also uses `player_set_sub_state_16` and `player_set_sub_state_8`. |
+| `launch_octopus_anim_start` | $01:CA45 | Starts the animation from $06:C61B + A (+5 when +$36 is set). |
 | `enemy_09_carry_player` | $01:CF84 | Puts the player at the object's position plus an offset from $06:C70F/$06:C717 picked by the animation flags (mirrored by attribute bit 6). |
 | `enemy_0b_spawn_shot` | $01:D200 | Spawns enemy shot type 8 at scratch $00/$02 with scratch $04 in +$0C, its +$3A = this object's +$35 - $10 and +$37 cleared; returns the slot or 0. |
 | `enemy_0b_update_shot_links` | $01:D23A | Checks the two shot links +$37 and +$39: a gone shot's link is cleared, and when +$37 is gone and +$39 is not, +$39 moves to +$37 and that shot goes to state 8. |
@@ -232,7 +242,7 @@ Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high 
 | `enemy_11_check_wall_ahead` | $01:DC05 | Probes ahead for tiles of $34 or above (walls) and for empty tiles; a wall or a gap ahead sends it to sub-state 6 with +$3A = $3C. |
 | `enemy_11_follow_path_down` | $01:DA96 | A state: takes the parent's (+$0C) X, and its Y plus the next of 68 words at $05:81F6 minus $14 (`bank_05.md`); after the last word, state $0E and animation 7. |
 | `enemy_11_follow_path_across` | $01:DAC8 | A state: the same along X with the 34 words at $05:827E (`bank_05.md`). |
-| `enemy_shot_type_00` | $01:A7A3 | Enemy shots 0 and 1: aim from a sine table angle, fly with `object_apply_accel_by_quadrant`, and stop when the parent in +$33 has no health. |
+| `enemy_shot_type_00` | $01:A7A3 | Enemy shots 0 and 1: aim from a sine table angle, fly with `object_apply_accel_by_quadrant`, and stop when the parent in +$33 has no health. `enemy_shot_00_spawn_chain` ($01:A979) spawns five $1928 type 5 links 4 pixels in front, keeps their slots in +$29-+$31 and deletes them all again when one is missing. |
 | `object_apply_accel_by_quadrant` | $01:AB0D | Calls one of the four `object_apply_accel_*` helpers by +$0B (0, 2, 4, 6). |
 | `object_place_at_midpoint` | $01:AAF6 | Puts the object at Y halfway (X and Y) between the object at X and the point in $10/$12. |
 | `enemy_shot_type_03`, `enemy_shot_type_05` | $01:AB2E, $01:AC06 | Enemy shot types 3 and 5; jump on their state. |
@@ -240,16 +250,16 @@ Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high 
 | `obj_1928_type_01`, `obj_1928_type_04`, `obj_1928_type_05`, `obj_1928_type_0d` | $01:EE2B, $01:EF1A, $01:EF7B, $01:F1EB | $1928-list handlers; each jumps on its state. Type 1 is the fragment `enemy_06_spawn_fragments` spawns. |
 | `obj_1928_0c_tile_above` | $01:F1AA | For $1928 type $0C (the splash and bubbles of `player.md`): the collision byte of the block at (X, Y - $1F2D - 3) (`stage_banks.md`). |
 | `obj_1928_16_apply_tile_patches` | $01:F69B | Runs `tile_patch_apply` for four patch numbers from X up. |
-| `obj_1d08_type_00` | $01:F6AB | The camera region object; `obj_1d08_00_load_region` ($01:F6B8) is its first state (`bank_06.md`, "Camera regions"). |
+| `obj_1d08_type_00` | $01:F6AB | The camera region object; `obj_1d08_00_load_region` ($01:F6B8) is its first state (`bank_06.md`, "Camera regions"). Each frame `obj_1d08_00_delete_if_region_off_screen` ($01:F722) deletes it when the region rectangle its +$04 points at no longer overlaps the camera view widened by $40 on each side. |
 | `obj_1d08_04_compare_player_byte` | $01:F97A | Compares the player byte at the offset from $06:E45B + parameter with the object's byte at the same offset. |
-| `obj_0c98_type_00` | $01:A16D | The $0C98-list type 0 handler (stub at $00:F769). Its first state starts the animation from $06:BDCF + parameter and sets the bank byte +$1C to $7F. Each frame after that it reads a word through `[+$1A],Y`, where Y is the parent's (+$0C) +$3A minus the byte at $06:BDD3 + parameter: a negative word deletes it, otherwise bits 0-12 are its X and bit 14 picks sprite list 2. What it shows was not worked out. |
+| `obj_0c98_type_00` | $01:A16D | The $0C98-list type 0 handler (stub `obj_0c98_type_00_stub`, $00:F769). Its first state starts the animation from $06:BDCF + parameter and sets the bank byte +$1C to $7F. Each frame after that it reads a word through `[+$1A],Y`, where Y is the parent's (+$0C) +$3A minus the byte at $06:BDD3 + parameter: a negative word deletes it, otherwise bits 0-12 are its X and bit 14 picks sprite list 2. What it shows was not worked out. |
 | `obj_1d08_type_0a` | $01:FE96 | See "Broken calls in $1D08 type $0A" below. |
 
 The broken call targets $01:9F8A and $01:9FB2 are inside the shared tail of `player_spawn_block_debris_side` and `player_spawn_block_debris_above`, and $01:A18C is inside `obj_0c98_type_00` ($01:A16D); none of them is a routine entry, so they stay unnamed.
 
 ### Helper hints
 
-The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, $03:E1BC, $03:E3E1, $03:CDEA, $07:801C, $07:815C and its states, $07:B91C, $07:B982, the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:8195, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9AAB, $04:9ACD, $04:9B43, $04:9C0E, $04:A4B5, $04:A4D0 and $04:A524. A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
+The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, `enemy_type_39` ($03:E1BC), `enemy_39_push_player` ($03:E3E1), `armor_test_tile_11_below` ($03:CDEA), `password_digit_update` ($07:801C), `password_item_update` ($07:815C) and its states, `enemy_type_43` ($07:B91C), `enemy_43_test_player_touch` ($07:B982), the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9ACD, $04:9B43 and $04:A524. Five more entries ($02:8195, $04:9AAB, $04:9C0E, $04:A4B5 and $04:A4D0) were removed in Phase 3c Task 2 because the tracker now proves them (`collision.md`, "Hints"). A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
 
 A forced entry value no longer makes the tracker forget the caller's D or X after the call: `_routine_keeps` in `tools/trace.py` asks whether the routine itself changes D or X, and ignores hint values when it does. Before this change each forced entry made every caller lose D after the call.
 
@@ -290,7 +300,7 @@ All ten dispatch sites now have hints, and every type handler is traced from its
 | $F3B9 ($1928 list) | 70 | types 0, $14, $15, $1D | $00, $01, $02, $03, $06, $07, $08 |
 | $F59A ($1D08 list) | 35 | none | $01, $02, $03, $07, $08 |
 
-Some handlers are shared: one $1D08 handler ($03:FD7B) serves six types, one player shot handler ($03:9550) serves three.
+Some handlers are shared: one $1D08 handler (`obj_1d08_type_15`, $03:FD7B) serves six types, one player shot handler (`player_shot_type_0b`, $03:9550) serves three.
 
 Stubs named in Phase 3a:
 
@@ -300,7 +310,324 @@ Stubs named in Phase 3a:
 | `obj_1928_type_35_stub` | $F53E | `JSL $06:E3A0`, the only object handler in bank $06. |
 | `obj_1d08_type_0a_stub` | $F612 | `JSL $01:FE96` (`obj_1d08_type_0a`), the handler with the broken calls below. |
 
-The two $1928 handlers in bank $00 are `obj_1928_type_3d` ($A94B, stub $F566) and `obj_1928_type_40` ($AB42, stub $F575); see `scenes.md`.
+Stubs named in wave 19: every other stub in `asm/engine/object_types.asm` that is only `JSL handler` and `RTS` is named after its handler with `_stub` added. Where one handler serves several types (`obj_1d08_type_15` for $1D08 types $15-$1A, `player_shot_type_0b` for player shots $0B, $0F and $18, `player_shot_type_19` for $19 and $1A), each stub is named by its own list and type instead. The entries left are the three Phase 3a names above and the empty types: lone `RTS` labels at $F368 (item type 6), $F445, $F4A5, $F4A6 and $F4CA ($1928 types 0, $14, $15 and $1D) and $F9B5 (enemy type 0), which stay `code_` labels.
+
+| Stub | Address | Calls |
+| --- | --- | --- |
+| `item_type_01_stub` | $F34F | `item_type_01` |
+| `item_type_02_stub` | $F354 | `item_type_02` |
+| `item_type_03_stub` | $F359 | `item_type_03` |
+| `item_type_04_stub` | $F35E | `item_type_04` |
+| `item_type_05_stub` | $F363 | `item_type_05` |
+| `item_type_07_stub` | $F369 | `item_type_07` |
+| `item_type_08_stub` | $F36E | `item_type_08` |
+| `item_type_09_stub` | $F373 | `item_type_09` |
+| `item_type_0a_stub` | $F378 | `item_type_0a` |
+| `item_type_0b_stub` | $F37D | `item_type_0b` |
+| `item_type_0c_stub` | $F382 | `item_type_0c` |
+| `item_type_0d_stub` | $F387 | `item_type_0d` |
+| `item_type_0e_stub` | $F38C | `item_type_0e` |
+| `item_type_0f_stub` | $F391 | `item_type_0f` |
+| `item_type_10_stub` | $F396 | `item_type_10` |
+| `item_type_11_stub` | $F39B | `item_type_11` |
+| `item_type_12_stub` | $F3A0 | `item_type_12` |
+| `item_type_13_stub` | $F3A5 | `item_type_13` |
+| `item_type_14_stub` | $F3AA | `item_type_14` |
+| `item_type_15_stub` | $F3AF | `item_type_15` |
+| `item_type_16_stub` | $F3B4 | `item_type_16` |
+| `obj_1928_type_01_stub` | $F446 | `obj_1928_type_01` |
+| `obj_1928_type_02_stub` | $F44B | `obj_1928_type_02` |
+| `obj_1928_type_03_stub` | $F450 | `obj_1928_type_03` |
+| `obj_1928_type_04_stub` | $F455 | `obj_1928_type_04` |
+| `obj_1928_type_05_stub` | $F45A | `obj_1928_type_05` |
+| `obj_1928_type_06_stub` | $F45F | `obj_1928_type_06` |
+| `obj_1928_type_07_stub` | $F464 | `obj_1928_type_07` |
+| `obj_1928_type_08_stub` | $F469 | `obj_1928_type_08` |
+| `obj_1928_type_09_stub` | $F46E | `obj_1928_type_09` |
+| `obj_1928_type_0a_stub` | $F473 | `obj_1928_type_0a` |
+| `obj_1928_type_0b_stub` | $F478 | `obj_1928_type_0b` |
+| `obj_1928_type_0c_stub` | $F47D | `obj_1928_type_0c` |
+| `obj_1928_type_0d_stub` | $F482 | `obj_1928_type_0d` |
+| `obj_1928_type_0e_stub` | $F487 | `obj_1928_type_0e` |
+| `obj_1928_type_0f_stub` | $F48C | `obj_1928_type_0f` |
+| `obj_1928_type_10_stub` | $F491 | `obj_1928_type_10` |
+| `obj_1928_type_11_stub` | $F496 | `obj_1928_type_11` |
+| `obj_1928_type_12_stub` | $F49B | `obj_1928_type_12` |
+| `obj_1928_type_13_stub` | $F4A0 | `obj_1928_type_13` |
+| `obj_1928_type_16_stub` | $F4A7 | `obj_1928_type_16` |
+| `obj_1928_type_17_stub` | $F4AC | `obj_1928_type_17` |
+| `obj_1928_type_18_stub` | $F4B1 | `obj_1928_type_18` |
+| `obj_1928_type_19_stub` | $F4B6 | `obj_1928_type_19` |
+| `obj_1928_type_1a_stub` | $F4BB | `obj_1928_type_1a` |
+| `obj_1928_type_1b_stub` | $F4C0 | `obj_1928_type_1b` |
+| `obj_1928_type_1c_stub` | $F4C5 | `obj_1928_type_1c` |
+| `obj_1928_type_1e_stub` | $F4CB | `obj_1928_type_1e` |
+| `obj_1928_type_1f_stub` | $F4D0 | `obj_1928_type_1f` |
+| `obj_1928_type_20_stub` | $F4D5 | `obj_1928_type_20` |
+| `obj_1928_type_21_stub` | $F4DA | `obj_1928_type_21` |
+| `obj_1928_type_22_stub` | $F4DF | `obj_1928_type_22` |
+| `obj_1928_type_23_stub` | $F4E4 | `obj_1928_type_23` |
+| `obj_1928_type_24_stub` | $F4E9 | `obj_1928_type_24` |
+| `obj_1928_type_25_stub` | $F4EE | `obj_1928_type_25` |
+| `obj_1928_type_26_stub` | $F4F3 | `obj_1928_type_26` |
+| `obj_1928_type_27_stub` | $F4F8 | `obj_1928_type_27` |
+| `obj_1928_type_28_stub` | $F4FD | `obj_1928_type_28` |
+| `obj_1928_type_29_stub` | $F502 | `obj_1928_type_29` |
+| `obj_1928_type_2a_stub` | $F507 | `obj_1928_type_2a` |
+| `obj_1928_type_2b_stub` | $F50C | `obj_1928_type_2b` |
+| `obj_1928_type_2c_stub` | $F511 | `obj_1928_type_2c` |
+| `obj_1928_type_2d_stub` | $F516 | `obj_1928_type_2d` |
+| `obj_1928_type_2e_stub` | $F51B | `obj_1928_type_2e` |
+| `obj_1928_type_2f_stub` | $F520 | `obj_1928_type_2f` |
+| `obj_1928_type_30_stub` | $F525 | `obj_1928_type_30` |
+| `obj_1928_type_31_stub` | $F52A | `obj_1928_type_31` |
+| `obj_1928_type_32_stub` | $F52F | `obj_1928_type_32` |
+| `obj_1928_type_33_stub` | $F534 | `obj_1928_type_33` |
+| `obj_1928_type_34_stub` | $F539 | `obj_1928_type_34` |
+| `obj_1928_type_36_stub` | $F543 | `obj_1928_type_36` |
+| `obj_1928_type_37_stub` | $F548 | `obj_1928_type_37` |
+| `obj_1928_type_38_stub` | $F54D | `obj_1928_type_38` |
+| `obj_1928_type_39_stub` | $F552 | `obj_1928_type_39` |
+| `obj_1928_type_3a_stub` | $F557 | `obj_1928_type_3a` |
+| `obj_1928_type_3b_stub` | $F55C | `obj_1928_type_3b` |
+| `obj_1928_type_3c_stub` | $F561 | `obj_1928_type_3c` |
+| `obj_1928_type_3d_stub` | $F566 | `obj_1928_type_3d` |
+| `obj_1928_type_3e_stub` | $F56B | `obj_1928_type_3e` |
+| `obj_1928_type_3f_stub` | $F570 | `obj_1928_type_3f` |
+| `obj_1928_type_40_stub` | $F575 | `obj_1928_type_40` |
+| `obj_1928_type_41_stub` | $F57A | `obj_1928_type_41` |
+| `obj_1928_type_42_stub` | $F57F | `obj_1928_type_42` |
+| `obj_1928_type_43_stub` | $F584 | `obj_1928_type_43` |
+| `obj_1928_type_44_stub` | $F589 | `obj_1928_type_44` |
+| `obj_1928_type_45_stub` | $F58E | `obj_1928_type_45` |
+| `armor_part_overlay_update_stub` | $F595 | `armor_part_overlay_update` |
+| `obj_1d08_type_00_stub` | $F5E0 | `obj_1d08_type_00` |
+| `obj_1d08_type_01_stub` | $F5E5 | `obj_1d08_type_01` |
+| `obj_1d08_type_02_stub` | $F5EA | `obj_1d08_type_02` |
+| `obj_1d08_type_03_stub` | $F5EF | `obj_1d08_type_03` |
+| `obj_1d08_type_04_stub` | $F5F4 | `obj_1d08_type_04` |
+| `obj_1d08_type_05_stub` | $F5F9 | `obj_1d08_type_05` |
+| `obj_1d08_type_06_stub` | $F5FE | `obj_1d08_type_06` |
+| `obj_1d08_type_07_stub` | $F603 | `obj_1d08_type_07` |
+| `obj_1d08_type_08_stub` | $F608 | `obj_1d08_type_08` |
+| `obj_1d08_type_09_stub` | $F60D | `obj_1d08_type_09` |
+| `obj_1d08_type_0b_stub` | $F617 | `obj_1d08_type_0b` |
+| `obj_1d08_type_0c_stub` | $F61C | `obj_1d08_type_0c` |
+| `obj_1d08_type_0d_stub` | $F621 | `obj_1d08_type_0d` |
+| `obj_1d08_type_0e_stub` | $F626 | `obj_1d08_type_0e` |
+| `obj_1d08_type_0f_stub` | $F62B | `obj_1d08_type_0f` |
+| `obj_1d08_type_10_stub` | $F630 | `obj_1d08_type_10` |
+| `obj_1d08_type_11_stub` | $F635 | `obj_1d08_type_11` |
+| `obj_1d08_type_12_stub` | $F63A | `obj_1d08_type_12` |
+| `obj_1d08_type_13_stub` | $F63F | `obj_1d08_type_13` |
+| `obj_1d08_type_14_stub` | $F644 | `obj_1d08_type_14` |
+| `obj_1d08_type_15_stub` | $F649 | `obj_1d08_type_15` |
+| `obj_1d08_type_16_stub` | $F64E | `obj_1d08_type_15` |
+| `obj_1d08_type_17_stub` | $F653 | `obj_1d08_type_15` |
+| `obj_1d08_type_18_stub` | $F658 | `obj_1d08_type_15` |
+| `obj_1d08_type_19_stub` | $F65D | `obj_1d08_type_15` |
+| `obj_1d08_type_1a_stub` | $F662 | `obj_1d08_type_15` |
+| `obj_1d08_type_1b_stub` | $F667 | `obj_1d08_type_1b` |
+| `obj_1d08_type_1c_stub` | $F66C | `obj_1d08_type_1c` |
+| `obj_1d08_type_1d_stub` | $F671 | `obj_1d08_type_1d` |
+| `obj_1d08_type_1e_stub` | $F676 | `obj_1d08_type_1e` |
+| `obj_1d08_type_1f_stub` | $F67B | `obj_1d08_type_1f` |
+| `obj_1d08_type_20_stub` | $F680 | `obj_1d08_type_20` |
+| `obj_1d08_type_21_stub` | $F685 | `obj_1d08_type_21` |
+| `obj_1d08_type_22_stub` | $F68A | `obj_1d08_type_22` |
+| `player_shot_type_00_stub` | $F6CB | `player_shot_type_00` |
+| `player_shot_type_01_stub` | $F6D0 | `player_shot_type_01` |
+| `player_shot_type_02_stub` | $F6D5 | `player_shot_type_02` |
+| `player_shot_type_03_stub` | $F6DA | `player_shot_type_03` |
+| `player_shot_type_04_stub` | $F6DF | `player_shot_type_04` |
+| `player_shot_type_05_stub` | $F6E4 | `player_shot_type_05` |
+| `player_shot_type_06_stub` | $F6E9 | `player_shot_type_06` |
+| `player_shot_type_07_stub` | $F6EE | `player_shot_type_07` |
+| `player_shot_type_08_stub` | $F6F3 | `player_shot_type_08` |
+| `player_shot_type_09_stub` | $F6F8 | `player_shot_type_09` |
+| `player_shot_type_0a_stub` | $F6FD | `player_shot_type_0a` |
+| `player_shot_type_0b_stub` | $F702 | `player_shot_type_0b` |
+| `player_shot_type_0c_stub` | $F707 | `player_shot_type_0c` |
+| `player_shot_type_0d_stub` | $F70C | `player_shot_type_0d` |
+| `player_shot_type_0e_stub` | $F711 | `player_shot_type_0e` |
+| `player_shot_type_0f_stub` | $F716 | `player_shot_type_0b` |
+| `player_shot_type_10_stub` | $F71B | `player_shot_type_10` |
+| `player_shot_type_11_stub` | $F720 | `player_shot_type_11` |
+| `player_shot_type_12_stub` | $F725 | `player_shot_type_12` |
+| `player_shot_type_13_stub` | $F72A | `player_shot_type_13` |
+| `player_shot_type_14_stub` | $F72F | `player_shot_type_14` |
+| `player_shot_type_15_stub` | $F734 | `player_shot_type_15` |
+| `player_shot_type_16_stub` | $F739 | `player_shot_type_16` |
+| `player_shot_type_17_stub` | $F73E | `player_shot_type_17` |
+| `player_shot_type_18_stub` | $F743 | `player_shot_type_0b` |
+| `player_shot_type_19_stub` | $F748 | `player_shot_type_19` |
+| `player_shot_type_1a_stub` | $F74D | `player_shot_type_19` |
+| `player_shot_type_1b_stub` | $F752 | `player_shot_type_1b` |
+| `player_shot_type_1c_stub` | $F757 | `player_shot_type_1c` |
+| `player_shot_type_1d_stub` | $F75C | `player_shot_type_1d` |
+| `obj_0c98_type_00_stub` | $F769 | `obj_0c98_type_00` |
+| `charge_effect_update_stub` | $F76E | `charge_effect_update` |
+| `obj_0c98_type_02_stub` | $F773 | `obj_0c98_type_02` |
+| `obj_0c98_type_03_stub` | $F778 | `obj_0c98_type_03` |
+| `enemy_shot_type_00_stub` | $F7E3 | `enemy_shot_type_00` |
+| `enemy_shot_type_02_stub` | $F7E8 | `enemy_shot_type_02` |
+| `enemy_shot_type_03_stub` | $F7ED | `enemy_shot_type_03` |
+| `enemy_shot_type_04_stub` | $F7F2 | `enemy_shot_type_04` |
+| `enemy_shot_type_05_stub` | $F7F7 | `enemy_shot_type_05` |
+| `enemy_shot_type_06_stub` | $F7FC | `enemy_shot_type_06` |
+| `enemy_shot_type_07_stub` | $F801 | `enemy_shot_type_07` |
+| `enemy_shot_type_08_stub` | $F806 | `enemy_shot_type_08` |
+| `enemy_shot_type_09_stub` | $F80B | `enemy_shot_type_09` |
+| `enemy_shot_type_0a_stub` | $F810 | `enemy_shot_type_0a` |
+| `enemy_shot_type_0b_stub` | $F815 | `enemy_shot_type_0b` |
+| `enemy_shot_type_0c_stub` | $F81A | `enemy_shot_type_0c` |
+| `enemy_shot_type_0d_stub` | $F81F | `enemy_shot_type_0d` |
+| `enemy_shot_type_0e_stub` | $F824 | `enemy_shot_type_0e` |
+| `enemy_shot_type_0f_stub` | $F829 | `enemy_shot_type_0f` |
+| `enemy_shot_type_10_stub` | $F82E | `enemy_shot_type_10` |
+| `enemy_shot_type_11_stub` | $F833 | `enemy_shot_type_11` |
+| `enemy_shot_type_12_stub` | $F838 | `enemy_shot_type_12` |
+| `enemy_shot_type_13_stub` | $F83D | `enemy_shot_type_13` |
+| `enemy_shot_type_14_stub` | $F842 | `enemy_shot_type_14` |
+| `enemy_shot_type_15_stub` | $F847 | `enemy_shot_type_15` |
+| `enemy_shot_type_16_stub` | $F84C | `enemy_shot_type_16` |
+| `enemy_shot_type_17_stub` | $F851 | `enemy_shot_type_17` |
+| `enemy_shot_type_18_stub` | $F856 | `enemy_shot_type_18` |
+| `enemy_shot_type_19_stub` | $F85B | `enemy_shot_type_19` |
+| `enemy_shot_type_1a_stub` | $F860 | `enemy_shot_type_1a` |
+| `enemy_shot_type_1b_stub` | $F865 | `enemy_shot_type_1b` |
+| `enemy_shot_type_1c_stub` | $F86A | `enemy_shot_type_1c` |
+| `enemy_shot_type_1d_stub` | $F86F | `enemy_shot_type_1d` |
+| `enemy_shot_type_1e_stub` | $F874 | `enemy_shot_type_1e` |
+| `enemy_shot_type_1f_stub` | $F879 | `enemy_shot_type_1f` |
+| `enemy_shot_type_20_stub` | $F87E | `enemy_shot_type_20` |
+| `enemy_shot_type_21_stub` | $F883 | `enemy_shot_type_21` |
+| `enemy_shot_type_22_stub` | $F888 | `enemy_shot_type_22` |
+| `enemy_shot_type_23_stub` | $F88D | `enemy_shot_type_23` |
+| `enemy_shot_type_24_stub` | $F892 | `enemy_shot_type_24` |
+| `enemy_shot_type_25_stub` | $F897 | `enemy_shot_type_25` |
+| `enemy_shot_type_26_stub` | $F89C | `enemy_shot_type_26` |
+| `enemy_shot_type_27_stub` | $F8A1 | `enemy_shot_type_27` |
+| `enemy_shot_type_28_stub` | $F8A6 | `enemy_shot_type_28` |
+| `enemy_shot_type_29_stub` | $F8AB | `enemy_shot_type_29` |
+| `enemy_shot_type_2a_stub` | $F8B0 | `enemy_shot_type_2a` |
+| `enemy_shot_type_2b_stub` | $F8B5 | `enemy_shot_type_2b` |
+| `enemy_shot_type_2c_stub` | $F8BA | `enemy_shot_type_2c` |
+| `enemy_shot_type_2d_stub` | $F8BF | `enemy_shot_type_2d` |
+| `enemy_shot_type_2e_stub` | $F8C4 | `enemy_shot_type_2e` |
+| `enemy_shot_type_2f_stub` | $F8C9 | `enemy_shot_type_2f` |
+| `enemy_shot_type_30_stub` | $F8CE | `enemy_shot_type_30` |
+| `enemy_shot_type_31_stub` | $F8D3 | `enemy_shot_type_31` |
+| `enemy_shot_type_32_stub` | $F8D8 | `enemy_shot_type_32` |
+| `enemy_type_01_stub` | $F9B6 | `enemy_type_01` |
+| `boss_chill_penguin_stub` | $F9BB | `boss_chill_penguin` |
+| `enemy_type_03_stub` | $F9C0 | `enemy_type_03` |
+| `enemy_type_04_stub` | $F9C5 | `enemy_type_04` |
+| `boss_boomer_kuwanger_stub` | $F9CA | `boss_boomer_kuwanger` |
+| `enemy_type_06_stub` | $F9CF | `enemy_type_06` |
+| `boss_launch_octopus_stub` | $F9D4 | `boss_launch_octopus` |
+| `enemy_type_08_stub` | $F9D9 | `enemy_type_08` |
+| `enemy_type_09_stub` | $F9DE | `enemy_type_09` |
+| `boss_sting_chameleon_stub` | $F9E3 | `boss_sting_chameleon` |
+| `enemy_type_0b_stub` | $F9E8 | `enemy_type_0b` |
+| `boss_flame_mammoth_stub` | $F9ED | `boss_flame_mammoth` |
+| `enemy_type_0d_stub` | $F9F2 | `enemy_type_0d` |
+| `enemy_type_0e_stub` | $F9F7 | `enemy_type_0e` |
+| `enemy_type_0f_stub` | $F9FC | `enemy_type_0f` |
+| `enemy_type_10_stub` | $FA01 | `enemy_type_10` |
+| `enemy_type_11_stub` | $FA06 | `enemy_type_11` |
+| `enemy_type_12_stub` | $FA0B | `enemy_type_12` |
+| `enemy_type_13_stub` | $FA10 | `enemy_type_13` |
+| `boss_armored_armadillo_stub` | $FA15 | `boss_armored_armadillo` |
+| `enemy_type_15_stub` | $FA1A | `enemy_type_15` |
+| `enemy_type_16_stub` | $FA1F | `enemy_type_16` |
+| `enemy_type_17_stub` | $FA24 | `enemy_type_17` |
+| `enemy_type_18_stub` | $FA29 | `enemy_type_18` |
+| `enemy_type_19_stub` | $FA2E | `enemy_type_19` |
+| `enemy_type_1a_stub` | $FA33 | `enemy_type_1a` |
+| `enemy_type_1b_stub` | $FA38 | `enemy_type_1b` |
+| `enemy_type_1c_stub` | $FA3D | `enemy_type_1c` |
+| `enemy_type_1d_stub` | $FA42 | `enemy_type_1d` |
+| `enemy_type_1e_stub` | $FA47 | `enemy_type_1e` |
+| `enemy_type_1f_stub` | $FA4C | `enemy_type_1f` |
+| `enemy_type_20_stub` | $FA51 | `enemy_type_20` |
+| `enemy_type_21_stub` | $FA56 | `enemy_type_21` |
+| `enemy_type_22_stub` | $FA5B | `enemy_type_22` |
+| `enemy_type_23_stub` | $FA60 | `enemy_type_23` |
+| `enemy_type_24_stub` | $FA65 | `enemy_type_24` |
+| `enemy_type_25_stub` | $FA6A | `enemy_type_25` |
+| `enemy_type_26_stub` | $FA6F | `enemy_type_26` |
+| `enemy_type_27_stub` | $FA74 | `enemy_type_27` |
+| `enemy_type_28_stub` | $FA79 | `enemy_type_28` |
+| `enemy_type_29_stub` | $FA7E | `enemy_type_29` |
+| `enemy_type_2a_stub` | $FA83 | `enemy_type_2a` |
+| `enemy_type_2b_stub` | $FA88 | `enemy_type_2b` |
+| `enemy_type_2c_stub` | $FA8D | `enemy_type_2c` |
+| `enemy_type_2d_stub` | $FA92 | `enemy_type_2d` |
+| `enemy_type_2e_stub` | $FA97 | `enemy_type_2e` |
+| `enemy_type_2f_stub` | $FA9C | `enemy_type_2f` |
+| `enemy_type_30_stub` | $FAA1 | `enemy_type_30` |
+| `boss_spark_mandrill_stub` | $FAA6 | `boss_spark_mandrill` |
+| `enemy_type_32_stub` | $FAAB | `enemy_type_32` |
+| `enemy_type_33_stub` | $FAB0 | `enemy_type_33` |
+| `enemy_type_34_stub` | $FAB5 | `enemy_type_34` |
+| `enemy_type_35_stub` | $FABA | `enemy_type_35` |
+| `enemy_type_36_stub` | $FABF | `enemy_type_36` |
+| `enemy_type_37_stub` | $FAC4 | `enemy_type_37` |
+| `enemy_type_38_stub` | $FAC9 | `enemy_type_38` |
+| `enemy_type_39_stub` | $FACE | `enemy_type_39` |
+| `enemy_type_3a_stub` | $FAD3 | `enemy_type_3a` |
+| `enemy_type_3b_stub` | $FAD8 | `enemy_type_3b` |
+| `enemy_type_3c_stub` | $FADD | `enemy_type_3c` |
+| `enemy_type_3d_stub` | $FAE2 | `enemy_type_3d` |
+| `enemy_type_3e_stub` | $FAE7 | `enemy_type_3e` |
+| `enemy_type_3f_stub` | $FAEC | `enemy_type_3f` |
+| `enemy_type_40_stub` | $FAF1 | `enemy_type_40` |
+| `enemy_type_41_stub` | $FAF6 | `enemy_type_41` |
+| `enemy_type_42_stub` | $FAFB | `enemy_type_42` |
+| `enemy_type_43_stub` | $FB00 | `enemy_type_43` |
+| `enemy_type_44_stub` | $FB05 | `enemy_type_44` |
+| `enemy_type_45_stub` | $FB0A | `enemy_type_45` |
+| `enemy_type_46_stub` | $FB0F | `enemy_type_46` |
+| `enemy_type_47_stub` | $FB14 | `enemy_type_47` |
+| `enemy_type_48_stub` | $FB19 | `enemy_type_48` |
+| `enemy_type_49_stub` | $FB1E | `enemy_type_49` |
+| `enemy_type_4a_stub` | $FB23 | `enemy_type_4a` |
+| `enemy_type_4b_stub` | $FB28 | `enemy_type_4b` |
+| `enemy_type_4c_stub` | $FB2D | `enemy_type_4c` |
+| `enemy_type_4d_stub` | $FB32 | `enemy_type_4d` |
+| `enemy_type_4e_stub` | $FB37 | `enemy_type_4e` |
+| `enemy_type_4f_stub` | $FB3C | `enemy_type_4f` |
+| `enemy_type_50_stub` | $FB41 | `enemy_type_50` |
+| `enemy_type_51_stub` | $FB46 | `enemy_type_51` |
+| `boss_storm_eagle_stub` | $FB4B | `boss_storm_eagle` |
+| `enemy_type_53_stub` | $FB50 | `enemy_type_53` |
+| `enemy_type_54_stub` | $FB55 | `enemy_type_54` |
+| `enemy_type_55_stub` | $FB5A | `enemy_type_55` |
+| `enemy_type_56_stub` | $FB5F | `enemy_type_56` |
+| `enemy_type_57_stub` | $FB64 | `enemy_type_57` |
+| `enemy_type_58_stub` | $FB69 | `enemy_type_58` |
+| `enemy_type_59_stub` | $FB6E | `enemy_type_59` |
+| `enemy_type_5a_stub` | $FB73 | `enemy_type_5a` |
+| `enemy_type_5b_stub` | $FB78 | `enemy_type_5b` |
+| `enemy_type_5c_stub` | $FB7D | `enemy_type_5c` |
+| `boss_5d_stub` | $FB82 | `boss_5d` |
+| `enemy_type_5e_stub` | $FB87 | `enemy_type_5e` |
+| `enemy_type_5f_stub` | $FB8C | `enemy_type_5f` |
+| `enemy_type_60_stub` | $FB91 | `enemy_type_60` |
+| `boss_61_stub` | $FB96 | `boss_61` |
+| `enemy_type_62_stub` | $FB9B | `enemy_type_62` |
+| `boss_63_stub` | $FBA0 | `boss_63` |
+| `enemy_type_64_stub` | $FBA5 | `enemy_type_64` |
+| `boss_65_stub` | $FBAA | `boss_65` |
+| `enemy_type_66_stub` | $FBAF | `enemy_type_66` |
+| `enemy_type_67_stub` | $FBB4 | `enemy_type_67` |
+| `enemy_type_68_stub` | $FBB9 | `enemy_type_68` |
+| `enemy_type_69_stub` | $FBBE | `enemy_type_69` |
+| `enemy_type_6a_stub` | $FBC3 | `enemy_type_6a` |
+| `enemy_type_6b_stub` | $FBC8 | `enemy_type_6b` |
+
+The two $1928 handlers in bank $00 are `obj_1928_type_3d` ($A94B, stub `obj_1928_type_3d_stub`, $F566) and `obj_1928_type_40` ($AB42, stub `obj_1928_type_40_stub`, $F575); see `scenes.md`.
 
 ## `distance_long` ($00:CE9A)
 
@@ -341,7 +668,7 @@ The returns check (simulate each callee's exits, compare with the widths used af
 
 - `$02:8358` (`enemy_shot_table_find_free`) and `$02:82B9` (`item_table_find_free`) end with 8-bit A and 16-bit X, like their siblings. Without the first, a caller at $01:D201 decoded a `BRK` at $01:D20E.
 - `$02:BC29` ends with 8-bit A and 16-bit X (it calls `enemy_table_find_free` and never restores X).
-- `$03:DF35` ends with `SEP #$20` / `RTS`. Without it, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM.
+- `enemy_36_set_speed_from_angle` ($03:DF35) ends with `SEP #$20` / `RTS`. Without it, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM.
 - `$04:A1D5` always ends with 8-bit A and X.
 
 `$02:82AC` (`object_find_free_indexed`) jumps through a 4-entry table to the item, $1928, $1D08 and enemy find-free routines by X.

@@ -591,6 +591,7 @@ def test_main_reports_an_unterminated_record_run(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(vh, "load_rom", lambda path: rom)
     monkeypatch.setattr(vh, "load_project_hints", lambda root: load_project_hints(str(tmp_path)))
     monkeypatch.setattr(vh, "trace_project", lambda rom, root: trace_project(rom, str(tmp_path)))
+    monkeypatch.setattr("sys.argv", ["validate_hints"])
     with pytest.raises(SystemExit) as exit_info:
         vh.main()
     assert exit_info.value.code == 1
@@ -877,3 +878,87 @@ def test_indexed_bases_without_symbols_skips_the_symbol_checks():
     rom = make_rom({0x8000: b"\xBD\x85\x1F\x60"})
     cm = trace(rom, [Entry(0x8000, True, True)], Hints())
     assert validate(rom, Hints(indexed_bases=[IndexedBase(0x8000, "wram_missing")]), cm) == []
+
+
+def _redundant_structs():
+    from tools.structs import Field, SlotList, Struct
+
+    return {"obj": Struct("obj", None, [Field("OBJ_STATE", 1, 1)], [SlotList(0x1628, 0x30, 16)])}
+
+
+def _redundant_case(chunks, hints, x8=True):
+    from tools.validate_hints import redundant_hints
+
+    structs = _redundant_structs()
+    cm = trace(make_rom(chunks), [Entry(0x8000, True, x8)], hints, structs=structs)
+    return redundant_hints(cm, hints, structs)
+
+
+def test_redundant_lists_hint_tracker_already_proves():
+    from tools.hints import DirectPage, IndexRegister
+
+    chunks = {0x8000: bytes.fromhex("F4A80B" "2B" "EA" "A2" "2816" "EA" "60")}
+    hints = Hints(
+        direct_pages=[DirectPage(0x8004, 0x0BA8, None)],
+        index_registers=[IndexRegister(0x8008, "x", "obj")],
+    )
+    found = _redundant_case(chunks, hints, x8=False)
+    assert [(p.kind, p.at) for p in found] == [("redundant_direct_page", 0x8004), ("redundant_index_register", 0x8008)]
+
+
+def test_redundant_keeps_hint_the_tracker_needs():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, 0x0BA8, None)])
+    assert _redundant_case({0x8000: b"\xEA\xEA\x60"}, hints) == []
+
+
+def test_redundant_keeps_hint_needed_after_another_is_removed():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, 0x0BA8, None), DirectPage(0x8001, 0x0BA8, None)])
+    found = _redundant_case({0x8000: b"\xEA\xEA\x60"}, hints)
+    assert [(p.kind, p.at) for p in found] == [("redundant_direct_page", 0x8001)]
+
+
+def test_redundant_does_not_change_the_hints_it_was_given():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, 0x0BA8, None), DirectPage(0x8001, 0x0BA8, None)])
+    _redundant_case({0x8000: b"\xEA\xEA\x60"}, hints)
+    assert len(hints.direct_pages) == 2
+
+
+def _main_project(tmp_path, monkeypatch):
+    import tools.validate_hints as vh
+    from tools.hints import load_project_hints
+    from tools.trace import trace_project
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "hints.yaml").write_text(
+        'direct_pages:\n  - {at: "$00:8004", value: 2984}\n  - {at: "$00:9000", value: 2984}\n'
+    )
+    rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: bytes.fromhex("F4A80B" "2B" "EA" "60")}, fill=0x01)
+    monkeypatch.setattr(vh, "load_rom", lambda path: rom)
+    monkeypatch.setattr(vh, "load_project_hints", lambda root: load_project_hints(str(tmp_path)))
+    monkeypatch.setattr(vh, "trace_project", lambda rom, root: trace_project(rom, str(tmp_path)))
+    monkeypatch.setattr(vh, "load_project_structs", lambda root: {})
+    return vh
+
+
+def test_default_output_unchanged_without_flag(tmp_path, monkeypatch, capsys):
+    vh = _main_project(tmp_path, monkeypatch)
+    monkeypatch.setattr("sys.argv", ["validate_hints"])
+    with pytest.raises(SystemExit) as exit_info:
+        vh.main()
+    assert exit_info.value.code == 1
+    assert capsys.readouterr().out == "at_not_traced $00:9000: no traced instruction at the hint site\n"
+
+
+def test_main_with_redundant_flag_lists_hints(tmp_path, monkeypatch, capsys):
+    vh = _main_project(tmp_path, monkeypatch)
+    monkeypatch.setattr("sys.argv", ["validate_hints", "--redundant"])
+    with pytest.raises(SystemExit) as exit_info:
+        vh.main()
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == "redundant_direct_page $00:8004: the tracker already computes 2984 without it\n"

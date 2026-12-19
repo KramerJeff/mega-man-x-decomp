@@ -14,7 +14,7 @@ D is the object at $0E68. States, table $A652:
 
 `opening_scene_yield` ($A930) is the loop's yield: it sets D to 0 around `task_yield`, because the scheduler's slot code reads the task slots in direct page.
 
-`obj_1928_type_3d` ($A94B) is the handler of $1928-list type $3D (stub $F566). It takes its tile and palette numbers from `wram_gfx_set_vram`+$9C and `wram_gfx_set_attr`+$9C (graphics set $9C, `gfx_load.md`), then waits until $1F3C reaches 7 (the opening counts steps in $1F3C) before it moves to X $148, Y $2A, plays sound $88 and starts animation 0.
+`obj_1928_type_3d` ($A94B) is the handler of $1928-list type $3D (stub `obj_1928_type_3d_stub`, $F566). It takes its tile and palette numbers from `wram_gfx_set_vram`+$9C and `wram_gfx_set_attr`+$9C (graphics set $9C, `gfx_load.md`), then waits until $1F3C reaches 7 (the opening counts steps in $1F3C) before it moves to X $148, Y $2A, plays sound $88 and starts animation 0.
 
 ## The weapon get screen (`weapon_get_scene`, $AB9A)
 
@@ -30,7 +30,7 @@ D is the object at $0E68. States, table $ABB4:
 
 `weapon_get_scene_yield` ($AF3F) is the same D = 0 yield as `opening_scene_yield`; the two routines are byte-for-byte copies.
 
-`obj_1928_type_40` ($AB42), the handler of $1928-list type $40 (stub $F575), takes its tiles and palette from graphics set $9B the same way, starts animation $0E, and sets its X and Y speeds from `data_06EEB7`/`data_06EEB9` (the sine table area, `bank_06.md`) picked through `data_068D14` by its parameter. Its next state moves it each frame and goes to state 4 when it leaves the screen; state 4 jumps to $02:8398. Which scene spawns it was not checked.
+`obj_1928_type_40` ($AB42), the handler of $1928-list type $40 (stub `obj_1928_type_40_stub`, $F575), takes its tiles and palette from graphics set $9B the same way, starts animation $0E, and sets its X and Y speeds from `data_06EEB7`/`data_06EEB9` (the sine table area, `bank_06.md`) picked through `data_068D14` by its parameter. Its next state moves it each frame and goes to state 4 when it leaves the screen; state 4 jumps to $02:8398. Which scene spawns it was not checked.
 
 ## After the last Sigma stage (`final_stage_clear_scene`, $A028)
 

@@ -1858,3 +1858,140 @@ def test_callee_with_forced_x_hint_that_writes_x_loses_it_after_call():
         0x9000: b"\xA2\x00\x00\x60",
     }, hints)
     assert 0x8008 not in cm.index_regs
+
+
+def _variant_structs():
+    from tools.structs import Field, Struct, link_structs
+
+    structs = {
+        "obj": Struct("obj", None, [Field("OBJ_STATE", 1, 1)], [], None, ()),
+        "enemy": Struct("enemy", None, [Field("ENEMY_HP", 0x20, 1)], [], "obj", ()),
+        "enemy_05": Struct("enemy_05", None, [Field("ENEMY_05_TIMER", 0x21, 1)], [], "enemy", ()),
+        "item": Struct("item", None, [], [], "obj", ()),
+        "other": Struct("other", None, [Field("OTHER_A", 1, 1)], [], None, ()),
+    }
+    return link_structs(structs)
+
+
+def _two_callers_d(first, second):
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, first), DirectPage(0x8004, None, second)])
+    return trace(
+        make_rom({0x8000: b"\xEA\x20\x00\x90\xEA\x20\x00\x90\x60", 0x9000: b"\xA5\x01\x60"}),
+        [Entry(0x8000, True, True)],
+        hints,
+        structs=_variant_structs(),
+    )
+
+
+def test_entry_d_meets_variant_and_parent_to_parent():
+    assert _two_callers_d("enemy_05", "enemy").direct_page[0x9000] == "enemy"
+    assert _two_callers_d("enemy_05", "item").direct_page[0x9000] == "obj"
+
+
+def test_entry_d_meets_unrelated_structs_to_unknown():
+    assert 0x9000 not in _two_callers_d("enemy_05", "other").direct_page
+
+
+def test_entry_d_meets_struct_and_slot_number_through_slot_struct():
+    from tools.structs import Field, Struct, link_structs
+
+    structs = link_structs({
+        "obj": Struct("obj", 0x0E68, [Field("OBJ_STATE", 1, 1)], [], None, ()),
+        "enemy": Struct("enemy", None, [Field("ENEMY_HP", 0x20, 1)], [], "obj", ()),
+    })
+    from tools.hints import DirectPage
+
+    code = b"\xEA\x20\x00\x90\xF4\x68\x0E\x2B\x20\x00\x90\x60"
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, "enemy")])
+    cm = trace(make_rom({0x8000: code, 0x9000: b"\xA5\x01\x60"}), [Entry(0x8000, True, True)], hints, structs=structs)
+    assert cm.direct_page[0x9000] == "obj"
+    far = code.replace(b"\x68\x0E", b"\x00\x05")
+    cm = trace(make_rom({0x8000: far, 0x9000: b"\xA5\x01\x60"}), [Entry(0x8000, True, True)], hints, structs=structs)
+    assert 0x9000 not in cm.direct_page
+
+
+def test_index_meet_uses_common_struct():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x8002, "x", "enemy_05"), IndexRegister(0x8006, "x", "enemy")])
+    cm = run_index(
+        {0x8000: b"\xC2\x30\xEA\x20\x00\x90\xEA\x20\x00\x90\x60", 0x9000: b"\xBD\x00\x00\x60"},
+        hints,
+        structs=_variant_structs(),
+    )
+    assert cm.index_regs[0x9000] == {"x": "enemy"}
+
+
+def _x_and_d_caller():
+    return bytes.fromhex("A22816" "F4A80B" "2B" "200090" "A501" "BD0000" "60")
+
+
+def _run_probe(callee):
+    return trace(make_rom({0x8000: _x_and_d_caller(), 0x9000: callee}), [Entry(0x8000, True, False)], Hints(), structs=_index_structs())
+
+
+def test_shared_tail_plx_restores_wide_x():
+    entry_a = bytes.fromhex("0B" "DA" "08" "E220" "C210" "4C0092")
+    entry_b = bytes.fromhex("0B" "DA" "08" "C230" "E220" "4C0092")
+    tail = bytes.fromhex("28" "FA" "2B" "60")
+    chunks = {0x8000: _x_and_d_caller().replace(b"\x00\x90", b"\x00\x91"), 0x9000: entry_b, 0x9100: entry_a, 0x9200: tail}
+    cm = trace(make_rom(chunks), [Entry(0x8000, True, False), Entry(0x9000, False, True)], Hints(), structs=_index_structs())
+    assert cm.flags[0x9201] == (False, True)
+    assert cm.direct_page[0x800A] == 0x0BA8
+    assert cm.index_regs[0x800C] == {"x": "obj"}
+
+
+def test_plx_without_matching_phx_loses_x():
+    cm = _run_probe(bytes.fromhex("0B" "08" "28" "FA" "2B" "60"))
+    assert 0x800C not in cm.index_regs
+    assert 0x800A not in cm.direct_page
+
+
+def test_plx_after_pha_loses_x():
+    cm = _run_probe(bytes.fromhex("48" "FA" "60"))
+    assert 0x800C not in cm.index_regs
+
+
+def test_width_change_without_plp_loses_x():
+    cm = _run_probe(bytes.fromhex("DA" "E210" "FA" "C210" "60"))
+    assert 0x800C not in cm.index_regs
+
+
+def test_nested_plp_restoring_other_width_loses_stamp():
+    cm = _run_probe(bytes.fromhex("0B" "C210" "DA" "E210" "08" "C210" "08" "28" "28" "FA" "2B" "60"))
+    assert 0x800A not in cm.direct_page
+    assert 0x800C not in cm.index_regs
+
+
+def test_sep_after_plp_clears_the_stamp():
+    cm = _run_probe(bytes.fromhex("0B" "DA" "08" "28" "E210" "FA" "2B" "60"))
+    assert 0x800A not in cm.direct_page
+
+
+def test_one_byte_push_pulled_as_two_loses_d():
+    cm = _run_probe(bytes.fromhex("0B" "E210" "DA" "C210" "FA" "2B" "60"))
+    assert 0x800A not in cm.direct_page
+    assert 0x800C not in cm.index_regs
+
+
+def test_pla_pulls_the_stamped_width():
+    from types import SimpleNamespace
+
+    from tools.trace import _Pushed, _stack_step
+
+    pla = SimpleNamespace(mnemonic="PLA", mode="implied", addr=0x8000)
+    wide = (_Pushed(None, "A", 2, True), _Pushed(None, "A", 2, True))
+    assert _stack_step(pla, True, True, wide, None)[0] == ()
+    stale = (_Pushed(None, "A", 2), _Pushed(None, "A", 2))
+    assert len(_stack_step(pla, True, True, stale, None)[0]) == 1
+    other = (_Pushed(None, "X", 2, True), _Pushed(None, "X", 2, True))
+    assert len(_stack_step(pla, True, True, other, None)[0]) == 1
+
+
+def test_call_that_changes_x_width_clears_stamps():
+    caller = bytes.fromhex("A22816" "DA" "08" "28" "200090" "FA" "BD0000" "60")
+    callee = bytes.fromhex("E210" "60")
+    cm = trace(make_rom({0x8000: caller, 0x9000: callee}), [Entry(0x8000, True, False)], Hints(returns={0x9000: (True, True)}), structs=_index_structs())
+    assert 0x800A not in cm.index_regs

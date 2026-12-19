@@ -207,3 +207,18 @@ def test_rename_without_indexed_bases_leaves_hints_alone(tmp_path):
     hints.write_text("indexed_bases:\n- {at: \"$01:94E0\", symbol: wram_a}\n")
     changed = rename([("wram_b", "wram_c")], root)
     assert str(hints) not in changed
+
+
+def test_rename_parent_field_updates_drop_lists(tmp_path):
+    root = build(tmp_path)
+    (tmp_path / "config").mkdir()
+    text = STRUCTS + (
+        "  enemy_05:\n"
+        "    extends: obj\n"
+        "    drop: [OBJ_STATE_B]\n"
+        "    fields:\n"
+        "    - {name: ENEMY_05_TIMER, offset: 2, size: 1}\n"
+    )
+    (tmp_path / "config" / "structs.yaml").write_text(text)
+    rename([("OBJ_STATE_B", "OBJ_MODE_B")], root)
+    assert "drop: [OBJ_MODE_B]" in (tmp_path / "config" / "structs.yaml").read_text()

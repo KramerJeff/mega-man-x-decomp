@@ -932,7 +932,6 @@ direct_pages:
   - {at: "$02:820A", struct: obj}
   - {at: "$02:823E", struct: obj}
   - {at: "$02:8174", struct: obj}
-  - {at: "$02:8195", struct: obj}
   - {at: "$02:825D", struct: obj}
   - {at: "$02:8387", struct: obj}
   - {at: "$02:8398", struct: obj}
@@ -941,63 +940,34 @@ direct_pages:
   - {at: "$04:8F07", struct: obj}
   - {at: "$04:8FCA", struct: obj}
   - {at: "$04:91BE", struct: obj}
-  - {at: "$04:9AAB", struct: obj}
   - {at: "$04:9ACD", struct: obj}
   - {at: "$04:9B43", struct: obj}
-  - {at: "$04:9C0E", struct: obj}
-  - {at: "$04:A4B5", struct: obj}
-  - {at: "$04:A4D0", struct: obj}
   - {at: "$04:A524", struct: obj}
-  - {at: "$04:90B3", value: 0}
-  - {at: "$04:91ED", value: 0}
-  - {at: "$04:92AC", value: 0}
-  - {at: "$04:9308", value: 0}
-  - {at: "$04:9315", value: 0}
-  - {at: "$04:9473", value: 0}
-  - {at: "$04:95C4", value: 0}
-  - {at: "$04:91D8", value: 0}
-  - {at: "$04:9211", value: 0}
-  - {at: "$04:9228", value: 0}
-  - {at: "$04:923F", value: 0}
-  - {at: "$04:9275", value: 0}
-  - {at: "$04:9292", value: 0}
-  - {at: "$04:92A9", value: 0}
-  - {at: "$04:92DD", value: 0}
-  - {at: "$04:92F1", value: 0}
-  - {at: "$04:9305", value: 0}
-  - {at: "$04:9318", value: 0}
-  - {at: "$04:9346", value: 0}
-  - {at: "$04:9352", value: 0}
-  - {at: "$04:947C", value: 0}
-  - {at: "$04:94A0", value: 0}
-  - {at: "$04:94A8", value: 0}
-  - {at: "$04:95D3", value: 0}
-  - {at: "$04:9610", value: 0}
-  - {at: "$04:9613", value: 0}
-  - {at: "$04:961B", value: 0}
-  - {at: "$04:972E", value: 0}
-  - {at: "$04:9775", value: 0}
-  - {at: "$04:97C8", value: 0}
-  - {at: "$04:9811", value: 0}
-  - {at: "$04:9835", value: 0}
-  - {at: "$04:987B", value: 0}
-  - {at: "$04:98DF", value: 0}
-  - {at: "$04:98FD", value: 0}
-  - {at: "$04:990B", value: 0}
-  - {at: "$04:9927", value: 0}
-  - {at: "$04:932F", value: 0}
-  - {at: "$04:9458", value: 0}
-  - {at: "$04:9493", value: 0}
-  - {at: "$04:95A9", value: 0}
-  - {at: "$04:9603", value: 0}
+  - {at: "$03:8000", struct: ride_armor}
+  - {at: "$03:C5AB", struct: armor}
+  - {at: "$03:CF70", struct: armor}
+  - {at: "$03:E7E1", struct: armor}
+  - {at: "$03:AE81", struct: enemy_01}
+  - {at: "$03:BF44", struct: enemy_2c}
+  - {at: "$03:F27D", struct: item_13}
+  - {at: "$01:FC57", struct: obj_1d08_05}
+  - {at: "$02:FE7B", struct: obj_1d08_1e}
+  - {at: "$02:F7C8", struct: obj_1928_27}
+  - {at: "$02:EF14", struct: obj_1928_18}
+  - {at: "$07:8A7E", struct: boomer_kuwanger}
+  - {at: "$07:A45F", struct: enemy_37}
+  - {at: "$01:E16B", struct: item_03}
+  - {at: "$02:A341", struct: enemy_1d}
+  - {at: "$02:85A2", struct: enemy_shot_09}
+  - {at: "$02:EBC8", struct: item_0c}
+  - {at: "$01:F091", struct: obj_1928_0a}
+  - {at: "$01:F36E", struct: obj_1928_0f}
+  - {at: "$01:F437", struct: obj_1928_12}
+  - {at: "$02:FCB0", struct: obj_1d08_10}
+  - {at: "$02:FD0A", struct: obj_1d08_11}
 index_registers:
   - {at: "$04:90BA", reg: x, struct: obj}
-  - {at: "$04:91ED", reg: x, struct: obj}
   - {at: "$04:92AE", reg: x, struct: obj}
-  - {at: "$04:9308", reg: x, struct: obj}
-  - {at: "$04:9315", reg: x, struct: obj}
-  - {at: "$04:9473", reg: x, struct: obj}
-  - {at: "$04:95C4", reg: x, struct: obj}
   - {at: "$04:9332", reg: x, struct: obj}
   - {at: "$04:93DF", reg: x, struct: obj}
   - {at: "$04:9403", reg: x, struct: obj}
@@ -1026,21 +996,10 @@ index_registers:
   - {at: "$04:92DD", reg: x, struct: obj}
   - {at: "$04:92F1", reg: x, struct: obj}
   - {at: "$04:9305", reg: x, struct: obj}
-  - {at: "$04:9318", reg: x, struct: obj}
-  - {at: "$04:9346", reg: x, struct: obj}
-  - {at: "$04:9352", reg: x, struct: obj}
-  - {at: "$04:947C", reg: x, struct: obj}
-  - {at: "$04:94A0", reg: x, struct: obj}
-  - {at: "$04:94A8", reg: x, struct: obj}
-  - {at: "$04:95D3", reg: x, struct: obj}
-  - {at: "$04:9610", reg: x, struct: obj}
-  - {at: "$04:9613", reg: x, struct: obj}
-  - {at: "$04:961B", reg: x, struct: obj}
   - {at: "$04:972E", reg: x, struct: obj}
   - {at: "$04:9775", reg: x, struct: obj}
   - {at: "$04:97C8", reg: x, struct: obj}
   - {at: "$04:9811", reg: x, struct: obj}
-  - {at: "$04:9835", reg: x, struct: obj}
   - {at: "$04:987B", reg: x, struct: obj}
   - {at: "$04:98DF", reg: x, struct: obj}
   - {at: "$04:98FD", reg: x, struct: obj}
