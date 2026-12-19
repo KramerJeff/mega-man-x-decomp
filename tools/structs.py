@@ -203,6 +203,8 @@ def load_structs(path):
             raise ValueError(f"{where}: needs base and fields, and may have lists")
         if not isinstance(body.get("drop", []), list):
             raise ValueError(f"{where}: drop must be a list")
+        if not all(isinstance(n, str) for n in body.get("drop", [])):
+            raise ValueError(f"{where}: drop entries must be strings")
         if not isinstance(body["fields"], list):
             raise ValueError(f"{where}: fields must be a list")
         if not isinstance(body.get("lists", []), list):

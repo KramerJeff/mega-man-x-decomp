@@ -246,3 +246,9 @@ def test_common_struct_finds_nearest_ancestor(tmp_path):
     assert common_struct(structs, "enemy", "enemy") == "enemy"
     other = load_structs(write(tmp_path, VARIANTS + "  other:\n    base: null\n    fields: []\n"))
     assert common_struct(other, "enemy_05", "other") is None
+
+
+def test_variant_rejects_non_string_drop(tmp_path):
+    text = VARIANTS.replace("drop: [OBJ_ANIM_FLAGS]", "drop: [5]")
+    with pytest.raises(ValueError, match="drop entries must be strings"):
+        load_structs(write(tmp_path, text))
