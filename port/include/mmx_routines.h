@@ -305,4 +305,24 @@ void hud_boss_bar_clear(MmxState *s);
 void hud_boss_bar_hide(MmxState *s);
 void hud_boss_bar_hidden(MmxState *s);
 
+void object_ram_clear(MmxState *s);
+void stage_object_records_clear(MmxState *s);
+void stage_object_lists_load(MmxState *s);
+void stage_objects_spawn_scroll(MmxState *s);
+void stage_objects_spawn_column(MmxState *s);
+void stage_layout_load(MmxState *s);
+void stage_layer_unpack(MmxState *s);
+void stage_layout_unpack(MmxState *s);
+void stage_screen_maps_clear(MmxState *s);
+void stage_layout_apply_boss_changes(MmxState *s);
+
+void object_mark_player_contact(MmxState *s);
+void object_platform_collide_player(MmxState *s);
+void prng_step_signed_count(MmxState *s);
+void item_table_collect_pickups(MmxState *s);
+void object_solve_arc_speed(MmxState *s);
+void arc_solver_test_x_reach(MmxState *s);
+void arc_solver_flight_time(MmxState *s);
+void arc_solver_lookup_velocity(MmxState *s);
+
 #endif

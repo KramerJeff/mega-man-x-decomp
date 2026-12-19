@@ -49,6 +49,8 @@ add_library(mmx_port STATIC
   src/weapons.c
   src/player.c
   src/oam.c
+  src/stage.c
+  src/platform_and_arc.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
