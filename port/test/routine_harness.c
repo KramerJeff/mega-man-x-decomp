@@ -4296,6 +4296,137 @@ static bool test_weapon_shots_bank_03_complete(Snes *snes, const uint8_t *rom, s
     return true;
 }
 
+static bool test_password_and_effects(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0000u;
+    in.db = 0x86u;
+    in.m8 = true;
+    in.x8 = true;
+    mmx_wram_w8(&in, 0x1E54u, 0x03u);
+    mmx_wram_w8(&in, 0x1E55u, 0x05u);
+    if (!verify_routine(snes, rom, rom_size, "password_digits_all", 0x878000u, true, &in, password_digits_update_all, REG_DP)) return false;
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0000u;
+    in.db = 0x86u;
+    in.m8 = true;
+    in.x8 = true;
+    mmx_wram_w8(&in, 0x1E4Fu, 0x02u);
+    mmx_wram_w8(&in, 0x1E4Cu, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "password_cursor_init", 0x87807Eu, true, &in, password_cursor_update, REG_DP)) return false;
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    in.m8 = true;
+    in.x8 = true;
+    mmx_wram_w8(&in, WRAM_PAD1_PRESSED_HI, 0x09u);
+    mmx_dp_w8(&in, 0x07u, 0x02u);
+    mmx_dp_w8(&in, 0x04u, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "password_cursor_move", 0x878118u, true, &in, password_cursor_move, 0)) return false;
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0000u;
+    in.db = 0x86u;
+    in.m8 = true;
+    in.x8 = true;
+    mmx_wram_w16(&in, WRAM_PRNG, 0x1234u);
+    mmx_wram_w8(&in, 0x1E4Fu, 0x01u);
+    mmx_wram_w8(&in, 0x1E4Cu, 0x02u);
+    if (!verify_routine(snes, rom, rom_size, "password_items_init", 0x87813Bu, true, &in, password_items_update_all, REG_DP)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0C98u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x01u);
+    mmx_dp_w8(&in, OBJ_ATTR, 0x46u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x2468u);
+    if (!verify_routine(snes, rom, rom_size, "obj_0c98_02_init_shard", 0x878236u, true, &in, obj_0c98_type_02, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x02u, 0x00u, 0x00u);
+    in.dp = 0x0C98u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x44u);
+    mmx_dp_w8(&in, OBJ_X_ACCEL, 0x01u);
+    mmx_wram_w8(&in, 0x1F31u, 0x02u);
+    if (!verify_routine(snes, rom, rom_size, "obj_0c98_02_timer_del", 0x878236u, true, &in, obj_0c98_type_02, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0C98u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w16(&in, OBJ_SPAWN_FLAG_ADDR, 0x1228u);
+    mmx_wram_w8(&in, 0x1228u + OBJ_PARAM, 0x08u);
+    if (!verify_routine(snes, rom, rom_size, "obj_0c98_03_init", 0x8782CCu, true, &in, obj_0c98_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x02u, 0x00u, 0x00u);
+    in.dp = 0x0C98u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x97u);
+    mmx_dp_w8(&in, OBJ_FRAME, 0x01u);
+    mmx_dp_w16(&in, OBJ_SPAWN_FLAG_ADDR, 0x1228u);
+    mmx_wram_w8(&in, 0x1228u + OBJ_ACTIVE, 0x01u);
+    mmx_wram_w16(&in, 0x1228u + 0x28u, 0x0130u);
+    mmx_wram_w16(&in, 0x1228u + 0x3Au, 0x00A4u);
+    if (!verify_routine(snes, rom, rom_size, "obj_0c98_03_follow", 0x8782CCu, true, &in, obj_0c98_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_42_init", 0x88D859u, true, &in, obj_1928_type_42, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x04u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_42_track_del", 0x88D859u, true, &in, obj_1928_type_42, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x80u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_43_init_neg", 0x88CF51u, true, &in, obj_1928_type_43, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x08u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x08u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x3Eu);
+    mmx_dp_w8(&in, OBJ_ANIM_FLAGS, 0x80u);
+    mmx_dp_w8(&in, OBJ_X_SPEED, 0x01u);
+    mmx_dp_w8(&in, OBJ_X_SPEED + 1u, 0x03u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_43_anim2_done", 0x88CF51u, true, &in, obj_1928_type_43, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x3Eu);
+    mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+    mmx_wram_w8(&in, WRAM_PLAYER_SCRIPT_HOLD, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_3f_init", 0x88E36Bu, true, &in, obj_1928_type_3f, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x02u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x3Eu);
+    mmx_dp_w16(&in, OBJ_X_SPEED, 0x0002u);
+    mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+    mmx_wram_w8(&in, WRAM_PLAYER_SCRIPT_HOLD, 0x01u);
+    mmx_wram_w8(&in, WRAM_PLAYER_PAD_DATA + 5u, 0x80u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_3f_break_free", 0x88E36Bu, true, &in, obj_1928_type_3f, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -4446,6 +4577,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_weapon_shots_bank_03_complete(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_password_and_effects(snes, rom, rom_size)) {
         failures++;
     }
 
