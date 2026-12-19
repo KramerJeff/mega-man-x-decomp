@@ -1,0 +1,133 @@
+#ifndef MMX_ROUTINES_H
+#define MMX_ROUTINES_H
+
+#include "mmx_state.h"
+
+void prng_next(MmxState *s);
+
+void distance_long(MmxState *s);
+
+void object_apply_accel_down_left(MmxState *s);
+void object_apply_accel_down_right(MmxState *s);
+void object_apply_accel_up_left(MmxState *s);
+void object_apply_accel_up_right(MmxState *s);
+void object_apply_accel_down(MmxState *s);
+void object_apply_accel_up(MmxState *s);
+void object_apply_speed(MmxState *s);
+void object_apply_speed_x(MmxState *s);
+void object_apply_speed_y(MmxState *s);
+
+void object_find_free_indexed(MmxState *s);
+void item_table_find_free(MmxState *s);
+void obj_list_1928_find_free(MmxState *s);
+void obj_list_0c98_find_free(MmxState *s);
+void obj_list_1d08_find_free(MmxState *s);
+void enemy_table_find_free(MmxState *s);
+void player_shot_table_find_free(MmxState *s);
+void enemy_shot_table_find_free(MmxState *s);
+void object_delete_mark_record(MmxState *s);
+void object_delete(MmxState *s);
+void object_delete_keep_record(MmxState *s);
+void object_delete_clear_2c(MmxState *s);
+
+void object_test_out_of_range(MmxState *s);
+void object_update_visibility_wide(MmxState *s);
+void object_update_visibility(MmxState *s);
+void object_add_sprite_list_0(MmxState *s);
+void object_add_sprite_list_1(MmxState *s);
+void object_add_sprite_list_2(MmxState *s);
+void object_add_sprite_list_3(MmxState *s);
+void object_add_sprite_list_4(MmxState *s);
+void object_add_sprite_list_5(MmxState *s);
+
+void object_anim_advance(MmxState *s);
+void object_anim_start(MmxState *s);
+
+void player_set_sub_state_16(MmxState *s);
+void player_apply_hit_damage(MmxState *s);
+void player_take_damage(MmxState *s);
+void player_set_sub_state_8(MmxState *s);
+void player_freeze(MmxState *s);
+void player_unfreeze(MmxState *s);
+void player_set_sub_state_1c(MmxState *s);
+void player_restore_sub_state_1c(MmxState *s);
+void player_set_sub_state_1e(MmxState *s);
+void player_set_sub_state_46(MmxState *s);
+void player_clear_sub_state(MmxState *s);
+void player_set_sub_state_36(MmxState *s);
+void player_set_sub_state_34(MmxState *s);
+void player_set_sub_state_38(MmxState *s);
+void player_set_sub_state_3c(MmxState *s);
+void player_set_sub_state_3e(MmxState *s);
+void player_set_sub_state_40(MmxState *s);
+void player_set_sub_state_3a(MmxState *s);
+void player_set_sub_state_2e(MmxState *s);
+void player_set_sub_state_30(MmxState *s);
+void player_set_sub_state_32(MmxState *s);
+
+void player_pad_update(MmxState *s);
+void player_pad_map_buttons(MmxState *s);
+
+void checkpoint_record_offset(MmxState *s);
+void checkpoint_place_object_long(MmxState *s);
+void checkpoint_place_cameras(MmxState *s);
+void ram_write_list_apply_long(MmxState *s);
+void ram_write_list_apply(MmxState *s);
+
+void stage_palettes_load_long(MmxState *s);
+void stage_palettes_load(MmxState *s);
+void palette_cycle_start(MmxState *s);
+void palette_cycle_update(MmxState *s);
+void object_queue_sprite_tiles(MmxState *s);
+
+void object_face_player(MmxState *s);
+
+void object_test_hitbox_overlap(MmxState *s);
+void enemy_test_other_enemies(MmxState *s);
+void object_test_enemy_shots(MmxState *s);
+
+void apu_queue_command_ff(MmxState *s);
+void apu_queue_command_fe(MmxState *s);
+void apu_queue_command_f6(MmxState *s);
+void apu_queue_stop_all(MmxState *s);
+void apu_queue_command_long(MmxState *s);
+void apu_queue_sound(MmxState *s);
+void apu_queue_command(MmxState *s);
+void apu_queue_sound_at_object_long(MmxState *s);
+void apu_queue_sound_long(MmxState *s);
+
+void block_map_offset_at(MmxState *s);
+void block_map_offset_at_long(MmxState *s);
+void block_map_layer2_offset_at(MmxState *s);
+void object_probe_tile_long(MmxState *s);
+void object_probe_tile(MmxState *s);
+void terrain_probe_tile(MmxState *s);
+void block_map_write_long(MmxState *s);
+void block_map_write(MmxState *s);
+void block_map_inc_long(MmxState *s);
+void block_map_inc(MmxState *s);
+
+void object_mark_player_contact_always(MmxState *s);
+void player_test_wall_near(MmxState *s);
+void player_test_wall_right(MmxState *s);
+void player_test_wall_left(MmxState *s);
+void object_floor_slope_class(MmxState *s);
+void object_floor_slope_index(MmxState *s);
+
+void object_angle_to_player(MmxState *s);
+void angle_between_points(MmxState *s);
+
+void enemy_table_clear(MmxState *s);
+void enemy_table_clear_except_48(MmxState *s);
+void enemy_table_collect_same_type(MmxState *s);
+void obj_list_1d08_collect_same_type(MmxState *s);
+void obj_list_1928_collect_same_type(MmxState *s);
+void item_table_clear(MmxState *s);
+void enemy_shot_table_clear(MmxState *s);
+
+void camera_shake_x_start(MmxState *s);
+void camera_shake_x_start_at(MmxState *s);
+void camera_shake_y_start(MmxState *s);
+void camera_shake_y_start_at(MmxState *s);
+
+#endif

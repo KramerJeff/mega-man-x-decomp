@@ -1,0 +1,56 @@
+cmake_minimum_required(VERSION 3.20)
+project(mmx_port C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+
+FetchContent_Declare(
+  lakesnes
+  GIT_REPOSITORY https://github.com/elzo-d/LakeSnes.git
+  GIT_TAG 9db90b86e46a377609305e298dd92d71cd1d4c8a
+)
+FetchContent_MakeAvailable(lakesnes)
+
+add_library(lakesnes STATIC
+  ${lakesnes_SOURCE_DIR}/snes/apu.c
+  ${lakesnes_SOURCE_DIR}/snes/cart.c
+  ${lakesnes_SOURCE_DIR}/snes/cpu.c
+  ${lakesnes_SOURCE_DIR}/snes/dma.c
+  ${lakesnes_SOURCE_DIR}/snes/dsp.c
+  ${lakesnes_SOURCE_DIR}/snes/input.c
+  ${lakesnes_SOURCE_DIR}/snes/ppu.c
+  ${lakesnes_SOURCE_DIR}/snes/snes.c
+  ${lakesnes_SOURCE_DIR}/snes/snes_other.c
+  ${lakesnes_SOURCE_DIR}/snes/spc.c
+  ${lakesnes_SOURCE_DIR}/snes/statehandler.c
+)
+target_include_directories(lakesnes PUBLIC ${lakesnes_SOURCE_DIR}/snes)
+
+add_library(mmx_port STATIC
+  src/prng.c
+  src/math.c
+  src/movement.c
+  src/slots.c
+  src/visibility.c
+  src/animation.c
+  src/player_control.c
+  src/input.c
+  src/checkpoint.c
+  src/palette.c
+  src/collision.c
+  src/sound.c
+  src/terrain.c
+  src/walls_and_slopes.c
+  src/camera.c
+)
+target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_executable(routine_harness
+  test/routine_harness.c
+)
+target_link_libraries(routine_harness PRIVATE mmx_port lakesnes)
+
+enable_testing()
+add_test(NAME routine_harness COMMAND routine_harness)

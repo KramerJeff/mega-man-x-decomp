@@ -118,6 +118,15 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | `title_gfx_load` | $935D | Palettes $12 and $2E, graphics lists $26 and $28 and DMA list $12, with a yield after each. `title_screen_setup` and `demo_start` call it. |
 | `palette_darken` | $93B8 | Darkens 32 colours of `wram_palette_buffer` from X by the amount in $E1: subtracts it from each of the red, green and blue fields, clamped at 0. |
 | `title_layer_palette_load` | $9416 | Loads palette $C4 to colour 0 or $20 (by the title layer's +$0F) and darkens it by the layer's +$03. |
+| `title_screen_wait_logo` / `title_screen_anim_idle` | $8E3D / $8ED6 | Title screen animation states in `jtbl_008DED` (countdown to state 4; idle `RTS`), alongside `title_screen_anim_init` ($8DF9), `title_screen_anim_move` ($8E4C), `title_screen_anim_fade_in` ($8EB9) and `title_screen_anim_fade_out` ($8ED7). |
+| `player_slot_clear` | $9381 | Zeroes the player slot `$0BA8-$0C37`. |
+| `title_screen_tilemap_shift_palette` | $9390 | Adds `$0800` to the palette bits of nonzero words in `$7F:0000-$7F:07FF` (`title_screen_setup`). |
+| `title_screen_build_hdma_vscroll` | $945C | Fills `$7F:D000` HDMA vertical scroll table from `wram_player_x_sub`/`wram_player_y_sub` (`title_screen_hdma_setup`). |
+| `boss_intro_wait_exit` | $98F2 | Counts down `$D7` and advances `wram_play_step` to `$14` (`jtbl_00958E`). |
+| `stage_clear_fade_music` | $9B9C | State 0 of `stage_clear` (`jtbl_009B92`): clears `$1F82`, queues `apu_queue_command_f6` (2), sets `$D7 = $3C`. |
+| `weapon_energy_clear_all` | $9EEB | Zeroes all nine `wram_weapon_energy` words (`play_new_game_init`). |
+| `weapon_energy_refill_all_owned` | $9EF9 | Refills every owned weapon (bit 6 set) in `wram_weapon_energy` to `$DC00`. |
+| `boss_intro_palette_backup` / `boss_intro_palette_restore` | $A003 / $A014 | Copies sprite palette 5 (`wram_palette_buffer+416`) to/from palette 6 (`+448`) around the boss intro. |
 | `boss_intro_wait_end` | $9905 | Last boss intro step ($14): counts `wram_state_timer` down or ends on a button, then goes to step $16 and fades out. |
 | `boss_intro_objects_update` | $9F68 | The boss intro's object step: the $1928 list, `camera_update` and `bg2_scroll_update`. |
 | `boss_intro_scroll_y` | $9F76 | Moves the camera and BG2 objects vertically during the boss intro. |
@@ -167,3 +176,8 @@ The trace stops at one indirect jump (see `COVERAGE.md`):
 Resolved on 2026-12-13 (wave 4, see `objects.md`): $00:A715 (`opening_scene_run` state 2, 14 entries at $A72F), $00:ACC2 (`weapon_get_scene`, 16 entries at $ACDC), $00:E060 (the 9-entry table at $DF08 again, indexed by $03), $01:8007 (2 entries at $801D), $03:80E3 (13 entries at $810F), and the bank $04 tile tables $04:932C, $04:9490, $04:9600 (64 entries each, index masked with `AND #$3F`).
 
 Not yet looked at: the boss intro steps 2-$12 ($9721-$98FE) and most of the ending. The stage select is in `stage_select.md`, the pause menu in `pause_menu.md`, the password screens in `option_and_password.md` and the scenes in `scenes.md`.
+
+## Boss intro and stage clear states named in Wave 22
+
+- Boss intro steps (`jtbl_00958E`): `boss_intro_step_2_wait_flash` ($9721), `boss_intro_step_4_fade_white` ($974D), `boss_intro_step_6_show_boss` ($976D), `boss_intro_step_8_fade_back` ($97A7), `boss_intro_step_a_scroll_accel` ($97D6), `boss_intro_step_c_scroll_decel` ($9808), `boss_intro_step_e_show_name` ($9828), `boss_intro_step_10_clear_bar` ($9899).
+- Stage clear (`jtbl_009B92` state 2): `stage_clear_show_scenes` ($9BAD).

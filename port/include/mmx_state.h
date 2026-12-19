@@ -1,0 +1,177 @@
+#ifndef MMX_STATE_H
+#define MMX_STATE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define MMX_WRAM_SIZE 0x20000u
+
+#define WRAM_SCRATCH 0x0000u
+#define WRAM_PALETTE_UPLOAD_FLAG 0x00A1u
+#define WRAM_VRAM_QUEUE_SIZE 0x00A3u
+#define WRAM_CAMERA_X 0x00B4u
+#define WRAM_CAMERA_Y 0x00B6u
+#define WRAM_BG2_HSCROLL 0x00B8u
+#define WRAM_BG2_VSCROLL 0x00BAu
+#define WRAM_SPRITE_LIST_COUNTS 0x00E7u
+#define WRAM_PALETTE_BUFFER 0x0300u
+#define WRAM_VRAM_QUEUE 0x0500u
+#define WRAM_SPRITE_LISTS 0x0920u
+#define WRAM_APU_QUEUE 0x0B72u
+#define WRAM_STAGE_COLLISION_PTR 0x0B92u
+#define WRAM_APU_QUEUE_WRITE 0x0BA3u
+#define WRAM_APU_QUEUE_READ 0x0BA4u
+#define WRAM_PRNG 0x0BA6u
+#define WRAM_PLAYER_SUB_STATE 0x0BAAu
+#define WRAM_PLAYER_STEP 0x0BABu
+#define WRAM_PLAYER_X_POS 0x0BADu
+#define WRAM_PLAYER_Y_POS 0x0BB0u
+#define WRAM_PLAYER_HIT_DAMAGE 0x0BCEu
+#define WRAM_PLAYER_HEALTH 0x0BCFu
+#define WRAM_PLAYER_CONTACT_FLAGS 0x0BD4u
+#define WRAM_PLAYER_HURT_TIMER 0x0BD7u
+#define WRAM_PLAYER_INVULNERABLE 0x0BD8u
+#define WRAM_PLAYER_PAD_DATA 0x0BDEu
+#define WRAM_PLAYER_SAVED_SUB_STATE 0x0C12u
+#define WRAM_PLAYER_SAVED_SUB_STATE_1C 0x0C15u
+#define WRAM_PLAYER_SCRIPT_HOLD 0x0C16u
+#define WRAM_PLAYER_KNOCKDOWN_TIMER 0x0C2Du
+#define WRAM_PLAYER_SUB_FLAGS_2E 0x0C2Fu
+#define WRAM_OBJ_CAMERA_X 0x1E4Du
+#define WRAM_OBJ_CAMERA_Y 0x1E50u
+#define WRAM_CAMERA_PREV_X 0x1E6Au
+#define WRAM_CAMERA_PREV_Y 0x1E6Cu
+#define WRAM_CAMERA_SHAKE_FLAGS 0x1E78u
+#define WRAM_CAMERA_SHAKE_X_TIME 0x1E79u
+#define WRAM_CAMERA_SHAKE_Y_TIME 0x1E7Au
+#define WRAM_CAMERA_SHAKE_X_PERIOD 0x1E7Eu
+#define WRAM_CAMERA_SHAKE_Y_PERIOD 0x1E7Fu
+#define WRAM_CAMERA_SHAKE_X_COUNT 0x1E80u
+#define WRAM_CAMERA_SHAKE_Y_COUNT 0x1E81u
+#define WRAM_CAMERA_SHAKE_X_AMOUNT 0x1E82u
+#define WRAM_CAMERA_SHAKE_Y_AMOUNT 0x1E83u
+#define WRAM_CAMERA_SHAKE_X_SIGN 0x1E84u
+#define WRAM_CAMERA_SHAKE_Y_SIGN 0x1E85u
+#define WRAM_BG2_CAMERA_STATE 0x1E89u
+#define WRAM_BG2_CAMERA_X 0x1E8Du
+#define WRAM_BG2_CAMERA_Y 0x1E90u
+#define WRAM_STAGE_PALETTE_VARIANT 0x1F0Au
+#define WRAM_PALETTE_CYCLE_HOLD 0x1F1Au
+#define WRAM_VRAM_DMA_LOAD 0x1F25u
+#define WRAM_LEVEL_ID 0x1F7Au
+#define WRAM_CHECKPOINT 0x1F81u
+#define WRAM_WEAPON_ENERGY 0x1F87u
+#define WRAM_UPGRADE_FLAGS 0x1F99u
+#define WRAM_COPY_CHECK_SPAWN_COUNT 0x1F9Du
+#define WRAM_COPY_CHECK_DAMAGE_COUNT 0x1F9Fu
+#define WRAM_LAYER1_BLOCK_MAP 0x2000u
+#define WRAM_BUTTON_CONFIG 0xFFC0u
+#define WRAM_GFX_SET_DEST 0x18000u
+
+#define PLAYER_TERRAIN_OFF 0x64u
+
+#define OBJ_ACTIVE 0x00u
+#define OBJ_STATE 0x01u
+#define OBJ_SUB_STATE 0x02u
+#define OBJ_X_SUB 0x04u
+#define OBJ_X_POS 0x05u
+#define OBJ_Y_SUB 0x07u
+#define OBJ_Y_POS 0x08u
+#define OBJ_TYPE 0x0Au
+#define OBJ_PARAM 0x0Bu
+#define OBJ_SPAWN_FLAG_ADDR 0x0Cu
+#define OBJ_SCREEN_FLAGS 0x0Eu
+#define OBJ_ANIM_FLAGS 0x0Fu
+#define OBJ_GFX_SET 0x10u
+#define OBJ_ATTR 0x11u
+#define OBJ_SPRITE_LIST 0x12u
+#define OBJ_ANIM_TIMER 0x13u
+#define OBJ_ANIM_STEP 0x14u
+#define OBJ_ANIM 0x16u
+#define OBJ_FRAME 0x17u
+#define OBJ_X_SPEED 0x1Au
+#define OBJ_Y_SPEED 0x1Cu
+#define OBJ_GRAVITY 0x1Eu
+#define OBJ_X_ACCEL 0x1Fu
+#define OBJ_HITBOX 0x20u
+#define OBJ_PROBE_X 0x29u
+#define OBJ_PROBE_Y 0x2Au
+#define OBJ_VERTICAL_TILE 0x2Eu
+#define OBJ_SPRITE_SET 0x31u
+
+typedef struct {
+    uint8_t wram[MMX_WRAM_SIZE];
+    const uint8_t *rom;
+    size_t rom_size;
+    uint16_t a;
+    uint16_t x;
+    uint16_t y;
+    uint16_t dp;
+    uint16_t sp;
+    uint8_t db;
+    uint8_t pb;
+    bool c;
+    bool z;
+    bool v;
+    bool n;
+    bool m8;
+    bool x8;
+} MmxState;
+
+static inline uint8_t mmx_wram_r8(const MmxState *s, uint32_t addr) {
+    return s->wram[addr & 0x1FFFFu];
+}
+
+static inline uint16_t mmx_wram_r16(const MmxState *s, uint32_t addr) {
+    uint16_t lo = s->wram[addr & 0x1FFFFu];
+    uint16_t hi = s->wram[(addr + 1u) & 0x1FFFFu];
+    return (uint16_t)(lo | (hi << 8));
+}
+
+static inline void mmx_wram_w8(MmxState *s, uint32_t addr, uint8_t val) {
+    s->wram[addr & 0x1FFFFu] = val;
+}
+
+static inline void mmx_wram_w16(MmxState *s, uint32_t addr, uint16_t val) {
+    s->wram[addr & 0x1FFFFu] = (uint8_t)(val & 0xFFu);
+    s->wram[(addr + 1u) & 0x1FFFFu] = (uint8_t)(val >> 8);
+}
+
+static inline uint8_t mmx_dp_r8(const MmxState *s, uint8_t off) {
+    return s->wram[(uint16_t)(s->dp + off)];
+}
+
+static inline uint16_t mmx_dp_r16(const MmxState *s, uint8_t off) {
+    uint16_t a0 = (uint16_t)(s->dp + off);
+    uint16_t a1 = (uint16_t)(a0 + 1u);
+    return (uint16_t)(s->wram[a0] | ((uint16_t)s->wram[a1] << 8));
+}
+
+static inline void mmx_dp_w8(MmxState *s, uint8_t off, uint8_t val) {
+    s->wram[(uint16_t)(s->dp + off)] = val;
+}
+
+static inline void mmx_dp_w16(MmxState *s, uint8_t off, uint16_t val) {
+    uint16_t a0 = (uint16_t)(s->dp + off);
+    uint16_t a1 = (uint16_t)(a0 + 1u);
+    s->wram[a0] = (uint8_t)(val & 0xFFu);
+    s->wram[a1] = (uint8_t)(val >> 8);
+}
+
+static inline uint8_t mmx_rom_r8(const MmxState *s, uint8_t bank, uint16_t addr) {
+    uint32_t b = bank & 0x7Fu;
+    uint32_t off = (b * 0x8000u) + (addr & 0x7FFFu);
+    if (off >= s->rom_size) {
+        return 0;
+    }
+    return s->rom[off];
+}
+
+static inline uint16_t mmx_rom_r16(const MmxState *s, uint8_t bank, uint16_t addr) {
+    uint16_t lo = mmx_rom_r8(s, bank, addr);
+    uint16_t hi = mmx_rom_r8(s, bank, (uint16_t)(addr + 1u));
+    return (uint16_t)(lo | (hi << 8));
+}
+
+#endif

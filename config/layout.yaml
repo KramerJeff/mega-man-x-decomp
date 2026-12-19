@@ -29,9 +29,16 @@ files:
   - {path: objects/movement.asm, start: object_apply_accel_down_left, end: enemy_init_common}
   - {path: objects/slots.asm, start: object_find_free_indexed, end: "$02:83B0"}
   - {path: objects/animation.asm, start: object_anim_advance, end: palette_cycle_update}
+  - {path: objects/palette_and_sprites.asm, start: palette_cycle_update, end: object_probe_tile_long}
   - {path: objects/terrain.asm, start: object_probe_tile_long, end: object_mark_player_contact_always}
+  - {path: objects/walls_and_slopes.asm, start: object_mark_player_contact_always, end: enemy_contact_damage}
   - {path: objects/collision.asm, start: enemy_contact_damage, end: player_set_sub_state_16}
   - {path: objects/player_control.asm, start: player_set_sub_state_16, end: object_angle_to_player}
+  - {path: objects/helpers_bank_04.asm, start: object_angle_to_player, end: boss_defeat_step}
+  - {path: objects/boss_defeat.asm, start: boss_defeat_step, end: object_mark_player_contact}
+  - {path: objects/platform_and_arc.asm, start: object_mark_player_contact, end: enemy_type_03}
+  - {path: enemies/type_03.asm, start: enemy_type_03, end: tile_patch_stage_offsets}
+  - {path: menus/stage_select.asm, start: stage_select_cursor_update, end: ram_write_list_apply_long}
   - {path: player/update.asm, start: player_update, end: player_state_stand}
   - {path: player/states.asm, start: player_state_stand, end: player_fire_keep_frame}
   - {path: weapons/fire.asm, start: player_fire_keep_frame, end: player_anim_step_keep_frame}

@@ -23,3 +23,9 @@ So an object comes back after it is deleted and its column scrolls into view aga
 $1F20 and $1FFE are not named: $1FFE is a threshold against the entry's first byte, set from $1F20, whose writers were not checked.
 
 The handlers of the types the lists place are described in `enemies.md` (bank $01 and $02 types in "Banks $01 and $02", wave 19). `obj_1d08_type_0b`, placed in levels 0-10, is the checkpoint marker (`checkpoint.md`, "Checkpoint markers").
+
+## Stage layout and tile patches (Wave 20)
+
+- `stage_screen_maps_clear` ($00:BC45): zeroes `wram_layer1_screen_map` and `wram_layer2_screen_map`.
+- `stage_layout_apply_boss_changes` ($00:BC5C): swaps screens in `wram_layer1_screen_map` for stages 2, 4 and 6 when the corresponding boss is beaten (`wram_weapon_energy` bit 6).
+- Bank $04 tile patch engine (`tile_patch_apply` $04:8000 / `tile_patch_apply_at` $04:8010): calls `tile_patch_track_visible` ($04:80ED), `tile_patch_block_on_screen` ($04:8107), `tile_patch_vram_addr` ($04:8317), `tile_patch_flush_run` ($04:8158), `tile_patch_split_row` ($04:8182), `tile_patch_split_column` ($04:81E7), `tile_patch_emit_dma` ($04:8241), `tile_patch_copy_block_row` ($04:82C9) and `tile_patch_copy_block_column` ($04:82F2).
