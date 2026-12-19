@@ -986,7 +986,7 @@ def build_shifted(real_check, real_asm_lines):
         if key == BANK_SIX_START_AT:
             index = 1
         elif bank == 6:
-            index = lines.index("code_06E3A0:")
+            index = lines.index("obj_1928_type_35:")
         elif bank == 9:
             index = lines.index("spc_upload_table:")
         elif bank in CHAIN_BANKS:

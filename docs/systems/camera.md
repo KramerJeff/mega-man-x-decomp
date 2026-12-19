@@ -33,9 +33,9 @@ The stage select, the password screens and the final scene also point D at $1E48
 | 0 | `bg2_scroll_state_init` $DF1A | Goes to state 2. |
 | 2 | `bg2_scroll_state_parallax` $DF23 | Parallax: `bg2_parallax_y` and `bg2_parallax_x` (half the camera position plus +$0A / +$0C), then `bg2_scroll_limit_step`. |
 | 4 | `bg2_scroll_state_offset` $DFB4 | Camera position plus +$0A / +$0C, then `bg2_scroll_limit_step`. |
-| 6 | `bg2_scroll_state_slide_in` $DFDA | Slide in: `bg2_scroll_slide_in_init` ($DFE3) saves Y in +$1C and adds $100, then state 2 moves up 16 pixels a frame until it is back, returns to the state saved in +$03 and clears `wram_bg2_slide_active` ($1F27). |
-| 8 | `bg2_scroll_state_redraw_rows` $E036 | `bg2_scroll_redraw_rows_init` ($E03F) snapshots the position; state 2 redraws the layer one row a frame (`bg2_draw_row_at`) while running the state saved in +$03, for 16 rows ($100 pixels), then returns to that state. |
-| $A | `bg2_scroll_state_redraw_columns` $E077 | Clears +$00, then redraws the layer one column a frame (`bg2_draw_column_at`) across $200 pixels. Meanwhile and afterwards it sets X to (camera X AND $1FF) + +$0A and Y to camera Y + +$0C; it never leaves this state by itself. |
+| 6 | `bg2_scroll_state_slide_in` $DFDA | Slide in: `bg2_scroll_slide_in_init` ($DFE3) saves Y in +$1C and adds $100, then `bg2_scroll_slide_in_step` ($DFF2) moves up 16 pixels a frame until it is back, returns to the state saved in +$03 and clears `wram_bg2_slide_active` ($1F27). |
+| 8 | `bg2_scroll_state_redraw_rows` $E036 | `bg2_scroll_redraw_rows_init` ($E03F) snapshots the position; `bg2_scroll_redraw_rows_step` ($E04E) redraws the layer one row a frame (`bg2_draw_row_at`) while running the state saved in +$03, for 16 rows ($100 pixels), then returns to that state. |
+| $A | `bg2_scroll_state_redraw_columns` $E077 | `bg2_scroll_redraw_columns_init` ($E082) clears +$00, then `bg2_scroll_redraw_columns_step` ($E095) redraws one column a frame (`bg2_draw_column_at`) across $200 pixels; `bg2_scroll_redraw_columns_track` ($E0B6) sets X to (camera X AND $1FF) + +$0A and Y to camera Y + +$0C. |
 | $C | `bg2_scroll_state_frozen` $DF22 | Nothing. |
 | $E | `bg2_scroll_state_parallax_x` $DFC7 | Parallax X, camera Y plus +$0C, then `bg2_scroll_limit_step`. |
 | $10 | `bg2_scroll_state_parallax_y` $DFCC | Camera X plus +$0A, parallax Y, then `bg2_scroll_limit_step`. |

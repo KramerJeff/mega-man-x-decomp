@@ -176,3 +176,8 @@ The trace stops at one indirect jump (see `COVERAGE.md`):
 Resolved on 2026-12-13 (wave 4, see `objects.md`): $00:A715 (`opening_scene_run` state 2, 14 entries at $A72F), $00:ACC2 (`weapon_get_scene`, 16 entries at $ACDC), $00:E060 (the 9-entry table at $DF08 again, indexed by $03), $01:8007 (2 entries at $801D), $03:80E3 (13 entries at $810F), and the bank $04 tile tables $04:932C, $04:9490, $04:9600 (64 entries each, index masked with `AND #$3F`).
 
 Not yet looked at: the boss intro steps 2-$12 ($9721-$98FE) and most of the ending. The stage select is in `stage_select.md`, the pause menu in `pause_menu.md`, the password screens in `option_and_password.md` and the scenes in `scenes.md`.
+
+## Boss intro and stage clear states named in Wave 22
+
+- Boss intro steps (`jtbl_00958E`): `boss_intro_step_2_wait_flash` ($9721), `boss_intro_step_4_fade_white` ($974D), `boss_intro_step_6_show_boss` ($976D), `boss_intro_step_8_fade_back` ($97A7), `boss_intro_step_a_scroll_accel` ($97D6), `boss_intro_step_c_scroll_decel` ($9808), `boss_intro_step_e_show_name` ($9828), `boss_intro_step_10_clear_bar` ($9899).
+- Stage clear (`jtbl_009B92` state 2): `stage_clear_show_scenes` ($9BAD).
