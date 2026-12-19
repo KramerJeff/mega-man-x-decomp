@@ -758,3 +758,7 @@ Code bytes are 192,568 of 1,572,864. Not yet looked at: what each type is, the o
 ### Bank $08 `$1D08` type `$0D` sub-states (Wave 31)
 
 `obj_1d08_0d_state_init`, `obj_1d08_0d_state_slide_dispatch`, `obj_1d08_0d_slide_start`, `obj_1d08_0d_state_nop`, `obj_1d08_0d_slide_step`, `obj_1d08_0d_slide_finish`, `obj_1d08_0d_check_player_y`.
+
+### Bank $08 `$1928` state handlers (Wave 32)
+
+`obj_1928_3f_state_init`, `obj_1928_3f_state_follow`, `obj_1928_41_state_init`, `obj_1928_41_state_start_anim`, `obj_1928_41_state_fall`, `obj_1928_41_state_land`, `obj_1928_41_state_wait`, `obj_1928_41_state_prep_move`, `obj_1928_41_state_anim`, `obj_1928_41_state_slide_x`, `obj_1928_45_state_init`, `obj_1928_45_state_update`, `obj_1928_3e_state_init`, `obj_1928_3e_state_wait`, `obj_1928_3e_state_anim_step`, `obj_1928_42_state_init`, `obj_1928_42_state_anim`, `obj_1928_42_state_track`, `obj_1928_43_state_init`, `obj_1928_43_state_wait`, `obj_1928_43_state_move_y`, `obj_1928_43_state_anim_1`, `obj_1928_43_state_anim_2`, `obj_1928_43_state_step_1`, `obj_1928_43_state_step_2`, `obj_1928_43_state_loop`.
