@@ -133,3 +133,7 @@ Phase 3c wave 17 named the bank $03 shot handlers. They are in `asm/weapons/shot
 
 - Charge: `player_charge_level_1` ($01:9859), `player_charge_level_2` ($01:988A).
 - Shots: `player_shot_00_state_init` ($01:A238), `player_shot_01_init_step` ($01:A2E6), `player_shot_05_state_active` ($01:A446), `player_shot_06_state_init` ($01:A4DC), `player_shot_1c_init_step` ($01:A5CA), `player_shot_19_state_init` ($01:A719), `player_shot_19_state_active` ($01:A724), `player_shot_1b_state_init` ($01:A76A).
+
+## Bank $02 shot states named in Wave 25
+
+- `player_shot_type_0d`: `player_shot_0d_state_init` ($02:83BF), `player_shot_0d_state_return_init` ($02:8421), `player_shot_0d_state_active` ($02:8429), `player_shot_0d_sub_fly_out` ($02:8456), `player_shot_0d_sub_homing_return` ($02:8479), `player_shot_0d_state_delete` ($02:84E0).
