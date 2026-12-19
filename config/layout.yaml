@@ -32,3 +32,12 @@ files:
   - {path: objects/terrain.asm, start: object_probe_tile_long, end: object_mark_player_contact_always}
   - {path: objects/collision.asm, start: enemy_contact_damage, end: player_set_sub_state_16}
   - {path: objects/player_control.asm, start: player_set_sub_state_16, end: object_angle_to_player}
+  - {path: player/update.asm, start: player_update, end: player_state_stand}
+  - {path: player/states.asm, start: player_state_stand, end: player_fire_keep_frame}
+  - {path: weapons/fire.asm, start: player_fire_keep_frame, end: player_anim_step_keep_frame}
+  - {path: player/enter.asm, start: player_enter_stand, end: player_double_tap_dash}
+  - {path: player/dash.asm, start: player_double_tap_dash, end: player_charge_update}
+  - {path: weapons/charge.asm, start: player_charge_update, end: player_break_wall_block}
+  - {path: weapons/switch.asm, start: player_weapon_switch, end: player_low_health_check}
+  - {path: player/effects.asm, start: player_spawn_victory_effect, end: player_probe_slide_wall}
+  - {path: weapons/shots.asm, start: player_shot_type_00, end: enemy_shot_type_00}

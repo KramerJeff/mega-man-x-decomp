@@ -123,14 +123,14 @@ def test_check_build_prints_spc_pointer_words(real_check, capsys):
 def test_check_build_prints_operand_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nram operands named: 5580\n" in out
+    assert "\nram operands named: 5735\n" in out
     assert "\nhardware operands named: 370\n" in out
 
 
 def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nram operands yield-dependent: 4409\n" in out
+    assert "\nram operands yield-dependent: 4560\n" in out
     assert "\nhardware operands yield-dependent: 194\n" in out
     assert out.index("hardware operands named:") < out.index("ram operands yield-dependent:") < out.index("hardware operands yield-dependent:")
 
@@ -138,7 +138,7 @@ def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
 def test_check_build_prints_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nstruct operands named: 10656\n" in out
+    assert "\nstruct operands named: 11079\n" in out
     assert out.index("hardware operands yield-dependent:") < out.index("struct operands named:")
 
 

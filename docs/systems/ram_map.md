@@ -93,11 +93,12 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0BA5 | `wram_menu_split_layers` | 0x1 | `boot_and_interrupts.md` |
 | $7E:0BA6-$7E:0BA7 | `wram_prng` | 0x2 | `boot_and_interrupts.md` |
 | $7E:0BAA | `wram_player_sub_state` | 0x1 | `objects.md`, "Shared helpers (bank $04)" |
+| $7E:0BAB | `wram_player_step` | 0x1 | `player.md` |
 | $7E:0BAC | `wram_player_x_sub` | 0x1 | none |
 | $7E:0BAD-$7E:0BAE | `wram_player_x_pos` | 0x2 | `sound.md` |
 | $7E:0BAF | `wram_player_y_sub` | 0x1 | none |
 | $7E:0BB0-$7E:0BB1 | `wram_player_y_pos` | 0x2 | `bank_06.md` |
-| $7E:0BBB | `wram_player_blink_timer` | 0x1 | `player.md` |
+| $7E:0BBB | `wram_player_anim_timer` | 0x1 | `player.md` |
 | $7E:0BBF | `wram_player_sprite` | 0x1 | none |
 | $7E:0BC2-$7E:0BC3 | `wram_player_x_vel` | 0x2 | none |
 | $7E:0BC4-$7E:0BC5 | `wram_player_y_vel` | 0x2 | none |
@@ -106,18 +107,27 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0BCF | `wram_player_health` | 0x1 | `player.md` |
 | $7E:0BD3 | `wram_player_terrain_flags` | 0x1 | `collision.md` |
 | $7E:0BD4 | `wram_player_contact_flags` | 0x1 | `collision.md` |
+| $7E:0BD8 | `wram_player_invulnerable` | 0x1 | `player.md` |
 | $7E:0BDB | `wram_selected_weapon` | 0x1 | `player.md` |
-| $7E:0BDD | `wram_player_bullet_count` | 0x1 | none |
+| $7E:0BDD | `wram_player_bullet_count` | 0x1 | `player.md`, `weapons.md` |
 | $7E:0BDE-$7E:0BE3 | `wram_player_pad_data` | 0x6 | `player.md` |
-| $7E:0BF8 | `wram_buster_display_timer` | 0x1 | none |
+| $7E:0BF8 | `wram_buster_display_timer` | 0x1 | `player.md`, `weapons.md` |
 | $7E:0BFA | `wram_dash_timer` | 0x1 | `player.md` |
-| $7E:0BFF | `wram_charge_timer` | 0x1 | none |
-| $7E:0C03 | `wram_charge_level` | 0x1 | none |
-| $7E:0C06 | `wram_player_state_flags` | 0x1 | none |
-| $7E:0C11 | `wram_player_facing` | 0x1 | none |
+| $7E:0BFF | `wram_charge_timer` | 0x1 | `weapons.md` |
+| $7E:0C00 | `wram_player_charge_state` | 0x1 | `weapons.md` |
+| $7E:0C03 | `wram_charge_level` | 0x1 | `weapons.md` |
+| $7E:0C06 | `wram_player_solid_flags` | 0x1 | `player.md` |
+| $7E:0C07-$7E:0C08 | `wram_player_max_fall_speed` | 0x2 | `player.md` |
+| $7E:0C0B | `wram_player_dash_shot_count` | 0x1 | `weapons.md` |
+| $7E:0C0F | `wram_player_shot_limit` | 0x1 | `weapons.md` |
+| $7E:0C11 | `wram_player_facing` | 0x1 | `player.md` |
 | $7E:0C12 | `wram_player_saved_sub_state` | 0x1 | `objects.md`, `player_freeze` |
-| $7E:0C13 | `wram_player_hit_recovery_timer` | 0x1 | none |
-| $7E:0C30-$7E:0C37 | `wram_armor_parts_data` | 0x8 | `objects.md` |
+| $7E:0C13 | `wram_player_hit_recovery_timer` | 0x1 | `player.md` |
+| $7E:0C16 | `wram_player_script_hold` | 0x1 | `player.md` |
+| $7E:0C18 | `wram_player_underwater` | 0x1 | `player.md` |
+| $7E:0C25 | `wram_player_charge_shot_count` | 0x1 | `weapons.md` |
+| $7E:0C2D | `wram_player_knockdown_timer` | 0x1 | `player.md` |
+| $7E:0C30-$7E:0C37 | `wram_armor_parts_data` | 0x8 | `objects.md`; these are also player bytes +$88-+$8F, so the name may be wrong (`player.md`) |
 | $7E:0C38-$7E:0C97 | `wram_obj_list_0c38` | 0x60 | `objects.md` |
 | $7E:0C98-$7E:0E17 | `wram_obj_list_0c98` | 0x180 | `objects.md` |
 | $7E:0E18 | `wram_ride_armor_exists` | 0x1 | none |
@@ -159,6 +169,7 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1F08 | `wram_stage_gfx_variant` | 0x1 | `checkpoint.md` |
 | $7E:1F09 | `wram_stage_vram_variant` | 0x1 | `checkpoint.md` |
 | $7E:1F0A | `wram_stage_palette_variant` | 0x1 | `gfx_load.md` |
+| $7E:1F0D | `wram_shot_fired_type` | 0x1 | `weapons.md` |
 | $7E:1F13 | `wram_obj_hold_player_shots` | 0x1 | none |
 | $7E:1F14 | `wram_obj_hold_enemy_shots` | 0x1 | none |
 | $7E:1F15 | `wram_obj_hold_enemies` | 0x1 | none |
@@ -174,6 +185,7 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1F7A | `wram_level_id` | 0x1 | `game_modes.md` |
 | $7E:1F7B | `wram_sigma_progress` | 0x1 | `stage_select.md` |
 | $7E:1F7E | `wram_capsule_visit_count` | 0x1 | none |
+| $7E:1F7F | `wram_ending_flag` | 0x1 | `player.md` |
 | $7E:1F80 | `wram_lives` | 0x1 | `game_modes.md` |
 | $7E:1F81 | `wram_checkpoint` | 0x1 | `checkpoint.md` |
 | $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md`; 7 indexed reads of `wram_weapon_energy` still print as `wram_sub_tanks+2,x`/`+3,x`, see "Indexed names" |

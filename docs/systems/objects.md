@@ -100,8 +100,8 @@ Phase 3b wave 15 added the fields the bank $02 and $04 helpers use: `OBJ_ANIM_FL
 2. Ride armor: if $0E18 is active, run `ride_armor_main` ($03:8000) with the direct page at $0E18. When $1F15 is set it only refreshes visibility.
 3. `player_update` ($01:812E).
 4. Player shots, then the $0C98 list, enemy shots, items, enemies.
-5. With $1F1C set to $80, and only if $1F19 is 0, the second player step at $01:9D67.
-6. If $1F19 is 0, in this order: the camera object at $1E48 (`camera_update`, $00:DDDB), `bg2_scroll_sync_object` ($00:D547), the BG2 scroll object at $1E88 (`bg2_scroll_update`, $00:DEDB). So $1F19 skips the player position copy, $01:9D67 and these three; its name stays narrow until what sets it is known.
+5. With $1F1C set to $80, and only if $1F19 is 0, the second player step, `player_collide_terrain` ($01:9D67, `player.md`).
+6. If $1F19 is 0, in this order: the camera object at $1E48 (`camera_update`, $00:DDDB), `bg2_scroll_sync_object` ($00:D547), the BG2 scroll object at $1E88 (`bg2_scroll_update`, $00:DEDB). So $1F19 skips the player position copy, `player_collide_terrain` and these three; its name stays narrow until what sets it is known.
 7. The $1928 list, the $1D08 list, then the $0C38 list.
 
 It is called by `demo_play`, `demo_finish`, `stage_play_frame`, `stage_player_dead`, `stage_clear_wait` and `stage_clear`. `weapon_get_scene_objects_update` ($00:AF49, `scenes.md`) runs a shorter set: player shots, $1928 list, `camera_update`, `bg2_scroll_update`, $0C38 list, $0C98 list.
@@ -148,7 +148,7 @@ Phase 3b wave 15 (2026-12-18) named the bank $04 helpers that object handlers ca
 | `player_take_damage` | $04:9F2F | Subtracts `wram_player_hit_damage` ($0BCE) from the player's health (halved when bit 2 of `wram_upgrade_flags` is set) and sets sub-state $0E (hurt) or $0C (dead). The camera passes $7F to kill a player who falls off the bottom. |
 | `player_freeze` | $04:9F8A | Saves the player's sub-state to `wram_player_saved_sub_state` ($0C12) and $0C16 and sets sub-state $18. Used while a boss dies. |
 | `player_unfreeze` | $04:9FB2 | Puts the saved sub-state back and clears $0C16. It also holds a copy check: it reads `reset,x` at a random X from `prng_next`, compares it with `reset|$400000,x` (the bank $40 mirror), and clears `wram_checkpoint` if they differ. |
-| `player_set_sub_state_*` | $04:9F19-$04:A075 | Each writes one value to `wram_player_sub_state` ($0BAA) and clears $0BAB; the suffix is the value: `player_set_sub_state_16` ($04:9F19), `player_set_sub_state_8` ($04:9F7E), `player_set_sub_state_1e` ($04:9FEB), `player_set_sub_state_36` ($04:A00D, also stores A to $0C2D), `player_set_sub_state_34` ($04:A019), `player_set_sub_state_38` ($04:A022), `player_set_sub_state_3c` ($04:A02B), `player_set_sub_state_3e` ($04:A034), `player_set_sub_state_40` ($04:A03D), `player_set_sub_state_3a` ($04:A046), `player_set_sub_state_2e` ($04:A052), `player_set_sub_state_30` ($04:A066) and `player_set_sub_state_32` ($04:A075); $04:A046, $04:A052, $04:A066 and $04:A075 also store the value to $0C16, $04:A052 and $04:A066 to $0BD8, and $04:A052 sets bit 0 of $0C2F. `player_clear_sub_state` ($04:A003) writes 0. |
+| `player_set_sub_state_*` | $04:9F19-$04:A075 | Each writes one value to `wram_player_sub_state` ($0BAA) and clears $0BAB; the suffix is the value: `player_set_sub_state_16` ($04:9F19), `player_set_sub_state_8` ($04:9F7E), `player_set_sub_state_1e` ($04:9FEB), `player_set_sub_state_36` ($04:A00D, also stores A to $0C2D), `player_set_sub_state_34` ($04:A019), `player_set_sub_state_38` ($04:A022), `player_set_sub_state_3c` ($04:A02B), `player_set_sub_state_3e` ($04:A034), `player_set_sub_state_40` ($04:A03D), `player_set_sub_state_3a` ($04:A046), `player_set_sub_state_2e` ($04:A052), `player_set_sub_state_30` ($04:A066) and `player_set_sub_state_32` ($04:A075); $04:A046, $04:A052, $04:A066 and $04:A075 also store the value to $0C16, $04:A052 and $04:A066 to $0BD8, and $04:A052 sets bit 0 of $0C2F. `player_clear_sub_state` ($04:A003) writes 0. `player_set_sub_state_1c` ($04:9FCE) saves the sub-state to $0C15 and $0C16 and sets $1C (unless already $1C); `player_restore_sub_state_1c` ($04:9FE1) puts it back from $0C15 and clears $0C16; `player_set_sub_state_46` ($04:9FF7) sets $46 and stores it to $0C16. |
 | `object_angle_to_player` | $04:A081 | Direction from the object to the player, through `angle_between_points`. |
 | `angle_between_points` | $04:A09C | Direction index between two points from the table at $06:BB5A. |
 | `enemy_table_collect_same_type` | $04:A1D5 | Writes the slot address of every other active enemy with the caller's type (+$0A) to a word list at $7E:0000; Y ends as twice the count (the caller's own slot is written but then overwritten). `obj_list_1d08_collect_same_type` ($04:A20A) and `obj_list_1928_collect_same_type` ($04:A23F) do the same for their lists. |
@@ -166,7 +166,7 @@ Phase 3b wave 15 (2026-12-18) named the bank $04 helpers that object handlers ca
 | `boss_exit_if_beaten` | $04:AADD | If the level is below 9 and bit 6 of the high byte of that level's weapon energy word is set (the boss is beaten), increments `wram_stage_exit` and returns 1. |
 | `object_face_player` | $04:ACA5 | Sets attribute bit 6 when the player is to the right. |
 
-The player bytes at $0BAB, $0C16, $0BD8 and $0C2D are written by these routines but not named: no note explains what reads them.
+Wave 16 named the player bytes these routines write (`player.md`): $0BAB is `wram_player_step` (`PLAYER_STEP`, the step inside a sub-state), $0C16 is `wram_player_script_hold` (`PLAYER_SCRIPT_HOLD`, which stops charging), $0BD8 is `wram_player_invulnerable` (`PLAYER_INVULNERABLE`) and $0C2D is `wram_player_knockdown_timer` (`PLAYER_KNOCKDOWN_TIMER`). $0C2F (+$87) stays unnamed.
 
 ### Type-specific helpers
 
@@ -189,6 +189,56 @@ Routines that one handler (or one type's family) calls, named in wave 15 because
 | `enemy_03_random_16` | $04:B5DA | Enemy type 3: `prng_next` AND $F. |
 | `enemy_03_set_child_state` | $04:B5E1 | Enemy type 3: writes a value to +$10 of the child slot in +$31 and clears the child's sub-state. |
 | `enemy_03_spawn_debris` | $04:B79B | Enemy type 3: spawns its debris objects. |
+
+### Bank $01 handlers and helpers (wave 16)
+
+Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high in `name_queue`, and their helpers. A handler is named by its list and type (`item_type_01`, `enemy_type_02`, `player_shot_type_00`, `obj_1928_type_01`); where the type's job is known, the table says so. The player and its shots are in `player.md` and `weapons.md`.
+
+| Routine | Address | What it does |
+| --- | --- | --- |
+| `item_type_01` | $01:DEB7 | Weapon energy: falls (gravity $37), blinks and goes away when its +$26 timer runs out (unless parameter bit 7 is set), and on touch fills weapon energy, 8 units for parameter 0 and 2 otherwise (`weapons.md`). |
+| `item_type_04` | $01:E33A | An extra life: adds one to `wram_lives` (at most 9) with sound $28. |
+| `item_type_05` | $01:E4BB | A sub tank: deletes itself when its bit (the parameter) is already set in `wram_upgrade_flags`; on touch marks the first empty `wram_sub_tanks` entry with $80 and sets the bit. |
+| `item_type_0b` | $01:E992 | A heart tank: deletes itself when its bit is set in `wram_heart_tank_flags`; on touch sets the bit and raises `wram_max_health` (at most $20) and the health one at a time with sound $0C. |
+| `item_type_15` | $01:EBB8 | Item type $15; jumps on its state and draws blocks with `item_write_blocks_2x3`. What it is was not worked out. |
+| `item_collide_terrain` | $01:E109 | `object_collide_terrain` unless +$28 is set, with +$30 cleared for the call. Items 1, 2, 4, 5 and $0B use it. |
+| `weapon_energy_refill_owned` | $01:E11A | Adds the units in +$27 to the owned weapons in slot order, each up to $1C00, with sound $0D (`weapons.md`). |
+| `item_write_blocks_2x3` | $01:E8DB | Writes six blocks (two columns of three, 16 pixels apart) at the X held in +$1A and Y - 16, Y and Y + 16, from the 12-byte record at $06:D913 + 12 × (parameter AND $7F), redrawing each (`block_map_write_long`, `bg1_draw_block_long`). |
+| `item_write_level_blocks_2x3` | $01:E83C | The same shape with three block words from $06:D8CB + 6 × `wram_level_id`, each used for both columns. |
+| `enemy_type_02` | $01:B516 | Enemy type 2, a boss (its first state calls `boss_exit_if_beaten`). |
+| `enemy_02_pick_next_action` | $01:C019 | Picks the next sub-state at random from $06:C45B (row = sub-state × 8, column = `prng_next` AND $F). |
+| `enemy_02_fire_on_frame` | $01:BF16 | When the frame byte has bit 7 set (it clears it) and bit 7 of the animation flags is set, spawns enemy shot type $1A (parameter 0) $1A pixels in front and 2 pixels up. |
+| `enemy_02_spawn_shot` | $01:BF5C | Spawns enemy shot type $1A (parameter 1) at the X offset in scratch $00, 16 pixels up. |
+| `enemy_type_04` | $01:C034 | Enemy type 4; jumps on its state. |
+| `enemy_06_test_player_near` | $01:C411 | Swaps in hitbox $C5E7, tests it against the player and returns 1 on overlap. |
+| `enemy_06_spawn_fragments` | $01:C3CB | Spawns three $1928 type 1 objects with offsets and speeds from $06:C5EF. |
+| `enemy_type_07` | $01:C433 | Enemy type 7, a boss (calls `boss_exit_if_beaten`); it also uses `player_set_sub_state_16` and `player_set_sub_state_8`. |
+| `enemy_07_anim_start` | $01:CA45 | Starts the animation from $06:C61B + A (+5 when +$36 is set). |
+| `enemy_09_carry_player` | $01:CF84 | Puts the player at the object's position plus an offset from $06:C70F/$06:C717 picked by the animation flags (mirrored by attribute bit 6). |
+| `enemy_0b_spawn_shot` | $01:D200 | Spawns enemy shot type 8 at scratch $00/$02 with scratch $04 in +$0C, its +$3A = this object's +$35 - $10 and +$37 cleared; returns the slot or 0. |
+| `enemy_0b_update_shot_links` | $01:D23A | Checks the two shot links +$37 and +$39: a gone shot's link is cleared, and when +$37 is gone and +$39 is not, +$39 moves to +$37 and that shot goes to state 8. |
+| `enemy_shot_08_delete` | $01:B35D | When +$3D is set, clears the link to itself in its parent's (+$37) +$37 or +$39; then `object_delete_clear_2c`. |
+| `enemy_11_check_defeated` | $01:DB4A | When the health (+$27) is 0: sound $23, `enemy_11_spawn_pieces`, next state. |
+| `enemy_11_spawn_pieces` | $01:DB66 | By state (2, 4 or 6), spawns six $1928 type $0F pieces with parameters from $06:C8F5, $06:C8FB or the next table, then `object_spawn_effect_here`. |
+| `enemy_11_test_facing_player` | $01:DB02 | Non-zero when attribute bit 6 does not point at the player. |
+| `enemy_11_accelerate` | $01:DB15 | Accelerates the way it faces, up to ±$200 (clearing the gravity at the cap). |
+| `enemy_11_check_wall_ahead` | $01:DC05 | Probes ahead for tiles of $34 or above (walls) and for empty tiles; a wall or a gap ahead sends it to sub-state 6 with +$3A = $3C. |
+| `enemy_11_follow_path_down` | $01:DA96 | A state: takes the parent's (+$0C) X, and its Y plus the next of 68 words at $05:81F6 minus $14 (`bank_05.md`); after the last word, state $0E and animation 7. |
+| `enemy_11_follow_path_across` | $01:DAC8 | A state: the same along X with the 34 words at $05:827E (`bank_05.md`). |
+| `enemy_shot_type_00` | $01:A7A3 | Enemy shots 0 and 1: aim from a sine table angle, fly with `object_apply_accel_by_quadrant`, and stop when the parent in +$33 has no health. |
+| `object_apply_accel_by_quadrant` | $01:AB0D | Calls one of the four `object_apply_accel_*` helpers by +$0B (0, 2, 4, 6). |
+| `object_place_at_midpoint` | $01:AAF6 | Puts the object at Y halfway (X and Y) between the object at X and the point in $10/$12. |
+| `enemy_shot_type_03`, `enemy_shot_type_05` | $01:AB2E, $01:AC06 | Enemy shot types 3 and 5; jump on their state. |
+| `object_spawn_debris_burst` | $01:BF99 | Spawns four $1928 type 8 pieces with parameters 4 down to 1, each ±8 pixels in X and ±4 in Y from the object. Seven callers. |
+| `obj_1928_type_01`, `obj_1928_type_04`, `obj_1928_type_05`, `obj_1928_type_0d` | $01:EE2B, $01:EF1A, $01:EF7B, $01:F1EB | $1928-list handlers; each jumps on its state. Type 1 is the fragment `enemy_06_spawn_fragments` spawns. |
+| `obj_1928_0c_tile_above` | $01:F1AA | For $1928 type $0C (the splash and bubbles of `player.md`): the collision byte of the block at (X, Y - $1F2D - 3) (`stage_banks.md`). |
+| `obj_1928_16_apply_tile_patches` | $01:F69B | Runs `tile_patch_apply` for four patch numbers from X up. |
+| `obj_1d08_type_00` | $01:F6AB | The camera region object; `obj_1d08_00_load_region` ($01:F6B8) is its first state (`bank_06.md`, "Camera regions"). |
+| `obj_1d08_04_compare_player_byte` | $01:F97A | Compares the player byte at the offset from $06:E45B + parameter with the object's byte at the same offset. |
+| `obj_0c98_type_00` | $01:A16D | The $0C98-list type 0 handler (stub at $00:F769). Its first state starts the animation from $06:BDCF + parameter and sets the bank byte +$1C to $7F. Each frame after that it reads a word through `[+$1A],Y`, where Y is the parent's (+$0C) +$3A minus the byte at $06:BDD3 + parameter: a negative word deletes it, otherwise bits 0-12 are its X and bit 14 picks sprite list 2. What it shows was not worked out. |
+| `obj_1d08_type_0a` | $01:FE96 | See "Broken calls in $1D08 type $0A" below. |
+
+The broken call targets $01:9F8A and $01:9FB2 are inside the shared tail of `player_spawn_block_debris_side` and `player_spawn_block_debris_above`, and $01:A18C is inside `obj_0c98_type_00` ($01:A16D); none of them is a routine entry, so they stay unnamed.
 
 ### Helper hints
 
@@ -216,7 +266,7 @@ A forced entry value no longer makes the tracker forget the caller's D or X afte
 | `enemy_table_update`, `_held` | $D4EA, $D507 |
 | `enemy_dispatch_save_pos`, `enemy_dispatch` | $D530, $D53A |
 
-Also named: `player_update` ($01:812E) and `ride_armor_main` ($03:8000).
+Also named: `player_update` ($01:812E, `player.md`) and `ride_armor_main` ($03:8000).
 
 ## Object types found
 
@@ -241,7 +291,7 @@ Stubs named in Phase 3a:
 | --- | --- | --- |
 | `obj_type_none` | $F34E | The lone `RTS` that item type 0 points at: no handler. |
 | `obj_1928_type_35_stub` | $F53E | `JSL $06:E3A0`, the only object handler in bank $06. |
-| `obj_1d08_type_0a_stub` | $F612 | `JSL $01:FE96`, the handler with the broken calls below. |
+| `obj_1d08_type_0a_stub` | $F612 | `JSL $01:FE96` (`obj_1d08_type_0a`), the handler with the broken calls below. |
 
 The two $1928 handlers in bank $00 are `obj_1928_type_3d` ($A94B, stub $F566) and `obj_1928_type_40` ($AB42, stub $F575); see `scenes.md`.
 
@@ -291,7 +341,7 @@ The returns check (simulate each callee's exits, compare with the widths used af
 
 ## Broken calls in $1D08 type $0A
 
-The handler for $1D08-list type $0A ($01:FE96, stub $00:F612) has a step at $01:FEBB that calls $01:9F8A, $01:A18C, $01:A274 and $01:A290, and a step at $01:FEF6 that calls $01:9FB2. $01:A274 and $01:A290 land inside other instructions (the first on the operand of `LDA #$FA00` in the state routine at $01:A269), and $01:9F8A lands in the middle of a 16-bit routine, where 8-bit widths would read `LDA #$0030` with the wrong length. These look like stale addresses, so either the type is never spawned or it crashes. They are the two raw jumps check_build reports, and the trace stops at both targets. The conflict at $01:9F8A is the only one that changes an instruction's length; the 16-bit reading is the one kept.
+The handler for $1D08-list type $0A (`obj_1d08_type_0a`, $01:FE96, stub $00:F612) waits until the player's X reaches $0F00 (`obj_1d08_0a_wait_player`), then has a step (`obj_1d08_0a_lock_camera`, $01:FEBB) that sets the camera limits to $0F00/$0400, holds five object lists and calls $01:9F8A, $01:A18C, $01:A274 and $01:A290, and a step (`obj_1d08_0a_release`, $01:FEF6) that waits for the camera to get there, calls $01:9FB2 and lets the lists go. $01:A274 and $01:A290 land inside other instructions (the first on the operand of `LDA #$FA00` in `player_shot_00_move`, $01:A269), and $01:9F8A lands in the middle of a 16-bit routine, where 8-bit widths would read `LDA #$0030` with the wrong length. These look like stale addresses, so either the type is never spawned or it crashes. They are the two raw jumps check_build reports, and the trace stops at both targets. The conflict at $01:9F8A is the only one that changes an instruction's length; the 16-bit reading is the one kept.
 
 ## Copy check at $04:A418
 
@@ -302,7 +352,7 @@ Four more checks of the same kind write to SRAM space. Each one reads a byte at 
 | Name | Where | Counter | What a negative counter does |
 | --- | --- | --- | --- |
 | `sram_copy_check_player_update` ($70:0800) | `player_update`, every frame, $01:816B-$01:8174 | player byte $83 ($0C2B) | $28 is set to 5 instead of 1 at $01:AC20, and a scratch mask is 3 instead of 7 at $04:B183 |
-| `sram_copy_check_player_state` ($70:0804) | one player sub-state, $01:852B-$01:8534 | $1F9E | `PLAYER_GRAVITY` is overwritten at $01:84A7 (when bit 0 is clear), `wram_checkpoint` is cleared at $01:9671, an object's overlap branch is skipped at $03:815F, and a byte doubles at $04:AE9A |
+| `sram_copy_check_player_state` ($70:0804) | `player_fall_init`, $01:852B-$01:8534 | $1F9E | `PLAYER_GRAVITY` is overwritten at the start of `player_jump_step` ($01:84A7, when bit 0 is clear), `wram_checkpoint` is cleared in `player_enter_land` ($01:9671), an object's overlap branch is skipped at $03:815F, and a byte doubles at $04:AE9A |
 | `sram_copy_check_player_damage` ($70:0505) | the player-hit path, $04:9D07-$04:9D10 | $1F9F | a value from `prng_next` is ORed into the pad data on frames with bit 7 of the frame counter set at $00:9A75, and `OBJ_X_SPEED` is zeroed at $01:A312 |
 | `sram_copy_check_spawn_1928` ($70:1000) | the spawn routine for a $1928-list object, $04:A472-$04:A47B | $1F9D | `wram_stage_exit` is set at $01:A2B5, `wram_intro_stage_done` is cleared at $01:A4F9, bits $0C of $0BD4 are set at $08:9851, and $26 is set to 6 instead of $F0 at $02:E41D |
 

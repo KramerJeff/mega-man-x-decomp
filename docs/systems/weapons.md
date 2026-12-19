@@ -1,0 +1,92 @@
+# Weapons
+
+How the player picks a weapon, charges, fires and pays energy, and the player shot objects in bank $01. Phase 3b wave 16 (2026-12-18) named this code. It is in `asm/weapons/fire.asm` ($01:93B2-$01:953F), `asm/weapons/charge.asm` ($01:97D2-$01:98FB), `asm/weapons/switch.asm` ($01:99D3-$01:9A6F) and `asm/weapons/shots.asm` ($01:A228-$01:A7A2). The player fields are in `player.md`.
+
+## Slots and energy
+
+`PLAYER_WEAPON` (+$33, `wram_selected_weapon`) holds the slot × 2. Slot 0 is the buster; slots 1-8 are the eight Maverick weapons, one per level (`boss_exit_if_beaten` and `weapons_all_owned` read the word of the level's slot). Each of slots 1-8 has a word in `wram_weapon_energy` ($1F87 + 2 × (slot - 1)):
+
+| Bits | Meaning |
+| --- | --- |
+| 0-13 | Energy in 1/256 units. Full is $1C00 (28 units). |
+| 14 | Owned. The pause menu and `player_weapon_switch` skip a slot without it. |
+| 15 | Set again on every write (the code ORs in $C000). |
+
+Weapon energy items add whole units: `item_type_01` (`objects.md`) adds 8 units for parameter 0 and 2 otherwise to the selected weapon, one unit every 4 frames with the game held; with the buster selected or the selected weapon full, `weapon_energy_refill_owned` pours the units into the owned weapons in slot order instead.
+
+## Selection (`player_weapon_switch`)
+
+Called by `player_update` every frame. It does nothing during a stage exit, while any player shot is alive (`PLAYER_SHOT_COUNT`), while $1F31 is set, or in sub-states $18 and $42. Then:
+
+- both weapon actions held (bits 5 and 4 of the held low byte, `input.md`): the buster, with $1F12 = 4;
+- the left weapon action pressed: the previous owned slot (slot 1 goes to the buster, the buster wraps to slot 8);
+- the right weapon action pressed: the next owned slot (slot 8 wraps to the buster).
+
+For a new Maverick weapon it sets the attribute palette bits, clears $1F12 and queues VRAM list $3E + `PLAYER_WEAPON` (the weapon's tiles). For any change it sets `PLAYER_SHOT_LIMIT` from the byte table at $06:BAB8 (slots 0-8: 3, 2, 1, 1, 6, 1, 3, 3, 1) and loads palette set $40 + `PLAYER_WEAPON` at $30 and $100 + `PLAYER_WEAPON` (`player_load_weapon_palette` loads only the second).
+
+## Charge (`player_charge_update`)
+
+Called by `player_main`. Fields: `PLAYER_CHARGE_TIMER` (+$57, `wram_charge_timer`), `PLAYER_CHARGE_STATE` (+$58, `wram_player_charge_state`), `PLAYER_SHOT_LEVEL` (+$59), `PLAYER_CHARGE_FLASH_TIMER` (+$5A) and `PLAYER_CHARGE_LEVEL` (+$5B, `wram_charge_level`).
+
+It does nothing while `PLAYER_CHARGE_SHOT_COUNT` is non-zero or the health is 0. It drops any charge when a Maverick weapon is selected without the arm upgrade (bit 1 of `wram_upgrade_flags`), when +$7C is set, or during a stage exit. While a level is set it flashes the palette every 2 frames (palette set $136 or $138 from $06:BAD2, or the weapon's own). It does not step while `PLAYER_SCRIPT_HOLD` is set.
+
+| State | What happens |
+| --- | --- |
+| 0 | Shot action held: state 2, timer $B4. |
+| 2 | Released: back to 0. Held: the timer counts down; at $96 (30 frames) state 4, level 3, charge sound 3 (bit 6 of +$87 marks it as playing), and `player_spawn_charge_effect` starts the $0C98-list type 1 object (`charge_effect_update`). |
+| 4 | Held: the timer counts on to 0; at $50 (100 frames held) level 2; with the arm upgrade, at 1 (179 frames) level 1. Released: sound $17 stops the charge sound, and unless `player_test_shot_blocked` says the sub-state is $0E, $16, $18, $22, $2E, $36 or $42, `PLAYER_SHOT_LEVEL` = the byte at $06:BA71 + level. Then back to 0. The release code also picks level 4 when `PLAYER_CHARGE_SHOT_COUNT` is non-zero, but the routine has already returned at its start in that case, so level 4 is never used. |
+
+| Level | `PLAYER_SHOT_LEVEL` | Buster shot type |
+| --- | --- | --- |
+| none | 0 | 0 |
+| 3 (30 frames) | 2 | 1 |
+| 2 (100 frames) | 8 | 3 |
+| 1 (179 frames, arm) | 4 | 2, plus type $1D |
+| 4 (not reached) | 1 | 0 |
+
+`charge_effect_update` follows the player while `wram_player_charge_state` ($0C00) is non-zero, and switches to animation $70 when the charge timer is $50 and to $71 at 1 with the arm upgrade.
+
+`player_weapon_autofire`: with slot 4 selected, the shot action held, no charged shot alive and the charge level not 1, it sets the shot press bit every 2 frames (timer +$78), so that weapon fires while the action is held.
+
+## Firing
+
+The moving states call `player_fire` (restarts the shooting animation) or `player_fire_keep_frame` (switches to it at the current frame and timer) when `PLAYER_SHOT_LEVEL` is non-zero or the shot action was just pressed. A holds the state's shooting animation. Both:
+
+1. Stop when `PLAYER_SHOT_COUNT` has reached `PLAYER_SHOT_LIMIT`, when a shot was already fired this frame (`wram_shot_fired_type`, $1F0D, which `objects_update_all` clears every frame), or with slot 4 while a charged shot is alive.
+2. Take a free player shot slot and call `player_shot_pick_type`. Z set on return means no shot. The normal path ends with `TYX`, which sets Z from the slot address (never 0), so every type fires, type 0 (the plain buster shot) included; the two no-shot paths are a charged shot already alive (`LDA #$00`) and a weapon with less than one unit left (the `BIT #$3F00` test of bits 8-13).
+3. Store type + 1 in `wram_shot_fired_type` (some enemies read it to react to a shot), play the sound (`player_shot_play_sound`) and stop the charge sound.
+4. Clear `PLAYER_SHOT_LEVEL`. If +$3D is non-zero they stop here.
+5. Add one to `PLAYER_SHOT_COUNT`, start the slot, and run `player_shot_spawn_companion`.
+6. If the byte at $06:BB1F + type is non-zero, show the shooting pose: `PLAYER_SHOOT_POSE_TIMER` = $10, `PLAYER_SHOOT_ANIM_OFFSET` = 0, and the shot's +$3C = 2 × the animation number, which `player_shot_place_at_muzzle` uses to pick the muzzle offset from $06:BE39.
+
+`player_fire` also holds a code-byte copy check that sets bit 7 of `wram_copy_check_state_count`.
+
+### Shot type and energy (`player_shot_pick_type`)
+
+- With `PLAYER_SHOT_LEVEL` other than 0 or 1 while a charged shot is alive: no shot (Z set by `LDA #$00`).
+- The buster type is the byte at $06:BA76 + `PLAYER_SHOT_LEVEL` / 2. Type 0 becomes type 6 when `PLAYER_DASH_MOMENTUM` is set and no type 6 shot is alive (`PLAYER_DASH_SHOT_COUNT`).
+- With a Maverick weapon: if bits 8-13 of its energy word are 0 (less than one unit), it returns with Z set from that `BIT`, so no shot is fired. Otherwise it subtracts the word at $06:BA92 + `PLAYER_WEAPON` (stopping at 0); with `PLAYER_SHOT_LEVEL` 4 it also subtracts the word at $06:BAA4 + `PLAYER_WEAPON` and adds 9 to the type. The type is slot + 6, so 7-$0E, or $10-$17 charged. Slot 1 also clears the shot's +$0B.
+
+Costs per shot in 1/256 units (slots 1-8): $0080, $0080, $0100, $0010, $0100, $0100, $0100, $0100. Extra for a charged shot: $0280, $0380, $0100, $02F0, $0100, $0100, $0100, $0080.
+
+`player_shot_play_sound`: with the buster, level value 2 plays sound 4 and 8 plays sound 2; otherwise the sound is the byte at $06:BB0E + `PLAYER_WEAPON` (+1 for a charged shot), none if negative.
+
+`player_shot_spawn_companion`: with the buster and a type 2 shot, it starts a second player shot of type $1D.
+
+## Player shot objects
+
+The player shot list is at $1228 (`objects.md`). Its handlers in bank $01, in `asm/weapons/shots.asm`:
+
+| Type | Handler | What it does |
+| --- | --- | --- |
+| 0 | `player_shot_type_00` | The plain buster shot: X speed ±$400, growing by $40 a frame to ±$600 (`player_shot_00_move`), hitbox $BE1D. |
+| 1 | `player_shot_type_01` | The first charge level: ±$600, sprite set `data_05AAF3`, a hitbox that grows with the animation from $BE21. Counted in `PLAYER_CHARGE_SHOT_COUNT` ($0C25). |
+| 5 | `player_shot_type_05` | ±$600 plus a circle from the sine table at $06:EEB7 (angle +$37 moves by 4 a frame). The table at $06:BA76 has type 5 only in an entry no level value reaches; no spawner was found. |
+| 6 | `player_shot_type_06` | The dash shot: ±$600, no acceleration. Counted in `PLAYER_DASH_SHOT_COUNT` ($0C0B). |
+| $19, $1A | `player_shot_type_19` | The ride armor's attack box: takes the ride armor's position, attributes and a hitbox picked by bits 4-5 of $0E27, and deletes itself when the ride armor has no health. |
+| $1B | `player_shot_type_1b` | Follows its parent (+$0C) while the parent is a $1928 type $2B object (the block debris of `player.md`). |
+| $1C | `player_shot_type_1c` | Like type 1 at ±$500 with hitbox $C03A. On a hit it clears every enemy shot and sets bit 7 of +$3B in its parent. Spawned by enemy type $0D (bank $08). |
+
+Shared by them: `player_shot_init` (state 2, attributes from the player's bits 4-6 with palette 4, or 6 for type 1, then `player_shot_place_at_muzzle`), and the common state layout: state 2 flies, state 4 bounces the shot off (X speed reversed, Y speed $300, and +$30 set so it stops hitting), states 6 and 8 end with `shot_spawn_hit_effect`, and leaving the screen deletes the shot. Each delete subtracts one from `PLAYER_SHOT_COUNT` (and from its own counter).
+
+The other types are in bank $03, except type $0D ($02:83B0): 2 (the arm level), 3 (the full charge), 4 (the hadouken, spawned by `player_spawn_hadouken_shot`), 7-$0E and $10-$17 (the Maverick weapons), and $1D (the companion of type 2). Types $0B, $0F and $18 share one handler ($03:9550).

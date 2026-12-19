@@ -42,7 +42,7 @@ The tracer gives every called routine a data bank exit summary. It walks the rou
 
 A path that does not return is dropped, not made unknown: a `PLB` on an empty tracked stack (the routine pops a byte its caller pushed, as the early abort at $00:D765 does through $00:D5DC), a call to an address that is not decoded code, and a routine with no reachable exit. A caller keeps its own bank after a call that never returns. The summaries are in `CodeMap.callee_db_exit`; `CodeMap.callee_db_exits` holds the full exit sets.
 
-Why the strict rule cannot be used without a gate on it: an unknown bank after one call flows into every routine that shares a helper with the caller, because each routine has one merged entry bank. The first version collapsed known banks from 83,718 to about 2,500 and raised raw data refs from 25 to 791. The root was the dead handler at $01:FEBB chained to the main loop.
+Why the strict rule cannot be used without a gate on it: an unknown bank after one call flows into every routine that shares a helper with the caller, because each routine has one merged entry bank. The first version collapsed known banks from 83,718 to about 2,500 and raised raw data refs from 25 to 791. The root was the dead handler `obj_1d08_0a_lock_camera` ($01:FEBB) chained to the main loop.
 
 ### Data bank after a yield
 
@@ -66,7 +66,7 @@ Evidence that the bank survives a yield: `reset_init` sets $86 and almost every 
 
 How to verify: run `tools/mesen/db_trace.lua` in Mesen2 and import its log (README, "Data bank trace"). The next section says what the script logs and how the tracer uses it.
 
-On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 never returns ($01:FEBB, marked `NEVER_RETURNS`; its callers keep their bank), 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged. These counts predate the yield rule in the next section. With it, 2,459 routines keep the bank, 27 always exit with the yield bank (`callee_db_exit` value `"yield"`: $00:8100, $00:810C, $00:8995, $00:899B, $00:8A45, $00:8C8D, $00:8CE1, $00:935D, $00:94E7, $00:A028, $00:A083, $00:A538, $00:A658, $00:A905, $00:A930, $00:ABBA, $00:AF05, $00:AF3F, $00:BCE1, $00:C4ED, $00:EA07, $00:EE85, $00:EEC6, $00:EFA4, $00:EFBE, $00:EFF8, $00:F071), 117 are unknown, 6 return $86 and 1 never returns.
+On the real ROM 2,610 routines are called. Of those, 2,503 keep the bank, 1 never returns (`obj_1d08_0a_lock_camera`, $01:FEBB, marked `NEVER_RETURNS`; its callers keep their bank), 6 return $86 ($00:9434, $00:9448, $00:E97E, $02:C30C, $03:FB79, $04:8F7D), 92 sometimes set $86 and sometimes keep the caller's, 1 ($00:83D9) sometimes sets $00 and sometimes keeps, and 7 are unknown on every exit ($00:B595, $00:B620, $00:B640, $00:B660, $00:B668, $00:B670, $00:B787). Instructions with a known bank went from 83,718 to 83,926 and the emitted asm is unchanged. These counts predate the yield rule in the next section. With it, 2,459 routines keep the bank, 27 always exit with the yield bank (`callee_db_exit` value `"yield"`: $00:8100, $00:810C, $00:8995, $00:899B, $00:8A45, $00:8C8D, $00:8CE1, $00:935D, $00:94E7, $00:A028, $00:A083, $00:A538, $00:A658, $00:A905, $00:A930, $00:ABBA, $00:AF05, $00:AF3F, $00:BCE1, $00:C4ED, $00:EA07, $00:EE85, $00:EEC6, $00:EFA4, $00:EFBE, $00:EFF8, $00:F071), 117 are unknown, 6 return $86 and 1 never returns.
 
 ### Data bank trace
 
@@ -155,9 +155,9 @@ A data table word may point at the exact first byte of another data table, in `v
 | --- | --- | --- | --- |
 | 131 sites in bank $01 | The table operand of `JMP (table,X)` and `JSR (table,X)` | Now typed: the table start has a label and the jump is `jmp.w (data_01xxxx,x)` | None. Checked by `raw indirect: 0` in `check_build` |
 | $01:9999 (`db`) | `JSR $999E` / `RTL`, a long-call wrapper with its target in the same unreached fragment | Unreached; nothing in the ROM holds $01:9999 as a pointer | Harmless |
-| $01:9D63 (`db`) | `JSR $9D67` / `RTL`, a long-call wrapper for the routine at $01:9D67 | Unreached; nothing holds $01:9D63 as a pointer (`objects_update_all` calls $01:9D67 itself) | Harmless while unreached; would jump to the wrong place after a shift before $9D67 if it were ever called |
-| $01:FEBB, $01:FEF6 | Stale calls of $1D08 type $0A to $01:A274 and $01:A290 (`jsr.w code_01A273+1`, `code_01A28F+1`) and to $01:9F8A, $01:A18C, $01:9FB2 | Already symbolic; they keep the same wrong target relative to the code | Harmless (the type looks unused) |
-| $01:A19D, $01:A1B7 | `LDA [$1A],Y` in the routine at $01:A18C, reached only by the stale call above | Its pointer comes from the caller's slot | Harmless |
+| $01:9D63 (`db`) | `JSR $9D67` / `RTL`, a long-call wrapper for `player_collide_terrain` ($01:9D67) | Unreached; nothing holds $01:9D63 as a pointer (`objects_update_all` calls $01:9D67 itself) | Harmless while unreached; would jump to the wrong place after a shift before $9D67 if it were ever called |
+| `obj_1d08_0a_lock_camera` ($01:FEBB), `obj_1d08_0a_release` ($01:FEF6) | Stale calls of $1D08 type $0A to $01:A274 and $01:A290 (`jsr.w code_01A273+1`, `code_01A28F+1`) and to $01:9F8A, $01:A18C, $01:9FB2 | Already symbolic; they keep the same wrong target relative to the code | Harmless (the type looks unused) |
+| $01:A19D, $01:A1B7 | `LDA [$1A],Y` at the label $01:A18C inside `obj_0c98_type_00`, reached from that handler and by the stale call above | Its pointer comes from the caller's slot | Harmless |
 | End of bank $01 | $FF padding emitted as `db` | `tools.shift_build` removes one byte | Needed by the shift |
 | $00:FFDC-$00:FFDF | Header checksum | `check_build` assembles with `--fix-checksum=off` to match the ROM; `shift_build` assembles with the checksum fixed | None |
 
