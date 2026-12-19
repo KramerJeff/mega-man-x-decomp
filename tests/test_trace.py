@@ -1988,3 +1988,10 @@ def test_pla_pulls_the_stamped_width():
     assert len(_stack_step(pla, True, True, stale, None)[0]) == 1
     other = (_Pushed(None, "X", 2, True), _Pushed(None, "X", 2, True))
     assert len(_stack_step(pla, True, True, other, None)[0]) == 1
+
+
+def test_call_that_changes_x_width_clears_stamps():
+    caller = bytes.fromhex("A22816" "DA" "08" "28" "200090" "FA" "BD0000" "60")
+    callee = bytes.fromhex("E210" "60")
+    cm = trace(make_rom({0x8000: caller, 0x9000: callee}), [Entry(0x8000, True, False)], Hints(returns={0x9000: (True, True)}), structs=_index_structs())
+    assert 0x800A not in cm.index_regs

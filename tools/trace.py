@@ -1142,7 +1142,7 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
             reads.update(callees)
             after = instr.addr + instr.size
             after += cm.inline_data.get(after, 0)
-            join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), stack, None))
+            join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), _clear_stamps(stack), None))
         elif mn in ("JMP", "JML"):
             if instr.mode in INDIRECT_MODES:
                 targets = cm.indirect_targets.get(instr.addr, [])
@@ -1210,7 +1210,7 @@ def _track_regs(cm, tracker):
                 join(dest, (tracker.call_entry(regs), (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
                 keeps = _keeps(summaries, _call_targets(cm, instr), width)
-                join(dest, (tracker.after_call(regs, keeps), stack, None))
+                join(dest, (tracker.after_call(regs, keeps), _clear_stamps(stack), None))
             else:
                 join(dest, (out_regs, out_stack, out_imm))
     result = {}

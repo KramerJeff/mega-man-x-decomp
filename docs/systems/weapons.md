@@ -93,27 +93,27 @@ The other types are in bank $03, except type $0D (`player_shot_type_0d`, $02:83B
 
 ## Player shots in bank $03
 
-Phase 3c wave 17 named the bank $03 shot handlers. They are in `asm/weapons/shots_bank_03.asm` ($03:898E-$03:A604). A Maverick weapon's plain shot is type slot + 6 and its charged shot type slot + $0F (`player_shot_pick_type` above), so slot 1 fires types 7 and $10, slot 8 types $0E and $17. Which weapon each slot is was not worked out; the table names the slot.
+Phase 3c wave 17 named the bank $03 shot handlers. They are in `asm/weapons/shots_bank_03.asm` ($03:898E-$03:A604). A Maverick weapon's plain shot is type slot + 6 and its charged shot type slot + $0F (`player_shot_pick_type` above), so slot 1 fires types 7 and $10, slot 8 types $0E and $17. Phase 3c wave 18 proved slot = level; the weapon of each slot is in the table in `stage_banks.md` (level to weapon to boss) and `bosses.md`. The table below names the slot and the weapon.
 
 | Type | Handler | What it does |
 | --- | --- | --- |
 | 2 | `player_shot_type_02` | The arm-level charged shot (sprite set `data_05AAF3`). It spawns a second type 2 shot and ends with `shot_spawn_hit_effect`. |
 | 3 | `player_shot_type_03` | The full charge. Starts at the muzzle and flies in X. |
 | 4 | `player_shot_type_04` | The hadouken. Counted in `PLAYER_HADOUKEN_COUNT` (`player.md`). |
-| 7, $10 | `player_shot_type_07`, `player_shot_type_10` | Slot 1, plain and charged: homing shots. `player_shot_07_find_target` picks the nearest enemy slot that is on screen, has health, +$28 set and +$30 clear (slot in +$0C, distance through `distance_long` in +$39). `player_shot_07_steer` turns the angle +$37 one step of 32 toward it per frame (`angle_between_points`) and picks the animation from $06:BEB0; with no target left it clears +$0D. `player_shot_07_circle_offset` gives three times the sine table entry for +$37, `player_shot_07_spawn_trail` leaves $1928 type 9 effects behind (parameter 5), and `player_shot_07_pick_tile_base` gives each live type 7 or $10 shot its own tile base from the bits at $06:BED4. |
-| 8 | `player_shot_type_08` | Slot 2, plain. Sound $67; spawns further type 8 shots. |
-| 9 | `player_shot_type_09` | Slot 3, plain. Falls (`object_apply_accel_down_left`) and collides with the terrain; `object_turn_around` reverses its X speed and facing. |
-| $0A | `player_shot_type_0a` | Slot 4, plain (the weapon `player_weapon_autofire` repeats). Sound $61; reads `wram_player_underwater`. |
+| 7, $10 | `player_shot_type_07`, `player_shot_type_10` | Slot 1 (HOMING TORPEDO), plain and charged: homing shots. `player_shot_07_find_target` picks the nearest enemy slot that is on screen, has health, +$28 set and +$30 clear (slot in +$0C, distance through `distance_long` in +$39). `player_shot_07_steer` turns the angle +$37 one step of 32 toward it per frame (`angle_between_points`) and picks the animation from $06:BEB0; with no target left it clears +$0D. `player_shot_07_circle_offset` gives three times the sine table entry for +$37, `player_shot_07_spawn_trail` leaves $1928 type 9 effects behind (parameter 5), and `player_shot_07_pick_tile_base` gives each live type 7 or $10 shot its own tile base from the bits at $06:BED4. |
+| 8 | `player_shot_type_08` | Slot 2 (CHAMELEON STING), plain. Sound $67; spawns further type 8 shots. |
+| 9 | `player_shot_type_09` | Slot 3 (ROLLING SHIELD), plain. Falls (`object_apply_accel_down_left`) and collides with the terrain; `object_turn_around` reverses its X speed and facing. |
+| $0A | `player_shot_type_0a` | Slot 4 (FIRE WAVE), plain (the weapon `player_weapon_autofire` repeats). Sound $61; reads `wram_player_underwater`. |
 | $0B, $0F, $18 | `player_shot_type_0b` | One handler for three types: slot 5's plain shot, and two types no weapon fires ($0F and $18 are not slot + 6 or slot + $0F for slots 1-8). Uses `object_update_visibility_wide` and the player's position. |
-| $0C | `player_shot_type_0c` | Slot 6, plain. Probes the terrain and spawns further type $0C shots. |
-| $0E | `player_shot_type_0e` | Slot 8, plain. Flies and collides with the terrain; in two of its states `player_shot_0e_spawn_burst` starts five type $0E pieces with parameters from $06:BF7A (each added to `PLAYER_SHOT_COUNT`), with sound $78. Also spawns a $0C98 type 2 object. |
-| $11 | `player_shot_type_11` | Slot 2, charged. No projectile: for $1E0 frames (+$37) it sets `PLAYER_SHOT_INVULNERABLE` and `PLAYER_HIT_IMMUNE`, makes the player blink, cycles palette sets from $1A0, and raises `PLAYER_SHOT_LIMIT` and `PLAYER_CHARGE_SHOT_COUNT` by one until it ends. |
-| $12 | `player_shot_type_12` | Slot 3, charged. Sound $64; palette changes; reads the player's sub-state, `wram_sigma_progress` and `wram_stage_exit`. |
-| $13 | `player_shot_type_13` | Slot 4, charged. Sets `PLAYER_CONTACT_IMMUNE` to $FF while it runs. `player_shot_13_test_tile` reads the tile under it: class $0D or $0E, or a wall ($34 and up) while the player is under water, sends it to sub-state 4 and spawns a $1928 type $31 object. Sound $61. |
-| $14 | `player_shot_type_14` | Slot 5, charged. Spawns further type $14 shots. |
-| $15 | `player_shot_type_15` | Slot 6, charged. Spawns further type $15 shots. |
-| $16 | `player_shot_type_16` | Slot 7, charged. Spawns further type $16 shots and a $0C98 type 3 object. |
-| $17 | `player_shot_type_17` | Slot 8, charged. `player_shot_17_fall` accelerates it the way it faces (X speed at most $400 either way, Y speed down to -$600) and moves it to state 4 when it touches a wall; the player can stand on it (`object_platform_collide_player`). Sound $4C; spawns a $0C98 type 2 object. |
+| $0C | `player_shot_type_0c` | Slot 6 (ELECTRIC SPARK), plain. Probes the terrain and spawns further type $0C shots. |
+| $0E | `player_shot_type_0e` | Slot 8 (SHOTGUN ICE), plain. Flies and collides with the terrain; in two of its states `player_shot_0e_spawn_burst` starts five type $0E pieces with parameters from $06:BF7A (each added to `PLAYER_SHOT_COUNT`), with sound $78. Also spawns a $0C98 type 2 object. |
+| $11 | `player_shot_type_11` | Slot 2 (CHAMELEON STING), charged. No projectile: for $1E0 frames (+$37) it sets `PLAYER_SHOT_INVULNERABLE` and `PLAYER_HIT_IMMUNE`, makes the player blink, cycles palette sets from $1A0, and raises `PLAYER_SHOT_LIMIT` and `PLAYER_CHARGE_SHOT_COUNT` by one until it ends. |
+| $12 | `player_shot_type_12` | Slot 3 (ROLLING SHIELD), charged. Sound $64; palette changes; reads the player's sub-state, `wram_sigma_progress` and `wram_stage_exit`. |
+| $13 | `player_shot_type_13` | Slot 4 (FIRE WAVE), charged. Sets `PLAYER_CONTACT_IMMUNE` to $FF while it runs. `player_shot_13_test_tile` reads the tile under it: class $0D or $0E, or a wall ($34 and up) while the player is under water, sends it to sub-state 4 and spawns a $1928 type $31 object. Sound $61. |
+| $14 | `player_shot_type_14` | Slot 5 (STORM TORNADO), charged. Spawns further type $14 shots. |
+| $15 | `player_shot_type_15` | Slot 6 (ELECTRIC SPARK), charged. Spawns further type $15 shots. |
+| $16 | `player_shot_type_16` | Slot 7 (BOOMERANG CUTTER), charged. Spawns further type $16 shots and a $0C98 type 3 object. |
+| $17 | `player_shot_type_17` | Slot 8 (SHOTGUN ICE), charged. `player_shot_17_fall` accelerates it the way it faces (X speed at most $400 either way, Y speed down to -$600) and moves it to state 4 when it touches a wall; the player can stand on it (`object_platform_collide_player`). Sound $4C; spawns a $0C98 type 2 object. |
 | $1D | `player_shot_type_1d` | The companion of type 2; follows the player's position. |
 
 `player_shot_place_at_muzzle_long` is the bank $03 copy of `player_shot_place_at_muzzle`: it puts the shot at the player's position plus the offset from $06:BE39 picked by +$3C, mirrored by the attribute bit 6 of the word at +$10, and returns with `RTL`. Types 3, 8, 9, $0A, $0C, $13 and $15 use it.
