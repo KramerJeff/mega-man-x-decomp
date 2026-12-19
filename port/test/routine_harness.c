@@ -3586,6 +3586,179 @@ static bool test_pickups_and_tanks(Snes *snes, const uint8_t *rom, size_t rom_si
     return true;
 }
 
+static bool verify_routine(Snes *snes, const uint8_t *rom, size_t rom_size, const char *name, uint32_t addr, bool is_long, const MmxState *in, void (*fn)(MmxState *), unsigned reg_mask) {
+    (void)rom;
+    (void)rom_size;
+    MmxState expected;
+    MmxState actual;
+    if (!run_rom_routine(snes, in, addr, is_long, &expected)) {
+        return false;
+    }
+    actual = *in;
+    fn(&actual);
+    return compare_states(name, &expected, &actual, reg_mask, in->sp);
+}
+
+static void setup_ride_armor_env(MmxState *in, const uint8_t *rom, size_t rom_size, uint8_t sub_state, uint8_t flags, uint8_t terrain_flags) {
+    init_state(in, rom, rom_size);
+    in->dp = 0x0E18u;
+    in->db = 0x86u;
+    in->m8 = true;
+    in->x8 = true;
+    in->wram[WRAM_RIDE_ARMOR_EXISTS] = 0x01u;
+    mmx_dp_w8(in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(in, OBJ_SUB_STATE, sub_state);
+    mmx_dp_w8(in, RIDE_ARMOR_FLAGS, flags);
+    mmx_dp_w16(in, OBJ_X_POS, 0x0120u);
+    mmx_dp_w16(in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w8(in, OBJ_ANIM, 0x4Au);
+    mmx_dp_w8(in, OBJ_SPRITE_LIST, 0x02u);
+    mmx_dp_w8(in, OBJ_GRAVITY, 0x40u);
+    mmx_dp_w8(in, OBJ_TERRAIN_FLAGS, terrain_flags);
+    mmx_dp_w8(in, ARMOR_HEALTH, 0x10u);
+    mmx_dp_w8(in, ARMOR_FACING, 0x40u);
+    mmx_dp_w16(in, OBJ_HITBOX, 0xBB42u);
+    mmx_dp_w16(in, 0x34u, 0x0178u);
+    mmx_wram_w16(in, WRAM_OBJ_CAMERA_X, 0x0080u);
+    mmx_wram_w16(in, WRAM_OBJ_CAMERA_Y, 0x0020u);
+    mmx_wram_w16(in, 0x1E56u, 0x0000u);
+    mmx_wram_w16(in, 0x1E58u, 0x0200u);
+    mmx_wram_w16(in, 0x1E5Cu, 0x0200u);
+    mmx_wram_w8(in, WRAM_GFX_SET_VRAM + 73u, 0x44u);
+    mmx_wram_w8(in, WRAM_GFX_SET_ATTR + 73u, 0x22u);
+    mmx_wram_w8(in, WRAM_PLAYER_HEALTH, 0x10u);
+    mmx_wram_w16(in, WRAM_PLAYER_X_POS, 0x0120u);
+    mmx_wram_w16(in, WRAM_PLAYER_Y_POS, 0x00A0u);
+    mmx_wram_w16(in, 0x0BC8u, 0xA552u);
+    mmx_wram_w16(in, WRAM_PRNG, 0x1357u);
+    mmx_wram_w8(in, WRAM_STAGE_COLLISION_PTR, 0x00u);
+    mmx_wram_w8(in, WRAM_STAGE_COLLISION_PTR + 1u, 0x80u);
+    mmx_wram_w8(in, WRAM_STAGE_COLLISION_PTR + 2u, 0x06u);
+}
+
+static bool test_ride_armor(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_small_debris", 0x83CC46u, false, &in, armor_spawn_small_debris, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_wreck_debris", 0x83CC52u, false, &in, armor_spawn_wreck_debris, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_large_debris", 0x83CCBDu, false, &in, armor_spawn_large_debris, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    in.a = 0x000Cu;
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_obj_1928_2c", 0x83CD18u, false, &in, armor_spawn_obj_1928_2c, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_obj_1928_10", 0x83CD41u, false, &in, armor_spawn_obj_1928_10, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_effect_pair", 0x83CD6Cu, false, &in, armor_spawn_effect_pair, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "armor_spawn_effect_trail", 0x83CDB3u, false, &in, armor_spawn_effect_trail, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_empty_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xBB4Cu);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_empty_mount", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x14u, 0x40u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_board_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x14u, 0x40u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_dp_w8(&in, OBJ_ANIM_FLAGS, 0x80u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_board_done", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0x40u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_stand_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0x40u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, 0x0100u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_stand_to_walk", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0x40u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA + 4u, 0x0080u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_dash_btn", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x04u, 0x40u, 0x04u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, 0x0100u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_walk_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x06u, 0x40u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_punch_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x08u, 0x40u, 0x00u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, 0x8100u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_jump_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x0Au, 0x40u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_land_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x0Cu, 0x40u, 0x00u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, 0x8100u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_air_punch_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x0Eu, 0x48u, 0x04u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, 0x0080u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_dash_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x10u, 0x40u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_crouch_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x12u, 0x48u, 0x04u);
+    mmx_dp_w8(&in, 0x2Cu, 0x10u);
+    mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, 0x0080u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_dash_punch_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x16u, 0x40u, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_exit_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x18u, 0x40u, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_fall_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0x40u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_dp_w8(&in, ARMOR_HEALTH, 0x80u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_fatal_hit", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0xC0u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_dp_w8(&in, RIDE_ARMOR_DESTROY_STEP, 0x02u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_destroy_init", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0x84u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_dp_w8(&in, RIDE_ARMOR_DESTROY_STEP, 0x04u);
+    mmx_dp_w8(&in, 0x2Cu, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_destroy_done", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x02u, 0x42u, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x01u);
+    mmx_dp_w8(&in, RIDE_ARMOR_KNOCKBACK_STEP, 0x04u);
+    mmx_dp_w16(&in, OBJ_X_SPEED, 0x0100u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_knockback_slide", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    setup_ride_armor_env(&in, rom, rom_size, 0x00u, 0x00u, 0x04u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "ride_armor_delete", 0x838000u, true, &in, ride_armor_main, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -3718,6 +3891,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_pickups_and_tanks(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_ride_armor(snes, rom, rom_size)) {
         failures++;
     }
 

@@ -56,6 +56,7 @@ add_library(mmx_port STATIC
   src/player_states.c
   src/weapon_shots.c
   src/items.c
+  src/ride_armor.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
