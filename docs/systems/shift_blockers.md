@@ -56,8 +56,8 @@ For each bank:
 | $04 | $04:8000 | 3,772 | |
 | $05 | none | 96 | no code |
 | $06 | $06:E3A0 | 1,468 | 74 bytes of code, the rest data |
-| $07 | $07:8000 | 299 | |
-| $08 | $08:8000 | 4,953 | |
+| $07 | $07:8000 (`password_digits_update_all`) | 299 | |
+| $08 | $08:8000 (`enemy_shot_type_26`) | 4,953 | |
 
 ## Diff of the shifted builds
 

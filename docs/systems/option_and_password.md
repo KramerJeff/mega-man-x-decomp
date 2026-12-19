@@ -34,3 +34,17 @@ The password is 12 digits. Each digit holds 3 bits, and `data_06BD24` says which
 | `password_display_close` | $F071 | The same close as `password_entry_close`, then clears +$00 and +$01 to end the loop. |
 
 `play_game_over` and `stage_clear` show it.
+
+## Password screen objects (bank $07)
+
+Both screens draw their digits and cursor as objects, with code at the start of bank $07 (`asm/objects/password.asm`, named in wave 18). The entry and display loops call these each frame.
+
+| Routine | Address | What it does |
+| --- | --- | --- |
+| `password_digits_update_all` | $07:8000 | Runs `password_digit_update` with D at each 32-byte slot from $1928 up to $1AA8 (12 digits). |
+| `password_digit_update` | $07:801C | First call: sets the slot up, its digit number in +$0B (slot - $1928) / 32, and its X and Y from `data_06BD60` (by digit AND 3) and `data_06BD64` (by digit / 4). Every call: looks up the digit's value in `$1E54` + digit, picks an animation from `data_06BD6F` and attributes from `data_06BD67`, and draws it. |
+| `password_cursor_update` | $07:807E | With D = $0E68: the cursor object. Reads the row in `$1E4F` and the column in `$1E4C`; rows 0-2 use animation 9 and the digit grid positions, row 3 and up animation 8 and a lower position. |
+| `password_cursor_move` | $07:8118 | Moves the cursor bytes +$07 (up and down) and +$04 (left and right) by one from the newly pressed d-pad bits of `wram_pad1_pressed_hi`. Called only by the entry screen. |
+| `password_items_update_all` | $07:813B | Runs `password_item_update` for the 12 48-byte slots from $1628 (Y = 11 down to 0). |
+| `password_item_update` | $07:815C | An animated object at each digit position: state 0 places it and gives it a random flip; state 2 waits until the cursor is on it (or a rare random moment) and starts animation 1; the later states play animations 2 and 3 while the cursor stays and animation 0 when it leaves. |
+| `password_item_test_cursor` | $07:822B | Z set when the cursor cell (`$1E4F` × 4 + `$1E4C`) is this object's number in +$0B. |

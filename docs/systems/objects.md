@@ -42,12 +42,12 @@ Fields the dispatcher and the shared helpers use:
 
 The field names describe the meaning the engine and the shared helpers use. A handler that never calls those helpers may reuse the bytes for something else, and the emitter still prints the field name there. Examples:
 
-- $1D08 type 5 (`code_01FC57`): +$0F is the high byte of a word timer (the word at +$0E).
-- $1D08 handler `code_02FE7B`: +$0F is a flag that says the object has already spawned something.
-- $1928 handler `code_02F7C8`: stores 4 in +$14 and toggles +$0F every frame.
-- $1928 handler `code_02EF23`: stores $FF, then `wram_player_sub_state`, in +$1F.
+- $1D08 type 5 (`obj_1d08_type_05`): +$0F is the high byte of a word timer (the word at +$0E).
+- $1D08 handler `obj_1d08_type_1e`: +$0F is a flag that says the object has already spawned something.
+- $1928 handler `obj_1928_type_27`: stores 4 in +$14 and toggles +$0F every frame.
+- $1928 handler `obj_1928_type_18`: stores $FF, then `wram_player_sub_state`, in +$1F (the first branch target of the handler, after it deletes duplicates of its own type).
 
-Phase 3c Task 1 added struct variants, and wave 17 gave the bank $03 handlers that reuse bytes their own variant (`enemies.md`, "Variants"). The four handlers above are in banks $01 and $02, outside wave 17, so they still print `OBJ_*` names; they are left for a later wave. The bank $03 object code (ride armor, enemies, enemy shots, items, $1928 and $1D08 handlers) is in `enemies.md`, the bank $03 player shots in `weapons.md`.
+Phase 3c Task 1 added struct variants, and wave 17 gave the bank $03 handlers that reuse bytes their own variant (`enemies.md`, "Variants"). Wave 18 gave the four handlers above variants that hold through all of their code: `obj_1d08_05`, `obj_1d08_1e`, `obj_1928_27` and `obj_1928_18`, each picked by a `direct_pages` hint at its entry (`enemies.md`, "Banks $07 and $08", "Variants"), and named their helpers (`obj_1d08_05_test_player_near`, `obj_1928_27_write_wave_table`, `obj_1928_27_build_hdma_table`, `obj_1928_18_spawn_splash`). The bank $07 and $08 object code is in `enemies.md` and `bosses.md`. The bank $03 object code (ride armor, enemies, enemy shots, items, $1928 and $1D08 handlers) is in `enemies.md`, the bank $03 player shots in `weapons.md`.
 
 ## Field pointers and speeds (+$1A, +$1C, +$20, +$27, +$31)
 
@@ -201,7 +201,7 @@ Routines that one handler (or one type's family) calls, named in wave 15 because
 
 ### Bank $01 handlers and helpers (wave 16)
 
-Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high in `name_queue`, and their helpers. A handler is named by its list and type (`item_type_01`, `enemy_type_02`, `player_shot_type_00`, `obj_1928_type_01`); where the type's job is known, the table says so. The player and its shots are in `player.md` and `weapons.md`.
+Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high in `name_queue`, and their helpers. A handler is named by its list and type (`item_type_01`, `boss_chill_penguin`, `player_shot_type_00`, `obj_1928_type_01`); where the type's job is known, the table says so. The player and its shots are in `player.md` and `weapons.md`.
 
 | Routine | Address | What it does |
 | --- | --- | --- |
@@ -214,15 +214,15 @@ Phase 3b wave 16 (2026-12-18) named the bank $01 object handlers that were high 
 | `weapon_energy_refill_owned` | $01:E11A | Adds the units in +$27 to the owned weapons in slot order, each up to $1C00, with sound $0D (`weapons.md`). |
 | `item_write_blocks_2x3` | $01:E8DB | Writes six blocks (two columns of three, 16 pixels apart) at the X held in +$1A and Y - 16, Y and Y + 16, from the 12-byte record at $06:D913 + 12 × (parameter AND $7F), redrawing each (`block_map_write_long`, `bg1_draw_block_long`). |
 | `item_write_level_blocks_2x3` | $01:E83C | The same shape with three block words from $06:D8CB + 6 × `wram_level_id`, each used for both columns. |
-| `enemy_type_02` | $01:B516 | Enemy type 2, a boss (its first state calls `boss_exit_if_beaten`). |
-| `enemy_02_pick_next_action` | $01:C019 | Picks the next sub-state at random from $06:C45B (row = sub-state × 8, column = `prng_next` AND $F). |
-| `enemy_02_fire_on_frame` | $01:BF16 | When the frame byte has bit 7 set (it clears it) and bit 7 of the animation flags is set, spawns enemy shot type $1A (parameter 0) $1A pixels in front and 2 pixels up. |
-| `enemy_02_spawn_shot` | $01:BF5C | Spawns enemy shot type $1A (parameter 1) at the X offset in scratch $00, 16 pixels up. |
+| `boss_chill_penguin` | $01:B516 | Enemy type 2, a boss (its first state calls `boss_exit_if_beaten`). |
+| `chill_penguin_pick_next_action` | $01:C019 | Picks the next sub-state at random from $06:C45B (row = sub-state × 8, column = `prng_next` AND $F). |
+| `chill_penguin_fire_on_frame` | $01:BF16 | When the frame byte has bit 7 set (it clears it) and bit 7 of the animation flags is set, spawns enemy shot type $1A (parameter 0) $1A pixels in front and 2 pixels up. |
+| `chill_penguin_spawn_shot` | $01:BF5C | Spawns enemy shot type $1A (parameter 1) at the X offset in scratch $00, 16 pixels up. |
 | `enemy_type_04` | $01:C034 | Enemy type 4; jumps on its state. |
 | `enemy_06_test_player_near` | $01:C411 | Swaps in hitbox $C5E7, tests it against the player and returns 1 on overlap. |
 | `enemy_06_spawn_fragments` | $01:C3CB | Spawns three $1928 type 1 objects with offsets and speeds from $06:C5EF. |
-| `enemy_type_07` | $01:C433 | Enemy type 7, a boss (calls `boss_exit_if_beaten`); it also uses `player_set_sub_state_16` and `player_set_sub_state_8`. |
-| `enemy_07_anim_start` | $01:CA45 | Starts the animation from $06:C61B + A (+5 when +$36 is set). |
+| `boss_launch_octopus` | $01:C433 | Enemy type 7, a boss (calls `boss_exit_if_beaten`); it also uses `player_set_sub_state_16` and `player_set_sub_state_8`. |
+| `launch_octopus_anim_start` | $01:CA45 | Starts the animation from $06:C61B + A (+5 when +$36 is set). |
 | `enemy_09_carry_player` | $01:CF84 | Puts the player at the object's position plus an offset from $06:C70F/$06:C717 picked by the animation flags (mirrored by attribute bit 6). |
 | `enemy_0b_spawn_shot` | $01:D200 | Spawns enemy shot type 8 at scratch $00/$02 with scratch $04 in +$0C, its +$3A = this object's +$35 - $10 and +$37 cleared; returns the slot or 0. |
 | `enemy_0b_update_shot_links` | $01:D23A | Checks the two shot links +$37 and +$39: a gone shot's link is cleared, and when +$37 is gone and +$39 is not, +$39 moves to +$37 and that shot goes to state 8. |
@@ -251,7 +251,7 @@ The broken call targets $01:9F8A and $01:9FB2 are inside the shared tail of `pla
 
 ### Helper hints
 
-The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, `enemy_type_39` ($03:E1BC), `enemy_39_push_player` ($03:E3E1), `armor_test_tile_11_below` ($03:CDEA), $07:801C, $07:815C and its states, $07:B91C, $07:B982, the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:8195, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9AAB, $04:9ACD, $04:9B43, $04:9C0E, $04:A4B5, $04:A4D0 and $04:A524. A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
+The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, `enemy_type_39` ($03:E1BC), `enemy_39_push_player` ($03:E3E1), `armor_test_tile_11_below` ($03:CDEA), `password_digit_update` ($07:801C), `password_item_update` ($07:815C) and its states, `enemy_type_43` ($07:B91C), `enemy_43_test_player_touch` ($07:B982), the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:8195, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9AAB, $04:9ACD, $04:9B43, $04:9C0E, $04:A4B5, $04:A4D0 and $04:A524. A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
 
 A forced entry value no longer makes the tracker forget the caller's D or X after the call: `_routine_keeps` in `tools/trace.py` asks whether the routine itself changes D or X, and ignores hint values when it does. Before this change each forced entry made every caller lose D after the call.
 

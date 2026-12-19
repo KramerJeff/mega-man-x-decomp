@@ -163,3 +163,91 @@ The bank $03 object code now lives in 22 files (`config/layout.yaml`).
 | `asm/bank_03.asm` $03:F40F-$03:FD7A | `asm/objects/obj_1928_bank_03.asm` |
 | `asm/bank_03.asm` $03:FD7B-$03:FE9F | `asm/objects/obj_1d08_bank_03.asm` |
 | `asm/bank_03.asm` $03:FEA0-$03:FFFF | `asm/bank_03.asm` (unchanged, `obj_1d08_type_1c` and the padding) |
+
+2026-12-18: Phase 3c Task 4 (research wave 18): the enemies and bosses in banks $07 and $08 are named and split. 205 new routine names and 11 renames: the first 60 `name_queue` lines of banks $07 and $08 as they stood at the start, every enemy, enemy shot, item, $1928, $1D08 and $0C98 handler the type tables reach in banks $07 and $08 (52 enemies, 8 bosses, 21 enemy shots, 3 items, 15 $1928, 8 $1D08, 2 $0C98), their helpers (among them eight spawner routines that sit after another routine's return: five in bank $07, such as `enemy_43_spawn_enemy_01`, and three in bank $03, `enemy_32_spawn_enemy_33`, `enemy_3a_spawn_obj_1928_30` and `enemy_67_spawn_enemy_3c`), the password screen objects at the start of bank $07, every bank $07/$08 routine a note gave only by address, and three cited routines elsewhere (`stage_select_show_boss_info`, `stage_select_type_boss_text`, `boss_defeat_award_weapon`). The level numbers are now tied to stages from the ROM (`stage_banks.md`, "Which stage each level is"): the stage select table `data_069B93` gives the level of each cursor cell, `stage_select_type_boss_text` prints the Maverick's name and weapon from `data_069C17` by level, and `boss_defeat_award_weapon` awards weapon slot = level, whose shot code matches the weapon named. So the bosses got real names: `boss_launch_octopus` (was `enemy_type_07`), `boss_sting_chameleon`, `boss_armored_armadillo` (was `enemy_type_14`), `boss_flame_mammoth`, `boss_storm_eagle`, `boss_spark_mandrill`, `boss_boomer_kuwanger` and `boss_chill_penguin` (was `enemy_type_02`), with their helpers renamed to match (`chill_penguin_*`, `launch_octopus_anim_start`, `armored_armadillo_*`); the last bosses of the four Sigma stages keep type names (`boss_63`, `boss_5d`, `boss_61`, `boss_65`), told apart by the `wram_sigma_progress` value each writes. Ordinary enemies keep list-and-type names. The four bank $01/$02 handlers `objects.md` listed got names (`obj_1d08_type_05`, `obj_1d08_type_1e`, `obj_1928_type_27`, `obj_1928_type_18`). Structs: six variants, `obj_1d08_05`, `obj_1d08_1e`, `obj_1928_27`, `obj_1928_18`, `boomer_kuwanger` and `enemy_37`, each picked by a `direct_pages` hint at its handler entry (6 hints). 74 layout pieces: 8 `bosses/` files, 56 `enemies/` files (52 enemy types and 4 enemy shot files) and 10 `objects/` files; `enemies/type_14.asm` moved to `bosses/armored_armadillo.asm`. Notes: `bosses.md` is new; `enemies.md` gained the bank $07/$08 section; `stage_banks.md` gained the level-to-stage table; `objects.md`, `option_and_password.md`, `graphics_banks.md` and `shift_blockers.md` updated. No tool changes. Progress: named routines 698 to 903, documented routines 698 to 903, named labels 748 to 953, documented labels 748 to 953, RAM names 224 (unchanged). Counts: all unchanged (struct operands named stays 11332; the variant fields replace `OBJ_*` names one for one). Shifted `_00`, `_05` and `_1A` keep afdcece7, d67d9831 and 2bedf42a.
+
+The bank $07 and $08 object code now lives in 74 files (`config/layout.yaml`), and the Armored Armadillo file moved.
+
+| Old file and range | New file |
+| --- | --- |
+| `asm/enemies/type_14.asm` $03:B144-$03:BBD1 | `asm/bosses/armored_armadillo.asm` |
+| `asm/bank_07.asm` $07:8000-$07:8235 | `asm/objects/password.asm` |
+| `asm/bank_07.asm` $07:8236-$07:8327 | `asm/objects/obj_0c98_bank_07.asm` |
+| `asm/bank_07.asm` $07:8328-$07:8A7D | `asm/enemies/enemy_shots_bank_07.asm` |
+| `asm/bank_07.asm` $07:8A7E-$07:91A6 | `asm/bosses/boomer_kuwanger.asm` |
+| `asm/bank_07.asm` $07:91A7-$07:9793 | `asm/bosses/flame_mammoth.asm` |
+| `asm/bank_07.asm` $07:9794-$07:9943 | `asm/enemies/type_16.asm` |
+| `asm/bank_07.asm` $07:9944-$07:9B6F | `asm/enemies/type_17.asm` |
+| `asm/bank_07.asm` $07:9B70-$07:9ED3 | `asm/enemies/type_2a.asm` |
+| `asm/bank_07.asm` $07:9ED4-$07:A07E | `asm/bank_07.asm` (unchanged: `object_face_player_bank_07` and the `enemy_2a_*` helpers, which other types share) |
+| `asm/bank_07.asm` $07:A07F-$07:A3EB | `asm/enemies/type_2d.asm` |
+| `asm/bank_07.asm` $07:A3EC-$07:A45E | `asm/bank_07.asm` (unchanged: `object_test_near_point_long` and the rest of the type $2D helpers) |
+| `asm/bank_07.asm` $07:A45F-$07:A9DE | `asm/enemies/type_37.asm` |
+| `asm/bank_07.asm` $07:A9DF-$07:ABA2 | `asm/enemies/type_3b.asm` |
+| `asm/bank_07.asm` $07:ABA3-$07:ADD7 | `asm/enemies/type_3c.asm` |
+| `asm/bank_07.asm` $07:ADD8-$07:AF5C | `asm/enemies/type_3d.asm` |
+| `asm/bank_07.asm` $07:AF5D-$07:B215 | `asm/enemies/type_3e.asm` |
+| `asm/bank_07.asm` $07:B216-$07:B442 | `asm/enemies/type_3f.asm` |
+| `asm/bank_07.asm` $07:B443-$07:B541 | `asm/enemies/type_40.asm` |
+| `asm/bank_07.asm` $07:B542-$07:B807 | `asm/enemies/type_41.asm` |
+| `asm/bank_07.asm` $07:B808-$07:B91B | `asm/enemies/type_42.asm` |
+| `asm/bank_07.asm` $07:B91C-$07:BA71 | `asm/enemies/type_43.asm` |
+| `asm/bank_07.asm` $07:BA72-$07:BBBD | `asm/enemies/type_44.asm` |
+| `asm/bank_07.asm` $07:BBBE-$07:BC8A | `asm/enemies/type_45.asm` |
+| `asm/bank_07.asm` $07:BC8B-$07:BD6F | `asm/enemies/type_46.asm` |
+| `asm/bank_07.asm` $07:BD70-$07:C079 | `asm/enemies/type_47.asm` |
+| `asm/bank_07.asm` $07:C07A-$07:C386 | `asm/enemies/type_48.asm` |
+| `asm/bank_07.asm` $07:C387-$07:C709 | `asm/enemies/type_49.asm` |
+| `asm/bank_07.asm` $07:C70A-$07:C75D | `asm/enemies/type_4a.asm` |
+| `asm/bank_07.asm` $07:C75E-$07:C993 | `asm/enemies/type_4b.asm` |
+| `asm/bank_07.asm` $07:C994-$07:CA7A | `asm/enemies/type_4c.asm` |
+| `asm/bank_07.asm` $07:CA7B-$07:D011 | `asm/enemies/type_4d.asm` |
+| `asm/bank_07.asm` $07:D012-$07:D118 | `asm/enemies/type_4e.asm` |
+| `asm/bank_07.asm` $07:D119-$07:D3AE | `asm/enemies/type_4f.asm` |
+| `asm/bank_07.asm` $07:D3AF-$07:D606 | `asm/enemies/type_50.asm` |
+| `asm/bank_07.asm` $07:D607-$07:D85B | `asm/enemies/type_51.asm` |
+| `asm/bank_07.asm` $07:D85C-$07:DE92 | `asm/bosses/storm_eagle.asm` |
+| `asm/bank_07.asm` $07:DE93-$07:E036 | `asm/enemies/type_53.asm` |
+| `asm/bank_07.asm` $07:E037-$07:E239 | `asm/enemies/type_54.asm` |
+| `asm/bank_07.asm` $07:E23A-$07:E2B8 | `asm/enemies/type_55.asm` |
+| `asm/bank_07.asm` $07:E2B9-$07:E353 | `asm/enemies/type_56.asm` |
+| `asm/bank_07.asm` $07:E354-$07:E546 | `asm/enemies/type_57.asm` |
+| `asm/bank_07.asm` $07:E547-$07:E7D3 | `asm/enemies/type_58.asm` |
+| `asm/bank_07.asm` $07:E7D4-$07:EB08 | `asm/enemies/type_59.asm` |
+| `asm/bank_07.asm` $07:EB09-$07:EBFD | `asm/enemies/type_5a.asm` |
+| `asm/bank_07.asm` $07:EBFE-$07:ED8C | `asm/enemies/type_5b.asm` |
+| `asm/bank_07.asm` $07:ED8D-$07:EE81 | `asm/enemies/type_64.asm` |
+| `asm/bank_07.asm` $07:EE82-$07:F10F | `asm/objects/items_bank_07.asm` |
+| `asm/bank_07.asm` $07:F110-$07:F796 | `asm/objects/obj_1928_bank_07.asm` |
+| `asm/bank_07.asm` $07:F797-$07:FDC6 | `asm/objects/obj_1d08_bank_07.asm` |
+| `asm/bank_07.asm` $07:FDC7-$07:FFFF | `asm/bank_07.asm` (unchanged, `obj_1d08_type_21` and the padding) |
+| `asm/bank_08.asm` $08:8000-$08:853D | `asm/enemies/enemy_shots_bank_08.asm` |
+| `asm/bank_08.asm` $08:853E-$08:8F29 | `asm/bosses/sting_chameleon.asm` |
+| `asm/bank_08.asm` $08:8F2A-$08:93A3 | `asm/enemies/type_0d.asm` |
+| `asm/bank_08.asm` $08:93A4-$08:97B9 | `asm/enemies/type_1a.asm` |
+| `asm/bank_08.asm` $08:97BA-$08:9BE0 | `asm/enemies/type_2b.asm` |
+| `asm/bank_08.asm` $08:9BE1-$08:A381 | `asm/bosses/spark_mandrill.asm` |
+| `asm/bank_08.asm` $08:A382-$08:A792 | `asm/enemies/type_33.asm` |
+| `asm/bank_08.asm` $08:A793-$08:A984 | `asm/enemies/type_5c.asm` |
+| `asm/bank_08.asm` $08:A985-$08:AD91 | `asm/bosses/boss_5d.asm` |
+| `asm/bank_08.asm` $08:AD92-$08:AE0A | `asm/bank_08.asm` (unchanged: the three `table_7fd000_*` helpers, shared with `boss_61` and `enemy_type_66`) |
+| `asm/bank_08.asm` $08:AE0B-$08:B215 | `asm/enemies/type_5e.asm` |
+| `asm/bank_08.asm` $08:B216-$08:B451 | `asm/enemies/type_5f.asm` |
+| `asm/bank_08.asm` $08:B452-$08:B688 | `asm/enemies/type_60.asm` |
+| `asm/bank_08.asm` $08:B689-$08:BF47 | `asm/bosses/boss_61.asm` |
+| `asm/bank_08.asm` $08:BF48-$08:C3B1 | `asm/enemies/type_62.asm` |
+| `asm/bank_08.asm` $08:C3B2-$08:CF50 | `asm/bosses/boss_65.asm` |
+| `asm/bank_08.asm` $08:CF51-$08:D0B9 | `asm/objects/obj_1928_type_43.asm` |
+| `asm/bank_08.asm` $08:D0BA-$08:D1B7 | `asm/enemies/enemy_shots_31_32.asm` |
+| `asm/bank_08.asm` $08:D1B8-$08:D83E | `asm/enemies/type_66.asm` |
+| `asm/bank_08.asm` $08:D83F-$08:D858 | `asm/bank_08.asm` (unchanged, `enemy_spawn_enemy_3c_long`) |
+| `asm/bank_08.asm` $08:D859-$08:D8A8 | `asm/objects/obj_1928_type_42.asm` |
+| `asm/bank_08.asm` $08:D8A9-$08:D941 | `asm/enemies/type_68.asm` |
+| `asm/bank_08.asm` $08:D942-$08:DAD9 | `asm/enemies/type_6a.asm` |
+| `asm/bank_08.asm` $08:DADA-$08:E36A | `asm/enemies/type_69.asm` |
+| `asm/bank_08.asm` $08:E36B-$08:E545 | `asm/objects/obj_1928_3f_41.asm` |
+| `asm/bank_08.asm` $08:E546-$08:E8A4 | `asm/enemies/type_6b.asm` |
+| `asm/bank_08.asm` $08:E8A5-$08:E93F | `asm/enemies/enemy_shot_30.asm` |
+| `asm/bank_08.asm` $08:E940-$08:EBC0 | `asm/objects/obj_1928_bank_08.asm` |
+| `asm/bank_08.asm` $08:EBC1-$08:EBED | `asm/objects/obj_1d08_bank_08.asm` |
+| `asm/bank_08.asm` $08:EBEE-$08:FFFF | `asm/bank_08.asm` (unchanged, `obj_1d08_type_0d` and the padding) |

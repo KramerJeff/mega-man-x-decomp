@@ -150,3 +150,40 @@ structs:
     drop: [OBJ_GRAVITY, OBJ_X_ACCEL]
     fields:
     - {name: ITEM_13_BASE_X, offset: 0x1E, size: 2}
+  obj_1d08_05:
+    extends: obj
+    drop: [OBJ_SCREEN_FLAGS, OBJ_ANIM_FLAGS]
+    fields:
+    - {name: OBJ_1D08_05_SPAWN_TIMER, offset: 0x0E, size: 2}
+  obj_1d08_1e:
+    extends: obj
+    drop: [OBJ_ANIM_FLAGS]
+    fields:
+    - {name: OBJ_1D08_1E_SPAWNED, offset: 0x0F, size: 1}
+  obj_1928_27:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR, OBJ_ANIM_FLAGS, OBJ_ANIM_STEP]
+    fields:
+    - {name: OBJ_1928_27_WAVE_PHASE, offset: 0x0C, size: 2}
+    - {name: OBJ_1928_27_BUFFER, offset: 0x0F, size: 2}
+    - {name: OBJ_1928_27_WAVE_TIMER, offset: 0x14, size: 2}
+  obj_1928_18:
+    extends: obj
+    drop: [OBJ_X_ACCEL]
+    fields:
+    - {name: OBJ_1928_18_LAST_PLAYER_SUB_STATE, offset: 0x1F, size: 1}
+  boomer_kuwanger:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: BOOMER_KUWANGER_DASH_FRAMES, offset: 0x31, size: 1}
+    - {name: BOOMER_KUWANGER_REPEAT_COUNT, offset: 0x32, size: 1}
+  enemy_37:
+    extends: obj
+    drop: [OBJ_Y_SPEED, OBJ_GRAVITY, OBJ_X_ACCEL, OBJ_TERRAIN_FLAGS, OBJ_WALL_TILE]
+    fields:
+    - {name: ENEMY_37_REFUSED, offset: 0x1C, size: 1}
+    - {name: ENEMY_37_WINDOW_X_OFFSET, offset: 0x1E, size: 1}
+    - {name: ENEMY_37_WINDOW_INSET, offset: 0x1F, size: 1}
+    - {name: ENEMY_37_BUFFER, offset: 0x2B, size: 2}
+    - {name: ENEMY_37_WINDOW_BIT, offset: 0x2D, size: 1}

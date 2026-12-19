@@ -109,7 +109,7 @@ Every other way to name an address in $1A-$2A or $9A-$AA was checked. None is us
   - **Animation number** at +$16 for $04:8F07 (as in `stage_banks.md`): $00:A968, $00:AB5F, $01:95BD (`STX`), $02:FB09, $03:8C74, $03:F28C (the first instruction of `item_13_init`), $08:801A, $08:82DA, $08:834E, $08:B47C, $08:BDDB, $08:D86E, $08:EB62, $08:EB8D.
   - **Halves of bank $05 sprite set addresses** at +$31/+$32: $01:8EB9, $01:8EEC, $01:8F40, $03:8C6C. These are already `data_pointer_halves`.
   - **Low bytes of hitbox addresses** at +$20 (with +$21 = $CD or $D5, in bank $06): $02:D978, $08:B6B4, $08:BE10.
-  - **Window settings**: `$2125` and its shadow $C8 at $00:C1FD and $07:F628; HDMA line counts at $0B22, $0B25 and $0B28 at $08:8D2F.
+  - **Window settings**: `$2125` and its shadow $C8 at $00:C1FD and $07:F628; HDMA line counts at $0B22, $0B25 and $0B28 in `sting_chameleon_build_hdma_table` ($08:8D2F).
   - **RAM fills and counters**: `#$AA` into $0900-$0905 and $0742 ($00:D7F2, $00:D7FD, $00:DA34, $00:DA64); $7E:FFC9 at $00:EC78 and $00:EC81.
   - **Other single-byte fields**, none of which a long read takes as a bank: $0BCF ($00:9DC5); $CA ($01:9163, $03:F583, $08:9C7B); $CD ($03:F596); $0C48, $0C68 and $0C88 ($01:95C1); object +$08 ($00:C91E), +$8B ($01:8AD0), +$03 ($02:FF75), +$1A ($08:CFF7) and +$1C ($08:A6E2, a word with +$1D = $0A).
 

@@ -34,7 +34,7 @@ Entries per target bank: $12 94, $13 8, $14 10, $15 78, $16 61, $17 13, $18 38, 
 | $00:A693 | $23 (35) | `opening_scene_run`, state 0 |
 | $00:A884 | $24 (36) | `opening_scene_run`, state 1 step 6 |
 
-The levels are 0 to 12. A new game clears the level ($00:94EA); the stage select stores 1-8 ($00:C023-$00:C043) or 9 + $1F7B for the Sigma stages ($00:C0A5). $1F7B is set to 1, 2, 3 and 4 by boss handlers ($02:E0B2, $08:ACD4, $08:BCCE, $08:CE74), and when it is 4 the stage clear goes to the ending ($00:9BFD), so a Sigma stage is 9-12. Other writes store 9 ($00:9C0E), 8 ($00:9D28) or the demo's level, which is 3 (byte $8C:E005, copied to $7F:840B; only demo 0 is used because $00:903E loads index 0). The title screen's button check at $00:86BB stores a button mask, which $00:86A6 clears before any stage. The demo recorder at $00:E3D9 restores a level it saved.
+The levels are 0 to 12. A new game clears the level ($00:94EA); the stage select stores 1-8 ($00:C023-$00:C043) or 9 + $1F7B for the Sigma stages ($00:C0A5). $1F7B is set to 1, 2, 3 and 4 by the last boss of each Sigma stage: `boss_63` ($02:E0B2), `boss_5d` ($08:ACD4), `boss_61` ($08:BCCE) and `boss_65` ($08:CE74) (`bosses.md`), and when it is 4 the stage clear goes to the ending ($00:9BFD), so a Sigma stage is 9-12. Other writes store 9 ($00:9C0E), 8 ($00:9D28) or the demo's level, which is 3 (byte $8C:E005, copied to $7F:840B; only demo 0 is used because $00:903E loads index 0). The title screen's button check at $00:86BB stores a button mask, which $00:86A6 clears before any stage. The demo recorder at $00:E3D9 restores a level it saved.
 
 `stage_intro_check` ($00:95A6) runs the boss intro only when the level is not 0 ($00:95AC), `data_0688C0` is not 0 for it, and it is below 9 (`CPX #$09` at $00:95BB). `data_0688C0` is 1 for levels 1-8. So the intro uses entries 14-21. It clears $1FA0 first and sets it to $16 on every other path; $00:9AFA sets it to $0A. The stage clear calls `weapon_get_scene` only when $1FA0 is 0 ($00:9BD5), so the weapon get uses entries 27-34.
 
@@ -49,6 +49,29 @@ The used values:
 - Entries 27-34 share one set (the weapon get room).
 - Entries 35 and 36 have their own layer 1 layout, screens and chunks; entry 36 also has its own layer 1 blocks ($95:B230). Their layer 2 is the weapon get set.
 - Collision is one table, $95:F41B, for every entry from 14 to 36.
+
+## Which stage each level is
+
+Phase 3c wave 18 (2026-12-18) tied the level numbers to stages from the code. Three facts, each read from the ROM:
+
+1. The stage select names each Maverick level. `data_069B93` gives the level of each of the 16 cursor cells (cells 1, 2, 4, 7, 8, 11, 13, 14 hold levels 1, 8, 3, 4, 5, 7, 6, 2; cell 15 holds 9, the Sigma entry; the rest $80), the same levels the confirm entries store (`stage_select_pick_level_1` and the rest, `stage_select.md`). When the cursor stops on a cell, `stage_select_show_boss_info` stores that level minus one in +$17, and `stage_select_type_boss_text` types the ASCII text at entry +$17 of the eight-word table `data_069C17` (bytes $FE end a line, $FF the text). Each text is the Maverick's name, its height and weight, a "-Attacks-" header, then the weapon name (over two lines, except FIRE WAVE on one) and the other attacks (one, or two for level 4).
+2. The weapon of a level is slot = level. `boss_defeat_award_weapon` (a state of `boss_defeat_step`) sets bit 6 of the high byte of the weapon energy word at 2 × (level - 1) when the level is below 9, and `boss_exit_if_beaten` and `weapons_all_owned` read the same word (`weapons.md`).
+3. The player shot code of each slot behaves like the weapon the text names (`weapons.md`, "Player shots in bank $03"): slot 1 homes on the nearest enemy, slot 2 charged makes the player invulnerable, slot 3 rolls along the floor, slot 4 repeats while held and does not work under water, slot 6 splits along walls, slot 8 bursts into five pieces and, charged, is a block the player can stand on.
+
+| Level | Text at `data_069C17` | Weapon (slot = level) | Boss handler |
+| --- | --- | --- | --- |
+| 0 | none (the intro stage) | none | none |
+| 1 | LAUNCH OCTOPUS | HOMING TORPEDO (spelled "HORMING" in the ROM) | `boss_launch_octopus` |
+| 2 | STING CHAMELEON | CHAMELEON STING | `boss_sting_chameleon` |
+| 3 | ARMORED ARMADILLO | ROLLING SHIELD | `boss_armored_armadillo` |
+| 4 | FLAME MAMMOTH | FIRE WAVE | `boss_flame_mammoth` |
+| 5 | STORM EAGLE | STORM TORNADO | `boss_storm_eagle` |
+| 6 | SPARK MANDRILL | ELECTRIC SPARK | `boss_spark_mandrill` |
+| 7 | BOOMER KUWANGER | BOOMERANG CUTTER | `boss_boomer_kuwanger` |
+| 8 | CHILL PENGUIN | SHOTGUN ICE | `boss_chill_penguin` |
+| 9-12 | none (the Sigma stages) | none | `boss_63`, `boss_5d`, `boss_61`, `boss_65` (`bosses.md`) |
+
+Each Maverick level has exactly one handler that calls `boss_exit_if_beaten` and `boss_defeat_step` and spawns there (from the stage object lists, or for level 5 from enemy type $48 and $1D08 type $20), so the boss handler column follows from the level. Seven of the eight bosses also test the shot type in `$1F1D` for one other level's weapon and react to it on their own (`bosses.md`, "Weapon reactions"). The stage names in other notes ("Launch Octopus's stage") mean these levels.
 
 ## Formats
 
