@@ -235,4 +235,28 @@ void bg2_scroll_redraw_columns_track(MmxState *s);
 void bg2_parallax_x(MmxState *s);
 void bg2_parallax_y(MmxState *s);
 
+void oam_build(MmxState *s);
+void oam_draw_lists_front(MmxState *s);
+void oam_draw_lists_back(MmxState *s);
+void oam_draw_obj_list_0c38(MmxState *s);
+void oam_draw_player(MmxState *s);
+void oam_draw_object(MmxState *s);
+void oam_piece_position(MmxState *s);
+void hud_health_bar_update(MmxState *s);
+void hud_health_bar_init(MmxState *s);
+void hud_health_bar_draw(MmxState *s);
+void hud_health_bar_hide(MmxState *s);
+void hud_health_bar_hidden(MmxState *s);
+void hud_weapon_bar_update(MmxState *s);
+void hud_weapon_bar_init(MmxState *s);
+void hud_weapon_bar_draw(MmxState *s);
+void hud_weapon_bar_hide(MmxState *s);
+void hud_weapon_bar_hidden(MmxState *s);
+void hud_boss_bar_update(MmxState *s);
+void hud_boss_bar_init(MmxState *s);
+void hud_boss_bar_draw(MmxState *s);
+void hud_boss_bar_clear(MmxState *s);
+void hud_boss_bar_hide(MmxState *s);
+void hud_boss_bar_hidden(MmxState *s);
+
 #endif
