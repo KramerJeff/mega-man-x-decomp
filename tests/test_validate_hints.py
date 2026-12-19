@@ -591,6 +591,7 @@ def test_main_reports_an_unterminated_record_run(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(vh, "load_rom", lambda path: rom)
     monkeypatch.setattr(vh, "load_project_hints", lambda root: load_project_hints(str(tmp_path)))
     monkeypatch.setattr(vh, "trace_project", lambda rom, root: trace_project(rom, str(tmp_path)))
+    monkeypatch.setattr("sys.argv", ["validate_hints"])
     with pytest.raises(SystemExit) as exit_info:
         vh.main()
     assert exit_info.value.code == 1
@@ -935,7 +936,7 @@ def _main_project(tmp_path, monkeypatch):
 
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "hints.yaml").write_text(
-        'direct_pages:\n  - {at: "$00:8004", value: 2984}\n'
+        'direct_pages:\n  - {at: "$00:8004", value: 2984}\n  - {at: "$00:9000", value: 2984}\n'
     )
     rom = make_rom({0xFFFC: b"\x00\x80", 0x8000: bytes.fromhex("F4A80B" "2B" "EA" "60")}, fill=0x01)
     monkeypatch.setattr(vh, "load_rom", lambda path: rom)
@@ -950,8 +951,8 @@ def test_default_output_unchanged_without_flag(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["validate_hints"])
     with pytest.raises(SystemExit) as exit_info:
         vh.main()
-    assert exit_info.value.code == 0
-    assert capsys.readouterr().out == ""
+    assert exit_info.value.code == 1
+    assert capsys.readouterr().out == "at_not_traced $00:9000: no traced instruction at the hint site\n"
 
 
 def test_main_with_redundant_flag_lists_hints(tmp_path, monkeypatch, capsys):
@@ -960,4 +961,4 @@ def test_main_with_redundant_flag_lists_hints(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit) as exit_info:
         vh.main()
     assert exit_info.value.code == 0
-    assert "redundant_direct_page $00:8004" in capsys.readouterr().out
+    assert capsys.readouterr().out == "redundant_direct_page $00:8004: the tracker already computes 2984 without it\n"

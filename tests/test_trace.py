@@ -1957,3 +1957,34 @@ def test_plx_after_pha_loses_x():
 def test_width_change_without_plp_loses_x():
     cm = _run_probe(bytes.fromhex("DA" "E210" "FA" "C210" "60"))
     assert 0x800C not in cm.index_regs
+
+
+def test_nested_plp_restoring_other_width_loses_stamp():
+    cm = _run_probe(bytes.fromhex("0B" "C210" "DA" "E210" "08" "C210" "08" "28" "28" "FA" "2B" "60"))
+    assert 0x800A not in cm.direct_page
+    assert 0x800C not in cm.index_regs
+
+
+def test_sep_after_plp_clears_the_stamp():
+    cm = _run_probe(bytes.fromhex("0B" "DA" "08" "28" "E210" "FA" "2B" "60"))
+    assert 0x800A not in cm.direct_page
+
+
+def test_one_byte_push_pulled_as_two_loses_d():
+    cm = _run_probe(bytes.fromhex("0B" "E210" "DA" "C210" "FA" "2B" "60"))
+    assert 0x800A not in cm.direct_page
+    assert 0x800C not in cm.index_regs
+
+
+def test_pla_pulls_the_stamped_width():
+    from types import SimpleNamespace
+
+    from tools.trace import _Pushed, _stack_step
+
+    pla = SimpleNamespace(mnemonic="PLA", mode="implied", addr=0x8000)
+    wide = (_Pushed(None, "A", 2, True), _Pushed(None, "A", 2, True))
+    assert _stack_step(pla, True, True, wide, None)[0] == ()
+    stale = (_Pushed(None, "A", 2), _Pushed(None, "A", 2))
+    assert len(_stack_step(pla, True, True, stale, None)[0]) == 1
+    other = (_Pushed(None, "X", 2, True), _Pushed(None, "X", 2, True))
+    assert len(_stack_step(pla, True, True, other, None)[0]) == 1

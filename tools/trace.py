@@ -554,17 +554,20 @@ def _pull_size(stack, reg, decoded):
     return decoded
 
 
+def _clear_stamps(stack):
+    return tuple(i._replace(kept=False) if isinstance(i, _Pushed) else i for i in stack)
+
+
 def _restore_flags(stack):
     if not stack or not isinstance(stack[-1], _Pushed) or stack[-1].reg != "P":
-        return _pop(stack, 1)
+        return _pop(_clear_stamps(stack), 1)
     m8, x8 = stack[-1].value
     rest = list(stack[:-1])
     for i, item in enumerate(rest):
         if not isinstance(item, _Pushed) or item.reg not in ("A", "X", "Y"):
             continue
         narrow = m8 if item.reg == "A" else x8
-        if (item.size == 1) == narrow:
-            rest[i] = item._replace(kept=True)
+        rest[i] = item._replace(kept=(item.size == 1) == narrow)
     return tuple(rest)
 
 
