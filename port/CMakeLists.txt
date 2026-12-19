@@ -44,6 +44,7 @@ add_library(mmx_port STATIC
   src/terrain.c
   src/walls_and_slopes.c
   src/camera.c
+  src/effects.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

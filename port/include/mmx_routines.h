@@ -85,6 +85,20 @@ void object_face_player(MmxState *s);
 void object_test_hitbox_overlap(MmxState *s);
 void enemy_test_other_enemies(MmxState *s);
 void object_test_enemy_shots(MmxState *s);
+void enemy_contact_damage(MmxState *s);
+void enemy_contact_hit_player(MmxState *s);
+void enemy_contact_hit_ride_armor(MmxState *s);
+void enemy_test_player_shots(MmxState *s);
+void object_take_hit_from_fired_shot(MmxState *s);
+void enemy_take_shot_hit(MmxState *s);
+void enemy_shot_hit_deflect(MmxState *s);
+void enemy_shot_hit_absorb(MmxState *s);
+void object_hitbox_overlap_center(MmxState *s);
+
+void obj_1928_type_02_spawn_at(MmxState *s);
+void object_spawn_effect_here(MmxState *s);
+void object_spawn_effect_random(MmxState *s);
+void shot_spawn_hit_effect(MmxState *s);
 
 void apu_queue_command_ff(MmxState *s);
 void apu_queue_command_fe(MmxState *s);
