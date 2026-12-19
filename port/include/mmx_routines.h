@@ -114,4 +114,20 @@ void player_test_wall_left(MmxState *s);
 void object_floor_slope_class(MmxState *s);
 void object_floor_slope_index(MmxState *s);
 
+void object_angle_to_player(MmxState *s);
+void angle_between_points(MmxState *s);
+
+void enemy_table_clear(MmxState *s);
+void enemy_table_clear_except_48(MmxState *s);
+void enemy_table_collect_same_type(MmxState *s);
+void obj_list_1d08_collect_same_type(MmxState *s);
+void obj_list_1928_collect_same_type(MmxState *s);
+void item_table_clear(MmxState *s);
+void enemy_shot_table_clear(MmxState *s);
+
+void camera_shake_x_start(MmxState *s);
+void camera_shake_x_start_at(MmxState *s);
+void camera_shake_y_start(MmxState *s);
+void camera_shake_y_start_at(MmxState *s);
+
 #endif

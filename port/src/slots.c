@@ -107,3 +107,80 @@ void object_delete_clear_2c(MmxState *s) {
     mmx_dp_w16(s, 0x2Cu, 0u);
     s->m8 = true;
 }
+
+void enemy_table_clear(MmxState *s) {
+    for (uint16_t x = 0x0E68u; x < 0x1228u; x = (uint16_t)(x + 0x0040u)) {
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + 0x27u), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_SCREEN_FLAGS), 0u);
+    }
+    s->m8 = true;
+    s->x8 = true;
+}
+
+void enemy_table_clear_except_48(MmxState *s) {
+    for (uint16_t x = 0x0E68u; x < 0x1228u; x = (uint16_t)(x + 0x0040u)) {
+        if (mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)) != 0x48u) {
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
+            mmx_wram_w16(s, (uint32_t)(x + 0x27u), 0u);
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_SCREEN_FLAGS), 0u);
+        }
+    }
+    s->m8 = true;
+    s->x8 = true;
+}
+
+static void collect_same_type(MmxState *s, uint16_t base, uint16_t stride, uint16_t end) {
+    uint16_t y = 0u;
+    uint8_t target_type = mmx_dp_r8(s, OBJ_TYPE);
+    for (uint16_t x = base; x < end; x = (uint16_t)(x + stride)) {
+        if (mmx_wram_r16(s, (uint32_t)(x + OBJ_ACTIVE)) == 0u) {
+            continue;
+        }
+        if (mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)) != target_type) {
+            continue;
+        }
+        mmx_wram_w16(s, y, x);
+        mmx_wram_w16(s, 0x002Cu, s->dp);
+        if (x != s->dp) {
+            y = (uint16_t)(y + 2u);
+        }
+    }
+    s->y = y;
+    s->m8 = true;
+    s->x8 = true;
+}
+
+void enemy_table_collect_same_type(MmxState *s) {
+    collect_same_type(s, 0x0E68u, 0x0040u, 0x1228u);
+}
+
+void obj_list_1d08_collect_same_type(MmxState *s) {
+    collect_same_type(s, 0x1D08u, 0x0010u, 0x1E08u);
+}
+
+void obj_list_1928_collect_same_type(MmxState *s) {
+    collect_same_type(s, 0x1928u, 0x0020u, 0x1D08u);
+}
+
+void item_table_clear(MmxState *s) {
+    for (uint16_t x = 0x1628u; x < 0x1928u; x = (uint16_t)(x + 0x0030u)) {
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_SCREEN_FLAGS), 0u);
+    }
+    s->m8 = true;
+    s->x8 = true;
+}
+
+void enemy_shot_table_clear(MmxState *s) {
+    for (uint16_t x = 0x1428u; x < 0x1628u; x = (uint16_t)(x + 0x0040u)) {
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
+        mmx_wram_w16(s, (uint32_t)(x + OBJ_SCREEN_FLAGS), 0u);
+    }
+    s->m8 = true;
+    s->x8 = true;
+}
