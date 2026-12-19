@@ -562,4 +562,36 @@ void player_shot_type_1b(MmxState *s);
 void player_shot_1b_state_init(MmxState *s);
 void player_shot_1b_follow_parent(MmxState *s);
 
+void enemy_drop_item(MmxState *s);
+void enemy_drop_item_01_0(MmxState *s);
+void enemy_drop_item_01_1(MmxState *s);
+void enemy_drop_item_02_0(MmxState *s);
+void enemy_drop_item_02_2(MmxState *s);
+void enemy_drop_extra_life_jump(MmxState *s);
+void enemy_drop_item_05_jump(MmxState *s);
+void enemy_drop_nothing(MmxState *s);
+void enemy_drop_extra_life(MmxState *s);
+void object_spawn_enemy_4a(MmxState *s);
+
+void item_collide_terrain(MmxState *s);
+void weapon_energy_refill_owned(MmxState *s);
+void item_type_01(MmxState *s);
+void item_01_state_init(MmxState *s);
+void item_01_state_wait_pickup(MmxState *s);
+void item_01_sub_pop_init(MmxState *s);
+void item_01_sub_fall(MmxState *s);
+void item_01_sub_grounded(MmxState *s);
+void item_01_state_collect(MmxState *s);
+void item_01_collect_init(MmxState *s);
+void item_01_collect_refill_step(MmxState *s);
+void item_01_collect_unfreeze(MmxState *s);
+void item_01_state_delete(MmxState *s);
+void item_type_04(MmxState *s);
+void item_04_state_init(MmxState *s);
+void item_04_state_wait_pickup(MmxState *s);
+void item_04_sub_pop_init(MmxState *s);
+void item_04_sub_fall(MmxState *s);
+void item_04_sub_grounded(MmxState *s);
+void item_04_state_delete(MmxState *s);
+
 #endif

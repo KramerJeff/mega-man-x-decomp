@@ -3407,6 +3407,107 @@ static bool test_weapon_shots_bank_01(Snes *snes, const uint8_t *rom, size_t rom
     return true;
 }
 
+static bool test_drops_and_items_bank_01(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    for (uint16_t seed = 0x0011u; seed < 0x0090u; seed += 0x13u) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0E68u;
+        in.db = 0x86u;
+        in.m8 = true;
+        in.x8 = true;
+        in.a = 0x01u;
+        mmx_wram_w16(&in, WRAM_PRNG, seed);
+        mmx_wram_w16(&in, 0x0E68u + OBJ_X_POS, 0x0140u);
+        mmx_wram_w16(&in, 0x0E68u + OBJ_Y_POS, 0x00B0u);
+        if (!run_rom_routine(snes, &in, 0x84A384u, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        enemy_drop_item(&actual);
+        if (!compare_states("enemy_drop_item", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    in.m8 = true;
+    in.x8 = true;
+    mmx_wram_w16(&in, 0x0E68u + OBJ_X_POS, 0x0140u);
+    mmx_wram_w16(&in, 0x0E68u + OBJ_Y_POS, 0x00B0u);
+    if (!run_rom_routine(snes, &in, 0x84A44Au, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    object_spawn_enemy_4a(&actual);
+    if (!compare_states("object_spawn_enemy_4a", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    struct {
+        const char *name;
+        uint32_t addr;
+        void (*fn)(MmxState *);
+        uint8_t state;
+        uint8_t sub;
+        uint8_t step;
+    } icases[] = {
+        { "item_01_init", 0x81DEB7u, item_type_01, 0x00u, 0x00u, 0x00u },
+        { "item_01_pop", 0x81DEB7u, item_type_01, 0x02u, 0x00u, 0x00u },
+        { "item_01_fall", 0x81DEB7u, item_type_01, 0x02u, 0x02u, 0x00u },
+        { "item_01_gnd", 0x81DEB7u, item_type_01, 0x02u, 0x04u, 0x00u },
+        { "item_01_col_init", 0x81DEB7u, item_type_01, 0x02u, 0x06u, 0x00u },
+        { "item_01_col_refill", 0x81DEB7u, item_type_01, 0x02u, 0x06u, 0x02u },
+        { "item_01_col_unfreeze", 0x81DEB7u, item_type_01, 0x02u, 0x06u, 0x04u },
+        { "item_01_del", 0x81DEB7u, item_type_01, 0x04u, 0x00u, 0x00u },
+        { "item_04_init", 0x81E33Au, item_type_04, 0x00u, 0x00u, 0x00u },
+        { "item_04_pop", 0x81E33Au, item_type_04, 0x02u, 0x00u, 0x00u },
+        { "item_04_fall", 0x81E33Au, item_type_04, 0x02u, 0x02u, 0x00u },
+        { "item_04_gnd_pickup", 0x81E33Au, item_type_04, 0x02u, 0x04u, 0x00u },
+        { "item_04_del", 0x81E33Au, item_type_04, 0x04u, 0x00u, 0x00u },
+    };
+
+    for (size_t i = 0; i < sizeof(icases) / sizeof(icases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x1628u;
+        in.db = 0x85u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w8(&in, 0x1628u + OBJ_ACTIVE, 0x01u);
+        mmx_wram_w8(&in, 0x1628u + OBJ_STATE, icases[i].state);
+        mmx_wram_w8(&in, 0x1628u + OBJ_SUB_STATE, icases[i].sub);
+        mmx_wram_w8(&in, 0x1628u + 0x03u, icases[i].step);
+        mmx_wram_w16(&in, 0x1628u + OBJ_X_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x1628u + OBJ_Y_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x1628u + OBJ_HITBOX, 0xD8A5u);
+        mmx_wram_w8(&in, 0x1628u + 0x26u, 0x01u);
+        mmx_wram_w8(&in, 0x1628u + 0x27u, 0x04u);
+        mmx_wram_w8(&in, 0x1628u + 0x28u, 0x01u);
+        mmx_wram_w8(&in, 0x1628u + OBJ_TERRAIN_FLAGS, 0x04u);
+        mmx_wram_w16(&in, WRAM_OBJ_CAMERA_X, 0x0020u);
+        mmx_wram_w16(&in, WRAM_OBJ_CAMERA_Y, 0x0020u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_X_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+        mmx_wram_w8(&in, WRAM_PLAYER_WEAPON, 0x01u);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY, 0x50u);
+        mmx_wram_w8(&in, WRAM_LIVES, 0x03u);
+        if (!run_rom_routine(snes, &in, icases[i].addr, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        icases[i].fn(&actual);
+        if (!compare_states(icases[i].name, &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -3533,6 +3634,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_weapon_shots_bank_01(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_drops_and_items_bank_01(snes, rom, rom_size)) {
         failures++;
     }
 
