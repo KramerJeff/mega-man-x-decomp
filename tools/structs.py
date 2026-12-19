@@ -8,6 +8,7 @@ UPPER_SNAKE = re.compile(r"[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$")
 SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 FIELD_KEYS = {"name", "offset", "size"}
 STRUCT_KEYS = {"base", "fields"}
+VARIANT_KEYS = {"extends", "drop", "fields", "base", "lists"}
 LIST_KEYS = {"base", "stride", "count"}
 
 
@@ -38,6 +39,10 @@ class Struct:
     base: int | None
     fields: list = field(default_factory=list)
     lists: list = field(default_factory=list)
+    extends: str | None = None
+    drop: tuple = ()
+    _parent: object = field(default=None, init=False, repr=False, compare=False)
+    _all: object = field(default=None, init=False, repr=False, compare=False)
     _starts: object = field(default=None, init=False, repr=False, compare=False)
     _strides: object = field(default=None, init=False, repr=False, compare=False)
 
@@ -46,6 +51,13 @@ class Struct:
             raise ValueError(f"struct {self.name!r}: name must be snake_case")
         if self.base is not None and (not _is_int(self.base) or not 0 < self.base <= 0xFFFF):
             raise ValueError(f"struct {self.name}: base {self.base!r} must be a word above 0, or null")
+        if self.extends is not None:
+            if self.base is not None:
+                raise ValueError(f"struct {self.name}: a variant has no base")
+            if self.lists:
+                raise ValueError(f"struct {self.name}: a variant has no lists")
+        elif self.drop:
+            raise ValueError(f"struct {self.name}: drop needs extends")
         prefix = self.prefix
         taken = {}
         for f in self.fields:
@@ -78,8 +90,26 @@ class Struct:
             self._strides = frozenset(l.stride for l in self.lists)
         return self._strides
 
+    def all_fields(self):
+        if self._all is None:
+            if self.extends is None:
+                self._all = list(self.fields)
+            else:
+                if self._parent is None:
+                    raise ValueError(f"struct {self.name}: parent {self.extends} is not linked")
+                self._all = [f for f in self._parent.all_fields() if f.name not in self.drop] + list(self.fields)
+        return self._all
+
+    def ancestors(self):
+        chain = [self.name]
+        node = self
+        while node._parent is not None:
+            node = node._parent
+            chain.append(node.name)
+        return chain
+
     def field_at(self, offset):
-        for f in self.fields:
+        for f in self.all_fields():
             if f.offset <= offset < f.offset + f.size:
                 return f.name, offset - f.offset
         return None
@@ -99,6 +129,48 @@ def _list(where, raw):
     if not isinstance(raw, dict) or set(raw) != LIST_KEYS:
         raise ValueError(f"{where}: a list needs exactly base, stride and count")
     return SlotList(raw["base"], raw["stride"], raw["count"])
+
+
+def link_structs(structs):
+    for struct in structs.values():
+        if struct.extends is None:
+            continue
+        parent = structs.get(struct.extends)
+        if parent is None:
+            raise ValueError(f"struct {struct.name}: unknown parent {struct.extends}")
+        struct._parent = parent
+        struct._all = None
+    for struct in structs.values():
+        seen = {struct.name}
+        node = struct
+        while node.extends is not None:
+            node = structs[node.extends]
+            if node.name in seen:
+                raise ValueError(f"struct {struct.name}: extends cycle through {node.name}")
+            seen.add(node.name)
+    for struct in structs.values():
+        if struct.extends is None:
+            continue
+        inherited = {f.name: f for f in struct._parent.all_fields()}
+        for name in struct.drop:
+            if name not in inherited:
+                raise ValueError(f"struct {struct.name}: drop {name} is not a field of {struct.extends}")
+        taken = {}
+        for f in struct.all_fields():
+            for b in range(f.offset, f.offset + f.size):
+                if b in taken:
+                    raise ValueError(f"struct {struct.name}: fields {taken[b]} and {f.name} overlap")
+                taken[b] = f.name
+    return structs
+
+
+def common_struct(structs, a, b):
+    first = structs.get(a)
+    second = structs.get(b)
+    if first is None or second is None:
+        return None
+    theirs = set(second.ancestors())
+    return next((name for name in first.ancestors() if name in theirs), None)
 
 
 def slot_struct(structs, value):
@@ -123,17 +195,25 @@ def load_structs(path):
     owners = {}
     for name, body in table.items():
         where = f"struct {name}"
-        if not isinstance(body, dict) or not STRUCT_KEYS <= set(body) <= STRUCT_KEYS | {"lists"}:
+        variant = isinstance(body, dict) and "extends" in body
+        if variant:
+            if not {"extends", "fields"} <= set(body) <= VARIANT_KEYS:
+                raise ValueError(f"{where}: a variant needs extends and fields, and may have drop")
+        elif not isinstance(body, dict) or not STRUCT_KEYS <= set(body) <= STRUCT_KEYS | {"lists"}:
             raise ValueError(f"{where}: needs base and fields, and may have lists")
+        if not isinstance(body.get("drop", []), list):
+            raise ValueError(f"{where}: drop must be a list")
         if not isinstance(body["fields"], list):
             raise ValueError(f"{where}: fields must be a list")
         if not isinstance(body.get("lists", []), list):
             raise ValueError(f"{where}: lists must be a list")
         struct = Struct(
             name,
-            body["base"],
+            body.get("base"),
             [_field(where, f) for f in body["fields"]],
             [_list(where, l) for l in body.get("lists", [])],
+            body.get("extends"),
+            tuple(body.get("drop", [])),
         )
         if struct.base is not None:
             if struct.base in bases:
@@ -144,7 +224,7 @@ def load_structs(path):
                 raise ValueError(f"field {f.name} is in structs {owners[f.name]} and {name}")
             owners[f.name] = name
         structs[name] = struct
-    return structs
+    return link_structs(structs)
 
 
 def load_project_structs(root):

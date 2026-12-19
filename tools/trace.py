@@ -7,7 +7,7 @@ from tools.decode import decode, instr_size
 from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
-from tools.structs import load_project_structs, slot_struct
+from tools.structs import common_struct, load_project_structs, slot_struct
 
 
 @dataclass
@@ -409,7 +409,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
     }
     cm.yield_dependent = {a for a in cm.keep_data_bank if cm.data_bank.get(a) is None}
     _apply_db_trace(cm, hints, db_trace)
-    cm.direct_page = track_direct_page(cm, hints)
+    cm.direct_page = track_direct_page(cm, hints, structs)
     cm.index_regs = track_index_registers(cm, hints, structs or {})
     cm.indexed_bases = {canonical(b.at): b.symbol for b in hints.indexed_bases}
     return cm
@@ -888,18 +888,35 @@ def _step_d(instr, m8, x8, d, stack, imm):
     return d, stack, new_imm
 
 
-def _meet_regs(old, new):
-    if old is None:
-        return new
-    regs = tuple(a if a == b else None for a, b in zip(old[0], new[0]))
-    imm = old[2] if old[2] == new[2] else None
-    return regs, _meet_stack(old[1], new[1]), imm
+def _meet_value(structs, a, b):
+    if a == b:
+        return a
+    if isinstance(a, str) and isinstance(b, str):
+        return common_struct(structs, a, b)
+    if isinstance(a, str) and isinstance(b, int) and not isinstance(b, bool):
+        a, b = b, a
+    if isinstance(a, int) and not isinstance(a, bool) and isinstance(b, str):
+        slot = slot_struct(structs, a)
+        return common_struct(structs, b, slot) if slot is not None else None
+    return None
+
+
+def _regs_meet(structs):
+    def meet(old, new):
+        if old is None:
+            return new
+        regs = tuple(_meet_value(structs, a, b) for a, b in zip(old[0], new[0]))
+        imm = old[2] if old[2] == new[2] else None
+        return regs, _meet_stack(old[1], new[1]), imm
+
+    return meet
 
 
 class _DirectPageTracker:
     tracked = 1
 
-    def __init__(self, hints):
+    def __init__(self, hints, structs=None):
+        self.meet = _regs_meet(structs or {})
         self.forced = _forced_direct_pages(hints)
         self.entry = (ENTRY_D,)
         self.unknown = (None,)
@@ -948,6 +965,7 @@ class _IndexTracker:
 
     def __init__(self, hints, structs):
         self.structs = structs
+        self.meet = _regs_meet(structs)
         self.forced = {}
         for i in hints.index_registers:
             self.forced.setdefault(canonical(i.at), {})[i.reg] = i.struct
@@ -1043,7 +1061,7 @@ def _keeps(summaries, callees, width):
 
 def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
     width = tracker.tracked
-    flow = _Flow(cm.instrs, _meet_regs)
+    flow = _Flow(cm.instrs, tracker.meet)
     states, work, join = flow.states, flow.work, flow.join
     keeps = (True,) * width
 
@@ -1116,7 +1134,7 @@ def _summarize_regs(cm, tracker):
 def _track_regs(cm, tracker):
     summaries = _summarize_regs(cm, tracker)
     width = tracker.tracked
-    flow = _Flow(cm.instrs, _meet_regs)
+    flow = _Flow(cm.instrs, tracker.meet)
     states, work, join = flow.states, flow.work, flow.join
 
     for addr in cm.seeds:
@@ -1148,8 +1166,8 @@ def _track_regs(cm, tracker):
     return result
 
 
-def track_direct_page(cm, hints):
-    return _track_regs(cm, _DirectPageTracker(hints))
+def track_direct_page(cm, hints, structs=None):
+    return _track_regs(cm, _DirectPageTracker(hints, structs))
 
 
 def track_index_registers(cm, hints, structs):

@@ -828,3 +828,24 @@ def test_indexed_bases_across_files_merge(tmp_path):
         'indexed_bases:\n- {at: "$00:8010", symbol: wram_b}\n',
     )
     assert [b.symbol for b in hints_module.load_project_hints(str(tmp_path)).indexed_bases] == ["wram_a", "wram_b"]
+
+
+VARIANT_STRUCTS = STRUCTS + "  enemy_05:\n    extends: obj\n    fields: []\n"
+
+
+def test_hints_accept_a_variant_name(tmp_path):
+    write_project(
+        tmp_path,
+        'direct_pages:\n- {at: "$00:8000", struct: enemy_05}\nindex_registers:\n- {at: "$00:8000", reg: x, struct: enemy_05}\n',
+    )
+    (tmp_path / "config" / "structs.yaml").write_text(VARIANT_STRUCTS, encoding="utf-8")
+    hints = hints_module.load_project_hints(str(tmp_path))
+    assert hints.direct_pages[0].struct == "enemy_05"
+    assert hints.index_registers[0].struct == "enemy_05"
+
+
+def test_hints_reject_an_unknown_variant_name(tmp_path):
+    write_project(tmp_path, 'direct_pages:\n- {at: "$00:8000", struct: enemy_06}\n')
+    (tmp_path / "config" / "structs.yaml").write_text(VARIANT_STRUCTS, encoding="utf-8")
+    with pytest.raises(ValueError, match="enemy_06"):
+        hints_module.load_project_hints(str(tmp_path))

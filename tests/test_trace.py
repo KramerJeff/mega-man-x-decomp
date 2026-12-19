@@ -1858,3 +1858,67 @@ def test_callee_with_forced_x_hint_that_writes_x_loses_it_after_call():
         0x9000: b"\xA2\x00\x00\x60",
     }, hints)
     assert 0x8008 not in cm.index_regs
+
+
+def _variant_structs():
+    from tools.structs import Field, Struct, link_structs
+
+    structs = {
+        "obj": Struct("obj", None, [Field("OBJ_STATE", 1, 1)], [], None, ()),
+        "enemy": Struct("enemy", None, [Field("ENEMY_HP", 0x20, 1)], [], "obj", ()),
+        "enemy_05": Struct("enemy_05", None, [Field("ENEMY_05_TIMER", 0x21, 1)], [], "enemy", ()),
+        "item": Struct("item", None, [], [], "obj", ()),
+        "other": Struct("other", None, [Field("OTHER_A", 1, 1)], [], None, ()),
+    }
+    return link_structs(structs)
+
+
+def _two_callers_d(first, second):
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, first), DirectPage(0x8004, None, second)])
+    return trace(
+        make_rom({0x8000: b"\xEA\x20\x00\x90\xEA\x20\x00\x90\x60", 0x9000: b"\xA5\x01\x60"}),
+        [Entry(0x8000, True, True)],
+        hints,
+        structs=_variant_structs(),
+    )
+
+
+def test_entry_d_meets_variant_and_parent_to_parent():
+    assert _two_callers_d("enemy_05", "enemy").direct_page[0x9000] == "enemy"
+    assert _two_callers_d("enemy_05", "item").direct_page[0x9000] == "obj"
+
+
+def test_entry_d_meets_unrelated_structs_to_unknown():
+    assert 0x9000 not in _two_callers_d("enemy_05", "other").direct_page
+
+
+def test_entry_d_meets_struct_and_slot_number_through_slot_struct():
+    from tools.structs import Field, Struct, link_structs
+
+    structs = link_structs({
+        "obj": Struct("obj", 0x0E68, [Field("OBJ_STATE", 1, 1)], [], None, ()),
+        "enemy": Struct("enemy", None, [Field("ENEMY_HP", 0x20, 1)], [], "obj", ()),
+    })
+    from tools.hints import DirectPage
+
+    code = b"\xEA\x20\x00\x90\xF4\x68\x0E\x2B\x20\x00\x90\x60"
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, "enemy")])
+    cm = trace(make_rom({0x8000: code, 0x9000: b"\xA5\x01\x60"}), [Entry(0x8000, True, True)], hints, structs=structs)
+    assert cm.direct_page[0x9000] == "obj"
+    far = code.replace(b"\x68\x0E", b"\x00\x05")
+    cm = trace(make_rom({0x8000: far, 0x9000: b"\xA5\x01\x60"}), [Entry(0x8000, True, True)], hints, structs=structs)
+    assert 0x9000 not in cm.direct_page
+
+
+def test_index_meet_uses_common_struct():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x8002, "x", "enemy_05"), IndexRegister(0x8006, "x", "enemy")])
+    cm = run_index(
+        {0x8000: b"\xC2\x30\xEA\x20\x00\x90\xEA\x20\x00\x90\x60", 0x9000: b"\xBD\x00\x00\x60"},
+        hints,
+        structs=_variant_structs(),
+    )
+    assert cm.index_regs[0x9000] == {"x": "enemy"}

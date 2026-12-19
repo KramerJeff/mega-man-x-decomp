@@ -2526,3 +2526,90 @@ def test_absolute_sram_operand_needs_an_sram_data_bank(tmp_path):
     assert "lda.w $0800" in lines
     _, _, lines = _operand_build(tmp_path, b"\xAD\x00\x08", None, SRAM)
     assert "lda.w $0800" in lines
+
+
+VARIANT_YAML = (
+    "structs:\n"
+    "  obj:\n"
+    "    base: null\n"
+    "    fields:\n"
+    "    - {name: OBJ_STATE, offset: 1, size: 1}\n"
+    "    - {name: OBJ_X_POS, offset: 5, size: 2}\n"
+    "    - {name: OBJ_ANIM_FLAGS, offset: 0x0F, size: 1}\n"
+    "  enemy_05:\n"
+    "    extends: obj\n"
+    "    drop: [OBJ_ANIM_FLAGS]\n"
+    "    fields:\n"
+    "    - {name: ENEMY_05_TIMER_HI, offset: 0x0F, size: 1}\n"
+    "    - {name: ENEMY_05_HP, offset: 0x20, size: 1}\n"
+)
+
+
+def _variant_structs(tmp_path):
+    from tools.structs import load_structs
+
+    path = tmp_path / "structs_in.yaml"
+    path.write_text(VARIANT_YAML)
+    return load_structs(str(path))
+
+
+def _variant_build(tmp_path, code, d="enemy_05"):
+    out = tmp_path / "out"
+    out.mkdir(exist_ok=True)
+    rom = make_rom({0x8000: code + b"\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: None for a in cm.instrs}
+    cm.direct_page = {a: d for a in cm.instrs}
+    result = emit(rom, cm, Symbols(ram={}), out, structs=_variant_structs(tmp_path))
+    return rom, result, (out / "bank_00.asm").read_text().splitlines(), out
+
+
+def test_variant_field_named_by_inherited_name(tmp_path):
+    _, result, lines, _ = _variant_build(tmp_path, b"\xA5\x05")
+    assert "lda.b OBJ_X_POS" in lines
+    assert result.struct_operands == 1
+
+
+def test_variant_dropped_field_stays_numeric(tmp_path):
+    _, result, lines, _ = _variant_build(tmp_path, b"\xA5\x0F", d="enemy_05")
+    assert "lda.b ENEMY_05_TIMER_HI" in lines
+    from tools.structs import load_structs
+
+    text = VARIANT_YAML.replace("    - {name: ENEMY_05_TIMER_HI, offset: 0x0F, size: 1}\n", "")
+    path = tmp_path / "dropped.yaml"
+    path.write_text(text)
+    out = tmp_path / "out2"
+    out.mkdir()
+    rom = make_rom({0x8000: b"\xA5\x0F\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: None for a in cm.instrs}
+    cm.direct_page = {a: "enemy_05" for a in cm.instrs}
+    emit(rom, cm, Symbols(ram={}), out, structs=load_structs(str(path)))
+    assert "lda.b $0F" in (out / "bank_00.asm").read_text().splitlines()
+
+
+def test_variant_own_field_named(tmp_path):
+    _, result, lines, _ = _variant_build(tmp_path, b"\xA5\x20")
+    assert "lda.b ENEMY_05_HP" in lines
+
+
+def test_structs_asm_defines_each_field_once(tmp_path):
+    _, _, _, out = _variant_build(tmp_path, b"\xA5\x05")
+    rom = make_rom({0x8000: b"\xA5\x05\x60"})
+    cm = trace(rom, [Entry(0x8000, True, True)], Hints())
+    cm.data_bank = {a: None for a in cm.instrs}
+    cm.direct_page = {a: "obj" for a in cm.instrs}
+    out2 = tmp_path / "both"
+    out2.mkdir()
+    emit(rom, cm, Symbols(ram={}), out2, structs=_variant_structs(tmp_path))
+    assert (out2 / "structs.asm").read_text().splitlines() == ["OBJ_X_POS = $05"]
+    cm.direct_page = {a: "enemy_05" for a in cm.instrs}
+    out3 = tmp_path / "variant_only"
+    out3.mkdir()
+    emit(rom, cm, Symbols(ram={}), out3, structs=_variant_structs(tmp_path))
+    assert (out3 / "structs.asm").read_text().splitlines() == ["OBJ_X_POS = $05"]
+
+
+def test_variant_names_assemble_to_same_bytes(tmp_path):
+    rom, _, _, out = _variant_build(tmp_path, b"\xA5\x05\xA5\x0F\xA5\x20")
+    assert assemble(out / "main.asm") == rom
