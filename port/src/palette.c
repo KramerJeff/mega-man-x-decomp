@@ -132,3 +132,42 @@ void object_queue_sprite_tiles(MmxState *s) {
         x = (uint16_t)(x + 5u);
     }
 }
+
+static void palette_load_set_core(MmxState *s, uint16_t base_off) {
+    mmx_wram_w16(s, WRAM_SCRATCH + 2u, base_off);
+    uint16_t ptr = mmx_rom_r16(s, s->db, (uint16_t)(0x8133u + s->y));
+    mmx_wram_w16(s, 0x0010u, ptr);
+    mmx_wram_w8(s, 0x0016u, 0x85u);
+    mmx_wram_w8(s, WRAM_SCRATCH + 1u, 0x00u);
+
+    for (;;) {
+        uint8_t count = mmx_rom_r8(s, s->db, ptr);
+        if (count == 0u) {
+            break;
+        }
+        mmx_wram_w8(s, WRAM_SCRATCH + 0u, count);
+        uint16_t src = mmx_rom_r16(s, s->db, (uint16_t)(ptr + 1u));
+        mmx_wram_w16(s, 0x0014u, src);
+        uint16_t dst = (uint16_t)(((uint16_t)mmx_rom_r8(s, s->db, (uint16_t)(ptr + 3u)) << 1) + base_off);
+        ptr = (uint16_t)(ptr + 4u);
+        mmx_wram_w16(s, 0x0010u, ptr);
+        uint16_t y = 0u;
+        while (count > 0u) {
+            mmx_wram_w16(s, WRAM_PALETTE_BUFFER + dst, mmx_rom_r16(s, 0x85u, (uint16_t)(src + y)));
+            y = (uint16_t)(y + 2u);
+            dst = (uint16_t)(dst + 2u);
+            count--;
+            mmx_wram_w8(s, WRAM_SCRATCH + 0u, count);
+        }
+    }
+    mmx_wram_w8(s, WRAM_PALETTE_UPLOAD_FLAG, 0x01u);
+}
+
+void palette_load_set_at(MmxState *s) {
+    uint16_t base_off = (uint16_t)((s->x & 0x00FFu) << 1);
+    palette_load_set_core(s, base_off);
+}
+
+void palette_load_set(MmxState *s) {
+    palette_load_set_core(s, 0x0000u);
+}

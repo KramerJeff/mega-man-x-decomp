@@ -184,3 +184,33 @@ void enemy_shot_table_clear(MmxState *s) {
     s->m8 = true;
     s->x8 = true;
 }
+
+void player_shots_cancel(MmxState *s) {
+    for (uint16_t x = 0x1228u; x < 0x1428u; x = (uint16_t)(x + 0x0040u)) {
+        if (mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)) != 0x1Bu) {
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_SCREEN_FLAGS), 0u);
+        }
+    }
+    for (uint16_t x = 0x0C98u; x < 0x0E18u; x = (uint16_t)(x + 0x0020u)) {
+        if (mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)) != 0x01u) {
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);
+            mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
+        }
+    }
+    if (mmx_wram_r8(s, WRAM_PLAYER_WEAPON) == 0x06u) {
+        s->x = 0x30u;
+        s->y = 0x46u;
+        palette_load_set_at(s);
+    }
+    mmx_wram_w8(s, WRAM_PLAYER_DASH_SHOT_COUNT, 0u);
+    mmx_wram_w8(s, WRAM_PLAYER_SHOT_COUNT, 0u);
+    mmx_wram_w8(s, WRAM_PLAYER_CHARGE_SHOT_COUNT, 0u);
+    mmx_wram_w8(s, WRAM_PLAYER_HADOUKEN_COUNT, 0u);
+    mmx_wram_w8(s, WRAM_PLAYER_CONTACT_IMMUNE, 0u);
+    mmx_wram_w8(s, WRAM_PLAYER_SHOT_INVULNERABLE, 0u);
+    mmx_wram_w8(s, 0x1F31u, 0u);
+    s->m8 = true;
+    s->x8 = true;
+}

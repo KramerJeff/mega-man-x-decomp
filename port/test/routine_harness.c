@@ -1444,6 +1444,112 @@ static bool test_collision_full(Snes *snes, const uint8_t *rom, size_t rom_size)
     return true;
 }
 
+static bool test_dma_and_weapon_switch(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    in.x = 0x0030u;
+    in.y = 0x0046u;
+    if (!run_rom_routine(snes, &in, 0x028000u, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    palette_load_set_at(&actual);
+    if (!compare_states("palette_load_set_at", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    in.x8 = false;
+    in.y = 0x0102u;
+    if (!run_rom_routine(snes, &in, 0x028011u, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    palette_load_set(&actual);
+    if (!compare_states("palette_load_set", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0BA8;
+    in.db = 0x86;
+    in.y = 0x0040u;
+    if (!run_rom_routine(snes, &in, 0x008A7Bu, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    vram_dma_list_queue_long(&actual);
+    if (!compare_states("vram_dma_list_queue_long", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    init_state(&in, rom, rom_size);
+    in.db = 0x86;
+    mmx_wram_w8(&in, WRAM_PLAYER_WEAPON, 0x06u);
+    mmx_wram_w8(&in, WRAM_PLAYER_SHOT_COUNT, 0x02u);
+    mmx_wram_w8(&in, WRAM_PLAYER_DASH_SHOT_COUNT, 0x01u);
+    mmx_wram_w8(&in, WRAM_PLAYER_CHARGE_SHOT_COUNT, 0x01u);
+    mmx_wram_w8(&in, WRAM_PLAYER_HADOUKEN_COUNT, 0x01u);
+    mmx_wram_w8(&in, WRAM_PLAYER_CONTACT_IMMUNE, 0x01u);
+    mmx_wram_w8(&in, WRAM_PLAYER_SHOT_INVULNERABLE, 0x01u);
+    mmx_wram_w8(&in, 0x1F31u, 0x01u);
+    for (uint16_t k = 0; k < 8; k++) {
+        uint16_t slot = (uint16_t)(0x1228u + k * 0x40u);
+        mmx_wram_w16(&in, slot + OBJ_ACTIVE, 0x0101u);
+        mmx_wram_w8(&in, slot + OBJ_TYPE, (k == 2) ? 0x1Bu : 0x01u);
+    }
+    for (uint16_t k = 0; k < 12; k++) {
+        uint16_t slot = (uint16_t)(0x0C98u + k * 0x20u);
+        mmx_wram_w16(&in, slot + OBJ_ACTIVE, 0x0101u);
+        mmx_wram_w8(&in, slot + OBJ_TYPE, (k == 1) ? 0x01u : 0x02u);
+    }
+    if (!run_rom_routine(snes, &in, 0x04A2ACu, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    player_shots_cancel(&actual);
+    if (!compare_states("player_shots_cancel", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+        return false;
+    }
+
+    static const struct {
+        uint8_t cur_weap;
+        uint8_t pad_held;
+        uint8_t pad_new;
+    } sw_cases[] = {
+        {0x00, 0x00, 0x10},
+        {0x02, 0x00, 0x20},
+        {0x06, 0x30, 0x00},
+        {0x00, 0x00, 0x20},
+        {0x10, 0x00, 0x10},
+    };
+    for (size_t i = 0; i < sizeof(sw_cases) / sizeof(sw_cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        mmx_dp_w8(&in, PLAYER_WEAPON, sw_cases[i].cur_weap);
+        mmx_dp_w8(&in, PLAYER_PAD, sw_cases[i].pad_held);
+        mmx_dp_w8(&in, PLAYER_PAD + 4u, sw_cases[i].pad_new);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY + 1u, 0x40u);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY + 5u, 0x40u);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY + 15u, 0x40u);
+        if (!run_rom_routine(snes, &in, 0x0199D3u, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_weapon_switch(&actual);
+        if (!compare_states("player_weapon_switch", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -1531,6 +1637,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_collision_full(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_dma_and_weapon_switch(snes, rom, rom_size)) {
         failures++;
     }
 

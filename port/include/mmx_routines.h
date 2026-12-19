@@ -79,6 +79,15 @@ void stage_palettes_load(MmxState *s);
 void palette_cycle_start(MmxState *s);
 void palette_cycle_update(MmxState *s);
 void object_queue_sprite_tiles(MmxState *s);
+void palette_load_set_at(MmxState *s);
+void palette_load_set(MmxState *s);
+
+void dma_read_record_split_bank(MmxState *s);
+void vram_dma_list_queue(MmxState *s);
+void vram_dma_list_queue_long(MmxState *s);
+
+void player_shots_cancel(MmxState *s);
+void player_weapon_switch(MmxState *s);
 
 void object_face_player(MmxState *s);
 
