@@ -153,7 +153,9 @@ static void palette_load_set_core(MmxState *s, uint16_t base_off) {
         mmx_wram_w16(s, 0x0010u, ptr);
         uint16_t y = 0u;
         while (count > 0u) {
-            mmx_wram_w16(s, WRAM_PALETTE_BUFFER + dst, mmx_rom_r16(s, 0x85u, (uint16_t)(src + y)));
+            uint16_t color = mmx_rom_r16(s, 0x85u, (uint16_t)(src + y));
+            s->a = color;
+            mmx_wram_w16(s, WRAM_PALETTE_BUFFER + dst, color);
             y = (uint16_t)(y + 2u);
             dst = (uint16_t)(dst + 2u);
             count--;

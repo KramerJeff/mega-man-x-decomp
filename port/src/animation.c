@@ -4,7 +4,9 @@ static void load_anim_frame(MmxState *s, uint8_t bank, uint16_t step) {
     mmx_dp_w16(s, OBJ_ANIM_STEP, step);
     mmx_dp_w8(s, OBJ_ANIM_TIMER, mmx_rom_r8(s, bank, step));
     mmx_dp_w8(s, OBJ_ANIM_FLAGS, mmx_rom_r8(s, bank, (uint16_t)(step + 1u)));
-    mmx_dp_w8(s, OBJ_FRAME, (uint8_t)(mmx_rom_r8(s, bank, (uint16_t)(step + 2u)) | 0x80u));
+    uint8_t frame = (uint8_t)(mmx_rom_r8(s, bank, (uint16_t)(step + 2u)) | 0x80u);
+    mmx_dp_w8(s, OBJ_FRAME, frame);
+    s->a = (uint16_t)((step & 0xFF00u) | frame);
 }
 
 void object_anim_advance(MmxState *s) {
