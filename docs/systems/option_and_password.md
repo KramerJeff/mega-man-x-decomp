@@ -82,3 +82,7 @@ Both screens draw their digits and cursor as objects, with code at the start of 
 | `password_items_update_all` | $07:813B | Runs `password_item_update` for the 12 48-byte slots from $1628 (Y = 11 down to 0). |
 | `password_item_update` | $07:815C | An animated object at each digit position: state 0 places it and gives it a random flip; state 2 waits until the cursor is on it (or a rare random moment) and starts animation 1; the later states play animations 2 and 3 while the cursor stays and animation 0 when it leaves. |
 | `password_item_test_cursor` | $07:822B | Z set when the cursor cell (`$1E4F` × 4 + `$1E4C`) is this object's number in +$0B. |
+
+## Password item states named in Wave 30
+
+- `password_item_update`: `password_item_state_init` ($07:8170), `password_item_state_idle` ($07:81C1), `password_item_state_pop_up` ($07:81E1), `password_item_state_selected` ($07:8204), `password_item_state_pop_down` ($07:8218).
