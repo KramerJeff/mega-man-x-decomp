@@ -138,7 +138,7 @@ def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
 def test_check_build_prints_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nstruct operands named: 11099\n" in out
+    assert "\nstruct operands named: 11332\n" in out
     assert out.index("hardware operands yield-dependent:") < out.index("struct operands named:")
 
 

@@ -99,19 +99,19 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0BAF | `wram_player_y_sub` | 0x1 | none |
 | $7E:0BB0-$7E:0BB1 | `wram_player_y_pos` | 0x2 | `bank_06.md` |
 | $7E:0BBB | `wram_player_anim_timer` | 0x1 | `player.md` |
-| $7E:0BBF | `wram_player_sprite` | 0x1 | none |
-| $7E:0BC2-$7E:0BC3 | `wram_player_x_vel` | 0x2 | none |
-| $7E:0BC4-$7E:0BC5 | `wram_player_y_vel` | 0x2 | none |
-| $7E:0BC6 | `wram_player_y_accel` | 0x1 | none |
+| $7E:0BBF | `wram_player_frame` | 0x1 | `player.md` (`PLAYER_FRAME`) |
+| $7E:0BC2-$7E:0BC3 | `wram_player_x_speed` | 0x2 | `player.md` (`PLAYER_X_SPEED`) |
+| $7E:0BC4-$7E:0BC5 | `wram_player_y_speed` | 0x2 | `player.md` (`PLAYER_Y_SPEED`) |
+| $7E:0BC6 | `wram_player_gravity` | 0x1 | `player.md` (`PLAYER_GRAVITY`) |
 | $7E:0BCE | `wram_player_hit_damage` | 0x1 | `objects.md`, `player_take_damage` |
 | $7E:0BCF | `wram_player_health` | 0x1 | `player.md` |
 | $7E:0BD3 | `wram_player_terrain_flags` | 0x1 | `collision.md` |
 | $7E:0BD4 | `wram_player_contact_flags` | 0x1 | `collision.md` |
 | $7E:0BD8 | `wram_player_invulnerable` | 0x1 | `player.md` |
-| $7E:0BDB | `wram_selected_weapon` | 0x1 | `player.md` |
-| $7E:0BDD | `wram_player_bullet_count` | 0x1 | `player.md`, `weapons.md` |
+| $7E:0BDB | `wram_player_weapon` | 0x1 | `player.md` |
+| $7E:0BDD | `wram_player_shot_count` | 0x1 | `player.md`, `weapons.md` |
 | $7E:0BDE-$7E:0BE3 | `wram_player_pad_data` | 0x6 | `player.md` |
-| $7E:0BF8 | `wram_buster_display_timer` | 0x1 | `player.md`, `weapons.md` |
+| $7E:0BF8 | `wram_player_shoot_pose_timer` | 0x1 | `player.md`, `weapons.md` |
 | $7E:0BFA | `wram_dash_timer` | 0x1 | `player.md` |
 | $7E:0BFF | `wram_charge_timer` | 0x1 | `weapons.md` |
 | $7E:0C00 | `wram_player_charge_state` | 0x1 | `weapons.md` |
@@ -127,10 +127,13 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0C18 | `wram_player_underwater` | 0x1 | `player.md` |
 | $7E:0C25 | `wram_player_charge_shot_count` | 0x1 | `weapons.md` |
 | $7E:0C2D | `wram_player_knockdown_timer` | 0x1 | `player.md` |
-| $7E:0C30-$7E:0C37 | `wram_armor_parts_data` | 0x8 | `objects.md`; these are also player bytes +$88-+$8F, so the name may be wrong (`player.md`) |
+| $7E:0C30 | `wram_player_contact_immune` | 0x1 | `player.md` (`PLAYER_CONTACT_IMMUNE`) |
+| $7E:0C31 | `wram_player_shot_invulnerable` | 0x1 | `player.md` (`PLAYER_SHOT_INVULNERABLE`) |
+| $7E:0C32 | `wram_player_hit_immune` | 0x1 | `player.md` (`PLAYER_HIT_IMMUNE`) |
+| $7E:0C35 | `wram_player_hadouken_count` | 0x1 | `player.md` (`PLAYER_HADOUKEN_COUNT`) |
 | $7E:0C38-$7E:0C97 | `wram_obj_list_0c38` | 0x60 | `objects.md` |
 | $7E:0C98-$7E:0E17 | `wram_obj_list_0c98` | 0x180 | `objects.md` |
-| $7E:0E18 | `wram_ride_armor_exists` | 0x1 | none |
+| $7E:0E18 | `wram_ride_armor_exists` | 0x1 | `enemies.md`, "Ride armor" |
 | $7E:0E1A | `wram_ride_armor_state` | 0x1 | none |
 | $7E:0E1C | `wram_ride_armor_x_sub` | 0x1 | none |
 | $7E:0E1D-$7E:0E1E | `wram_ride_armor_x_pos` | 0x2 | none |
@@ -139,8 +142,8 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:0E32-$7E:0E33 | `wram_ride_armor_x_vel` | 0x2 | none |
 | $7E:0E34-$7E:0E35 | `wram_ride_armor_y_vel` | 0x2 | none |
 | $7E:0E36 | `wram_ride_armor_y_accel` | 0x1 | none |
-| $7E:0E4B | `wram_ride_armor_heading` | 0x1 | none |
-| $7E:0E4E-$7E:0E53 | `wram_ride_armor_pad_data` | 0x6 | none |
+| $7E:0E4B | `wram_ride_armor_heading` | 0x1 | `enemies.md` (`ARMOR_FACING`) |
+| $7E:0E4E-$7E:0E53 | `wram_ride_armor_pad_data` | 0x6 | `enemies.md` (`RIDE_ARMOR_PAD_HELD`, `RIDE_ARMOR_PAD_PRESSED`) |
 | $7E:0E68-$7E:1227 | `wram_enemy_table` | 0x3c0 | `objects.md` |
 | $7E:1228-$7E:1427 | `wram_player_shot_table` | 0x200 | `objects.md` |
 | $7E:1428-$7E:1627 | `wram_enemy_shot_table` | 0x200 | `objects.md` |
@@ -236,23 +239,23 @@ An indexed operand is named by its base address. Code that reads `wram_weapon_en
 
 The hint key `indexed_bases` (`at`, `symbol`) names one such instruction relative to a RAM symbol instead: `lda.w wram_weapon_energy-2,x` for base $1F85, `lda.w wram_weapon_energy-1,x` for base $1F86. It changes only the name; the bytes are the same. A site gets a hint only when the index is shown to be at least 2 for base $1F85, or at least 1 for base $1F86 (weapon 0 is the buster and has no energy word; the words start at weapon 1, $1F87).
 
-`wram_selected_weapon` ($0BDB, `PLAYER_WEAPON`) is always even. Its writers are `sta` of 2 × the menu cursor at $00:CE3A, `sta` of 2 × the level at $00:AFF0, `stz` at $07:CCF2 and $08:D6CE, and the weapon switch at $01:9A01-$01:9A29, which steps it by 2, stores $10 or stores 0. The 18 writes to direct byte $33 in $00:A7C6-$00:AFC5 are the scene's own byte under D = $0E68, not the weapon.
+`wram_player_weapon` ($0BDB, `PLAYER_WEAPON`) is always even. Its writers are `sta` of 2 × the menu cursor at $00:CE3A, `sta` of 2 × the level at $00:AFF0, `stz` at $07:CCF2 and $08:D6CE, and the weapon switch at $01:9A01-$01:9A29, which steps it by 2, stores $10 or stores 0. The 18 writes to direct byte $33 in $00:A7C6-$00:AFC5 are the scene's own byte under D = $0E68, not the weapon.
 
 | Site | Base | Index and why it is at least 2 (or 1 for $1F86) |
 | --- | --- | --- |
 | $00:AFF6 | $1F86 | X = 2 × `wram_level_id`. This runs in the weapon get scene, which `stage_clear` starts only when `wram_boss_intro_skipped` ($1FA0) is 0. `stage_intro_check` ($00:95A6) sets it for stage 0, for stages 9 and up and for beaten stages, so the level is 1-8. |
 | $00:C947 | $1F86 | X = 2 × level. `BEQ` on level 0 at $00:C93F and a `BCS` on 9 and up before the `ASL`, so the level is 1-8. |
-| $00:D918, $00:D91D | $1F86 | Y = `wram_selected_weapon`, taken after `BNE` at $00:D90F skips weapon 0. |
+| $00:D918, $00:D91D | $1F86 | Y = `wram_player_weapon`, taken after `BNE` at $00:D90F skips weapon 0. |
 | $01:94E0, $01:94F7, $01:9507, $01:9519 | $1F85 | X = `PLAYER_WEAPON` read after the `BEQ` at $01:94DA skips weapon 0. It is even, so at least 2. |
 | $01:9A07, $01:9A2D | $1F86 | X = `PLAYER_WEAPON` after the weapon switch. Left: weapon 0 is replaced by $10 and a value of 2 goes to 0 first, so it steps down only from 4 or more to 2 or more. Right: it steps up by 2 from a value other than $10, so it is at least 2. |
-| $01:E062 | $1F86 | Y = `wram_selected_weapon`, reached only by the `BNE` at $01:E058. |
+| $01:E062 | $1F86 | Y = `wram_player_weapon`, reached only by the `BNE` at $01:E058. |
 | $01:E12B, $01:E154 | $1F85 | X starts at 2 at $01:E129 and the loop only adds 2. |
 
 Left as they were, because the index is not shown to be at least 2:
 
 | Site | Prints as | Why it is not proved |
 | --- | --- | --- |
-| $01:E0A9, $01:E0CE | `wram_sub_tanks+2,y` | Y = `wram_selected_weapon` in the next state of the same object. The check for weapon 0 is in an earlier state and weapon switching is skipped only through `wram_obj_skip_player`, so a change in between is not ruled out. |
+| $01:E0A9, $01:E0CE | `wram_sub_tanks+2,y` | Y = `wram_player_weapon` in the next state of the same object. The check for weapon 0 is in an earlier state and weapon switching is skipped only through `wram_obj_skip_player`, so a change in between is not ruled out. |
 | $00:D94E, $00:D95E, $00:D9A4, $00:D9AB | `wram_sub_tanks+3,y` | The weapon is read again on later frames than the check at $00:D90F, and the switch at $01:9A14 can set it to 0 (both shoulder buttons). |
 | $04:AAE6 | `wram_sub_tanks+3,x` | X = 2 × `wram_level_id` with only a check for 9 and up. Level 0 (the intro stage) is not excluded here, and its nine callers were not traced. |
 

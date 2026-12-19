@@ -943,6 +943,13 @@ direct_pages:
   - {at: "$04:9ACD", struct: obj}
   - {at: "$04:9B43", struct: obj}
   - {at: "$04:A524", struct: obj}
+  - {at: "$03:8000", struct: ride_armor}
+  - {at: "$03:C5AB", struct: armor}
+  - {at: "$03:CF70", struct: armor}
+  - {at: "$03:E7E1", struct: armor}
+  - {at: "$03:AE81", struct: enemy_01}
+  - {at: "$03:BF44", struct: enemy_2c}
+  - {at: "$03:F27D", struct: item_13}
 index_registers:
   - {at: "$04:90BA", reg: x, struct: obj}
   - {at: "$04:92AE", reg: x, struct: obj}

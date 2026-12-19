@@ -110,4 +110,43 @@ structs:
     - {name: PLAYER_HADOUKEN_TIMER, offset: 0x80, size: 1}
     - {name: PLAYER_COPY_CHECK_COUNT, offset: 0x83, size: 1}
     - {name: PLAYER_KNOCKDOWN_TIMER, offset: 0x85, size: 1}
+    - {name: PLAYER_CONTACT_IMMUNE, offset: 0x88, size: 1}
+    - {name: PLAYER_SHOT_INVULNERABLE, offset: 0x89, size: 1}
+    - {name: PLAYER_HIT_IMMUNE, offset: 0x8A, size: 1}
     - {name: PLAYER_FORCED_PAD, offset: 0x8C, size: 1}
+    - {name: PLAYER_HADOUKEN_COUNT, offset: 0x8D, size: 1}
+  armor:
+    extends: obj
+    drop: [OBJ_SPRITE_SET, OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: ARMOR_HEALTH, offset: 0x27, size: 1}
+    - {name: ARMOR_EFFECT_COUNT, offset: 0x31, size: 1}
+    - {name: ARMOR_FACING, offset: 0x33, size: 1}
+  ride_armor:
+    extends: armor
+    drop: [OBJ_TYPE]
+    fields:
+    - {name: RIDE_ARMOR_FLAGS, offset: 0x0A, size: 1}
+    - {name: RIDE_ARMOR_TAP_TIMER, offset: 0x0C, size: 1}
+    - {name: RIDE_ARMOR_TAP_DIR, offset: 0x0D, size: 1}
+    - {name: RIDE_ARMOR_PAD_HELD, offset: 0x36, size: 2}
+    - {name: RIDE_ARMOR_PAD_PRESSED, offset: 0x3A, size: 2}
+    - {name: RIDE_ARMOR_DESTROY_STEP, offset: 0x3E, size: 1}
+    - {name: RIDE_ARMOR_KNOCKBACK_STEP, offset: 0x40, size: 1}
+  enemy_01:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: ENEMY_01_FACING, offset: 0x33, size: 1}
+  enemy_2c:
+    extends: obj
+    drop: [OBJ_SPRITE_SET]
+    fields:
+    - {name: ENEMY_2C_CELL_X, offset: 0x31, size: 1}
+    - {name: ENEMY_2C_CELL_Y, offset: 0x32, size: 1}
+    - {name: ENEMY_2C_DEATH_TIMER, offset: 0x33, size: 1}
+  item_13:
+    extends: obj
+    drop: [OBJ_GRAVITY, OBJ_X_ACCEL]
+    fields:
+    - {name: ITEM_13_BASE_X, offset: 0x1E, size: 2}

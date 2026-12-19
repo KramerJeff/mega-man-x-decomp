@@ -106,7 +106,7 @@ Every other way to name an address in $1A-$2A or $9A-$AA was checked. None is us
   - **Palette set number** in Y for `palette_load_set` ($02:8011): $00:960A, $00:9E3D, $00:C675, $08:BD90.
   - **Sound number** for `apu_queue_sound_long`: $07:95EC, $08:C657.
   - **Stream numbers**: $00:A6EB (`#$9D` to $98), and $08:A7AD (`#$9E` to +$10, the stream number `object_queue_sprite_tiles` reads; $08:A7B5 then reads $7F:839E).
-  - **Animation number** at +$16 for $04:8F07 (as in `stage_banks.md`): $00:A968, $00:AB5F, $01:95BD (`STX`), $02:FB09, $03:8C74, $03:F28C, $08:801A, $08:82DA, $08:834E, $08:B47C, $08:BDDB, $08:D86E, $08:EB62, $08:EB8D.
+  - **Animation number** at +$16 for $04:8F07 (as in `stage_banks.md`): $00:A968, $00:AB5F, $01:95BD (`STX`), $02:FB09, $03:8C74, $03:F28C (the first instruction of `item_13_init`), $08:801A, $08:82DA, $08:834E, $08:B47C, $08:BDDB, $08:D86E, $08:EB62, $08:EB8D.
   - **Halves of bank $05 sprite set addresses** at +$31/+$32: $01:8EB9, $01:8EEC, $01:8F40, $03:8C6C. These are already `data_pointer_halves`.
   - **Low bytes of hitbox addresses** at +$20 (with +$21 = $CD or $D5, in bank $06): $02:D978, $08:B6B4, $08:BE10.
   - **Window settings**: `$2125` and its shadow $C8 at $00:C1FD and $07:F628; HDMA line counts at $0B22, $0B25 and $0B28 at $08:8D2F.

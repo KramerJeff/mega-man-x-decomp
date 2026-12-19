@@ -19,7 +19,7 @@ Each list is a run of equal-sized slots. The update loop points the direct page 
 | $1928 list | $1928 | $20 | 31 | $00:F3B9 | 70 | $1F17 | `wram_obj_list_1928` |
 | $1D08 list | $1D08 | $10 | 16 | $00:F59A | 35 | $1F18 | `wram_obj_list_1d08` |
 
-The names for enemies, shots and items were already in `symbols/ram.txt`. The other lists are named by address until their contents are known. `wram_armor_parts_data` used to cover $0C30-$0C8F, over the $0C38 list. It is now 8 bytes: bank $04 and others use $0C30-$0C37 as single bytes, the player object is reached at $0BA8 (`PEA $0BA8`), and the $0C38 loop runs from $0C38 to below $0C98. The list is `wram_obj_list_0c38`.
+The names for enemies, shots and items were already in `symbols/ram.txt`. The other lists are named by address until their contents are known. The old RAM name `wram_armor_parts_data` used to cover $0C30-$0C8F, over the $0C38 list. An earlier wave cut it to 8 bytes: bank $04 and others use $0C30-$0C37 as single bytes, the player object is reached at $0BA8 (`PEA $0BA8`), and the $0C38 loop runs from $0C38 to below $0C98. The list is `wram_obj_list_0c38`. Wave 17 split the 8 bytes into the player fields +$88, +$89, +$8A and +$8D (`player.md`).
 
 ## Slot fields
 
@@ -46,6 +46,8 @@ The field names describe the meaning the engine and the shared helpers use. A ha
 - $1D08 handler `code_02FE7B`: +$0F is a flag that says the object has already spawned something.
 - $1928 handler `code_02F7C8`: stores 4 in +$14 and toggles +$0F every frame.
 - $1928 handler `code_02EF23`: stores $FF, then `wram_player_sub_state`, in +$1F.
+
+Phase 3c Task 1 added struct variants, and wave 17 gave the bank $03 handlers that reuse bytes their own variant (`enemies.md`, "Variants"). The four handlers above are in banks $01 and $02, outside wave 17, so they still print `OBJ_*` names; they are left for a later wave. The bank $03 object code (ride armor, enemies, enemy shots, items, $1928 and $1D08 handlers) is in `enemies.md`, the bank $03 player shots in `weapons.md`.
 
 ## Field pointers and speeds (+$1A, +$1C, +$20, +$27, +$31)
 
@@ -93,7 +95,7 @@ The held loop for enemy shots (`enemy_shot_table_update_held`) starts at $1228, 
 
 ### Direct page hint
 
-The emitter names direct page operands with the `obj` struct in `config/structs.yaml` (fields from "Slot fields" above). The trace cannot follow D through the slot loops: each loop sets D with `TCD` from `TDC` plus the stride, so D is unknown at the loop head. One `direct_pages` hint in `config/hints.yaml` sets D to `obj` at `enemy_dispatch` ($00:D53A). It is reached only from the two enemy loops that `objects_update_all` runs, `enemy_table_update` (falling through from `enemy_dispatch_save_pos`) and `enemy_table_update_held`, and both have just pointed D at an enemy slot ($0E68 to $1228). From there D flows through the `JMP (jtbl_00F8DD,X)` into the enemy type stubs and their handlers. A routine that other callers reach with a different or unknown D gets an unknown D, and D after a call stays known only when the callee returns with the D it was entered with. `tools/emit.py` names a direct operand only when D is a struct or equals a struct `base`, not a slot-start number, so the ride-armor code at $03:8000 (D = $0E18) stays numeric, while the helpers it shares now get `OBJ_*` names because the tracker meets $0E18 with `obj`.
+The emitter names direct page operands with the `obj` struct in `config/structs.yaml` (fields from "Slot fields" above). The trace cannot follow D through the slot loops: each loop sets D with `TCD` from `TDC` plus the stride, so D is unknown at the loop head. One `direct_pages` hint in `config/hints.yaml` sets D to `obj` at `enemy_dispatch` ($00:D53A). It is reached only from the two enemy loops that `objects_update_all` runs, `enemy_table_update` (falling through from `enemy_dispatch_save_pos`) and `enemy_table_update_held`, and both have just pointed D at an enemy slot ($0E68 to $1228). From there D flows through the `JMP (jtbl_00F8DD,X)` into the enemy type stubs and their handlers. A routine that other callers reach with a different or unknown D gets an unknown D, and D after a call stays known only when the callee returns with the D it was entered with. `tools/emit.py` names a direct operand only when D is a struct or equals a struct `base`, not a slot-start number, so the ride-armor code at `ride_armor_main` ($03:8000, D = $0E18) stayed numeric, while the helpers it shares got `OBJ_*` names because the tracker meets $0E18 with `obj`. Wave 17 forces D to the `ride_armor` variant at `ride_armor_main` (`enemies.md`, "Variants").
 
 Phase 3a added the same hint at the other nine dispatch jumps: $00:D2CD (`obj_list_0c38_update`), $00:D342 (`item_dispatch`), $00:D359 and $00:D380 (the two $1928 loops), $00:D3AB and $00:D3CC (the two $1D08 loops), $00:D437 (`player_shot_dispatch`), $00:D48A (`obj_list_0c98_dispatch`) and $00:D4E7 (`enemy_shot_dispatch`). Each is the `JMP (table,X)` of a loop that has just pointed D at one of its slots, so every type handler the dispatcher reaches now starts with D = `obj`. Struct operands named went from 3441 to 6078 with these hints.
 
@@ -249,7 +251,7 @@ The broken call targets $01:9F8A and $01:9FB2 are inside the shared tail of `pla
 
 ### Helper hints
 
-The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, $03:E1BC, $03:E3E1, $03:CDEA, $07:801C, $07:815C and its states, $07:B91C, $07:B982, the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:8195, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9AAB, $04:9ACD, $04:9B43, $04:9C0E, $04:A4B5, $04:A4D0 and $04:A524. A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
+The helpers above and in bank $02 run with D = the object slot. The tracker gives a routine D only when every caller agrees, and some callers reach these helpers with a numeric slot start ($0E18 ride armor, $0E68, $0EA8, $0EE8, $1428, or the player at $0BA8) or an unknown D. Every such caller was checked: each is object handler code that points D at a slot of the common layout ($00:A2D6, `pause_armor_part_update`, the held list loops, `enemy_type_39` ($03:E1BC), `enemy_39_push_player` ($03:E3E1), `armor_test_tile_11_below` ($03:CDEA), $07:801C, $07:815C and its states, $07:B91C, $07:B982, the shot routine in `collision.asm` that a bank $02 enemy uses to hit itself, and the second overlap routine that follows `shot_spawn_hit_effect`). So `config/hints.yaml` forces D = `obj` at the entries $02:806E, $02:808F, $02:80B4, $02:820A, $02:823E, $02:8174, $02:8195, $02:825D, $02:8387, $02:8398, $02:D7D7, $04:8EEA, $04:8F07, $04:8FCA, $04:91BE, $04:9AAB, $04:9ACD, $04:9B43, $04:9C0E, $04:A4B5, $04:A4D0 and $04:A524. A player caller then sees `OBJ_*` names in the helper; the offsets mean the same.
 
 A forced entry value no longer makes the tracker forget the caller's D or X after the call: `_routine_keeps` in `tools/trace.py` asks whether the routine itself changes D or X, and ignores hint values when it does. Before this change each forced entry made every caller lose D after the call.
 
@@ -290,7 +292,7 @@ All ten dispatch sites now have hints, and every type handler is traced from its
 | $F3B9 ($1928 list) | 70 | types 0, $14, $15, $1D | $00, $01, $02, $03, $06, $07, $08 |
 | $F59A ($1D08 list) | 35 | none | $01, $02, $03, $07, $08 |
 
-Some handlers are shared: one $1D08 handler ($03:FD7B) serves six types, one player shot handler ($03:9550) serves three.
+Some handlers are shared: one $1D08 handler (`obj_1d08_type_15`, $03:FD7B) serves six types, one player shot handler (`player_shot_type_0b`, $03:9550) serves three.
 
 Stubs named in Phase 3a:
 
@@ -341,7 +343,7 @@ The returns check (simulate each callee's exits, compare with the widths used af
 
 - `$02:8358` (`enemy_shot_table_find_free`) and `$02:82B9` (`item_table_find_free`) end with 8-bit A and 16-bit X, like their siblings. Without the first, a caller at $01:D201 decoded a `BRK` at $01:D20E.
 - `$02:BC29` ends with 8-bit A and 16-bit X (it calls `enemy_table_find_free` and never restores X).
-- `$03:DF35` ends with `SEP #$20` / `RTS`. Without it, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM.
+- `enemy_36_set_speed_from_angle` ($03:DF35) ends with `SEP #$20` / `RTS`. Without it, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM.
 - `$04:A1D5` always ends with 8-bit A and X.
 
 `$02:82AC` (`object_find_free_indexed`) jumps through a 4-entry table to the item, $1928, $1D08 and enemy find-free routines by X.

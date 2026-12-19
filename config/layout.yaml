@@ -41,3 +41,25 @@ files:
   - {path: weapons/switch.asm, start: player_weapon_switch, end: player_low_health_check}
   - {path: player/effects.asm, start: player_spawn_victory_effect, end: player_probe_slide_wall}
   - {path: weapons/shots.asm, start: player_shot_type_00, end: enemy_shot_type_00}
+  - {path: objects/ride_armor.asm, start: ride_armor_main, end: player_shot_type_02}
+  - {path: weapons/shots_bank_03.asm, start: player_shot_type_02, end: enemy_shot_type_10}
+  - {path: enemies/enemy_shots.asm, start: enemy_shot_type_10, end: enemy_type_01}
+  - {path: enemies/type_01.asm, start: enemy_type_01, end: enemy_type_14}
+  - {path: enemies/type_14.asm, start: enemy_type_14, end: enemy_type_18}
+  - {path: enemies/type_18.asm, start: enemy_type_18, end: enemy_type_2c}
+  - {path: enemies/type_2c.asm, start: enemy_type_2c, end: enemy_type_2e}
+  - {path: enemies/type_2e.asm, start: enemy_type_2e, end: enemy_type_2f}
+  - {path: enemies/type_2f.asm, start: enemy_type_2f, end: armor_face_player}
+  - {path: enemies/armor.asm, start: armor_face_player, end: enemy_type_30}
+  - {path: enemies/type_30.asm, start: enemy_type_30, end: enemy_type_32}
+  - {path: enemies/type_32.asm, start: enemy_type_32, end: enemy_type_34}
+  - {path: enemies/type_34.asm, start: enemy_type_34, end: enemy_type_35}
+  - {path: enemies/type_35.asm, start: enemy_type_35, end: enemy_type_36}
+  - {path: enemies/type_36.asm, start: enemy_type_36, end: enemy_type_38}
+  - {path: enemies/type_38.asm, start: enemy_type_38, end: enemy_type_39}
+  - {path: enemies/type_39.asm, start: enemy_type_39, end: enemy_type_3a}
+  - {path: enemies/type_3a.asm, start: enemy_type_3a, end: enemy_type_67}
+  - {path: enemies/type_67.asm, start: enemy_type_67, end: item_type_0d}
+  - {path: objects/items_bank_03.asm, start: item_type_0d, end: obj_1928_type_28}
+  - {path: objects/obj_1928_bank_03.asm, start: obj_1928_type_28, end: obj_1d08_type_15}
+  - {path: objects/obj_1d08_bank_03.asm, start: obj_1d08_type_15, end: obj_1d08_type_1c}

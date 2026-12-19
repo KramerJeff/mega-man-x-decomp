@@ -27,7 +27,7 @@ The weapon menu that opens when the player presses the pause action during a sta
 
 ## Weapon cursor
 
-+$0A is the cursor, 0-13; it starts as `wram_selected_weapon` / 2 (`bank_06.md`). Weapon slots are in two columns of five (0-4 and 5-9); a weapon can be chosen only if bit 6 of the high byte of its `wram_weapon_energy` word is set (owned). The three cursor routines skip slots that are not owned:
++$0A is the cursor, 0-13; it starts as `wram_player_weapon` / 2 (`bank_06.md`). Weapon slots are in two columns of five (0-4 and 5-9); a weapon can be chosen only if bit 6 of the high byte of its `wram_weapon_energy` word is set (owned). The three cursor routines skip slots that are not owned:
 
 | Routine | Address | Moves |
 | --- | --- | --- |
