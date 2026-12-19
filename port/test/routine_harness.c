@@ -3508,6 +3508,84 @@ static bool test_drops_and_items_bank_01(Snes *snes, const uint8_t *rom, size_t 
     return true;
 }
 
+static bool test_pickups_and_tanks(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    struct {
+        const char *name;
+        uint32_t addr;
+        void (*fn)(MmxState *);
+        uint8_t state;
+        uint8_t sub;
+        uint8_t step;
+        uint8_t hp;
+    } cases[] = {
+        { "item_02_init", 0x82E342u, item_type_02, 0x00u, 0x00u, 0x00u, 0x0Cu },
+        { "item_02_pop", 0x82E342u, item_type_02, 0x02u, 0x00u, 0x00u, 0x0Cu },
+        { "item_02_fall", 0x82E342u, item_type_02, 0x02u, 0x02u, 0x00u, 0x0Cu },
+        { "item_02_gnd", 0x82E342u, item_type_02, 0x02u, 0x04u, 0x00u, 0x0Cu },
+        { "item_02_col_hp", 0x82E342u, item_type_02, 0x02u, 0x06u, 0x00u, 0x0Cu },
+        { "item_02_col_tank", 0x82E342u, item_type_02, 0x02u, 0x06u, 0x00u, 0x10u },
+        { "item_02_refill", 0x82E342u, item_type_02, 0x02u, 0x06u, 0x02u, 0x0Cu },
+        { "item_02_unfreeze", 0x82E342u, item_type_02, 0x02u, 0x06u, 0x04u, 0x10u },
+        { "item_02_snd", 0x82E342u, item_type_02, 0x02u, 0x06u, 0x06u, 0x10u },
+        { "item_02_del", 0x82E342u, item_type_02, 0x04u, 0x00u, 0x00u, 0x10u },
+        { "item_05_init", 0x81E4BBu, item_type_05, 0x00u, 0x00u, 0x00u, 0x10u },
+        { "item_05_grant", 0x81E4BBu, item_type_05, 0x02u, 0x06u, 0x00u, 0x10u },
+        { "item_05_wait", 0x81E4BBu, item_type_05, 0x02u, 0x06u, 0x02u, 0x10u },
+        { "item_05_unfreeze", 0x81E4BBu, item_type_05, 0x02u, 0x06u, 0x04u, 0x10u },
+        { "item_05_del", 0x81E4BBu, item_type_05, 0x04u, 0x00u, 0x00u, 0x10u },
+        { "item_0b_init", 0x81E992u, item_type_0b, 0x00u, 0x00u, 0x00u, 0x10u },
+        { "item_0b_col_init", 0x81E992u, item_type_0b, 0x02u, 0x06u, 0x00u, 0x10u },
+        { "item_0b_wait", 0x81E992u, item_type_0b, 0x02u, 0x06u, 0x02u, 0x10u },
+        { "item_0b_grow", 0x81E992u, item_type_0b, 0x02u, 0x06u, 0x04u, 0x10u },
+        { "item_0b_finish", 0x81E992u, item_type_0b, 0x02u, 0x06u, 0x06u, 0x12u },
+        { "item_0b_del", 0x81E992u, item_type_0b, 0x04u, 0x00u, 0x00u, 0x12u },
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x1628u;
+        in.db = 0x85u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w8(&in, 0x1628u + OBJ_ACTIVE, 0x01u);
+        mmx_wram_w8(&in, 0x1628u + OBJ_STATE, cases[i].state);
+        mmx_wram_w8(&in, 0x1628u + OBJ_SUB_STATE, cases[i].sub);
+        mmx_wram_w8(&in, 0x1628u + 0x03u, cases[i].step);
+        mmx_wram_w8(&in, 0x1628u + OBJ_PARAM, (cases[i].addr == 0x82E342u) ? 0x00u : 0x02u);
+        mmx_wram_w16(&in, 0x1628u + OBJ_X_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x1628u + OBJ_Y_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x1628u + OBJ_HITBOX, 0xD8A5u);
+        mmx_wram_w8(&in, 0x1628u + 0x26u, 0x01u);
+        mmx_wram_w8(&in, 0x1628u + 0x27u, 0x02u);
+        mmx_wram_w8(&in, 0x1628u + 0x28u, 0x01u);
+        mmx_wram_w8(&in, 0x1628u + OBJ_TERRAIN_FLAGS, 0x04u);
+        mmx_wram_w8(&in, 0x1628u + OBJ_ANIM, 0x12u);
+        mmx_wram_w16(&in, WRAM_OBJ_CAMERA_X, 0x0020u);
+        mmx_wram_w16(&in, WRAM_OBJ_CAMERA_Y, 0x0020u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_X_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_Y_POS, 0x0080u);
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0xA552u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, cases[i].hp);
+        mmx_wram_w8(&in, WRAM_MAX_HEALTH, 0x10u);
+        mmx_wram_w8(&in, WRAM_SUB_TANKS, (cases[i].addr == 0x82E342u) ? 0x82u : 0x00u);
+        for (uint16_t k = 0; k <= 0x18u; k += 4u) {
+            mmx_wram_w8(&in, WRAM_OAM_BUFFER + 3u + k, 0x34u);
+        }
+        if (!run_rom_routine(snes, &in, cases[i].addr, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        cases[i].fn(&actual);
+        if (!compare_states(cases[i].name, &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -3637,6 +3715,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_drops_and_items_bank_01(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_pickups_and_tanks(snes, rom, rom_size)) {
         failures++;
     }
 
