@@ -40,6 +40,13 @@ Fields the dispatcher and the shared helpers use:
 | +$12 | Sprite list selector for `object_update_visibility`. |
 | +$22, +$24 | X and Y from the last frame. Saved before the handler runs in the enemy, shot and item lists. |
 
+The field names describe the meaning the engine and the shared helpers use. A handler that never calls those helpers may reuse the bytes for something else, and the emitter still prints the field name there. Examples:
+
+- $1D08 type 5 (`code_01FC57`): +$0F is the high byte of a word timer (the word at +$0E).
+- $1D08 handler `code_02FE7B`: +$0F is a flag that says the object has already spawned something.
+- $1928 handler `code_02F7C8`: stores 4 in +$14 and toggles +$0F every frame.
+- $1928 handler `code_02EF23`: stores $FF, then `wram_player_sub_state`, in +$1F.
+
 ## Field pointers and speeds (+$1A, +$1C, +$20, +$27, +$31)
 
 Wave 5 (2026-12-13) checked which slot fields hold 16-bit values that look like ROM addresses, and which bank they are read from. The game keeps the data bank at $86 everywhere (see `data_tables.md`), so a 16-bit pointer read with `LDA $0000,X` or `LDA ($nn)` lands in bank $06. None of these fields holds a code address, and none points into bank $01.
@@ -92,7 +99,7 @@ Phase 3a added the same hint at the other nine dispatch jumps: $00:D2CD (`obj_li
 
 The `obj` struct also names the fields explained in "Field pointers and speeds" above and in `oam.md`: `OBJ_ANIM` (+$16, animation script index), `OBJ_FRAME` (+$17), `OBJ_X_SPEED` (+$1A), `OBJ_Y_SPEED` (+$1C), `OBJ_GRAVITY` (+$1E), `OBJ_HITBOX` (+$20), `OBJ_PREV_X`/`OBJ_PREV_Y` (+$22/+$24) and `OBJ_SPRITE_SET` (+$31). +$27 is not named: it is a per-handler pointer in most objects but the health byte in the player (`player.md`).
 
-Phase 3b wave 15 added the fields the bank $02 and $04 helpers use: `OBJ_ANIM_FLAGS` (+$0F), `OBJ_ANIM_TIMER` (+$13) and `OBJ_ANIM_STEP` (+$14, `animation.md`), `OBJ_TILE_BASE` (+$18, the tile number base `oam.md` describes, set by `enemy_init_common`), `OBJ_X_ACCEL` (+$1F, the X change per frame of the `object_apply_accel_*` helpers), and `OBJ_PROBE_X` (+$29), `OBJ_PROBE_Y` (+$2A), `OBJ_TERRAIN_FLAGS` (+$2B), `OBJ_WALL_TILE` (+$2D) and `OBJ_VERTICAL_TILE` (+$2E) from the terrain engine (`collision.md`). The `player` struct got the same fields except `X_ACCEL` (the player code only clears +$1F; it does not use the accel helpers), and it also names +$2C as `PLAYER_CONTACT_FLAGS` (`wram_player_contact_flags`, $0BD4). +$19, +$28 and +$30 are still not named: they are written by the helpers but no note says what reads them. +$26 is not named either: `enemy_contact_damage` subtracts an enemy's +$26 from the player's health, but item and other handlers use the same byte as a countdown (`DEC` / `BNE`, set to $F0), and in the player it is `wram_player_hit_damage` ($0BCE).
+Phase 3b wave 15 added the fields the bank $02 and $04 helpers use: `OBJ_ANIM_FLAGS` (+$0F), `OBJ_ANIM_TIMER` (+$13) and `OBJ_ANIM_STEP` (+$14, `animation.md`), `OBJ_TILE_BASE` (+$18, the tile number base `oam.md` describes, set by `enemy_init_common`), `OBJ_X_ACCEL` (+$1F, the X change per frame of the `object_apply_accel_*` helpers), and `OBJ_PROBE_X` (+$29), `OBJ_PROBE_Y` (+$2A), `OBJ_TERRAIN_FLAGS` (+$2B), `OBJ_WALL_TILE` (+$2D) and `OBJ_VERTICAL_TILE` (+$2E) from the terrain engine (`collision.md`). The `player` struct got the same fields except `X_ACCEL` (the player clears +$1F with `stz.b $1F` and then calls `object_apply_accel_down_left` from ten states, so only gravity changes its speed; that is why there is no `PLAYER_X_ACCEL`), and it also names +$2C as `PLAYER_CONTACT_FLAGS` (`wram_player_contact_flags`, $0BD4). +$19, +$28 and +$30 are still not named: they are written by the helpers but no note says what reads them. +$26 is not named either: `enemy_contact_damage` subtracts an enemy's +$26 from the player's health, but item and other handlers use the same byte as a countdown (`DEC` / `BNE`, set to $F0), and in the player it is `wram_player_hit_damage` ($0BCE).
 
 ## Frame order (`objects_update_all`)
 
@@ -253,17 +260,17 @@ A forced entry value no longer makes the tracker forget the caller's D or X afte
 | `objects_update_all` | $D1ED |
 | `ride_armor_update`, `ride_armor_update_held` | $D29D, $D2AB |
 | `obj_list_0c38_update` | $D2BD |
-| `item_table_update`, `_held` | $D2DE, $D300 |
+| `item_table_update`, `item_table_update_held` | $D2DE, $D300 |
 | `item_dispatch_save_pos`, `item_dispatch` | $D32E, $D338 |
-| `obj_list_1928_update`, `_held` | $D345, $D36A |
-| `obj_list_1d08_update`, `_held` | $D39B, $D3BC |
-| `player_shot_table_update`, `_held` | $D3DD, $D3FA |
+| `obj_list_1928_update`, `obj_list_1928_update_held` | $D345, $D36A |
+| `obj_list_1d08_update`, `obj_list_1d08_update_held` | $D39B, $D3BC |
+| `player_shot_table_update`, `player_shot_table_update_held` | $D3DD, $D3FA |
 | `player_shot_dispatch_save_pos`, `player_shot_dispatch` | $D423, $D42D |
-| `obj_list_0c98_update`, `_held` | $D43A, $D457 |
+| `obj_list_0c98_update`, `obj_list_0c98_update_held` | $D43A, $D457 |
 | `obj_list_0c98_dispatch` | $D480 |
-| `enemy_shot_table_update`, `_held` | $D48D, $D4AA |
+| `enemy_shot_table_update`, `enemy_shot_table_update_held` | $D48D, $D4AA |
 | `enemy_shot_dispatch_save_pos`, `enemy_shot_dispatch` | $D4D3, $D4DD |
-| `enemy_table_update`, `_held` | $D4EA, $D507 |
+| `enemy_table_update`, `enemy_table_update_held` | $D4EA, $D507 |
 | `enemy_dispatch_save_pos`, `enemy_dispatch` | $D530, $D53A |
 
 Also named: `player_update` ($01:812E, `player.md`) and `ride_armor_main` ($03:8000).

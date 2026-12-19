@@ -1117,3 +1117,4 @@ obj_0c98_type_00 = $01:A16D
 player_set_sub_state_1c = $04:9FCE
 player_restore_sub_state_1c = $04:9FE1
 player_set_sub_state_46 = $04:9FF7
+player_shot_type_0d = $02:83B0

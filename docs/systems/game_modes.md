@@ -131,8 +131,8 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | Slot | Task | Start routine | What it does |
 | --- | --- | --- | --- |
 | 1 | `stage_gfx_load_task` $B091 | `stage_gfx_load_task_start` $B075 (`_long` $B071) | For the stage in `wram_level_id` and the part in $1F08, decompresses each graphics set in a list (table $ACEE) with `decompress_task` and queues it for VRAM. $40 is non-zero while it runs. |
-| 1 | `gfx_list_load_task` $B38D | `gfx_list_load_task_start` $B374 (`_long` $B370) | Same, for a list picked by $F1 (table $F56F). |
-| 2 | `stage_vram_upload_task` $B436 | `stage_vram_upload_task_start` $B41A (`_long` $B416) | For the stage and the part in $1F09, DMAs ROM data to VRAM at most $400 bytes per frame (table $A1D5), then loads a palette. |
+| 1 | `gfx_list_load_task` $B38D | `gfx_list_load_task_start` $B374 (`gfx_list_load_task_start_long` $B370) | Same, for a list picked by $F1 (table $F56F). |
+| 2 | `stage_vram_upload_task` $B436 | `stage_vram_upload_task_start` $B41A (`stage_vram_upload_task_start_long` $B416) | For the stage and the part in $1F09, DMAs ROM data to VRAM at most $400 bytes per frame (table $A1D5), then loads a palette. |
 | 3 | `text_box_task` $E6B1 | `text_box_task_start` $E9D8 (JSL) | Prints message A (script table at $84:C890) to BG3 one character at a time. |
 
 ## RAM

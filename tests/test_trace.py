@@ -1835,3 +1835,26 @@ def test_index_registers_hint_at_callee_entry_keeps_caller_x_after_call():
     cm = run_index({0x8000: b"\xC2\x30\xA2\xA8\x0B\x20\x00\x90\xBD\x00\x00\x60", 0x9000: b"\xEA\x60"}, hints)
     assert cm.index_regs[0x9000] == {"x": "obj"}
     assert cm.index_regs[0x8008] == {"x": "player"}
+
+
+def test_callee_with_forced_d_hint_that_writes_d_leaves_it_unknown_after_call():
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x9000, 0x0BA8, None)])
+    cm = run({
+        0x8000: b"\xF4\xA8\x0B\x2B\x20\x00\x90\xA5\x01\x60",
+        0x9000: b"\xC2\x20\xA9\x00\x10\x5B\x60",
+    }, hints)
+    assert cm.direct_page[0x9000] == 0x0BA8
+    assert 0x8007 not in cm.direct_page
+
+
+def test_callee_with_forced_x_hint_that_writes_x_loses_it_after_call():
+    from tools.hints import IndexRegister
+
+    hints = Hints(index_registers=[IndexRegister(0x9000, "x", "obj")])
+    cm = run_index({
+        0x8000: b"\xC2\x30\xA2\x28\x16\x20\x00\x90\xBD\x00\x00\x60",
+        0x9000: b"\xA2\x00\x00\x60",
+    }, hints)
+    assert 0x8008 not in cm.index_regs

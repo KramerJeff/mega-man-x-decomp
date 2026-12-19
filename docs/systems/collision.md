@@ -60,7 +60,9 @@ Tile types are the low 6 bits of the collision byte. $34-$3F are solid walls in 
 
 ## Hints
 
-The terrain engine runs with D = 0 and X = the slot, and it saves X in scratch $2C (`STX $2C` / `LDX $2C`) around each tile handler call. The tracker cannot prove either: the entries are reached from many callers, and `LDX $2C` reloads X from memory. `config/hints.yaml` has:
+The terrain engine runs with D = 0 and X = the slot, and it saves X in scratch $2C (`STX $2C` / `LDX $2C`) around each tile handler call. The tracker cannot prove either: the entries are reached from many callers, and `LDX $2C` reloads X from memory.
+
+The reason the after-`JSR` D = 0 hints and the return X hints are needed at all is a width mismatch. `terrain_probe_tile` ($04:90B3) shares its `PLP` / `PLX` / `PLD` tail with `object_probe_tile`, which its callers enter with 8-bit X. The flags in `cm.flags` are path-insensitive, so the `PLX` at $04:910E is decoded as 8-bit while the `PHX` at $04:90B4 was 16-bit. The stack model then misaligns, and every routine above it is summarised as not keeping D or X. `config/hints.yaml` has:
 
 - `direct_pages` value 0 at the seven engine entries ($04:90B3, $04:91ED, $04:92AC, $04:9308, $04:9315, $04:9473, $04:95C4) and after every `JSR` inside $04:91BE-$04:9958 (the callees there never change D: they are the engine routines themselves and the tile handlers, none of which writes D). The only ways into these entries are `object_collide_terrain`, `object_probe_tile` and the player tests in $04:9958-$04:9AAB, each of which sets D = 0 first.
 - `index_registers` x `obj` at the same entries (at $04:90BA and $04:92AE, the instruction after the entry `REP #$10`, for the two that start with one), after each of the 18 `LDX $2C` in $04:9315-$04:9958 (X was stored there from the slot just before), at $04:933B (after the `PLP` that wipes the tracked X) and after each `JSR` to an engine routine or a tile handler (they end with X = the slot, through `LDX $2C` or by not touching X).

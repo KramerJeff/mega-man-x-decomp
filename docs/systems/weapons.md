@@ -50,7 +50,7 @@ It does nothing while `PLAYER_CHARGE_SHOT_COUNT` is non-zero or the health is 0.
 
 ## Firing
 
-The moving states call `player_fire` (restarts the shooting animation) or `player_fire_keep_frame` (switches to it at the current frame and timer) when `PLAYER_SHOT_LEVEL` is non-zero or the shot action was just pressed. A holds the state's shooting animation. Both:
+The moving states call `player_fire` (restarts the shooting animation) or `player_fire_keep_frame` (switches to it at the current frame and timer) when `PLAYER_SHOT_LEVEL` is non-zero or the shot action was just pressed. Both:
 
 1. Stop when `PLAYER_SHOT_COUNT` has reached `PLAYER_SHOT_LIMIT`, when a shot was already fired this frame (`wram_shot_fired_type`, $1F0D, which `objects_update_all` clears every frame), or with slot 4 while a charged shot is alive.
 2. Take a free player shot slot and call `player_shot_pick_type`. Z set on return means no shot. The normal path ends with `TYX`, which sets Z from the slot address (never 0), so every type fires, type 0 (the plain buster shot) included; the two no-shot paths are a charged shot already alive (`LDA #$00`) and a weapon with less than one unit left (the `BIT #$3F00` test of bits 8-13).
@@ -89,4 +89,4 @@ The player shot list is at $1228 (`objects.md`). Its handlers in bank $01, in `a
 
 Shared by them: `player_shot_init` (state 2, attributes from the player's bits 4-6 with palette 4, or 6 for type 1, then `player_shot_place_at_muzzle`), and the common state layout: state 2 flies, state 4 bounces the shot off (X speed reversed, Y speed $300, and +$30 set so it stops hitting), states 6 and 8 end with `shot_spawn_hit_effect`, and leaving the screen deletes the shot. Each delete subtracts one from `PLAYER_SHOT_COUNT` (and from its own counter).
 
-The other types are in bank $03, except type $0D ($02:83B0): 2 (the arm level), 3 (the full charge), 4 (the hadouken, spawned by `player_spawn_hadouken_shot`), 7-$0E and $10-$17 (the Maverick weapons), and $1D (the companion of type 2). Types $0B, $0F and $18 share one handler ($03:9550).
+The other types are in bank $03, except type $0D (`player_shot_type_0d`, $02:83B0): 2 (the arm level), 3 (the full charge), 4 (the hadouken, spawned by `player_spawn_hadouken_shot`), 7-$0E and $10-$17 (the Maverick weapons), and $1D (the companion of type 2). Types $0B, $0F and $18 share one handler ($03:9550).

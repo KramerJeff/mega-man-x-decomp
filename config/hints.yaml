@@ -985,7 +985,6 @@ direct_pages:
   - {at: "$04:98FD", value: 0}
   - {at: "$04:990B", value: 0}
   - {at: "$04:9927", value: 0}
-  - {at: "$04:91DB", value: 0}
   - {at: "$04:932F", value: 0}
   - {at: "$04:9458", value: 0}
   - {at: "$04:9493", value: 0}
