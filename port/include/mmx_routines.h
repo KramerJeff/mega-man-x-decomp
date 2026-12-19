@@ -86,4 +86,32 @@ void object_test_hitbox_overlap(MmxState *s);
 void enemy_test_other_enemies(MmxState *s);
 void object_test_enemy_shots(MmxState *s);
 
+void apu_queue_command_ff(MmxState *s);
+void apu_queue_command_fe(MmxState *s);
+void apu_queue_command_f6(MmxState *s);
+void apu_queue_stop_all(MmxState *s);
+void apu_queue_command_long(MmxState *s);
+void apu_queue_sound(MmxState *s);
+void apu_queue_command(MmxState *s);
+void apu_queue_sound_at_object_long(MmxState *s);
+void apu_queue_sound_long(MmxState *s);
+
+void block_map_offset_at(MmxState *s);
+void block_map_offset_at_long(MmxState *s);
+void block_map_layer2_offset_at(MmxState *s);
+void object_probe_tile_long(MmxState *s);
+void object_probe_tile(MmxState *s);
+void terrain_probe_tile(MmxState *s);
+void block_map_write_long(MmxState *s);
+void block_map_write(MmxState *s);
+void block_map_inc_long(MmxState *s);
+void block_map_inc(MmxState *s);
+
+void object_mark_player_contact_always(MmxState *s);
+void player_test_wall_near(MmxState *s);
+void player_test_wall_right(MmxState *s);
+void player_test_wall_left(MmxState *s);
+void object_floor_slope_class(MmxState *s);
+void object_floor_slope_index(MmxState *s);
+
 #endif
