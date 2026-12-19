@@ -30,4 +30,39 @@ void object_delete(MmxState *s);
 void object_delete_keep_record(MmxState *s);
 void object_delete_clear_2c(MmxState *s);
 
+void object_test_out_of_range(MmxState *s);
+void object_update_visibility_wide(MmxState *s);
+void object_update_visibility(MmxState *s);
+void object_add_sprite_list_0(MmxState *s);
+void object_add_sprite_list_1(MmxState *s);
+void object_add_sprite_list_2(MmxState *s);
+void object_add_sprite_list_3(MmxState *s);
+void object_add_sprite_list_4(MmxState *s);
+void object_add_sprite_list_5(MmxState *s);
+
+void object_anim_advance(MmxState *s);
+void object_anim_start(MmxState *s);
+
+void player_set_sub_state_16(MmxState *s);
+void player_apply_hit_damage(MmxState *s);
+void player_take_damage(MmxState *s);
+void player_set_sub_state_8(MmxState *s);
+void player_freeze(MmxState *s);
+void player_unfreeze(MmxState *s);
+void player_set_sub_state_1c(MmxState *s);
+void player_restore_sub_state_1c(MmxState *s);
+void player_set_sub_state_1e(MmxState *s);
+void player_set_sub_state_46(MmxState *s);
+void player_clear_sub_state(MmxState *s);
+void player_set_sub_state_36(MmxState *s);
+void player_set_sub_state_34(MmxState *s);
+void player_set_sub_state_38(MmxState *s);
+void player_set_sub_state_3c(MmxState *s);
+void player_set_sub_state_3e(MmxState *s);
+void player_set_sub_state_40(MmxState *s);
+void player_set_sub_state_3a(MmxState *s);
+void player_set_sub_state_2e(MmxState *s);
+void player_set_sub_state_30(MmxState *s);
+void player_set_sub_state_32(MmxState *s);
+
 #endif
