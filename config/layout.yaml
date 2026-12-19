@@ -38,6 +38,7 @@ files:
   - {path: objects/boss_defeat.asm, start: boss_defeat_step, end: object_mark_player_contact}
   - {path: objects/platform_and_arc.asm, start: object_mark_player_contact, end: enemy_type_03}
   - {path: enemies/type_03.asm, start: enemy_type_03, end: tile_patch_stage_offsets}
+  - {path: menus/stage_select.asm, start: stage_select_cursor_update, end: ram_write_list_apply_long}
   - {path: player/update.asm, start: player_update, end: player_state_stand}
   - {path: player/states.asm, start: player_state_stand, end: player_fire_keep_frame}
   - {path: weapons/fire.asm, start: player_fire_keep_frame, end: player_anim_step_keep_frame}

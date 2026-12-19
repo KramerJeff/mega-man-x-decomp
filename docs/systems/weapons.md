@@ -119,3 +119,8 @@ Phase 3c wave 17 named the bank $03 shot handlers. They are in `asm/weapons/shot
 | $1D | `player_shot_type_1d` | The companion of type 2; follows the player's position. |
 
 `player_shot_place_at_muzzle_long` is the bank $03 copy of `player_shot_place_at_muzzle`: it puts the shot at the player's position plus the offset from $06:BE39 picked by +$3C, mirrored by the attribute bit 6 of the word at +$10, and returns with `RTL`. Types 3, 8, 9, $0A, $0C, $13 and $15 use it.
+
+## Shot and charge states named in Wave 21
+
+- Charge: `player_charge_wait_hold` ($01:984A).
+- Shots (`weapons/shots.asm`): `player_shot_00_hit_delete` ($01:A2C4), `player_shot_01_state_move` ($01:A395), `player_shot_01_state_hit` ($01:A3CE), `player_shot_01_hit_anim` ($01:A3F6), `player_shot_01_hit_delete` ($01:A407), `player_shot_05_state_init_anim` ($01:A4B9), `player_shot_05_state_delete` ($01:A4C2), `player_shot_06_hit_delete` ($01:A545), `player_shot_1c_state_move` ($01:A676), `player_shot_1c_state_hit` ($01:A6AF), `player_shot_1c_hit_anim` ($01:A6F4), `player_shot_1c_hit_delete` ($01:A705).

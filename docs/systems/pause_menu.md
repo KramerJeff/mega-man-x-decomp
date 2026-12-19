@@ -20,9 +20,9 @@ The weapon menu that opens when the player presses the pause action during a sta
 
 | State | Routine | What it does |
 | --- | --- | --- |
-| 0 | $C43E | Saves $0300-$03FF (the first half of `wram_palette_buffer`) to $7F:C000, clears +$21 and the BG1 scroll shadows, then sets up the menu screen (not studied further). |
-| 2 | $C4C6 | Fades in with `fade_in_steps` (X = 1, Y = 2), then state 4. Calls `pause_armor_parts_show`. |
-| 4 | `pause_menu_state_active` ($C4DB) | Calls `pause_armor_parts_show` each frame, then dispatches `jtbl_00C4E3`: sub-state 0 is `pause_menu_sub_select` ($C4E7 -> `pause_menu_handle_input`, $C67F). |
+| 0 | `pause_menu_state_setup` ($C43E) | Saves $0300-$03FF (the first half of `wram_palette_buffer`) to $7F:C000, clears +$21 and the BG1 scroll shadows, saves HDMA/PPU state and calls `pause_menu_load_screen`. |
+| 2 | `pause_menu_state_fade_in` ($C4C6) | Fades in with `fade_in_steps` (X = 1, Y = 2), then state 4. Calls `pause_armor_parts_show`. |
+| 4 | `pause_menu_state_active` ($C4DB) | Calls `pause_armor_parts_show` each frame, then dispatches `jtbl_00C4E3`: sub-state 0 is `pause_menu_sub_select` ($C4E7 -> `pause_menu_handle_input`, $C67F), sub-state 2 is `pause_menu_sub_use_sub_tank` ($C723, drains the selected sub-tank into `wram_player_health` and redraws both bars). |
 | 6 | `pause_menu_close` ($C4ED) | Queues command $FE with parameter $FF (`apu_queue_command_long`), fades out (plain `fade_out` when +$21 is set, otherwise the fast fade), restores the camera position from +$05/+$08 and continues the close. |
 
 ## Weapon cursor

@@ -252,3 +252,7 @@ Others outside that file: `player_spawn_kick_spark` (the wall kick spark, $1928 
 After Phase 3a the `PLAYER_*` names appeared 288 times in bank $01, 11 in bank $04 and 2 in bank $00 (in `checkpoint_place_object_long`, which bank $01, `stage_start` and `stage_clear_scene_scroll_in` call with D = $0BA8). Wave 16's fields raise `struct operands named` (see `HISTORY.md`).
 
 The title screen reuses $0BA8 and $0E68 as its two sliding layers (`game_modes.md`, `title_layer_update`), but it reaches them with D set at run time, so no `PLAYER_*` name is printed there.
+
+## Sub-state helpers named in Wave 21
+
+- `player_jump_delay_step` ($01:8519), `player_wall_kick_delay_step` ($01:882E), `player_dead_step_done` ($01:8B3A), `player_stage_clear_land_wait` ($01:8C2F), `player_stun_fall_done` ($01:8F32), `player_health_refill_done` ($01:8FBD), `player_hadouken_start` ($01:9022), `player_ending_done` ($01:9185), `player_scene_wait_step` ($01:9195), `player_scene_anim_step` ($01:91E2), `player_teleport_out_start` ($01:91F2), `player_scripted_walk_land_wait` ($01:9343), `player_scripted_walk_done` ($01:93B1), `player_double_tap_wait_first` ($01:9731), `player_hadouken_wait_down` ($01:A06F).
