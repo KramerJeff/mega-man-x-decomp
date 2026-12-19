@@ -325,4 +325,37 @@ void arc_solver_test_x_reach(MmxState *s);
 void arc_solver_flight_time(MmxState *s);
 void arc_solver_lookup_velocity(MmxState *s);
 
+void boss_defeat_step(MmxState *s);
+void boss_defeat_state_hold(MmxState *s);
+void boss_defeat_state_tint_red(MmxState *s);
+void boss_defeat_state_flash_wait(MmxState *s);
+void boss_defeat_state_restore_tint(MmxState *s);
+void boss_defeat_state_flash_white(MmxState *s);
+void boss_defeat_state_fade_to_white(MmxState *s);
+void boss_defeat_state_fade_boss_white(MmxState *s);
+void boss_defeat_state_restore_palette(MmxState *s);
+void boss_defeat_award_weapon(MmxState *s);
+void boss_defeat_state_done(MmxState *s);
+void boss_defeat_spawn_effect(MmxState *s);
+void boss_exit_if_beaten(MmxState *s);
+
+void bg_draw_row_at_offset(MmxState *s);
+void bg2_draw_row_at(MmxState *s);
+void bg2_draw_column_at(MmxState *s);
+void bg1_draw_scroll_edges(MmxState *s);
+void bg2_draw_scroll_edges(MmxState *s);
+void bg_draw_x_moved(MmxState *s);
+void bg_draw_y_moved(MmxState *s);
+void bg_draw_edge_column(MmxState *s);
+void bg_draw_edge_row(MmxState *s);
+void bg_draw_column(MmxState *s);
+void bg_draw_row(MmxState *s);
+void bg_draw_column_queue(MmxState *s);
+void bg_draw_row_queue(MmxState *s);
+void bg1_draw_block_long(MmxState *s);
+void bg1_draw_block(MmxState *s);
+void bg_draw_locate(MmxState *s);
+void bg_draw_select_layer1(MmxState *s);
+void bg_draw_select_layer2(MmxState *s);
+
 #endif

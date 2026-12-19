@@ -51,6 +51,8 @@ add_library(mmx_port STATIC
   src/oam.c
   src/stage.c
   src/platform_and_arc.c
+  src/boss_defeat.c
+  src/bg_draw.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

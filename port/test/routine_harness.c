@@ -2593,6 +2593,167 @@ static bool test_stage_and_platform_arc(Snes *snes, const uint8_t *rom, size_t r
     return true;
 }
 
+static bool test_boss_defeat_and_bg_draw(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    for (uint8_t st = 0; st <= 24u; st += 2u) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0E68u;
+        in.db = 0x7Eu;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w8(&in, 0x0E68u + 0x03u, st);
+        mmx_wram_w16(&in, 0x0E68u + OBJ_X_POS, 0x0140u);
+        mmx_wram_w16(&in, 0x0E68u + OBJ_Y_POS, 0x00C0u);
+        mmx_wram_w8(&in, 0x0E68u + OBJ_ATTR, 0x42u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+        mmx_wram_w8(&in, WRAM_LEVEL_ID, (st == 22u) ? 0x01u : 0x02u);
+        mmx_wram_w8(&in, WRAM_PLAYER_WEAPON, (st == 22u) ? 0x04u : 0x00u);
+        mmx_wram_w8(&in, 0x1E000u, (st == 18u) ? 0x00u : 0x01u);
+        mmx_wram_w8(&in, 0x1E001u, 0x01u);
+        mmx_wram_w16(&in, WRAM_PRNG, 0x2468u);
+        for (uint16_t i = 0; i < 0x200u; i += 2u) {
+            mmx_wram_w16(&in, WRAM_PALETTE_BUFFER + i, (uint16_t)(0x1084u + (i & 0x1Eu)));
+            mmx_wram_w16(&in, 0x1E200u + i, 0x0421u);
+            mmx_wram_w16(&in, 0x1E400u + i, 0x2108u);
+        }
+        if (!run_rom_routine(snes, &in, 0x04A677u, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        boss_defeat_step(&actual);
+        if (!compare_states("boss_defeat_step", &expected, &actual, REG_DP | REG_DB, in.sp) ||
+            (actual.a & 0xFFu) != (expected.a & 0xFFu)) {
+            fprintf(stderr, "FAIL boss_defeat_step: al expected=$%02X actual=$%02X\n",
+                    expected.a & 0xFFu, actual.a & 0xFFu);
+            return false;
+        }
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0E68u;
+    in.db = 0x7Eu;
+    in.m8 = true;
+    in.x8 = true;
+    mmx_wram_w8(&in, 0x0E68u + 0x03u, 22u);
+    mmx_wram_w8(&in, 0x1E000u, 0x01u);
+    mmx_wram_w8(&in, WRAM_LEVEL_ID, 0x09u);
+    if (!run_rom_routine(snes, &in, 0x04A677u, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    boss_defeat_step(&actual);
+    if (!compare_states("boss_defeat_award_sigma", &expected, &actual, REG_DP | REG_DB, in.sp) ||
+        (actual.a & 0xFFu) != (expected.a & 0xFFu)) {
+        fprintf(stderr, "FAIL boss_defeat_award_sigma: al expected=$%02X actual=$%02X\n",
+                expected.a & 0xFFu, actual.a & 0xFFu);
+        return false;
+    }
+
+    for (uint8_t lvl = 1u; lvl <= 10u; lvl += 9u) {
+        init_state(&in, rom, rom_size);
+        in.m8 = true;
+        in.x8 = true;
+        in.db = 0x7Eu;
+        mmx_wram_w8(&in, WRAM_LEVEL_ID, lvl);
+        mmx_wram_w8(&in, WRAM_SUB_TANKS + 3u + (uint16_t)(lvl << 1), 0x40u);
+        if (!run_rom_routine(snes, &in, 0x04AADDu, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        boss_exit_if_beaten(&actual);
+        if (!compare_states("boss_exit_if_beaten", &expected, &actual, REG_A | REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    MmxState stage_base;
+    init_state(&stage_base, rom, rom_size);
+    stage_base.m8 = true;
+    stage_base.x8 = true;
+    stage_base.db = 0x86u;
+    mmx_wram_w8(&stage_base, WRAM_LEVEL_ID, 0x00u);
+    stage_layout_load(&stage_base);
+
+    in = stage_base;
+    in.sp = 0x02FFu;
+    mmx_wram_w16(&in, WRAM_VRAM_WRAM_QUEUE_SIZE, 0x0000u);
+    mmx_wram_w16(&in, WRAM_OBJ_CAMERA_X, 0x0048u);
+    mmx_wram_w16(&in, WRAM_CAMERA_PREV_X, 0x0040u);
+    mmx_wram_w16(&in, WRAM_OBJ_CAMERA_Y, 0x0028u);
+    mmx_wram_w16(&in, WRAM_CAMERA_PREV_Y, 0x0020u);
+    if (!run_rom_routine(snes, &in, 0x00B5D0u, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    bg1_draw_scroll_edges(&actual);
+    if (!compare_states("bg1_draw_scroll_edges", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    in = stage_base;
+    in.sp = 0x02FFu;
+    mmx_wram_w16(&in, WRAM_VRAM_WRAM_QUEUE_SIZE, 0x0000u);
+    mmx_wram_w16(&in, WRAM_BG2_CAMERA_X, 0x0030u);
+    mmx_wram_w16(&in, 0x1EAAu, 0x0038u);
+    mmx_wram_w16(&in, WRAM_BG2_CAMERA_Y, 0x0010u);
+    mmx_wram_w16(&in, 0x1EACu, 0x0018u);
+    if (!run_rom_routine(snes, &in, 0x00B5DEu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    bg2_draw_scroll_edges(&actual);
+    if (!compare_states("bg2_draw_scroll_edges", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    in = stage_base;
+    in.sp = 0x02FFu;
+    mmx_wram_w16(&in, WRAM_VRAM_WRAM_QUEUE_SIZE, 0x0000u);
+    mmx_wram_w16(&in, WRAM_SCRATCH, 0x0060u);
+    mmx_wram_w16(&in, WRAM_SCRATCH + 2u, 0x0040u);
+    if (!run_rom_routine(snes, &in, 0x00B5AAu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    bg2_draw_row_at(&actual);
+    if (!compare_states("bg2_draw_row_at", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    in = stage_base;
+    in.sp = 0x02FFu;
+    mmx_wram_w16(&in, WRAM_VRAM_WRAM_QUEUE_SIZE, 0x0000u);
+    mmx_wram_w16(&in, WRAM_SCRATCH, 0x0060u);
+    mmx_wram_w16(&in, WRAM_SCRATCH + 2u, 0x0040u);
+    if (!run_rom_routine(snes, &in, 0x00B5BDu, false, &expected)) {
+        return false;
+    }
+    actual = in;
+    bg2_draw_column_at(&actual);
+    if (!compare_states("bg2_draw_column_at", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    in = stage_base;
+    in.sp = 0x02FFu;
+    mmx_wram_w16(&in, WRAM_VRAM_WRAM_QUEUE_SIZE, 0x0000u);
+    mmx_wram_w16(&in, WRAM_OBJ_CAMERA_X, 0x0040u);
+    mmx_wram_w16(&in, WRAM_OBJ_CAMERA_Y, 0x0020u);
+    mmx_wram_w16(&in, WRAM_SCRATCH, 0x0080u);
+    mmx_wram_w16(&in, WRAM_SCRATCH + 2u, 0x0060u);
+    if (!run_rom_routine(snes, &in, 0x00B8C1u, true, &expected)) {
+        return false;
+    }
+    actual = in;
+    bg1_draw_block_long(&actual);
+    if (!compare_states("bg1_draw_block_long", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        return false;
+    }
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -2704,6 +2865,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_stage_and_platform_arc(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_boss_defeat_and_bg_draw(snes, rom, rom_size)) {
         failures++;
     }
 
