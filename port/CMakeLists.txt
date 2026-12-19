@@ -39,6 +39,7 @@ add_library(mmx_port STATIC
   src/input.c
   src/checkpoint.c
   src/palette.c
+  src/collision.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

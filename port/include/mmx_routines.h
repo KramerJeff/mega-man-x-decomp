@@ -76,7 +76,14 @@ void ram_write_list_apply(MmxState *s);
 
 void stage_palettes_load_long(MmxState *s);
 void stage_palettes_load(MmxState *s);
+void palette_cycle_start(MmxState *s);
+void palette_cycle_update(MmxState *s);
+void object_queue_sprite_tiles(MmxState *s);
 
 void object_face_player(MmxState *s);
+
+void object_test_hitbox_overlap(MmxState *s);
+void enemy_test_other_enemies(MmxState *s);
+void object_test_enemy_shots(MmxState *s);
 
 #endif
