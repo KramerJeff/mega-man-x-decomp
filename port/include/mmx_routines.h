@@ -65,4 +65,18 @@ void player_set_sub_state_2e(MmxState *s);
 void player_set_sub_state_30(MmxState *s);
 void player_set_sub_state_32(MmxState *s);
 
+void player_pad_update(MmxState *s);
+void player_pad_map_buttons(MmxState *s);
+
+void checkpoint_record_offset(MmxState *s);
+void checkpoint_place_object_long(MmxState *s);
+void checkpoint_place_cameras(MmxState *s);
+void ram_write_list_apply_long(MmxState *s);
+void ram_write_list_apply(MmxState *s);
+
+void stage_palettes_load_long(MmxState *s);
+void stage_palettes_load(MmxState *s);
+
+void object_face_player(MmxState *s);
+
 #endif

@@ -604,6 +604,148 @@ static bool test_player_control(Snes *snes, const uint8_t *rom, size_t rom_size)
     return true;
 }
 
+static bool test_input(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static const uint8_t default_cfg[6] = {0x80, 0x40, 0x20, 0x10, 0x08, 0x04};
+    static const struct {
+        uint8_t a7;
+        uint8_t a8;
+        uint16_t prev_pad;
+    } cases[] = {
+        {0x00, 0x00, 0x0000},
+        {0xFF, 0xFF, 0x0000},
+        {0xC0, 0x8F, 0x0000},
+        {0x3C, 0x5A, 0xFFFF},
+        {0xAA, 0x55, 0x1234},
+    };
+    MmxState in, expected, actual;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0000;
+        in.db = 0x7E;
+        for (uint32_t k = 0; k < 6; k++) {
+            mmx_wram_w8(&in, WRAM_BUTTON_CONFIG + k, default_cfg[k]);
+        }
+        mmx_wram_w8(&in, 0x00A7u, cases[i].a7);
+        mmx_wram_w8(&in, 0x00A8u, cases[i].a8);
+        mmx_wram_w16(&in, WRAM_PLAYER_PAD_DATA, cases[i].prev_pad);
+        if (!run_rom_routine(snes, &in, 0x00E543u, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_pad_update(&actual);
+        if (!compare_states("player_pad_update", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool test_checkpoint(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static const struct {
+        uint8_t level_id;
+        uint8_t checkpoint;
+    } cases[] = {
+        {0x00, 0x00},
+        {0x00, 0x01},
+        {0x01, 0x00},
+        {0x04, 0x01},
+        {0x07, 0x00},
+    };
+    MmxState in, expected, actual;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        mmx_wram_w8(&in, WRAM_LEVEL_ID, cases[i].level_id);
+        mmx_wram_w8(&in, WRAM_CHECKPOINT, cases[i].checkpoint);
+
+        if (!run_rom_routine(snes, &in, 0x00E673u, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        checkpoint_place_object_long(&actual);
+        if (!compare_states("checkpoint_place_object_long", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+            return false;
+        }
+
+        if (!run_rom_routine(snes, &in, 0x00E5F7u, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        checkpoint_place_cameras(&actual);
+        if (!compare_states("checkpoint_place_cameras", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool test_palette(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static const struct {
+        uint8_t level_id;
+        uint8_t variant;
+        uint8_t weap8;
+        uint8_t weap14;
+    } cases[] = {
+        {0x00, 0x00, 0x00, 0x00},
+        {0x01, 0x00, 0x00, 0x00},
+        {0x04, 0x00, 0x00, 0x00},
+        {0x04, 0x00, 0x00, 0x40},
+        {0x06, 0x00, 0x00, 0x00},
+        {0x06, 0x00, 0x40, 0x00},
+    };
+    MmxState in, expected, actual;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        mmx_wram_w8(&in, WRAM_LEVEL_ID, cases[i].level_id);
+        mmx_wram_w8(&in, WRAM_STAGE_PALETTE_VARIANT, cases[i].variant);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY + 8u, cases[i].weap8);
+        mmx_wram_w8(&in, WRAM_WEAPON_ENERGY + 14u, cases[i].weap14);
+        if (!run_rom_routine(snes, &in, 0x00B4DDu, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        stage_palettes_load_long(&actual);
+        if (!compare_states("stage_palettes_load_long", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool test_face_player(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static const struct {
+        uint16_t px;
+        uint16_t ox;
+        uint8_t attr;
+    } cases[] = {
+        {0x0100, 0x0200, 0x00},
+        {0x0200, 0x0100, 0x40},
+        {0x0150, 0x0150, 0x45},
+        {0x0010, 0x0300, 0x83},
+    };
+    MmxState in, expected, actual;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0E68;
+        in.db = 0x7E;
+        mmx_wram_w16(&in, WRAM_PLAYER_X_POS, cases[i].px);
+        mmx_dp_w16(&in, OBJ_X_POS, cases[i].ox);
+        mmx_dp_w8(&in, OBJ_ATTR, cases[i].attr);
+        if (!run_rom_routine(snes, &in, 0x04ACA5u, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        object_face_player(&actual);
+        if (!compare_states("object_face_player", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -649,6 +791,18 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_player_control(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_input(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_checkpoint(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_palette(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_face_player(snes, rom, rom_size)) {
         failures++;
     }
 

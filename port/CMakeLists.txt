@@ -36,6 +36,9 @@ add_library(mmx_port STATIC
   src/visibility.c
   src/animation.c
   src/player_control.c
+  src/input.c
+  src/checkpoint.c
+  src/palette.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
