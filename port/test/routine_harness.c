@@ -1836,6 +1836,81 @@ static bool test_player_effects_and_charge(Snes *snes, const uint8_t *rom, size_
     return true;
 }
 
+static bool test_weapons_fire_and_demo(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    static const struct {
+        uint8_t weapon;
+        uint8_t shot_level;
+        uint8_t dash_mom;
+    } fire_cases[] = {
+        {0x00, 0x00, 0x00},
+        {0x00, 0x00, 0x01},
+        {0x00, 0x02, 0x00},
+        {0x02, 0x00, 0x00},
+        {0x02, 0x04, 0x00},
+    };
+    for (size_t i = 0; i < sizeof(fire_cases) / sizeof(fire_cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0BA8;
+        in.db = 0x86;
+        in.a = 0x0002u;
+        mmx_dp_w8(&in, PLAYER_SHOT_LIMIT, 0x03u);
+        mmx_dp_w8(&in, PLAYER_WEAPON, fire_cases[i].weapon);
+        mmx_dp_w8(&in, PLAYER_SHOT_LEVEL, fire_cases[i].shot_level);
+        mmx_dp_w8(&in, PLAYER_DASH_MOMENTUM, fire_cases[i].dash_mom);
+        mmx_dp_w8(&in, OBJ_ANIM, 0x00u);
+        mmx_dp_w8(&in, OBJ_ANIM_TIMER, 0x05u);
+        mmx_dp_w8(&in, OBJ_ANIM_FLAGS, 0x01u);
+        mmx_wram_w16(&in, WRAM_WEAPON_ENERGY + 0u, 0xDF00u);
+        if (!run_rom_routine(snes, &in, 0x0193B2u, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_fire_keep_frame(&actual);
+        if (!compare_states("player_fire_keep_frame", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+
+        if (!run_rom_routine(snes, &in, 0x019435u, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        player_fire(&actual);
+        if (!compare_states("player_fire", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    init_state(&in, rom, rom_size);
+    in.dp = 0x0000;
+    in.db = 0x7E;
+    mmx_wram_w8(&in, WRAM_DEMO_STATE, 0x00u);
+    mmx_wram_w8(&in, 0x1840Au, 0x11u);
+    mmx_wram_w8(&in, 0x1840Bu, 0x02u);
+    mmx_wram_w8(&in, 0x1840Cu, 0x01u);
+    mmx_wram_w16(&in, 0x18406u, 0x4455u);
+    mmx_wram_w16(&in, 0x1840Du, 0x0010u);
+    mmx_wram_w8(&in, 0x18410u, 0xAAu);
+    mmx_wram_w8(&in, 0x18440u, 0xCFu);
+    mmx_wram_w8(&in, 0x18441u, 0xC4u);
+    mmx_wram_w8(&in, 0x18442u, 0x33u);
+    mmx_wram_w8(&in, 0x18443u, 0x82u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x1234u);
+    for (int step = 0; step < 5; step++) {
+        if (!run_rom_routine(snes, &in, 0x00E2BCu, false, &expected)) {
+            return false;
+        }
+        actual = in;
+        demo_pad_update(&actual);
+        if (!compare_states("demo_pad_update", &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+        in = expected;
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -1932,6 +2007,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_player_effects_and_charge(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_weapons_fire_and_demo(snes, rom, rom_size)) {
         failures++;
     }
 

@@ -93,6 +93,17 @@ void player_charge_wait_hold(MmxState *s);
 void player_charge_level_1(MmxState *s);
 void player_charge_level_2(MmxState *s);
 void player_test_shot_blocked(MmxState *s);
+void player_fire_keep_frame(MmxState *s);
+void player_fire(MmxState *s);
+void player_shot_pick_type(MmxState *s);
+void player_shot_play_sound(MmxState *s);
+void player_shot_spawn_companion(MmxState *s);
+
+void demo_pad_update(MmxState *s);
+void demo_pad_state_init(MmxState *s);
+void demo_pad_state_play(MmxState *s);
+void demo_pad_clear(MmxState *s);
+void demo_load_progress(MmxState *s);
 
 void object_face_player(MmxState *s);
 
