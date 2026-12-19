@@ -3321,6 +3321,92 @@ static bool test_player_states_part2(Snes *snes, const uint8_t *rom, size_t rom_
     return true;
 }
 
+static bool test_weapon_shots_bank_01(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in, expected, actual;
+
+    struct {
+        const char *name;
+        uint32_t addr;
+        void (*fn)(MmxState *);
+        uint8_t type;
+        uint8_t state;
+        uint8_t sub;
+    } cases[] = {
+        { "shot_00_init", 0x81A228u, player_shot_type_00, 0x00u, 0x00u, 0x00u },
+        { "shot_00_move", 0x81A228u, player_shot_type_00, 0x00u, 0x02u, 0x00u },
+        { "shot_00_deflect", 0x81A228u, player_shot_type_00, 0x00u, 0x04u, 0x00u },
+        { "shot_00_hit", 0x81A228u, player_shot_type_00, 0x00u, 0x06u, 0x00u },
+        { "shot_01_init", 0x81A2D2u, player_shot_type_01, 0x01u, 0x00u, 0x00u },
+        { "shot_01_muzzle", 0x81A2D2u, player_shot_type_01, 0x01u, 0x02u, 0x00u },
+        { "shot_01_fly", 0x81A2D2u, player_shot_type_01, 0x01u, 0x02u, 0x02u },
+        { "shot_01_spark", 0x81A2D2u, player_shot_type_01, 0x01u, 0x04u, 0x00u },
+        { "shot_01_hit", 0x81A2D2u, player_shot_type_01, 0x01u, 0x08u, 0x00u },
+        { "shot_01_del", 0x81A2D2u, player_shot_type_01, 0x01u, 0x08u, 0x04u },
+        { "shot_05_init", 0x81A412u, player_shot_type_05, 0x05u, 0x00u, 0x00u },
+        { "shot_05_active", 0x81A412u, player_shot_type_05, 0x05u, 0x02u, 0x00u },
+        { "shot_05_deflect", 0x81A412u, player_shot_type_05, 0x05u, 0x04u, 0x00u },
+        { "shot_05_del", 0x81A412u, player_shot_type_05, 0x05u, 0x08u, 0x00u },
+        { "shot_06_init", 0x81A4CCu, player_shot_type_06, 0x06u, 0x00u, 0x00u },
+        { "shot_06_move", 0x81A4CCu, player_shot_type_06, 0x06u, 0x02u, 0x00u },
+        { "shot_06_deflect", 0x81A4CCu, player_shot_type_06, 0x06u, 0x04u, 0x00u },
+        { "shot_06_hit", 0x81A4CCu, player_shot_type_06, 0x06u, 0x06u, 0x00u },
+        { "shot_1c_init", 0x81A5B6u, player_shot_type_1c, 0x1Cu, 0x00u, 0x00u },
+        { "shot_1c_fly", 0x81A5B6u, player_shot_type_1c, 0x1Cu, 0x02u, 0x02u },
+        { "shot_1c_hit", 0x81A5B6u, player_shot_type_1c, 0x1Cu, 0x08u, 0x00u },
+        { "shot_1c_notify", 0x81A5B6u, player_shot_type_1c, 0x1Cu, 0x08u, 0x02u },
+        { "shot_19_init", 0x81A70Au, player_shot_type_19, 0x19u, 0x00u, 0x00u },
+        { "shot_1b_init", 0x81A75Bu, player_shot_type_1b, 0x1Bu, 0x00u, 0x00u },
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x1228u;
+        in.db = 0x86u;
+        in.m8 = true;
+        in.x8 = true;
+        mmx_wram_w8(&in, 0x1228u + OBJ_ACTIVE, 0x01u);
+        mmx_wram_w8(&in, 0x1228u + OBJ_TYPE, cases[i].type);
+        mmx_wram_w8(&in, 0x1228u + OBJ_STATE, cases[i].state);
+        mmx_wram_w8(&in, 0x1228u + OBJ_SUB_STATE, cases[i].sub);
+        mmx_wram_w16(&in, 0x1228u + OBJ_X_POS, 0x0140u);
+        mmx_wram_w16(&in, 0x1228u + OBJ_Y_POS, 0x00C0u);
+        mmx_wram_w16(&in, 0x1228u + OBJ_X_SPEED, 0x0400u);
+        mmx_wram_w8(&in, 0x1228u + OBJ_ATTR, 0x42u);
+        mmx_wram_w8(&in, 0x1228u + OBJ_ANIM, 0x0Eu);
+        mmx_wram_w16(&in, 0x1228u + OBJ_SPRITE_SET, 0xAAF3u);
+        mmx_wram_w16(&in, 0x1228u + OBJ_SPAWN_FLAG_ADDR, 0x0E68u);
+        mmx_wram_w16(&in, 0x1228u + 0x33u, 0x0150u);
+        mmx_wram_w16(&in, 0x1228u + 0x35u, 0x00C4u);
+        mmx_wram_w16(&in, 0x1228u + 0x38u, 0x0600u);
+        mmx_wram_w8(&in, 0x0E68u + OBJ_ACTIVE, 0x01u);
+        mmx_wram_w8(&in, 0x0E68u + OBJ_TYPE, 0x2Bu);
+        mmx_wram_w16(&in, 0x0E68u + OBJ_X_POS, 0x0120u);
+        mmx_wram_w16(&in, 0x0E68u + OBJ_Y_POS, 0x00B0u);
+        mmx_wram_w8(&in, 0x0E3Fu, 0x01u);
+        mmx_wram_w8(&in, 0x0E27u, 0x50u);
+        mmx_wram_w16(&in, WRAM_RIDE_ARMOR_X_POS, 0x0130u);
+        mmx_wram_w16(&in, WRAM_RIDE_ARMOR_Y_POS, 0x00B8u);
+        mmx_wram_w16(&in, WRAM_PLAYER_X_POS, 0x0100u);
+        mmx_wram_w16(&in, WRAM_PLAYER_Y_POS, 0x00C0u);
+        mmx_wram_w8(&in, 0x0BB9u, 0x42u);
+        mmx_wram_w8(&in, WRAM_PLAYER_SHOT_COUNT, 0x02u);
+        mmx_wram_w8(&in, WRAM_PLAYER_CHARGE_SHOT_COUNT, 0x01u);
+        mmx_wram_w8(&in, WRAM_PLAYER_DASH_SHOT_COUNT, 0x01u);
+        mmx_wram_w16(&in, WRAM_OBJ_CAMERA_X, 0x0080u);
+        mmx_wram_w16(&in, WRAM_OBJ_CAMERA_Y, 0x0040u);
+        if (!run_rom_routine(snes, &in, cases[i].addr, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        cases[i].fn(&actual);
+        if (!compare_states(cases[i].name, &expected, &actual, REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -3444,6 +3530,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_player_states_part2(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_weapon_shots_bank_01(snes, rom, rom_size)) {
         failures++;
     }
 

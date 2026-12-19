@@ -4,6 +4,7 @@ static void add_sprite_list_bucket(MmxState *s, uint8_t bucket) {
     uint8_t count = mmx_wram_r8(s, WRAM_SPRITE_LIST_COUNTS + bucket);
     if (count < 0x20u) {
         uint32_t off = WRAM_SPRITE_LISTS + ((uint32_t)bucket * 64u) + ((uint32_t)count * 2u);
+        s->a = s->dp;
         mmx_wram_w16(s, off, s->dp);
         mmx_wram_w8(s, WRAM_SPRITE_LIST_COUNTS + bucket, (uint8_t)(count + 1u));
     }
