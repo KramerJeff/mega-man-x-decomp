@@ -128,3 +128,8 @@ Phase 3c wave 17 named the bank $03 shot handlers. They are in `asm/weapons/shot
 ## Shot states named in Wave 23
 
 - `player_shot_00_deflect` ($01:A29E), `player_shot_01_state_init` ($01:A32A), `player_shot_01_state_active` ($01:A32E), `player_shot_01_sub_muzzle` ($01:A34A), `player_shot_01_sub_fly` ($01:A377), `player_shot_01_move_spark_init` ($01:A3A3), `player_shot_01_move_spark_wait` ($01:A3BC), `player_shot_01_hit_spark_init` ($01:A3D9), `player_shot_05_state_init` ($01:A422), `player_shot_05_state_deflect` ($01:A4A2), `player_shot_06_state_move` ($01:A514), `player_shot_06_state_deflect` ($01:A525), `player_shot_1c_state_init` ($01:A614), `player_shot_1c_state_active` ($01:A618), `player_shot_1c_sub_muzzle` ($01:A632), `player_shot_1c_sub_fly` ($01:A658), `player_shot_1c_move_spark_init` ($01:A684), `player_shot_1c_move_spark_wait` ($01:A69D), `player_shot_1c_hit_spark_init` ($01:A6BC), `player_shot_1c_hit_notify_parent` ($01:A6DD), `player_shot_1b_follow_parent` ($01:A778).
+
+## Shot and charge states named in Wave 24
+
+- Charge: `player_charge_level_1` ($01:9859), `player_charge_level_2` ($01:988A).
+- Shots: `player_shot_00_state_init` ($01:A238), `player_shot_01_init_step` ($01:A2E6), `player_shot_05_state_active` ($01:A446), `player_shot_06_state_init` ($01:A4DC), `player_shot_1c_init_step` ($01:A5CA), `player_shot_19_state_init` ($01:A719), `player_shot_19_state_active` ($01:A724), `player_shot_1b_state_init` ($01:A76A).

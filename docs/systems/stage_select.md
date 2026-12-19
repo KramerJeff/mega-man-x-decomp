@@ -45,3 +45,7 @@ The other eight are not level entries. Entry 0 (`stage_select_cell_0`, $BFFE), e
 `stage_select_cursor_update` ($01:8000, in `menus/stage_select.asm`, named in Phase 3b wave 16) runs the cursor object at $0E68 with D = $0E68; `stage_select_state_chosen` and the input state call it every frame. Its first state sets the attributes and starts animation 0. After that, whenever $1E4C or $1E4F differs from the camera's last position, it puts the object at the X from `data_06A6B6` + $1E4C and the Y from `data_06A6BA` + $1E4F, snaps it to ($80, $70) with animation 1 when it is within $20 of that point, and otherwise starts animation 0. It then advances the animation and updates visibility.
 
 `stage_select_marker_update` ($01:808F, in `menus/stage_select.asm`, Wave 21) runs the marker object at $1428 (animation $40 script 2): when `$1E4B == 2` and `data_06A6BE[row*4+col]` is non-negative, it places the marker at `(data_06A6CE[idx], data_06A6D6[idx])`, updates visibility, and advances its animation.
+
+## Stage select cursor states named in Wave 24
+
+- `stage_select_cursor_init` ($01:8021), `stage_select_cursor_move` ($01:803D).
