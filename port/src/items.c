@@ -1289,3 +1289,37 @@ void item_type_12(MmxState *s) {
     }
     object_update_visibility(s);
 }
+
+void item_type_11(MmxState *s) {
+    if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
+        mmx_dp_w8(s, OBJ_STATE, 1u);
+        mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 18u));
+        mmx_dp_w8(s, OBJ_ATTR, mmx_wram_r8(s, WRAM_GFX_SET_ATTR + 18u));
+        mmx_dp_w8(s, OBJ_ANIM, 0x14u);
+        s->a = (uint16_t)(s->a & 0xFF00u);
+        object_anim_start(s);
+        mmx_dp_w16(s, OBJ_Y_SPEED, 0u);
+        mmx_dp_w16(s, OBJ_X_SPEED, 0u);
+        mmx_dp_w16(s, OBJ_HITBOX, 0xDB4Eu);
+        mmx_dp_w8(s, OBJ_GRAVITY, 0x40u);
+    }
+    object_apply_accel_down(s);
+    object_collide_terrain(s);
+    if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
+        s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
+        camera_shake_y_start(s);
+        s->a = (uint16_t)((s->a & 0xFF00u) | 0x1Au);
+        apu_queue_sound_long(s);
+        uint16_t vy = mmx_dp_r16(s, OBJ_Y_SPEED);
+        if (((uint16_t)(vy - 0xFE00u) & 0x8000u) == 0u) {
+            mmx_wram_w16(s, 0x002Cu, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - 0x0008u));
+            mmx_wram_w16(s, 0x002Eu, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 0x0008u));
+            s->a = 0x0000u;
+            tile_patch_apply_at(s);
+            object_delete_keep_record(s);
+            return;
+        }
+        mmx_dp_w16(s, OBJ_Y_SPEED, (uint16_t)((uint16_t)(0u - vy) >> 2));
+    }
+    object_update_visibility(s);
+}

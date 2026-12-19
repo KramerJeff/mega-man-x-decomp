@@ -762,3 +762,99 @@ void obj_1928_type_3e(MmxState *s) {
         default: break;
     }
 }
+
+void obj_1928_3c_state_init(MmxState *s) {
+    s->a = (uint16_t)((s->a & 0xFF00u) | 0x07u);
+    object_anim_start(s);
+    mmx_dp_w8(s, OBJ_STATE, 0x02u);
+    object_update_visibility(s);
+}
+
+void obj_1928_3c_state_open(MmxState *s) {
+    if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) == 0u) {
+        object_anim_advance(s);
+        object_update_visibility(s);
+        return;
+    }
+    mmx_dp_w8(s, OBJ_STATE, 0x04u);
+    uint16_t px = (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - 0x0020u);
+    mmx_wram_w16(s, 0x002Cu, px);
+    mmx_dp_w16(s, OBJ_X_SPEED, px);
+    uint16_t py = mmx_dp_r16(s, OBJ_Y_POS);
+    mmx_wram_w16(s, 0x002Eu, py);
+    mmx_dp_w16(s, OBJ_Y_SPEED, py);
+    mmx_dp_w8(s, OBJ_PARAM, 0u);
+    s->a = (uint16_t)(py & 0xFF00u);
+    tile_patch_apply_at(s);
+}
+
+void obj_1928_3c_state_wait_boss(MmxState *s) {
+    uint16_t boss = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
+    if (mmx_wram_r8(s, (uint16_t)(boss + 0x02u)) != 0x0Cu) {
+        return;
+    }
+    s->a = (uint16_t)((s->a & 0xFF00u) | 0x08u);
+    object_anim_start(s);
+    mmx_dp_w8(s, OBJ_STATE, 0x06u);
+    mmx_wram_w16(s, 0x002Cu, mmx_dp_r16(s, OBJ_X_SPEED));
+    mmx_wram_w16(s, 0x002Eu, mmx_dp_r16(s, OBJ_Y_SPEED));
+    mmx_dp_w8(s, OBJ_PARAM, 0x01u);
+    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    tile_patch_apply_at(s);
+    object_update_visibility(s);
+}
+
+void obj_1928_3c_state_close(MmxState *s) {
+    if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) == 0u) {
+        object_anim_advance(s);
+        object_update_visibility(s);
+        return;
+    }
+    object_delete_keep_record(s);
+}
+
+void obj_1928_type_3c(MmxState *s) {
+    switch (mmx_dp_r8(s, OBJ_STATE)) {
+        case 0u: obj_1928_3c_state_init(s); break;
+        case 2u: obj_1928_3c_state_open(s); break;
+        case 4u: obj_1928_3c_state_wait_boss(s); break;
+        case 6u: obj_1928_3c_state_close(s); break;
+        default: break;
+    }
+    uint16_t boss = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
+    if (mmx_wram_r8(s, (uint16_t)(boss + 0x01u)) == 0x06u) {
+        object_delete_keep_record(s);
+    }
+}
+
+void obj_1d08_type_1b(MmxState *s) {
+    if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) == 0u) {
+        mmx_wram_w16(s, 0x002Cu, mmx_dp_r16(s, OBJ_X_POS));
+        mmx_wram_w16(s, 0x002Eu, mmx_dp_r16(s, OBJ_Y_POS));
+        s->a = (uint16_t)((s->a & 0xFF00u) | mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR));
+        tile_patch_apply_at(s);
+    } else {
+        s->a = (uint16_t)((s->a & 0xFF00u) | mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR));
+        tile_patch_apply(s);
+    }
+    if (mmx_dp_r8(s, OBJ_STATE) != 0u) {
+        object_delete_keep_record(s);
+        return;
+    }
+    mmx_dp_w8(s, OBJ_STATE, 1u);
+}
+
+void obj_1d08_type_1b_spawn_long(MmxState *s) {
+    obj_list_1d08_find_free(s);
+    if (s->z) {
+        uint16_t x = s->x;
+        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x1Bu);
+        mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), mmx_wram_r8(s, WRAM_SCRATCH));
+        mmx_wram_w8(s, (uint16_t)(x + 0x0Cu), mmx_wram_r8(s, WRAM_SCRATCH + 1u));
+        mmx_wram_w16(s, (uint16_t)(x + 0x05u), mmx_wram_r16(s, 0x002Cu));
+        mmx_wram_w16(s, (uint16_t)(x + 0x08u), mmx_wram_r16(s, 0x002Eu));
+    }
+    s->m8 = true;
+    s->x8 = true;
+}

@@ -375,3 +375,264 @@ void bg1_draw_block(MmxState *s) {
 void bg1_draw_block_long(MmxState *s) {
     bg1_draw_block(s);
 }
+
+void tile_patch_vram_addr(MmxState *s) {
+    uint16_t sx = mmx_dp_r16(s, WRAM_SCRATCH);
+    uint16_t sy = mmx_dp_r16(s, WRAM_SCRATCH + 2u);
+    uint16_t base = (uint16_t)(((sx & 0x0100u) << 2) + mmx_wram_r16(s, WRAM_BG_DRAW_VRAM_BASE));
+    uint16_t x_off = (uint16_t)((sx & 0x00F0u) >> 3);
+    mmx_dp_w16(s, WRAM_SCRATCH + 14u, x_off);
+    uint16_t addr = (uint16_t)(((sy & 0x00F0u) << 2) + x_off + base);
+    mmx_dp_w16(s, WRAM_SCRATCH + 12u, addr);
+}
+
+void tile_patch_block_on_screen(MmxState *s) {
+    uint16_t cam_x_addr = (mmx_dp_r16(s, 0x28u) == 0u) ? 0x1E4Du : 0x1E8Du;
+    uint16_t cam_y_addr = (mmx_dp_r16(s, 0x28u) == 0u) ? 0x1E50u : 0x1E90u;
+    mmx_dp_w16(s, 0x14u, cam_x_addr);
+    mmx_dp_w16(s, 0x18u, cam_y_addr);
+    uint16_t cx = (uint16_t)(mmx_wram_r16(s, cam_x_addr) + 0x0080u);
+    mmx_dp_w16(s, 0x22u, cx);
+    uint16_t dx = (uint16_t)((uint16_t)((uint16_t)((mmx_dp_r16(s, WRAM_SCRATCH) & 0xFFF0u) + 0x0008u) - cx) + 0x0098u);
+    if (dx >= 0x0130u) {
+        s->z = (dx == 0x0130u);
+        s->c = true;
+        return;
+    }
+    uint16_t cy = (uint16_t)(mmx_wram_r16(s, cam_y_addr) + 0x0070u);
+    mmx_dp_w16(s, 0x22u, cy);
+    uint16_t dy = (uint16_t)((uint16_t)((uint16_t)((mmx_dp_r16(s, WRAM_SCRATCH + 2u) & 0xFFF0u) + 0x0008u) - cy) + 0x0078u);
+    s->z = (dy == 0x00F0u);
+    s->c = (dy >= 0x00F0u);
+}
+
+void tile_patch_track_visible(MmxState *s) {
+    tile_patch_block_on_screen(s);
+    if (!s->z && s->c) {
+        return;
+    }
+    mmx_wram_w16(s, WRAM_BG_DRAW_X, (uint16_t)(mmx_wram_r16(s, WRAM_BG_DRAW_X) + 1u));
+    if (mmx_wram_r16(s, WRAM_BG_DRAW_Y) != 0u) {
+        return;
+    }
+    mmx_wram_w16(s, WRAM_BG_DRAW_Y, 1u);
+    mmx_dp_w16(s, 0x1Cu, mmx_dp_r16(s, 0x24u));
+    tile_patch_vram_addr(s);
+}
+
+void tile_patch_split_row(MmxState *s) {
+    uint16_t cnt = mmx_wram_r16(s, WRAM_BG_DRAW_X);
+    uint16_t vram = mmx_dp_r16(s, WRAM_SCRATCH + 12u);
+    uint16_t end_v = (uint16_t)(((cnt << 1) - 1u) + vram);
+    mmx_dp_w16(s, 0x22u, end_v);
+    uint16_t row_end = (uint16_t)(vram | 0x001Fu);
+    if (row_end >= end_v) {
+        s->c = true;
+        return;
+    }
+    mmx_wram_w16(s, 0x0012u, vram);
+    mmx_wram_w16(s, 0x001Eu, mmx_dp_r16(s, 0x1Cu));
+    uint16_t first = (uint16_t)(((uint16_t)((row_end + 1u) - vram)) >> 1);
+    mmx_wram_w16(s, 0x0026u, first);
+    mmx_wram_w16(s, WRAM_BG_DRAW_X, (uint16_t)(cnt - first));
+    mmx_dp_w16(s, 0x1Cu, (uint16_t)((first << 1) + mmx_dp_r16(s, 0x1Cu)));
+    uint16_t lim = (mmx_dp_r16(s, 0x28u) == 0u) ? 0x5800u : 0x6000u;
+    mmx_dp_w16(s, 0x22u, lim);
+    uint16_t nv = (uint16_t)((vram & 0xFFE0u) + 0x0400u);
+    if (nv >= lim) {
+        nv = (uint16_t)(nv - 0x0800u);
+    }
+    mmx_dp_w16(s, WRAM_SCRATCH + 12u, nv);
+    s->c = false;
+}
+
+void tile_patch_split_column(MmxState *s) {
+    uint16_t cnt = mmx_wram_r16(s, WRAM_BG_DRAW_X);
+    uint16_t vram = mmx_dp_r16(s, WRAM_SCRATCH + 12u);
+    uint16_t end_v = (uint16_t)((((cnt - 1u) << 6) & 0xFFFFu) + vram);
+    mmx_dp_w16(s, 0x22u, end_v);
+    uint16_t col_end = (uint16_t)(vram | 0x03E0u);
+    if (col_end >= end_v) {
+        s->c = true;
+        return;
+    }
+    mmx_wram_w16(s, 0x0012u, vram);
+    mmx_wram_w16(s, 0x001Eu, mmx_dp_r16(s, 0x1Cu));
+    uint16_t first = (uint16_t)(((uint16_t)((col_end + 0x0020u) - vram)) >> 6);
+    mmx_wram_w16(s, 0x0026u, first);
+    mmx_wram_w16(s, WRAM_BG_DRAW_X, (uint16_t)(cnt - first));
+    mmx_dp_w16(s, 0x1Cu, (uint16_t)((first << 1) + mmx_dp_r16(s, 0x1Cu)));
+    mmx_dp_w16(s, WRAM_SCRATCH + 12u, (uint16_t)(vram & 0xFC1Fu));
+    s->c = false;
+}
+
+void tile_patch_copy_block_row(MmxState *s) {
+    uint16_t p24 = mmx_dp_r16(s, 0x24u);
+    uint16_t p14 = mmx_dp_r16(s, 0x14u);
+    uint16_t p18 = mmx_dp_r16(s, 0x18u);
+    uint16_t y = s->y;
+    mmx_wram_w16(s, (uint16_t)(p14 + y), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_wram_w16(s, (uint16_t)(p14 + y + 2u), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_wram_w16(s, (uint16_t)(p18 + y), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_wram_w16(s, (uint16_t)(p18 + y + 2u), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_dp_w16(s, 0x24u, p24);
+    s->y = (uint16_t)(y + 4u);
+}
+
+void tile_patch_copy_block_column(MmxState *s) {
+    uint16_t p24 = mmx_dp_r16(s, 0x24u);
+    uint16_t p14 = mmx_dp_r16(s, 0x14u);
+    uint16_t p18 = mmx_dp_r16(s, 0x18u);
+    uint16_t y = s->y;
+    mmx_wram_w16(s, (uint16_t)(p14 + y), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_wram_w16(s, (uint16_t)(p18 + y), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_wram_w16(s, (uint16_t)(p14 + y + 2u), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_wram_w16(s, (uint16_t)(p18 + y + 2u), bg_read24_u16(s, s->db, p24));
+    p24 = (uint16_t)(p24 + 2u);
+    mmx_dp_w16(s, 0x24u, p24);
+    s->y = (uint16_t)(y + 4u);
+}
+
+void tile_patch_emit_dma(MmxState *s) {
+    uint16_t p14 = (uint16_t)((mmx_wram_r16(s, WRAM_VRAM_WRAM_QUEUE_SIZE) & 0x07FFu) + 0xF000u);
+    mmx_dp_w16(s, 0x14u, p14);
+    uint16_t cnt = mmx_wram_r16(s, WRAM_BG_DRAW_X);
+    uint16_t p18 = (uint16_t)((cnt << 2) + 4u + p14);
+    mmx_dp_w16(s, 0x18u, p18);
+    mmx_dp_w16(s, 0x16u, 0x007Eu);
+    mmx_dp_w16(s, 0x1Au, 0x007Eu);
+    uint8_t flags = mmx_wram_r8(s, WRAM_BG_DRAW_PREV_X);
+    mmx_wram_w8(s, p14, flags);
+    mmx_wram_w8(s, p18, flags);
+    uint16_t vram = mmx_dp_r16(s, WRAM_SCRATCH + 12u);
+    mmx_wram_w16(s, (uint16_t)(p14 + 1u), vram);
+    mmx_wram_w16(s, (uint16_t)(p18 + 1u), (uint16_t)(vram + mmx_dp_r16(s, WRAM_SCRATCH + 8u)));
+    uint8_t len = (uint8_t)((cnt << 2) & 0xFFu);
+    mmx_wram_w8(s, (uint16_t)(p14 + 3u), len);
+    mmx_wram_w8(s, (uint16_t)(p18 + 3u), len);
+    s->y = 4u;
+    uint8_t saved_db = s->db;
+    uint8_t blk_bank = (mmx_dp_r16(s, 0x28u) == 0u)
+        ? mmx_wram_r8(s, WRAM_STAGE_LAYER1_BLOCKS_PTR + 2u)
+        : mmx_wram_r8(s, WRAM_STAGE_LAYER2_BLOCKS_PTR + 2u);
+    while (mmx_wram_r16(s, WRAM_BG_DRAW_X) != 0u) {
+        uint16_t p1c = mmx_dp_r16(s, 0x1Cu);
+        uint16_t blk = mmx_rom_r16(s, 0x84u, p1c);
+        mmx_dp_w16(s, 0x24u, (uint16_t)((blk << 3) + mmx_wram_r16(s, WRAM_BG_DRAW_BLOCK_DATA)));
+        s->db = blk_bank;
+        if (mmx_wram_r16(s, WRAM_BG_DRAW_PREV_Y) != 0u) {
+            tile_patch_copy_block_column(s);
+        } else {
+            tile_patch_copy_block_row(s);
+        }
+        s->db = saved_db;
+        mmx_dp_w16(s, 0x1Cu, (uint16_t)(p1c + 2u));
+        mmx_wram_w16(s, WRAM_BG_DRAW_X, (uint16_t)(mmx_wram_r16(s, WRAM_BG_DRAW_X) - 1u));
+    }
+    mmx_wram_w16(s, WRAM_VRAM_WRAM_QUEUE_SIZE, (uint16_t)((uint16_t)(s->y + p18) - 0xF000u));
+}
+
+void tile_patch_flush_run(MmxState *s) {
+    if ((mmx_dp_r16(s, WRAM_SCRATCH + 8u) & 0x0001u) != 0u) {
+        tile_patch_split_column(s);
+    } else {
+        tile_patch_split_row(s);
+    }
+    if (!s->c) {
+        tile_patch_emit_dma(s);
+        mmx_dp_w16(s, WRAM_SCRATCH + 12u, mmx_wram_r16(s, 0x0012u));
+        mmx_dp_w16(s, 0x1Cu, mmx_wram_r16(s, 0x001Eu));
+        mmx_wram_w16(s, WRAM_BG_DRAW_X, mmx_wram_r16(s, 0x0026u));
+    }
+    tile_patch_emit_dma(s);
+}
+
+void tile_patch_apply_at(MmxState *s) {
+    uint16_t saved_dp = s->dp;
+    uint8_t saved_db = s->db;
+    uint8_t idx = (uint8_t)(s->a & 0xFFu);
+    uint8_t carry = (uint8_t)((idx & 0x80u) != 0u ? 1u : 0u);
+    uint8_t y0 = (uint8_t)(idx << 1);
+    s->db = 0x84u;
+    s->dp = 0x0000u;
+    uint8_t lvl = mmx_wram_r8(s, WRAM_LEVEL_ID);
+    uint8_t x0 = (uint8_t)(y0 + mmx_rom_r8(s, 0x84u, (uint16_t)(0xB8ACu + lvl)) + carry);
+    uint16_t p20 = (uint16_t)(mmx_rom_r8(s, 0x84u, (uint16_t)(0xB8ACu + x0)) |
+                              ((uint16_t)mmx_rom_r8(s, 0x84u, (uint16_t)(0xB8ADu + x0)) << 8));
+    mmx_dp_w16(s, 0x20u, p20);
+    mmx_wram_w16(s, WRAM_BG_DRAW_VRAM_BASE, 0x5000u);
+    mmx_wram_w16(s, WRAM_BG_DRAW_BLOCK_DATA, mmx_wram_r16(s, WRAM_STAGE_LAYER1_BLOCKS_PTR));
+    uint16_t l2_off = 0x0000u;
+    uint8_t hdr0 = mmx_rom_r8(s, 0x84u, p20);
+    if (hdr0 != 0u) {
+        if ((hdr0 & 0x01u) == 0u) {
+            mmx_wram_w16(s, WRAM_BG_DRAW_VRAM_BASE, 0x5800u);
+            mmx_wram_w16(s, WRAM_BG_DRAW_BLOCK_DATA, mmx_wram_r16(s, WRAM_STAGE_LAYER2_BLOCKS_PTR));
+            l2_off = 0x8600u;
+        }
+        mmx_dp_w16(s, 0x28u, l2_off);
+        uint16_t y = 1u;
+        for (;;) {
+            mmx_wram_w16(s, WRAM_BG_DRAW_Y, 0u);
+            mmx_wram_w16(s, WRAM_BG_DRAW_X, 0u);
+            uint16_t step = 0x0020u;
+            mmx_wram_w16(s, WRAM_BG_DRAW_PREV_Y, 0u);
+            uint16_t w = mmx_rom_r16(s, 0x84u, (uint16_t)(p20 + y));
+            uint16_t h = (uint16_t)(w & 0x007Fu);
+            if (h == 0u) {
+                break;
+            }
+            if ((h & 0x0001u) != 0u) {
+                step = 0x0001u;
+                mmx_wram_w16(s, WRAM_BG_DRAW_PREV_Y, 0x0002u);
+            }
+            mmx_dp_w16(s, WRAM_SCRATCH + 8u, step);
+            mmx_dp_w16(s, WRAM_SCRATCH + 10u, (uint16_t)(h >> 1));
+            mmx_wram_w16(s, WRAM_BG_DRAW_PREV_X, (uint16_t)(w & 0x0081u));
+            y++;
+            mmx_dp_w16(s, WRAM_SCRATCH, (uint16_t)(mmx_rom_r16(s, 0x84u, (uint16_t)(p20 + y)) + mmx_dp_r16(s, 0x2Cu)));
+            y = (uint16_t)(y + 2u);
+            mmx_dp_w16(s, WRAM_SCRATCH + 2u, (uint16_t)(mmx_rom_r16(s, 0x84u, (uint16_t)(p20 + y)) + mmx_dp_r16(s, 0x2Eu)));
+            y = (uint16_t)(y + 2u);
+            mmx_dp_w16(s, 0x24u, (uint16_t)(mmx_rom_r16(s, 0x84u, (uint16_t)(p20 + y)) + p20));
+            y = (uint16_t)(y + 2u);
+            for (;;) {
+                if (mmx_dp_r16(s, 0x28u) == 0u) {
+                    block_map_offset_at(s);
+                } else {
+                    block_map_layer2_offset_at(s);
+                }
+                uint16_t moff = (uint16_t)(s->x + mmx_dp_r16(s, 0x28u));
+                uint16_t p24 = mmx_dp_r16(s, 0x24u);
+                mmx_wram_w16(s, WRAM_LAYER1_BLOCK_MAP + (uint32_t)moff, mmx_rom_r16(s, 0x84u, p24));
+                tile_patch_track_visible(s);
+                mmx_dp_w16(s, 0x24u, (uint16_t)(p24 + 2u));
+                uint8_t coff = (uint8_t)mmx_wram_r16(s, WRAM_BG_DRAW_PREV_Y);
+                mmx_dp_w16(s, coff, (uint16_t)(mmx_dp_r16(s, coff) + 0x0010u));
+                uint16_t rem = (uint16_t)(mmx_dp_r16(s, WRAM_SCRATCH + 10u) - 1u);
+                mmx_dp_w16(s, WRAM_SCRATCH + 10u, rem);
+                if (rem == 0u) {
+                    break;
+                }
+            }
+            if (mmx_wram_r16(s, WRAM_BG_DRAW_X) != 0u) {
+                tile_patch_flush_run(s);
+            }
+        }
+    }
+    s->db = saved_db;
+    s->dp = saved_dp;
+}
+
+void tile_patch_apply(MmxState *s) {
+    mmx_wram_w16(s, 0x002Cu, 0u);
+    mmx_wram_w16(s, 0x002Eu, 0u);
+    tile_patch_apply_at(s);
+}

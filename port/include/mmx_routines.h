@@ -916,4 +916,24 @@ void item_12_state_flash(MmxState *s);
 void item_12_state_ascend(MmxState *s);
 void item_12_fill_bg3_map(MmxState *s);
 
+void tile_patch_apply(MmxState *s);
+void tile_patch_apply_at(MmxState *s);
+void tile_patch_track_visible(MmxState *s);
+void tile_patch_block_on_screen(MmxState *s);
+void tile_patch_flush_run(MmxState *s);
+void tile_patch_split_row(MmxState *s);
+void tile_patch_split_column(MmxState *s);
+void tile_patch_emit_dma(MmxState *s);
+void tile_patch_copy_block_row(MmxState *s);
+void tile_patch_copy_block_column(MmxState *s);
+void tile_patch_vram_addr(MmxState *s);
+void item_type_11(MmxState *s);
+void obj_1928_type_3c(MmxState *s);
+void obj_1928_3c_state_init(MmxState *s);
+void obj_1928_3c_state_open(MmxState *s);
+void obj_1928_3c_state_wait_boss(MmxState *s);
+void obj_1928_3c_state_close(MmxState *s);
+void obj_1d08_type_1b(MmxState *s);
+void obj_1d08_type_1b_spawn_long(MmxState *s);
+
 #endif
