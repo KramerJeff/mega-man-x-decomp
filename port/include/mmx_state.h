@@ -1,0 +1,87 @@
+#ifndef MMX_STATE_H
+#define MMX_STATE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define MMX_WRAM_SIZE 0x20000u
+
+#define WRAM_SCRATCH 0x0000u
+#define WRAM_PRNG 0x0BA6u
+
+typedef struct {
+    uint8_t wram[MMX_WRAM_SIZE];
+    const uint8_t *rom;
+    size_t rom_size;
+    uint16_t a;
+    uint16_t x;
+    uint16_t y;
+    uint16_t dp;
+    uint16_t sp;
+    uint8_t db;
+    uint8_t pb;
+    bool c;
+    bool z;
+    bool v;
+    bool n;
+    bool m8;
+    bool x8;
+} MmxState;
+
+static inline uint8_t mmx_wram_r8(const MmxState *s, uint32_t addr) {
+    return s->wram[addr & 0x1FFFFu];
+}
+
+static inline uint16_t mmx_wram_r16(const MmxState *s, uint32_t addr) {
+    uint16_t lo = s->wram[addr & 0x1FFFFu];
+    uint16_t hi = s->wram[(addr + 1u) & 0x1FFFFu];
+    return (uint16_t)(lo | (hi << 8));
+}
+
+static inline void mmx_wram_w8(MmxState *s, uint32_t addr, uint8_t val) {
+    s->wram[addr & 0x1FFFFu] = val;
+}
+
+static inline void mmx_wram_w16(MmxState *s, uint32_t addr, uint16_t val) {
+    s->wram[addr & 0x1FFFFu] = (uint8_t)(val & 0xFFu);
+    s->wram[(addr + 1u) & 0x1FFFFu] = (uint8_t)(val >> 8);
+}
+
+static inline uint8_t mmx_dp_r8(const MmxState *s, uint8_t off) {
+    return s->wram[(uint16_t)(s->dp + off)];
+}
+
+static inline uint16_t mmx_dp_r16(const MmxState *s, uint8_t off) {
+    uint16_t a0 = (uint16_t)(s->dp + off);
+    uint16_t a1 = (uint16_t)(a0 + 1u);
+    return (uint16_t)(s->wram[a0] | ((uint16_t)s->wram[a1] << 8));
+}
+
+static inline void mmx_dp_w8(MmxState *s, uint8_t off, uint8_t val) {
+    s->wram[(uint16_t)(s->dp + off)] = val;
+}
+
+static inline void mmx_dp_w16(MmxState *s, uint8_t off, uint16_t val) {
+    uint16_t a0 = (uint16_t)(s->dp + off);
+    uint16_t a1 = (uint16_t)(a0 + 1u);
+    s->wram[a0] = (uint8_t)(val & 0xFFu);
+    s->wram[a1] = (uint8_t)(val >> 8);
+}
+
+static inline uint8_t mmx_rom_r8(const MmxState *s, uint8_t bank, uint16_t addr) {
+    uint32_t b = bank & 0x7Fu;
+    uint32_t off = (b * 0x8000u) + (addr & 0x7FFFu);
+    if (off >= s->rom_size) {
+        return 0;
+    }
+    return s->rom[off];
+}
+
+static inline uint16_t mmx_rom_r16(const MmxState *s, uint8_t bank, uint16_t addr) {
+    uint16_t lo = mmx_rom_r8(s, bank, addr);
+    uint16_t hi = mmx_rom_r8(s, bank, (uint16_t)(addr + 1u));
+    return (uint16_t)(lo | (hi << 8));
+}
+
+#endif
