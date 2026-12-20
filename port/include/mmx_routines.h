@@ -1066,4 +1066,32 @@ void obj_1928_41_state_prep_move(MmxState *s);
 void obj_1928_41_state_anim(MmxState *s);
 void obj_1928_41_state_slide_x(MmxState *s);
 
+void obj_1928_type_2e(MmxState *s);
+void obj_1928_2e_state_init(MmxState *s);
+void obj_1928_2e_state_setup_layers(MmxState *s);
+void obj_1928_2e_state_active(MmxState *s);
+void obj_1928_2e_state_delete(MmxState *s);
+void obj_1928_2e_beam_tier_1(MmxState *s);
+void obj_1928_2e_beam_tier_2(MmxState *s);
+void obj_1928_2e_beam_tier_3(MmxState *s);
+void obj_1928_2e_beam_close_parent(MmxState *s);
+void obj_1928_2e_build_window_hdma(MmxState *s);
+void obj_1928_2e_find_player_band(MmxState *s);
+void obj_1928_2e_clear_window(MmxState *s);
+void obj_1928_type_34(MmxState *s);
+void obj_1928_type_36(MmxState *s);
+void obj_1928_36_state_active(MmxState *s);
+void obj_1928_type_38(MmxState *s);
+void obj_1928_38_state_emit(MmxState *s);
+void obj_1928_38_state_follow_parent(MmxState *s);
+void obj_1928_38_spawn_spark(MmxState *s);
+void obj_1928_type_39(MmxState *s);
+void obj_1928_type_3a(MmxState *s);
+void obj_1928_3a_state_init(MmxState *s);
+void obj_1928_3a_state_check_zone(MmxState *s);
+void obj_1928_3a_state_fade_in(MmxState *s);
+void obj_1928_3a_state_fade_out(MmxState *s);
+void obj_1928_3a_state_hold(MmxState *s);
+void obj_1928_3a_state_clear_tint(MmxState *s);
+
 #endif
