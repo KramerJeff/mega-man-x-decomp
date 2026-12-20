@@ -6518,6 +6518,108 @@ static bool test_enemy_shots_bank_02_complete(Snes *snes, const uint8_t *rom, si
     return true;
 }
 
+static bool test_boss_flame_mammoth(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_TYPE, 0x0Du);
+    mmx_wram_w8(&in, WRAM_LEVEL_ID, 0x05u);
+    mmx_wram_w8(&in, 0x1F26u, 0x00u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_init_sub0", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x01u);
+    mmx_dp_w8(&in, OBJ_TYPE, 0x0Du);
+    mmx_dp_w8(&in, 0x34u, 0x01u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_init_done", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x06u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0140u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_intro_setup", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x06u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC839u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_jump_init", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x02u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x06u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC839u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    setup_terrain_tile(&in, 0x7000u, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_oil_init", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x06u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC839u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x1234u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    setup_terrain_tile(&in, 0x7000u, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_fire_init", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x06u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x06u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC839u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    setup_terrain_tile(&in, 0x7000u, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "flame_mammoth_conveyor_init", 0x8791A7u, true, &in, boss_flame_mammoth, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -6734,6 +6836,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_enemy_shots_bank_02_complete(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_boss_flame_mammoth(snes, rom, rom_size)) {
         failures++;
     }
 

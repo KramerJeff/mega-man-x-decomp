@@ -355,6 +355,8 @@ void boss_defeat_step(MmxState *s) {
         case 24u: boss_defeat_state_done(s); break;
         default: break;
     }
+    s->z = ((s->a & 0xFFu) == 0u);
+    s->n = ((s->a & 0x80u) != 0u);
 }
 
 void boss_exit_if_beaten(MmxState *s) {
@@ -364,8 +366,12 @@ void boss_exit_if_beaten(MmxState *s) {
         if ((mmx_wram_r8(s, WRAM_SUB_TANKS + 3u + idx) & 0x40u) != 0u) {
             mmx_wram_w8(s, WRAM_STAGE_EXIT, (uint8_t)(mmx_wram_r8(s, WRAM_STAGE_EXIT) + 1u));
             s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+            s->z = false;
+            s->n = false;
             return;
         }
     }
     s->a = (uint16_t)(s->a & 0xFF00u);
+    s->z = true;
+    s->n = false;
 }

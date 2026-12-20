@@ -85,8 +85,9 @@ void object_face_player(MmxState *s) {
     uint8_t attr = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)(~0x40u));
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     uint16_t ox = mmx_dp_r16(s, OBJ_X_POS);
-    if (px >= ox) {
-        attr |= 0x40u;
-    }
+    uint16_t diff = (uint16_t)(px - ox);
+    uint8_t bit = (px >= ox) ? 0x40u : 0x00u;
+    attr |= bit;
     mmx_dp_w8(s, OBJ_ATTR, attr);
+    s->a = (uint16_t)((diff & 0xFF00u) | bit);
 }
