@@ -63,6 +63,7 @@ add_library(mmx_port STATIC
   src/items_bank_01.c
   src/obj_1928_bank_07.c
   src/obj_1d08_bank_02.c
+  src/obj_1d08_banks_03_07_08.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
