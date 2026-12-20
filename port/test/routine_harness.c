@@ -7043,6 +7043,142 @@ static bool test_boss_sting_chameleon(Snes *snes, const uint8_t *rom, size_t rom
     return true;
 }
 
+static bool test_boss_armored_armadillo(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_TYPE, 0x56u);
+    mmx_wram_w8(&in, WRAM_LEVEL_ID, 0x05u);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_init_sub0", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x01u);
+    mmx_dp_w8(&in, OBJ_TYPE, 0x56u);
+    mmx_dp_w8(&in, 0x34u, 0x01u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_wram_w8(&in, WRAM_LEVEL_ID, 0x05u);
+    mmx_wram_w16(&in, WRAM_STAGE_LAYER1_BLOCKS_PTR, 0x8000u);
+    mmx_wram_w8(&in, WRAM_STAGE_LAYER1_BLOCKS_PTR + 2u, 0x86u);
+    mmx_wram_w8(&in, WRAM_GFX_SET_ATTR + 93u, 0x2Bu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_init_done", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x62u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC94Fu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_roll_init", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x02u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x62u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC94Fu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_fire_init", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x62u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC94Fu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_idle_init", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x06u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x62u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC94Fu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_release_init", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x08u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x62u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC94Fu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_shock_init_short", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x08u);
+    mmx_dp_w8(&in, 0x03u, 0x02u);
+    mmx_dp_w8(&in, OBJ_ANIM, 0x62u);
+    mmx_dp_w8(&in, 0x27u, 0x20u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC94Fu);
+    if (!verify_routine(snes, rom, rom_size, "armored_armadillo_shock_init_strip", 0x83B144u, true, &in, boss_armored_armadillo, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1428u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x00u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_shot_04_init_straight", 0x83B93Bu, true, &in, enemy_shot_type_04, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1428u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x03u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0180u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_shot_04_init_spread", 0x83B93Bu, true, &in, enemy_shot_type_04, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -7274,6 +7410,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_boss_sting_chameleon(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_boss_armored_armadillo(snes, rom, rom_size)) {
         failures++;
     }
 
