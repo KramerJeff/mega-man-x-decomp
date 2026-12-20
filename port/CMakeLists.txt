@@ -60,6 +60,7 @@ add_library(mmx_port STATIC
   src/weapon_shots_bank_03.c
   src/password_and_effects.c
   src/items_bank_02.c
+  src/items_bank_01.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
