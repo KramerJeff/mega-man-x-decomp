@@ -5547,6 +5547,97 @@ static bool test_obj_1928_bank_01(Snes *snes, const uint8_t *rom, size_t rom_siz
     return true;
 }
 
+static bool test_obj_1928_bank_03(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.a = 0x0015u;
+    if (!verify_routine(snes, rom, rom_size, "text_box_task_start", 0x80E9D8u, true, &in, text_box_task_start, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x02u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0120u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_28_init", 0x83F40Fu, true, &in, obj_1928_type_28, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_ATTR, 0x40u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0120u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x00A0u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x2468u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_29_init", 0x83F49Du, true, &in, obj_1928_type_29, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x01u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x01u);
+    mmx_dp_w8(&in, OBJ_X_SUB, 0x80u);
+    mmx_dp_w8(&in, OBJ_X_POS, 0x70u);
+    mmx_wram_w8(&in, WRAM_LEVEL_ID, 0x05u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_2a_init", 0x83F51Au, true, &in, obj_1928_type_2a, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    mmx_wram_w8(&in, WRAM_SCRATCH + 0u, 0x80u);
+    mmx_wram_w8(&in, WRAM_SCRATCH + 2u, 0x70u);
+    mmx_wram_w8(&in, WRAM_SCRATCH + 4u, 0x40u);
+    mmx_wram_w8(&in, WRAM_SCRATCH + 6u, 0x20u);
+    mmx_wram_w8(&in, WRAM_SCRATCH + 8u, 0x05u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_2a_spawn_long", 0x83F74Au, true, &in, obj_1928_type_2a_spawn_long, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_44_init", 0x83F781u, true, &in, obj_1928_type_44, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_TYPE, 0x2Bu);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x82u);
+    mmx_wram_w16(&in, WRAM_PRNG, 0x1357u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_2b_init", 0x83F945u, true, &in, obj_1928_type_2b, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_PARAM, 0x01u);
+    mmx_wram_w8(&in, WRAM_GFX_SET_VRAM + 73u, 0x20u);
+    mmx_wram_w8(&in, WRAM_GFX_SET_ATTR + 73u, 0x24u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_2c_init", 0x83F9F4u, true, &in, obj_1928_type_2c, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_wram_w8(&in, WRAM_GFX_SET_VRAM + 38u, 0x20u);
+    mmx_wram_w8(&in, WRAM_GFX_SET_ATTR + 38u, 0x24u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_2d_init", 0x83FA36u, true, &in, obj_1928_type_2d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x1928u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_TYPE, 0x2Fu);
+    mmx_wram_w16(&in, WRAM_PLAYER_X_POS, 0x0500u);
+    mmx_wram_w16(&in, WRAM_PLAYER_Y_POS, 0x0200u);
+    mmx_wram_w16(&in, WRAM_OBJ_CAMERA_X, 0x0400u);
+    mmx_wram_w16(&in, WRAM_CAMERA_PREV_X, 0x0400u);
+    mmx_wram_w16(&in, WRAM_OBJ_CAMERA_Y, 0x0100u);
+    if (!verify_routine(snes, rom, rom_size, "obj_1928_2f_init", 0x83FACFu, true, &in, obj_1928_type_2f, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -5733,6 +5824,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_obj_1928_bank_01(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_obj_1928_bank_03(snes, rom, rom_size)) {
         failures++;
     }
 
