@@ -1046,4 +1046,24 @@ void item_16_state_walk_through(MmxState *s);
 void item_16_state_close(MmxState *s);
 void item_16_write_block_column(MmxState *s);
 
+void enemy_init_common(MmxState *s);
+void player_shot_type_0d(MmxState *s);
+void player_shot_0d_state_init(MmxState *s);
+void player_shot_0d_state_return_init(MmxState *s);
+void player_shot_0d_state_active(MmxState *s);
+void player_shot_0d_sub_fly_out(MmxState *s);
+void player_shot_0d_sub_homing_return(MmxState *s);
+void player_shot_0d_state_delete(MmxState *s);
+void player_shot_0d_speed_from_angle(MmxState *s);
+void player_shot_0d_grab_item(MmxState *s);
+void obj_1928_type_41(MmxState *s);
+void obj_1928_41_state_init(MmxState *s);
+void obj_1928_41_state_start_anim(MmxState *s);
+void obj_1928_41_state_fall(MmxState *s);
+void obj_1928_41_state_land(MmxState *s);
+void obj_1928_41_state_wait(MmxState *s);
+void obj_1928_41_state_prep_move(MmxState *s);
+void obj_1928_41_state_anim(MmxState *s);
+void obj_1928_41_state_slide_x(MmxState *s);
+
 #endif

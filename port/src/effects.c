@@ -197,3 +197,17 @@ void object_spawn_enemy_4a(MmxState *s) {
     s->m8 = true;
     s->x8 = true;
 }
+
+void enemy_init_common(MmxState *s) {
+    mmx_dp_w8(s, OBJ_STATE, 0x02u);
+    mmx_dp_w8(s, 0x28u, 0x03u);
+    uint8_t idx = (uint8_t)((uint8_t)(mmx_dp_r8(s, OBJ_TYPE) - 1u) << 1);
+    mmx_dp_w8(s, OBJ_ANIM, mmx_rom_r8(s, s->db, (uint16_t)(0xA5E4u + idx)));
+    uint8_t gfx = mmx_rom_r8(s, s->db, (uint16_t)(0xA5E5u + idx));
+    mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + gfx));
+    mmx_dp_w8(s, OBJ_ATTR, mmx_wram_r8(s, WRAM_GFX_SET_ATTR + gfx));
+    mmx_dp_w8(s, 0x30u, 0x00u);
+    mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
+    mmx_dp_w16(s, OBJ_Y_SPEED, 0x0000u);
+    mmx_dp_w16(s, OBJ_GRAVITY, 0x0000u);
+}

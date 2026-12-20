@@ -858,3 +858,129 @@ void obj_1d08_type_1b_spawn_long(MmxState *s) {
     s->m8 = true;
     s->x8 = true;
 }
+
+void obj_1928_41_state_init(MmxState *s) {
+    if (mmx_wram_r8(s, 0x1F7Du) != 0u) {
+        return;
+    }
+    if (mmx_wram_r16(s, WRAM_PLAYER_Y_POS) != 0x059Fu) {
+        return;
+    }
+    if ((mmx_wram_r8(s, WRAM_PLAYER_TERRAIN_FLAGS) & 0x04u) == 0u) {
+        return;
+    }
+    mmx_dp_w8(s, OBJ_TYPE, 0x69u);
+    enemy_init_common(s);
+    mmx_dp_w8(s, OBJ_TYPE, 0x41u);
+    mmx_dp_w8(s, OBJ_STATE, 0x02u);
+    player_set_sub_state_1e(s);
+    mmx_wram_w8(s, 0x1F49u, 0x01u);
+    mmx_wram_w8(s, WRAM_PLAYER_FACING, 0x40u);
+}
+
+void obj_1928_41_state_start_anim(MmxState *s) {
+    mmx_wram_w8(s, 0x1F49u, 0x00u);
+    mmx_dp_w8(s, OBJ_STATE, 0x04u);
+    mmx_dp_w16(s, OBJ_Y_SPEED, 0x0000u);
+    mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
+    mmx_dp_w8(s, OBJ_GRAVITY, 0x40u);
+    s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
+    object_anim_start(s);
+    object_update_visibility(s);
+}
+
+void obj_1928_41_state_fall(MmxState *s) {
+    object_apply_accel_down(s);
+    uint16_t y = mmx_dp_r16(s, OBJ_Y_POS);
+    if ((int16_t)(y - 0x059Fu) >= 0) {
+        mmx_dp_w16(s, OBJ_Y_POS, 0x059Bu);
+        mmx_dp_w8(s, OBJ_STATE, 0x06u);
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x04u);
+        s->a = 0x0501u;
+        object_anim_start(s);
+    } else {
+        object_anim_advance(s);
+    }
+    object_update_visibility(s);
+}
+
+void obj_1928_41_state_land(MmxState *s) {
+    uint8_t t = mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR);
+    if (t == 0u) {
+        s->a = (uint16_t)(s->a & 0xFF00u);
+        object_anim_start(s);
+        mmx_dp_w8(s, OBJ_STATE, 0x08u);
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x3Cu);
+    } else {
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, (uint8_t)(t - 1u));
+        object_anim_advance(s);
+    }
+    object_update_visibility(s);
+}
+
+void obj_1928_41_state_wait(MmxState *s) {
+    uint8_t t = mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR);
+    if (t != 0u) {
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, (uint8_t)(t - 1u));
+    } else {
+        enemy_table_find_free(s);
+        uint16_t slot = s->x;
+        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x66u);
+        mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), 0x00u);
+        mmx_wram_w16(s, (uint32_t)(slot + OBJ_X_POS), 0x0882u);
+        mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), 0x04F4u);
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x3Cu);
+        mmx_dp_w8(s, OBJ_STATE, 0x0Au);
+    }
+    object_update_visibility(s);
+}
+
+void obj_1928_41_state_prep_move(MmxState *s) {
+    uint8_t t = mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR);
+    if (t != 0u) {
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, (uint8_t)(t - 1u));
+    } else if ((mmx_wram_r8(s, 0x1F2Cu) & 0x80u) == 0u) {
+        mmx_dp_w8(s, OBJ_STATE, 0x0Cu);
+        mmx_wram_w8(s, 0x1F3Fu, 0x01u);
+        mmx_dp_w16(s, OBJ_X_SPEED, 0x0400u);
+        mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x3Cu);
+    }
+    object_update_visibility(s);
+}
+
+void obj_1928_41_state_anim(MmxState *s) {
+    uint8_t t = mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR);
+    if (t == 0u) {
+        mmx_dp_w8(s, OBJ_STATE, 0x0Eu);
+        s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+        object_anim_start(s);
+        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+    }
+    mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, (uint8_t)(mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR) - 1u));
+    object_anim_advance(s);
+    object_update_visibility(s);
+}
+
+void obj_1928_41_state_slide_x(MmxState *s) {
+    object_apply_speed_x(s);
+    object_anim_advance(s);
+    object_update_visibility(s);
+}
+
+void obj_1928_type_41(MmxState *s) {
+    switch (mmx_dp_r8(s, OBJ_STATE)) {
+        case 0x00u: obj_1928_41_state_init(s); break;
+        case 0x02u: obj_1928_41_state_start_anim(s); break;
+        case 0x04u: obj_1928_41_state_fall(s); break;
+        case 0x06u: obj_1928_41_state_land(s); break;
+        case 0x08u: obj_1928_41_state_wait(s); break;
+        case 0x0Au: obj_1928_41_state_prep_move(s); break;
+        case 0x0Cu: obj_1928_41_state_anim(s); break;
+        case 0x0Eu: obj_1928_41_state_slide_x(s); break;
+        default: break;
+    }
+    if (mmx_wram_r8(s, 0x1F7Du) != 0u || (int16_t)(mmx_dp_r16(s, OBJ_X_POS) - 0x0900u) >= 0) {
+        object_delete_keep_record(s);
+    }
+}
