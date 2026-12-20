@@ -42,6 +42,7 @@
 #define WRAM_PRNG 0x0BA6u
 #define WRAM_PLAYER_SUB_STATE 0x0BAAu
 #define WRAM_PLAYER_STEP 0x0BABu
+#define WRAM_PLAYER_X_SUB 0x0BACu
 #define WRAM_PLAYER_X_POS 0x0BADu
 #define WRAM_PLAYER_Y_POS 0x0BB0u
 #define WRAM_PLAYER_X_SPEED 0x0BC2u
@@ -206,6 +207,7 @@
 #define OBJ_ANIM_STEP 0x14u
 #define OBJ_ANIM 0x16u
 #define OBJ_FRAME 0x17u
+#define OBJ_TILE_BASE 0x18u
 #define OBJ_X_SPEED 0x1Au
 #define OBJ_Y_SPEED 0x1Cu
 #define OBJ_GRAVITY 0x1Eu
