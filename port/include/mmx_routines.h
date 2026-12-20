@@ -1335,4 +1335,33 @@ void obj_1928_20_state_init(MmxState *s);
 void obj_1928_20_state_fall(MmxState *s);
 void obj_1928_20_state_delete(MmxState *s);
 
+void obj_1928_type_21(MmxState *s);
+void obj_1928_21_spawn_obj_1928_09(MmxState *s);
+void obj_1928_type_22(MmxState *s);
+void obj_1928_type_23(MmxState *s);
+void obj_1928_type_24(MmxState *s);
+void obj_1928_type_25(MmxState *s);
+void obj_1928_type_26(MmxState *s);
+void obj_1928_26_state_init(MmxState *s);
+void obj_1928_26_state_follow(MmxState *s);
+void obj_1928_26_state_delete(MmxState *s);
+void obj_1928_type_27(MmxState *s);
+void obj_1928_27_build_hdma_table(MmxState *s);
+void obj_1928_27_write_wave_table(MmxState *s);
+void obj_1928_type_31(MmxState *s);
+void obj_1928_type_32(MmxState *s);
+void obj_1928_32_state_init(MmxState *s);
+void obj_1928_32_state_active(MmxState *s);
+void obj_1928_32_sub_start_anim(MmxState *s);
+void obj_1928_32_sub_step_anim(MmxState *s);
+void obj_1928_32_state_wait_parent(MmxState *s);
+void obj_1928_type_33(MmxState *s);
+void obj_1928_type_37(MmxState *s);
+void obj_1928_37_state_init(MmxState *s);
+void obj_1928_37_state_active(MmxState *s);
+void obj_1928_37_sub_launch(MmxState *s);
+void obj_1928_37_sub_fall(MmxState *s);
+void obj_1928_37_state_delete(MmxState *s);
+void obj_1928_type_3b(MmxState *s);
+
 #endif
