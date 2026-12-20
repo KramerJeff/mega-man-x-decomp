@@ -1889,4 +1889,37 @@ void armored_armadillo_step_back(MmxState *s);
 void armored_armadillo_spawn_armor_pieces(MmxState *s);
 void armored_armadillo_spawn_block_debris(MmxState *s);
 
+void table_7fd000_spread_from_middle(MmxState *s);
+void table_7fd000_spread_8_from_middle(MmxState *s);
+void table_7fd000_clear(MmxState *s);
+void boss_5d(MmxState *s);
+void boss_5d_state_intro_dispatch(MmxState *s);
+void boss_5d_intro_setup(MmxState *s);
+void boss_5d_intro_wait_player(MmxState *s);
+void boss_5d_intro_spawn_parts(MmxState *s);
+void boss_5d_intro_palette_step(MmxState *s);
+void boss_5d_intro_wait_start(MmxState *s);
+void boss_5d_intro_finish(MmxState *s);
+void boss_5d_state_active(MmxState *s);
+void boss_5d_sub_freeze_start(MmxState *s);
+void boss_5d_sub_attack_dispatch(MmxState *s);
+void boss_5d_attack_pick(MmxState *s);
+void boss_5d_attack_spawn_wave(MmxState *s);
+void boss_5d_attack_end(MmxState *s);
+void boss_5d_sub_phase_dispatch(MmxState *s);
+void boss_5d_phase_reset(MmxState *s);
+void boss_5d_phase_step_1(MmxState *s);
+void boss_5d_phase_step_2(MmxState *s);
+void boss_5d_phase_finish(MmxState *s);
+void boss_5d_state_defeat_dispatch(MmxState *s);
+void boss_5d_defeat_init(MmxState *s);
+void boss_5d_defeat_shake(MmxState *s);
+void boss_5d_defeat_clear_table(MmxState *s);
+void boss_5d_defeat_explode(MmxState *s);
+void boss_5d_defeat_fade_exit(MmxState *s);
+void boss_5d_defeat_done(MmxState *s);
+void boss_5d_spawn_part_a(MmxState *s);
+void boss_5d_spawn_part_b(MmxState *s);
+void boss_5d_update_part_coords(MmxState *s);
+
 #endif

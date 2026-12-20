@@ -7179,6 +7179,108 @@ static bool test_boss_armored_armadillo(Snes *snes, const uint8_t *rom, size_t r
     return true;
 }
 
+static bool test_boss_5d(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x02u);
+    mmx_wram_w16(&in, WRAM_PLAYER_X_POS, 0x1420u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_intro_wait_player", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    mmx_wram_w16(&in, 0x1E56u, 0x1400u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_intro_spawn_parts", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x06u);
+    mmx_dp_w8(&in, 0x3Bu, 0x01u);
+    mmx_dp_w8(&in, 0x3Eu, 0x00u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_intro_palette_step", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w16(&in, 0x33u, 0x0EA8u);
+    mmx_dp_w16(&in, 0x35u, 0x0EE8u);
+    mmx_dp_w16(&in, 0x37u, 0x0F28u);
+    mmx_wram_w8(&in, 0x0EA8u + 0x27u, 0x0Au);
+    mmx_wram_w8(&in, 0x0EE8u + 0x27u, 0x0Bu);
+    mmx_wram_w8(&in, 0x0F28u + 0x27u, 0x0Cu);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_attack_pick", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w8(&in, 0x03u, 0x02u);
+    mmx_dp_w16(&in, 0x33u, 0x0EA8u);
+    mmx_dp_w16(&in, 0x35u, 0x0EE8u);
+    mmx_dp_w16(&in, 0x37u, 0x0F28u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_attack_spawn_wave", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x02u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w16(&in, 0x33u, 0x0EA8u);
+    mmx_dp_w16(&in, 0x35u, 0x0EE8u);
+    mmx_dp_w16(&in, 0x37u, 0x0F28u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_phase_reset", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_defeat_clear_table", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x06u);
+    mmx_dp_w8(&in, 0x3Bu, 0xB8u);
+    mmx_dp_w8(&in, 0x3Du, 0x05u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_defeat_explode", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x08u);
+    mmx_wram_w8(&in, WRAM_COLDATA_RED, 0x01u);
+    mmx_wram_w8(&in, WRAM_COLDATA_GREEN, 0x01u);
+    mmx_wram_w8(&in, WRAM_COLDATA_BLUE, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "boss_5d_defeat_fade_exit", 0x88A985u, true, &in, boss_5d, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -7413,6 +7515,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_boss_armored_armadillo(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_boss_5d(snes, rom, rom_size)) {
         failures++;
     }
 
