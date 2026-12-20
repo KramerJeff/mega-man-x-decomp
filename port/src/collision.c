@@ -286,6 +286,8 @@ void enemy_contact_damage(MmxState *s) {
         s->m8 = true;
         s->x8 = true;
         s->a = (uint16_t)(s->a & 0xFF00u);
+        s->z = true;
+        s->n = false;
         return;
     }
     if (mmx_dp_r8(s, OBJ_SCREEN_FLAGS) != 0u && mmx_wram_r8(s, 0x1F0Cu) == 0u) {
@@ -396,6 +398,8 @@ void enemy_take_shot_hit(MmxState *s) {
     s->x8 = true;
     s->v = (ret_v != 0u);
     s->a = (uint16_t)((s->a & 0xFF00u) | ret_a);
+    s->z = (ret_a == 0u);
+    s->n = ((ret_a & 0x80u) != 0u);
 }
 
 void enemy_test_player_shots(MmxState *s) {
@@ -405,6 +409,8 @@ void enemy_test_player_shots(MmxState *s) {
         s->m8 = true;
         s->x8 = true;
         s->a = (uint16_t)(s->a & 0xFF00u);
+        s->z = true;
+        s->n = false;
         return;
     }
     for (uint16_t x = 0x1228u; x < 0x1428u; x = (uint16_t)(x + 0x0040u)) {
@@ -424,6 +430,8 @@ void enemy_test_player_shots(MmxState *s) {
     s->m8 = true;
     s->x8 = true;
     s->a = (uint16_t)(s->a & 0xFF00u);
+    s->z = true;
+    s->n = false;
 }
 
 void object_take_hit_from_fired_shot(MmxState *s) {
