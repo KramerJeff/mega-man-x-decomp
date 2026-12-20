@@ -254,6 +254,8 @@ void enemy_contact_hit_player(MmxState *s) {
     }
     s->x8 = true;
     s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    s->z = false;
+    s->n = false;
 }
 
 void enemy_contact_hit_ride_armor(MmxState *s) {
@@ -279,6 +281,8 @@ void enemy_contact_hit_ride_armor(MmxState *s) {
     mmx_wram_w8(s, 0x0E3Fu, (uint8_t)(hp | 0x80u));
     s->x8 = true;
     s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    s->z = false;
+    s->n = false;
 }
 
 void enemy_contact_damage(MmxState *s) {
@@ -309,6 +313,8 @@ void enemy_contact_damage(MmxState *s) {
     }
     s->x8 = true;
     s->a = (uint16_t)(s->a & 0xFF00u);
+    s->z = true;
+    s->n = false;
 }
 
 void enemy_shot_hit_deflect(MmxState *s) {
