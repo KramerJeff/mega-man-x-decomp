@@ -77,6 +77,7 @@ add_library(mmx_port STATIC
   src/boss_storm_eagle.c
   src/boss_boomer_kuwanger.c
   src/boss_spark_mandrill.c
+  src/boss_sting_chameleon.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
