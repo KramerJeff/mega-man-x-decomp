@@ -72,6 +72,7 @@ add_library(mmx_port STATIC
   src/enemy_shots_bank_07.c
   src/enemy_shots_bank_03.c
   src/enemy_shots_bank_01.c
+  src/enemy_shots_bank_02.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
