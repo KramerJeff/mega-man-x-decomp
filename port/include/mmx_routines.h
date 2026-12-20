@@ -1094,4 +1094,20 @@ void obj_1928_3a_state_fade_out(MmxState *s);
 void obj_1928_3a_state_hold(MmxState *s);
 void obj_1928_3a_state_clear_tint(MmxState *s);
 
+void obj_1d08_type_0e(MmxState *s);
+void obj_1d08_type_0f(MmxState *s);
+void obj_1d08_0f_state_init(MmxState *s);
+void obj_1d08_0f_state_wait_player(MmxState *s);
+void obj_1d08_0f_state_delay(MmxState *s);
+void obj_1d08_0f_state_spawn(MmxState *s);
+void object_test_player_in_range_long(MmxState *s);
+void obj_1d08_0f_spawn_obj_1928_17(MmxState *s);
+void obj_1d08_type_10(MmxState *s);
+void obj_1d08_type_11(MmxState *s);
+void obj_1d08_11_step_from_camera_x(MmxState *s);
+void obj_1d08_type_12(MmxState *s);
+void obj_1d08_type_13(MmxState *s);
+void obj_1d08_type_14(MmxState *s);
+void obj_1d08_type_1e(MmxState *s);
+
 #endif
