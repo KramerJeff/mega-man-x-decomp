@@ -68,11 +68,13 @@ static void mark_visible_and_add(MmxState *s) {
 void object_test_out_of_range(MmxState *s) {
     uint16_t rx = (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - mmx_wram_r16(s, WRAM_OBJ_CAMERA_X) + 0x0040u);
     if (rx >= 0x0180u) {
+        s->a = rx;
         s->c = true;
         s->m8 = true;
         return;
     }
     uint16_t ry = (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y) + 0x0040u);
+    s->a = ry;
     s->c = (ry >= 0x0160u);
     s->m8 = true;
 }

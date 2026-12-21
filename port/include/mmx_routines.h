@@ -2465,4 +2465,31 @@ void enemy_23_reset_trail(MmxState *s);
 void enemy_23_spawn_obj_1928_1a(MmxState *s);
 void enemy_23_spawn_obj_1d08_12(MmxState *s);
 
+void enemy_type_2f(MmxState *s);
+void enemy_2f_state_init(MmxState *s);
+void enemy_2f_state_active(MmxState *s);
+void enemy_2f_sub_wait_dispatch(MmxState *s);
+void enemy_2f_wait_init(MmxState *s);
+void enemy_2f_wait_player_near(MmxState *s);
+void enemy_2f_wait_countdown(MmxState *s);
+void enemy_2f_check_health_3(MmxState *s);
+void enemy_2f_sub_approach_armor(MmxState *s);
+void enemy_2f_sub_board_armor(MmxState *s);
+void enemy_2f_sub_idle(MmxState *s);
+void enemy_2f_sub_turn(MmxState *s);
+void enemy_2f_sub_walk(MmxState *s);
+void enemy_2f_sub_jump_init(MmxState *s);
+void enemy_2f_sub_jump_air(MmxState *s);
+void enemy_2f_sub_dash(MmxState *s);
+void enemy_2f_sub_punch_hold(MmxState *s);
+void enemy_2f_sub_punch_recover(MmxState *s);
+void enemy_2f_sub_fire_dispatch(MmxState *s);
+void enemy_2f_fire_wait(MmxState *s);
+void enemy_2f_fire_start(MmxState *s);
+void enemy_2f_fire_spawn_shot(MmxState *s);
+void enemy_2f_sub_fall(MmxState *s);
+void enemy_2f_sub_land(MmxState *s);
+void enemy_2f_state_die(MmxState *s);
+void enemy_2f_check_ride_armor_exit(MmxState *s);
+
 #endif
