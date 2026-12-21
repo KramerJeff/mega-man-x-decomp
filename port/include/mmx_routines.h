@@ -2525,4 +2525,16 @@ void enemy_4d_spawn_obj_1928_31(MmxState *s);
 void enemy_4d_place_child(MmxState *s);
 void enemy_4d_next_hitbox(MmxState *s);
 
+void enemy_type_37(MmxState *s);
+void enemy_37_state_init(MmxState *s);
+void enemy_37_state_move(MmxState *s);
+void enemy_37_update_window(MmxState *s);
+void enemy_37_window_start(MmxState *s);
+void enemy_37_window_enable(MmxState *s);
+void enemy_37_window_track(MmxState *s);
+void enemy_37_build_window_table(MmxState *s);
+void enemy_37_shrink_window(MmxState *s);
+void enemy_37_release_window(MmxState *s);
+void enemy_37_spawn_obj_1928_30(MmxState *s);
+
 #endif
