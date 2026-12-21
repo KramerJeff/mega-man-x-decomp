@@ -2492,4 +2492,37 @@ void enemy_2f_sub_land(MmxState *s);
 void enemy_2f_state_die(MmxState *s);
 void enemy_2f_check_ride_armor_exit(MmxState *s);
 
+void enemy_type_4d(MmxState *s);
+void enemy_4d_state_init(MmxState *s);
+void enemy_4d_state_active(MmxState *s);
+void enemy_4d_sub_descend(MmxState *s);
+void enemy_4d_sub_wait_trigger(MmxState *s);
+void enemy_4d_sub_open_dispatch(MmxState *s);
+void enemy_4d_open_wait_camera(MmxState *s);
+void enemy_4d_open_start_anim(MmxState *s);
+void enemy_4d_open_wait_anim(MmxState *s);
+void enemy_4d_sub_wait_enter(MmxState *s);
+void enemy_4d_sub_grant_dispatch(MmxState *s);
+void enemy_4d_grant_init(MmxState *s);
+void enemy_4d_grant_wait_light(MmxState *s);
+void enemy_4d_grant_beam_in(MmxState *s);
+void enemy_4d_grant_beam_out(MmxState *s);
+void enemy_4d_grant_spawn_holo(MmxState *s);
+void enemy_4d_grant_charge_pose(MmxState *s);
+void enemy_4d_grant_demo_init(MmxState *s);
+void enemy_4d_grant_demo_step(MmxState *s);
+void enemy_4d_grant_done(MmxState *s);
+void enemy_4d_state_delete(MmxState *s);
+void enemy_4d_spawn_obj_1928_37(MmxState *s);
+void enemy_4d_inc_beam_speed(MmxState *s);
+void enemy_4d_dec_beam_speed(MmxState *s);
+void enemy_4d_spawn_enemy_4e(MmxState *s);
+void enemy_4d_slow_period(MmxState *s);
+void enemy_4d_inc_period(MmxState *s);
+void enemy_4d_spawn_flash(MmxState *s);
+void enemy_4d_spawn_ring_sparks(MmxState *s);
+void enemy_4d_spawn_obj_1928_31(MmxState *s);
+void enemy_4d_place_child(MmxState *s);
+void enemy_4d_next_hitbox(MmxState *s);
+
 #endif
