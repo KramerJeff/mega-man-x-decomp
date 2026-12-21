@@ -7595,6 +7595,122 @@ static bool test_boss_65(Snes *snes, const uint8_t *rom, size_t rom_size) {
     return true;
 }
 
+static bool test_enemy_type_03(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    MmxState in;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    setup_terrain_tile(&in, 0x7000u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x00u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x01u);
+    mmx_wram_w16(&in, WRAM_PLAYER_X_POS, 0x0C30u);
+    mmx_wram_w16(&in, 0x1E56u, 0x0B00u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_intro_setup", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, 0x27u, 0x30u);
+    mmx_dp_w8(&in, 0x33u, 0x80u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C80u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC4CBu);
+    mmx_dp_w16(&in, OBJ_SPRITE_SET, 0x1928u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x01u);
+    mmx_wram_w16(&in, WRAM_PLAYER_X_POS, 0x0C30u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_sub_jump_init", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x06u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, 0x27u, 0x30u);
+    mmx_dp_w8(&in, 0x33u, 0x80u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C70u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC4CBu);
+    mmx_dp_w16(&in, OBJ_SPRITE_SET, 0x1928u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_hover_start", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x08u);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, 0x27u, 0x30u);
+    mmx_dp_w8(&in, 0x33u, 0x80u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C80u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC4CBu);
+    mmx_dp_w16(&in, OBJ_SPRITE_SET, 0x1928u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_rise_start", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x02u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x0Au);
+    mmx_dp_w8(&in, 0x03u, 0x00u);
+    mmx_dp_w8(&in, 0x27u, 0x30u);
+    mmx_dp_w8(&in, 0x33u, 0x80u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C80u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    mmx_dp_w16(&in, OBJ_HITBOX, 0xC4CBu);
+    mmx_dp_w16(&in, OBJ_SPRITE_SET, 0x1928u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_wave_drop_init", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x00u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C80u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_defeat_init", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x04u);
+    mmx_dp_w16(&in, OBJ_TILE_BASE, 0x0002u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C80u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    mmx_wram_w8(&in, WRAM_FRAME_COUNTER_EFFECTIVE, 0x01u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_defeat_stretch", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    setup_shot_b3_env(&in, rom, rom_size, 0x00u, 0x00u, 0x00u);
+    in.dp = 0x0E68u;
+    in.db = 0x86u;
+    mmx_dp_w8(&in, OBJ_ACTIVE, 0x01u);
+    mmx_dp_w8(&in, OBJ_STATE, 0x04u);
+    mmx_dp_w8(&in, OBJ_SUB_STATE, 0x06u);
+    mmx_dp_w16(&in, OBJ_TILE_BASE, 0x0008u);
+    mmx_dp_w16(&in, OBJ_X_POS, 0x0C80u);
+    mmx_dp_w16(&in, OBJ_Y_POS, 0x0340u);
+    if (!verify_routine(snes, rom, rom_size, "enemy_03_defeat_collapse", 0x84AE47u, true, &in, enemy_type_03, 0)) return false;
+
+    return true;
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -7838,6 +7954,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_boss_65(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_enemy_type_03(snes, rom, rom_size)) {
         failures++;
     }
 
