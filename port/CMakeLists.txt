@@ -97,6 +97,8 @@ add_library(mmx_port STATIC
   src/enemy_type_37.c
   src/enemy_type_28.c
   src/enemy_type_0d.c
+  src/enemy_type_1d.c
+  src/enemy_type_22.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
