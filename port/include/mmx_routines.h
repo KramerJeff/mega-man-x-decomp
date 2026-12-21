@@ -2406,4 +2406,34 @@ void enemy_66_aftermath_fade_music(MmxState *s);
 void enemy_66_aftermath_grant_buster(MmxState *s);
 void enemy_66_aftermath_delete(MmxState *s);
 
+void enemy_type_11(MmxState *s);
+void enemy_11_state_init(MmxState *s);
+void enemy_11_state_active(MmxState *s);
+void enemy_11_sub_drop(MmxState *s);
+void enemy_11_sub_charge(MmxState *s);
+void enemy_11_sub_pause(MmxState *s);
+void enemy_11_sub_brake(MmxState *s);
+void enemy_11_state_active_riding(MmxState *s);
+void enemy_11_riding_init(MmxState *s);
+void enemy_11_riding_decel(MmxState *s);
+void enemy_11_riding_accel(MmxState *s);
+void enemy_11_sub_walk(MmxState *s);
+void enemy_11_riding_fall(MmxState *s);
+void enemy_11_state_carried(MmxState *s);
+void enemy_11_carried_init(MmxState *s);
+void enemy_11_check_floor(MmxState *s);
+void enemy_11_sub_fall(MmxState *s);
+void enemy_11_state_explode(MmxState *s);
+void enemy_11_follow_path_down(MmxState *s);
+void enemy_11_follow_path_across(MmxState *s);
+void enemy_11_test_facing_player(MmxState *s);
+void enemy_11_accelerate(MmxState *s);
+void enemy_11_check_defeated(MmxState *s);
+void enemy_11_spawn_pieces(MmxState *s);
+void enemy_11_spawn_pieces_set_0(MmxState *s);
+void enemy_11_spawn_pieces_set_1(MmxState *s);
+void enemy_11_spawn_pieces_set_2(MmxState *s);
+void enemy_11_check_wall_ahead(MmxState *s);
+void enemy_11_state_shake(MmxState *s);
+
 #endif
