@@ -2939,4 +2939,50 @@ void enemy_2d_spawn_obj_1928_10(MmxState *s);
 void enemy_2d_start_rise(MmxState *s);
 void enemy_2d_play_step_sound(MmxState *s);
 
+void enemy_type_27(MmxState *s);
+void enemy_27_state_init(MmxState *s);
+void enemy_27_state_drop_dispatch(MmxState *s);
+void enemy_27_drop_fall(MmxState *s);
+void enemy_27_drop_slide(MmxState *s);
+void enemy_27_state_climb(MmxState *s);
+void enemy_27_state_crawl_dispatch(MmxState *s);
+void enemy_27_crawl_step(MmxState *s);
+void enemy_27_crawl_turn_init(MmxState *s);
+void enemy_27_crawl_turn_wait(MmxState *s);
+void enemy_27_test_in_wall(MmxState *s);
+
+void enemy_type_2a(MmxState *s);
+void enemy_2a_state_init(MmxState *s);
+void enemy_2a_state_idle(MmxState *s);
+void enemy_2a_state_move_a(MmxState *s);
+void enemy_2a_state_move_b(MmxState *s);
+void enemy_2a_state_fall(MmxState *s);
+void enemy_2a_state_burn(MmxState *s);
+void enemy_2a_spawn_pieces(MmxState *s);
+void enemy_2a_collide_terrain(MmxState *s);
+void enemy_2a_init_alt(MmxState *s);
+void enemy_2a_test_crusher_hit(MmxState *s);
+void enemy_2a_spawn_obj_1928_31(MmxState *s);
+
+void enemy_type_20(MmxState *s);
+void enemy_20_state_init(MmxState *s);
+void enemy_20_state_drop_dispatch(MmxState *s);
+void enemy_20_drop_init(MmxState *s);
+void enemy_20_drop_fall(MmxState *s);
+void enemy_20_drop_land_walk(MmxState *s);
+void enemy_20_drop_land_wait(MmxState *s);
+void enemy_20_state_walk_dispatch(MmxState *s);
+void enemy_20_walk_init(MmxState *s);
+void enemy_20_walk_start_anim(MmxState *s);
+void enemy_20_walk_left(MmxState *s);
+void enemy_20_walk_right(MmxState *s);
+void enemy_20_state_wait_jump(MmxState *s);
+void enemy_20_state_jump_dispatch(MmxState *s);
+void enemy_20_jump_init(MmxState *s);
+void enemy_20_jump_launch(MmxState *s);
+void enemy_20_jump_rise(MmxState *s);
+void enemy_20_face_home_or_player(MmxState *s);
+void enemy_20_tick_shot_timer(MmxState *s);
+void enemy_20_maybe_fire_shot_0c(MmxState *s);
+
 #endif

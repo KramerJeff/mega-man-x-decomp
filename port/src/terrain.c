@@ -507,6 +507,7 @@ void terrain_floor_solid(MmxState *s) {
     uint16_t snap = (uint16_t)(mmx_dp_r8(s, WRAM_SCRATCH + 8u) & 0x7Fu);
     uint16_t y = (uint16_t)(snap + mmx_wram_r16(s, obj + OBJ_Y_POS) - y14);
     mmx_wram_w16(s, obj + OBJ_Y_POS, y);
+    s->a = y;
     mmx_wram_w8(s, obj + 0x2Fu, 0u);
     terrain_set_ret8(s, 0x01u);
 }
@@ -526,6 +527,7 @@ static void terrain_slope_up_half_finish(MmxState *s) {
     s->x = obj;
     uint16_t y = (uint16_t)(mmx_dp_r16(s, WRAM_SCRATCH + 10u) + 0x000Fu - mmx_dp_r16(s, WRAM_SCRATCH) - mmx_dp_r16(s, WRAM_SCRATCH + 2u));
     mmx_wram_w16(s, obj + OBJ_Y_POS, y);
+    s->a = y;
     if ((mmx_dp_r8(s, 0x18u) & 0x40u) != 0u) {
         terrain_slope_slide_x(s, obj, 0xFEE0u, 0xFFu);
     }
@@ -567,6 +569,7 @@ static void terrain_slope_down_half_finish(MmxState *s) {
     uint16_t c = (sum > 0xFFFFu) ? 1u : 0u;
     uint16_t y = (uint16_t)((uint16_t)sum - mmx_dp_r16(s, WRAM_SCRATCH + 2u) - (1u - c));
     mmx_wram_w16(s, obj + OBJ_Y_POS, y);
+    s->a = y;
     if ((mmx_dp_r8(s, 0x18u) & 0x40u) != 0u) {
         terrain_slope_slide_x(s, obj, 0x0120u, 0x00u);
     }
@@ -620,6 +623,7 @@ static void terrain_slope_up_quarter_core(MmxState *s, uint8_t base_h) {
     uint16_t tmp = (uint16_t)((uint16_t)sum - mmx_dp_r16(s, WRAM_SCRATCH) - (1u - c));
     uint16_t y = (uint16_t)(tmp - mmx_dp_r16(s, WRAM_SCRATCH + 2u));
     mmx_wram_w16(s, obj + OBJ_Y_POS, y);
+    s->a = y;
     if ((mmx_dp_r8(s, 0x18u) & 0x40u) != 0u) {
         terrain_slope_slide_x(s, obj, 0xFF00u, 0xFFu);
     }
@@ -649,6 +653,7 @@ static void terrain_slope_down_quarter_core(MmxState *s, uint8_t base_h) {
     uint16_t c = (sum > 0xFFFFu) ? 1u : 0u;
     uint16_t y = (uint16_t)((uint16_t)sum - mmx_dp_r16(s, WRAM_SCRATCH + 2u) - (1u - c));
     mmx_wram_w16(s, obj + OBJ_Y_POS, y);
+    s->a = y;
     if ((mmx_dp_r8(s, 0x18u) & 0x40u) != 0u) {
         terrain_slope_slide_x(s, obj, 0x0100u, 0x00u);
     }

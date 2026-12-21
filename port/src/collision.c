@@ -63,6 +63,7 @@ void object_test_hitbox_overlap(MmxState *s) {
         pen_x = (uint16_t)(0u - pen_x);
     }
     mmx_wram_w16(s, WRAM_SCRATCH + 0u, pen_x);
+    s->a = pen_x;
     if (!overlap_x) {
         s->c = false;
         s->m8 = true;
@@ -90,6 +91,7 @@ void object_test_hitbox_overlap(MmxState *s) {
         pen_y = (uint16_t)(0u - pen_y);
     }
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, pen_y);
+    s->a = pen_y;
     s->c = overlap_y;
     s->m8 = true;
 }
@@ -115,11 +117,13 @@ void enemy_test_other_enemies(MmxState *s) {
         object_test_hitbox_overlap(s);
         if (s->c) {
             s->a = (uint16_t)((s->a & 0xFF00u) | mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)));
+            s->z = (s->a & 0xFFu) == 0u;
             mmx_wram_w16(s, WRAM_SCRATCH, x);
             s->x8 = true;
             return;
         }
     }
+    s->a = 0x1228u;
     s->m8 = true;
     s->x8 = true;
     s->z = true;
