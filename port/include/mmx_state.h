@@ -309,4 +309,14 @@ static inline uint16_t mmx_rom_r16(const MmxState *s, uint8_t bank, uint16_t add
     return (uint16_t)(lo | (hi << 8));
 }
 
+static inline uint8_t mmx_bus_r8(const MmxState *s, uint8_t bank, uint16_t addr) {
+    if (bank == 0x7Eu) {
+        return mmx_wram_r8(s, addr);
+    }
+    if (bank == 0x7Fu) {
+        return mmx_wram_r8(s, 0x10000u + addr);
+    }
+    return mmx_rom_r8(s, bank, addr);
+}
+
 #endif

@@ -115,6 +115,32 @@ add_library(mmx_port STATIC
   src/enemy_type_27.c
   src/enemy_type_2a.c
   src/enemy_type_20.c
+  src/enemy_type_01.c
+  src/enemy_type_04.c
+  src/enemy_type_06.c
+  src/enemy_type_08.c
+  src/enemy_type_0b.c
+  src/enemy_type_0e.c
+  src/enemy_type_0f.c
+  src/enemy_type_10.c
+  src/enemy_type_12.c
+  src/enemy_type_13.c
+  src/enemy_type_16.c
+  src/enemy_type_17.c
+  src/enemy_type_18.c
+  src/enemy_type_19.c
+  src/enemy_type_1b.c
+  src/enemy_type_1c.c
+  src/enemy_type_1e.c
+  src/enemy_type_1f.c
+  src/enemy_type_25.c
+  src/enemy_type_29.c
+  src/enemy_type_2e.c
+  src/enemy_type_30.c
+  src/enemy_type_34.c
+  src/enemy_type_35.c
+  src/enemy_type_36.c
+  src/enemy_type_38.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

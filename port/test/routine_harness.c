@@ -10876,6 +10876,8 @@ static bool test_enemy_type_27_2a_20_sweep(Snes *snes, const uint8_t *rom, size_
     return ok;
 }
 
+#include "enemy_sweeps.h"
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
     if (argc > 1) {
@@ -10899,6 +10901,13 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Failed to load ROM into LakeSnes\n");
         free(rom);
         return 1;
+    }
+
+    if (argc > 2) {
+        bool ok = test_enemy_runs(snes, rom, rom_size, argv[2]);
+        snes_free(snes);
+        free(rom);
+        return ok ? 0 : 1;
     }
 
     int failures = 0;
@@ -11182,6 +11191,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (!test_enemy_type_27_2a_20_sweep(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_enemy_runs(snes, rom, rom_size, NULL)) {
         failures++;
     }
 

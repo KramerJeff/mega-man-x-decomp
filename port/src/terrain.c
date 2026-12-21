@@ -1,15 +1,5 @@
 #include "mmx_routines.h"
 
-static uint8_t read_bus24_u8(const MmxState *s, uint8_t bank, uint16_t addr) {
-    if (bank == 0x7Eu) {
-        return mmx_wram_r8(s, addr);
-    }
-    if (bank == 0x7Fu) {
-        return mmx_wram_r8(s, 0x10000u + addr);
-    }
-    return mmx_rom_r8(s, bank, addr);
-}
-
 static void block_map_offset_core(MmxState *s, uint16_t layout_base) {
     mmx_dp_w16(s, 0x10u, layout_base);
     mmx_dp_w16(s, 0x12u, 0x007Eu);
@@ -71,7 +61,7 @@ void terrain_probe_tile(MmxState *s) {
     mmx_wram_w16(s, 0x0010u, col_lo);
     mmx_wram_w16(s, 0x0012u, mmx_wram_r16(s, WRAM_STAGE_COLLISION_PTR + 2u));
 
-    uint8_t tile = read_bus24_u8(s, col_bank, (uint16_t)(col_lo + block_id));
+    uint8_t tile = mmx_bus_r8(s, col_bank, (uint16_t)(col_lo + block_id));
     s->a = (uint16_t)tile;
 
     s->dp = saved_dp;
@@ -154,12 +144,12 @@ void player_test_wall_ahead(MmxState *s) {
 void player_test_ceiling(MmxState *s) {
     uint16_t hb = mmx_dp_r16(s, OBJ_HITBOX);
     uint8_t bank = s->db;
-    uint8_t y6 = read_bus24_u8(s, bank, (uint16_t)(hb + 6u));
-    uint8_t y8 = read_bus24_u8(s, bank, (uint16_t)(hb + 8u));
+    uint8_t y6 = mmx_bus_r8(s, bank, (uint16_t)(hb + 6u));
+    uint8_t y8 = mmx_bus_r8(s, bank, (uint16_t)(hb + 8u));
     mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)(y6 - y8 - 2u));
 
-    uint8_t x5 = read_bus24_u8(s, bank, (uint16_t)(hb + 5u));
-    uint8_t x7 = read_bus24_u8(s, bank, (uint16_t)(hb + 7u));
+    uint8_t x5 = mmx_bus_r8(s, bank, (uint16_t)(hb + 5u));
+    uint8_t x7 = mmx_bus_r8(s, bank, (uint16_t)(hb + 7u));
     const uint8_t xs[3] = { x5, (uint8_t)(x5 + x7), (uint8_t)(x5 - x7) };
 
     uint8_t tile = 0u;
@@ -193,7 +183,7 @@ static void terrain_set_ret8(MmxState *s, uint8_t v) {
 }
 
 static uint8_t terrain_signed_hb5(const MmxState *s, uint16_t obj, uint16_t hb) {
-    uint8_t v = read_bus24_u8(s, s->db, (uint16_t)(hb + 5u));
+    uint8_t v = mmx_bus_r8(s, s->db, (uint16_t)(hb + 5u));
     if ((mmx_wram_r8(s, obj + OBJ_ATTR) & 0x40u) != 0u) {
         v = (uint8_t)(0u - v);
     }
@@ -336,7 +326,7 @@ void terrain_test_walls(MmxState *s) {
     }
     uint16_t hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
     uint8_t px = terrain_signed_hb5(s, obj, hb);
-    uint8_t hw = read_bus24_u8(s, s->db, (uint16_t)(hb + 7u));
+    uint8_t hw = mmx_bus_r8(s, s->db, (uint16_t)(hb + 7u));
     if ((dx & 0x0080u) != 0u) {
         px = (uint8_t)(px - hw);
     } else {
@@ -344,7 +334,7 @@ void terrain_test_walls(MmxState *s) {
     }
     mmx_wram_w8(s, obj + OBJ_PROBE_X, px);
 
-    uint8_t y6 = read_bus24_u8(s, s->db, (uint16_t)(hb + 6u));
+    uint8_t y6 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 6u));
     mmx_wram_w8(s, obj + OBJ_PROBE_Y, y6);
     terrain_wall_probe(s);
     if (!s->z) {
@@ -354,9 +344,9 @@ void terrain_test_walls(MmxState *s) {
     }
 
     hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
-    y6 = read_bus24_u8(s, s->db, (uint16_t)(hb + 6u));
-    uint8_t y8 = read_bus24_u8(s, s->db, (uint16_t)(hb + 8u));
-    uint8_t y9 = read_bus24_u8(s, s->db, (uint16_t)(hb + 9u));
+    y6 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 6u));
+    uint8_t y8 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 8u));
+    uint8_t y9 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 9u));
     mmx_wram_w8(s, obj + OBJ_PROBE_Y, (uint8_t)(y6 - y8 + y9));
     terrain_wall_probe(s);
     if (!s->z) {
@@ -366,9 +356,9 @@ void terrain_test_walls(MmxState *s) {
     }
 
     hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
-    y6 = read_bus24_u8(s, s->db, (uint16_t)(hb + 6u));
-    y8 = read_bus24_u8(s, s->db, (uint16_t)(hb + 8u));
-    y9 = read_bus24_u8(s, s->db, (uint16_t)(hb + 9u));
+    y6 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 6u));
+    y8 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 8u));
+    y9 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 9u));
     mmx_wram_w8(s, obj + OBJ_PROBE_Y, (uint8_t)(y6 + y8 - y9));
     terrain_wall_probe(s);
     s->m8 = false;
@@ -873,21 +863,21 @@ void terrain_test_vertical(MmxState *s) {
 
     if (do_ceiling) {
         uint16_t hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
-        uint8_t y6 = read_bus24_u8(s, s->db, (uint16_t)(hb + 6u));
-        uint8_t y8 = read_bus24_u8(s, s->db, (uint16_t)(hb + 8u));
+        uint8_t y6 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 6u));
+        uint8_t y8 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 8u));
         mmx_wram_w8(s, obj + OBJ_PROBE_Y, (uint8_t)(y6 - y8));
         mmx_wram_w8(s, obj + OBJ_PROBE_X, terrain_signed_hb5(s, obj, hb));
         terrain_ceiling_probe(s);
         if (s->z) {
             hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
             uint8_t x5 = terrain_signed_hb5(s, obj, hb);
-            uint8_t x7 = read_bus24_u8(s, s->db, (uint16_t)(hb + 7u));
+            uint8_t x7 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 7u));
             mmx_wram_w8(s, obj + OBJ_PROBE_X, (uint8_t)(x5 - x7));
             terrain_ceiling_probe(s);
             if (s->z) {
                 hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
                 x5 = terrain_signed_hb5(s, obj, hb);
-                x7 = read_bus24_u8(s, s->db, (uint16_t)(hb + 7u));
+                x7 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 7u));
                 mmx_wram_w8(s, obj + OBJ_PROBE_X, (uint8_t)(x5 + x7));
                 terrain_ceiling_probe(s);
             }
@@ -907,8 +897,8 @@ void terrain_test_vertical(MmxState *s) {
     mmx_dp_w8(s, WRAM_SCRATCH + 8u, (uint8_t)(snap | 0x80u));
 
     uint16_t hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
-    uint8_t y6 = read_bus24_u8(s, s->db, (uint16_t)(hb + 6u));
-    uint8_t y8 = read_bus24_u8(s, s->db, (uint16_t)(hb + 8u));
+    uint8_t y6 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 6u));
+    uint8_t y8 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 8u));
     mmx_wram_w8(s, obj + OBJ_PROBE_Y, (uint8_t)(y6 + y8));
     mmx_wram_w8(s, obj + OBJ_PROBE_X, terrain_signed_hb5(s, obj, hb));
     terrain_floor_probe(s);
@@ -916,13 +906,13 @@ void terrain_test_vertical(MmxState *s) {
         mmx_dp_w8(s, WRAM_SCRATCH + 8u, (uint8_t)(mmx_dp_r8(s, WRAM_SCRATCH + 8u) & 0x7Fu));
         hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
         uint8_t x5 = terrain_signed_hb5(s, obj, hb);
-        uint8_t x7 = read_bus24_u8(s, s->db, (uint16_t)(hb + 7u));
+        uint8_t x7 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 7u));
         mmx_wram_w8(s, obj + OBJ_PROBE_X, (uint8_t)(x5 - x7));
         terrain_floor_probe(s);
         if (s->z) {
             hb = mmx_wram_r16(s, obj + OBJ_HITBOX);
             x5 = terrain_signed_hb5(s, obj, hb);
-            x7 = read_bus24_u8(s, s->db, (uint16_t)(hb + 7u));
+            x7 = mmx_bus_r8(s, s->db, (uint16_t)(hb + 7u));
             mmx_wram_w8(s, obj + OBJ_PROBE_X, (uint8_t)(x5 + x7));
             terrain_floor_probe(s);
         }
