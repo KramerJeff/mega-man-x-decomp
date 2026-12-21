@@ -3280,4 +3280,353 @@ void enemy_38_state_chain_follow(MmxState *s);
 void enemy_38_state_fade(MmxState *s);
 void enemy_38_follow_parent(MmxState *s);
 
+void enemy_type_39(MmxState *s);
+void enemy_39_state_init(MmxState *s);
+void enemy_39_state_wait_trigger(MmxState *s);
+void enemy_39_state_shake(MmxState *s);
+void enemy_39_state_fall(MmxState *s);
+void enemy_39_state_rise(MmxState *s);
+void enemy_39_push_player(MmxState *s);
+
+void enemy_type_3b(MmxState *s);
+void enemy_3b_state_init(MmxState *s);
+void enemy_3b_state_active(MmxState *s);
+void enemy_3b_sub_rise_dispatch(MmxState *s);
+void enemy_3b_rise_init(MmxState *s);
+void enemy_3b_rise_delay(MmxState *s);
+void enemy_3b_rise_step(MmxState *s);
+void enemy_3b_sub_turn_top(MmxState *s);
+void enemy_3b_sub_fall_dispatch(MmxState *s);
+void enemy_3b_fall_init(MmxState *s);
+void enemy_3b_fall_delay(MmxState *s);
+void enemy_3b_fall_step(MmxState *s);
+void enemy_3b_sub_turn_bottom(MmxState *s);
+void enemy_3b_state_delete(MmxState *s);
+void enemy_3b_bounce_vertical(MmxState *s);
+
+void enemy_type_3c(MmxState *s);
+void enemy_3c_state_init(MmxState *s);
+void enemy_3c_state_dispatch(MmxState *s);
+void enemy_3c_part_0_dispatch(MmxState *s);
+void enemy_3c_part_0_wait(MmxState *s);
+void enemy_3c_part_0_open(MmxState *s);
+void enemy_3c_part_0_wait_delete(MmxState *s);
+void enemy_3c_part_1_update(MmxState *s);
+void enemy_3c_part_2_update(MmxState *s);
+void enemy_3c_part_3_update(MmxState *s);
+void enemy_3c_part_4_update(MmxState *s);
+void enemy_3c_part_5_update(MmxState *s);
+void enemy_3c_part_6_update(MmxState *s);
+void enemy_3c_part_7_dispatch(MmxState *s);
+void enemy_3c_part_7_wait(MmxState *s);
+void enemy_3c_part_7_phase_2(MmxState *s);
+void enemy_3c_part_7_phase_6(MmxState *s);
+void enemy_3c_part_7_wait_delete(MmxState *s);
+void enemy_3c_state_delete(MmxState *s);
+
+void enemy_type_3d(MmxState *s);
+void enemy_3d_sub_wait_hit(MmxState *s);
+void enemy_3d_sub_rise_dispatch(MmxState *s);
+void enemy_3d_rise_delay(MmxState *s);
+void enemy_3d_rise_start_shake(MmxState *s);
+void enemy_3d_rise_move(MmxState *s);
+void enemy_3d_sub_stop(MmxState *s);
+void enemy_3d_pick_y_speed(MmxState *s);
+void enemy_3d_check_crush_player(MmxState *s);
+
+void enemy_type_3e(MmxState *s);
+void enemy_3e_state_init(MmxState *s);
+void enemy_3e_state_wait_spawn(MmxState *s);
+void enemy_3e_state_open_anim(MmxState *s);
+void enemy_3e_state_open_wait(MmxState *s);
+void enemy_3e_state_close_anim(MmxState *s);
+void enemy_3e_state_cooldown(MmxState *s);
+void enemy_3e_spawn_obj_1928_38_low(MmxState *s);
+void enemy_3e_spawn_obj_1928_38_mid(MmxState *s);
+void enemy_3e_spawn_debris(MmxState *s);
+void enemy_3e_update_hitbox(MmxState *s);
+
+void enemy_type_3f(MmxState *s);
+void enemy_3f_state_init(MmxState *s);
+void enemy_3f_state_wait(MmxState *s);
+void enemy_3f_state_slide(MmxState *s);
+void enemy_3f_state_flash(MmxState *s);
+void enemy_3f_state_recover(MmxState *s);
+void enemy_3f_push_player(MmxState *s);
+void enemy_3f_spawn_shot_13(MmxState *s);
+
+void enemy_type_40(MmxState *s);
+void enemy_40_state_init(MmxState *s);
+void enemy_40_state_wait_player(MmxState *s);
+void enemy_40_state_active(MmxState *s);
+
+void enemy_type_41(MmxState *s);
+void enemy_41_sub_start_burst(MmxState *s);
+void enemy_41_sub_step_burst(MmxState *s);
+void enemy_41_sub_nop(MmxState *s);
+void enemy_41_sub_explode_init(MmxState *s);
+void enemy_41_sub_explode_step(MmxState *s);
+void enemy_41_sub_explode_nop(MmxState *s);
+void enemy_41_spawn_enemy_29(MmxState *s);
+void enemy_41_spawn_obj_1928_10(MmxState *s);
+void enemy_41_spawn_effects_step(MmxState *s);
+void enemy_41_load_effect_x(MmxState *s);
+void enemy_41_restore_position(MmxState *s);
+void enemy_41_save_position(MmxState *s);
+void enemy_41_check_child_alive(MmxState *s);
+void enemy_41_clear_child(MmxState *s);
+
+void enemy_type_42(MmxState *s);
+void enemy_42_state_init(MmxState *s);
+void enemy_42_state_wait_1(MmxState *s);
+void enemy_42_state_wait_2(MmxState *s);
+void enemy_42_state_cooldown(MmxState *s);
+void enemy_42_spawn_enemy_43(MmxState *s);
+
+void enemy_type_43(MmxState *s);
+void enemy_43_state_init(MmxState *s);
+void enemy_43_test_player_touch(MmxState *s);
+void enemy_43_state_cooldown(MmxState *s);
+void enemy_43_spawn_enemy_01(MmxState *s);
+void enemy_43_trigger_enemy_44(MmxState *s);
+
+void enemy_type_44(MmxState *s);
+void enemy_44_state_init(MmxState *s);
+void enemy_44_state_idle(MmxState *s);
+void enemy_44_state_aim(MmxState *s);
+void enemy_44_pick_angle_dir(MmxState *s);
+void enemy_44_state_fire(MmxState *s);
+
+void enemy_type_45(MmxState *s);
+void enemy_45_state_init(MmxState *s);
+void enemy_45_state_wait(MmxState *s);
+void enemy_45_state_move(MmxState *s);
+
+void enemy_type_46(MmxState *s);
+void enemy_46_sub_init(MmxState *s);
+void enemy_46_sub_explode_step(MmxState *s);
+void enemy_46_sub_nop(MmxState *s);
+void enemy_46_spawn_sparks(MmxState *s);
+
+void enemy_type_47(MmxState *s);
+void enemy_47_state_init(MmxState *s);
+void enemy_47_state_wait(MmxState *s);
+void enemy_47_state_fall(MmxState *s);
+void enemy_47_state_rise(MmxState *s);
+void enemy_47_state_solid_hold(MmxState *s);
+void enemy_47_spawn_effect(MmxState *s);
+void enemy_47_spawn_debris(MmxState *s);
+void enemy_47_spawn_obj_1928_36(MmxState *s);
+
+void enemy_type_48(MmxState *s);
+void enemy_48_state_init(MmxState *s);
+void enemy_48_state_active(MmxState *s);
+void enemy_48_sub_wait_player(MmxState *s);
+void enemy_48_sub_move_dispatch(MmxState *s);
+void enemy_48_move_shake_init(MmxState *s);
+void enemy_48_move_open_anim(MmxState *s);
+void enemy_48_move_script_step(MmxState *s);
+void enemy_48_sub_collapse_dispatch(MmxState *s);
+void enemy_48_collapse_init(MmxState *s);
+void enemy_48_collapse_wait(MmxState *s);
+void enemy_48_collapse_patch_step(MmxState *s);
+void enemy_48_collapse_load_gfx(MmxState *s);
+void enemy_48_collapse_spawn_boss(MmxState *s);
+void enemy_48_state_delete(MmxState *s);
+void enemy_48_load_script_step(MmxState *s);
+void enemy_48_spawn_smoke_burst(MmxState *s);
+void enemy_48_spawn_debris_pair(MmxState *s);
+void enemy_48_place_child_random(MmxState *s);
+void enemy_48_clear_other_enemies(MmxState *s);
+
+void enemy_type_4a(MmxState *s);
+
+void enemy_type_4b(MmxState *s);
+void enemy_4b_state_init(MmxState *s);
+void enemy_4b_state_active(MmxState *s);
+void enemy_4b_sub_wait_spawn(MmxState *s);
+void enemy_4b_sub_aim(MmxState *s);
+void enemy_4b_sub_warn(MmxState *s);
+void enemy_4b_sub_rise(MmxState *s);
+void enemy_4b_sub_sink(MmxState *s);
+void enemy_4b_state_delete(MmxState *s);
+void enemy_4b_spawn_warning(MmxState *s);
+void enemy_4b_spawn_splash(MmxState *s);
+void enemy_4b_check_contact(MmxState *s);
+void enemy_4b_check_bottom(MmxState *s);
+
+void enemy_type_4c(MmxState *s);
+void enemy_4c_state_init(MmxState *s);
+void enemy_4c_state_open(MmxState *s);
+void enemy_4c_state_fire(MmxState *s);
+void enemy_4c_state_cooldown(MmxState *s);
+void enemy_4c_spawn_shot_1f(MmxState *s);
+
+void enemy_type_4e(MmxState *s);
+void enemy_4e_state_init(MmxState *s);
+void enemy_4e_state_active(MmxState *s);
+void enemy_4e_step_anim(MmxState *s);
+void enemy_4e_state_delete(MmxState *s);
+void enemy_4e_grant_upgrade_0(MmxState *s);
+void enemy_4e_grant_upgrade_1(MmxState *s);
+void enemy_4e_grant_upgrade_2(MmxState *s);
+void enemy_4e_grant_upgrade_3(MmxState *s);
+
+void enemy_type_4f(MmxState *s);
+void enemy_4f_state_init(MmxState *s);
+void enemy_4f_state_patrol(MmxState *s);
+void enemy_4f_state_attack_dispatch(MmxState *s);
+void enemy_4f_attack_init(MmxState *s);
+void enemy_4f_attack_anim_a(MmxState *s);
+void enemy_4f_attack_anim_b(MmxState *s);
+void enemy_4f_attack_hold(MmxState *s);
+void enemy_4f_attack_recover(MmxState *s);
+void enemy_4f_try_start_attack(MmxState *s);
+void enemy_4f_roll_attack(MmxState *s);
+void enemy_4f_turn_at_range(MmxState *s);
+
+void enemy_type_50(MmxState *s);
+void enemy_50_state_init(MmxState *s);
+void enemy_50_state_idle(MmxState *s);
+void enemy_50_state_turn(MmxState *s);
+void enemy_50_spawn_shot_13(MmxState *s);
+void enemy_50_spawn_muzzle_smoke(MmxState *s);
+void enemy_50_check_facing_player(MmxState *s);
+void enemy_50_check_aim_angle(MmxState *s);
+void enemy_50_spawn_obj_1928_38(MmxState *s);
+void enemy_50_spawn_debris(MmxState *s);
+
+void enemy_type_51(MmxState *s);
+void enemy_51_state_init(MmxState *s);
+void enemy_51_state_wait(MmxState *s);
+void enemy_51_state_jump(MmxState *s);
+void enemy_51_state_fire(MmxState *s);
+void enemy_51_jump_toward_player(MmxState *s);
+void enemy_51_set_jump_x_speed(MmxState *s);
+void enemy_51_check_home_range(MmxState *s);
+void enemy_51_roll_action(MmxState *s);
+void enemy_51_spawn_shot_22(MmxState *s);
+void enemy_51_reset_to_wait(MmxState *s);
+
+void enemy_type_53(MmxState *s);
+void enemy_53_state_init(MmxState *s);
+void enemy_53_state_aim(MmxState *s);
+void enemy_53_state_fire(MmxState *s);
+void enemy_53_spawn_shot_23(MmxState *s);
+
+void enemy_type_54(MmxState *s);
+void enemy_54_state_init(MmxState *s);
+void enemy_54_state_active(MmxState *s);
+void enemy_54_sub_fall(MmxState *s);
+void enemy_54_sub_roll(MmxState *s);
+void enemy_54_state_shatter(MmxState *s);
+
+void enemy_type_55(MmxState *s);
+
+void enemy_type_56(MmxState *s);
+void enemy_56_state_init(MmxState *s);
+void enemy_56_state_aim(MmxState *s);
+void enemy_56_state_fly(MmxState *s);
+
+void enemy_type_57(MmxState *s);
+void enemy_57_state_init(MmxState *s);
+void enemy_57_state_wait(MmxState *s);
+void enemy_57_state_active(MmxState *s);
+void enemy_57_state_cooldown(MmxState *s);
+void enemy_57_state_die(MmxState *s);
+void enemy_57_spawn_large_debris(MmxState *s);
+void enemy_57_spawn_small_debris(MmxState *s);
+
+void enemy_type_58(MmxState *s);
+void enemy_58_state_init(MmxState *s);
+void enemy_58_state_follow_platform(MmxState *s);
+void enemy_58_state_fire(MmxState *s);
+void enemy_58_start_fire(MmxState *s);
+void enemy_58_spawn_smoke(MmxState *s);
+
+void enemy_type_59(MmxState *s);
+void enemy_59_state_init(MmxState *s);
+void enemy_59_state_idle(MmxState *s);
+void enemy_59_state_move_up(MmxState *s);
+void enemy_59_state_move_down(MmxState *s);
+void enemy_59_state_pause_fire(MmxState *s);
+void enemy_59_state_wait_player_off(MmxState *s);
+void enemy_59_state_drop(MmxState *s);
+void enemy_59_state_grounded(MmxState *s);
+void enemy_59_state_return_home(MmxState *s);
+void enemy_59_enter_state_8(MmxState *s);
+void enemy_59_spawn_enemy_58(MmxState *s);
+void enemy_59_spawn_enemy_5a(MmxState *s);
+void enemy_59_clear_children(MmxState *s);
+
+void enemy_type_5a(MmxState *s);
+void enemy_5a_state_init(MmxState *s);
+void enemy_5a_state_follow(MmxState *s);
+void enemy_5a_spawn_child(MmxState *s);
+
+void enemy_type_5b(MmxState *s);
+void enemy_5b_state_init(MmxState *s);
+void enemy_5b_state_idle(MmxState *s);
+void enemy_5b_state_alert(MmxState *s);
+void enemy_5b_state_fire(MmxState *s);
+void enemy_5b_test_facing_away(MmxState *s);
+
+void enemy_type_5c(MmxState *s);
+void enemy_5c_state_init(MmxState *s);
+void enemy_5c_state_active(MmxState *s);
+void enemy_5c_sub_idle(MmxState *s);
+void enemy_5c_sub_charge_sfx(MmxState *s);
+void enemy_5c_sub_open(MmxState *s);
+void enemy_5c_sub_close(MmxState *s);
+void enemy_5c_state_delete(MmxState *s);
+
+void enemy_type_5f(MmxState *s);
+void enemy_5f_state_init(MmxState *s);
+void enemy_5f_state_active(MmxState *s);
+void enemy_5f_sub_idle(MmxState *s);
+void enemy_5f_sub_rise_dispatch(MmxState *s);
+void enemy_5f_rise_init(MmxState *s);
+void enemy_5f_rise_windup(MmxState *s);
+void enemy_5f_rise_move(MmxState *s);
+void enemy_5f_sub_attack(MmxState *s);
+void enemy_5f_sub_sink_dispatch(MmxState *s);
+void enemy_5f_sink_init(MmxState *s);
+void enemy_5f_sink_move(MmxState *s);
+void enemy_5f_sink_end(MmxState *s);
+void enemy_5f_state_die(MmxState *s);
+void enemy_5f_spawn_effect(MmxState *s);
+
+void enemy_type_60(MmxState *s);
+void enemy_60_state_init(MmxState *s);
+void enemy_60_state_active(MmxState *s);
+void enemy_60_sub_patrol_dispatch(MmxState *s);
+void enemy_60_patrol_init_a(MmxState *s);
+void enemy_60_patrol_move_a(MmxState *s);
+void enemy_60_patrol_init_b(MmxState *s);
+void enemy_60_patrol_move_b(MmxState *s);
+void enemy_60_sub_trigger_state(MmxState *s);
+void enemy_60_sub_step_a(MmxState *s);
+void enemy_60_sub_step_b(MmxState *s);
+void enemy_60_state_delete(MmxState *s);
+void enemy_60_check_player_contact(MmxState *s);
+void enemy_60_push_player_x(MmxState *s);
+void enemy_60_apply_tile_patch(MmxState *s);
+
+void enemy_type_64(MmxState *s);
+void enemy_64_state_init(MmxState *s);
+void enemy_64_state_wait_flag(MmxState *s);
+void enemy_64_state_delay_break(MmxState *s);
+void enemy_64_state_shatter(MmxState *s);
+
+void enemy_type_68(MmxState *s);
+void enemy_68_state_init(MmxState *s);
+void enemy_68_state_active(MmxState *s);
+
+void enemy_type_6a(MmxState *s);
+void enemy_6a_state_init(MmxState *s);
+void enemy_6a_state_windup(MmxState *s);
+void enemy_6a_state_rise(MmxState *s);
+void enemy_6a_state_fall(MmxState *s);
+void enemy_6a_state_slide(MmxState *s);
+
 #endif

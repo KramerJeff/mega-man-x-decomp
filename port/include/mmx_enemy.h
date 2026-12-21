@@ -126,6 +126,84 @@ static inline void enemy_remember_palette(MmxState *s, uint8_t off) {
     mmx_dp_w8(s, off, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x0Eu));
 }
 
+static inline uint16_t enemy_spawn(MmxState *s, uint8_t type) {
+    uint16_t slot = s->x;
+    wram_inc8(s, slot);
+    mmx_wram_w8(s, slot + 0x0Au, type);
+    return slot;
+}
+
+static inline void enemy_place(MmxState *s, uint16_t slot, uint16_t dx, uint16_t dy) {
+    mmx_wram_w16(s, slot + 0x05u, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) + dx));
+    mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + dy));
+}
+
+static inline uint16_t enemy_random(MmxState *s, uint16_t mask) {
+    prng_next(s);
+    return (uint16_t)(s->a & mask);
+}
+
+static inline bool enemy_overlaps_player(MmxState *s) {
+    s->x = 0x0BA8u;
+    object_test_hitbox_overlap(s);
+    return s->c;
+}
+
+static inline uint8_t enemy_count_type(MmxState *s, uint8_t type) {
+    uint8_t own = mmx_dp_r8(s, OBJ_TYPE);
+    mmx_dp_w8(s, OBJ_TYPE, type);
+    enemy_table_collect_same_type(s);
+    mmx_dp_w8(s, OBJ_TYPE, own);
+    return (uint8_t)(s->y & 0xFFu);
+}
+
+static inline bool enemy_left_area(MmxState *s) {
+    object_test_out_of_range(s);
+    return s->c;
+}
+
+static inline void enemy_patch_tiles_at(MmxState *s, uint8_t patch, uint16_t x, uint16_t y) {
+    mmx_wram_w16(s, 0x002Cu, x);
+    mmx_wram_w16(s, 0x002Eu, y);
+    set_a8(s, patch);
+    tile_patch_apply_at(s);
+}
+
+static inline void enemy_copy_look(MmxState *s, uint16_t slot, uint8_t attr) {
+    mmx_wram_w8(s, slot + 0x18u, mmx_dp_r8(s, OBJ_TILE_BASE));
+    mmx_wram_w8(s, slot + 0x11u, attr);
+    mmx_wram_w8(s, slot + 0x16u, mmx_dp_r8(s, OBJ_ANIM));
+}
+
+static inline void enemy_spawn_debris(MmxState *s, uint32_t count, uint16_t table) {
+    for (uint32_t i = 0; i < count; i++) {
+        obj_list_1928_find_free(s);
+        if (!s->z) {
+            return;
+        }
+        uint16_t slot = enemy_spawn(s, 0x2Bu);
+        enemy_place(s, slot, 0x0000u, 0x0000u);
+        mmx_wram_w8(s, slot + 0x0Bu, enemy_data_r8(s, (uint16_t)(table + enemy_random(s, 0x0003u))));
+        mmx_wram_w8(s, slot + 0x0Cu, 0x00u);
+    }
+}
+
+static inline bool enemy_timer16_done(MmxState *s, uint8_t off) {
+    dp_add16(s, off, 0xFFFFu);
+    return mmx_dp_r16(s, off) == 0u;
+}
+
+static inline void enemy_start_shake_x(MmxState *s, uint8_t time, uint8_t amount, uint8_t period) {
+    set_a8(s, time);
+    s->x = amount;
+    s->y = period;
+    camera_shake_x_start_at(s);
+}
+
+static inline bool enemy_player_ahead_x(const MmxState *s) {
+    return mmx_wram_r16(s, WRAM_PLAYER_X_POS) >= mmx_dp_r16(s, OBJ_X_POS);
+}
+
 static inline bool enemy_player_in_box(MmxState *s, uint16_t box) {
     uint16_t saved = mmx_dp_r16(s, OBJ_HITBOX);
     mmx_dp_w16(s, OBJ_HITBOX, box);

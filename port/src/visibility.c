@@ -2,7 +2,8 @@
 
 static void add_sprite_list_bucket(MmxState *s, uint8_t bucket) {
     uint8_t count = mmx_wram_r8(s, WRAM_SPRITE_LIST_COUNTS + bucket);
-    if (count < 0x20u) {
+    s->c = count >= 0x20u;
+    if (!s->c) {
         uint32_t off = WRAM_SPRITE_LISTS + ((uint32_t)bucket * 64u) + ((uint32_t)count * 2u);
         s->a = s->dp;
         mmx_wram_w16(s, off, s->dp);
@@ -90,6 +91,7 @@ void object_update_visibility_wide(MmxState *s) {
     }
     mmx_dp_w8(s, OBJ_SCREEN_FLAGS, 0x00u);
     s->m8 = true;
+    s->c = true;
 }
 
 void object_update_visibility(MmxState *s) {
@@ -103,4 +105,5 @@ void object_update_visibility(MmxState *s) {
     }
     mmx_dp_w8(s, OBJ_SCREEN_FLAGS, 0x00u);
     s->m8 = true;
+    s->c = true;
 }
