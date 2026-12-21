@@ -157,6 +157,15 @@ void enemy_table_collect_same_type(MmxState *s) {
     collect_same_type(s, 0x0E68u, 0x0040u, 0x1228u);
 }
 
+void enemy_shot_table_collect_same_type(MmxState *s) {
+    collect_same_type(s, 0x1428u, 0x0040u, 0x1628u);
+}
+
+void object_find_free_found(MmxState *s) {
+    s->z = true;
+    s->m8 = true;
+}
+
 void obj_list_1d08_collect_same_type(MmxState *s) {
     collect_same_type(s, 0x1D08u, 0x0010u, 0x1E08u);
 }

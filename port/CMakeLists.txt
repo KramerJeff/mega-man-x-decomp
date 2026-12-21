@@ -178,6 +178,12 @@ add_library(mmx_port STATIC
   src/enemy_type_64.c
   src/enemy_type_68.c
   src/enemy_type_6a.c
+  src/boss_chill_penguin.c
+  src/boss_launch_octopus.c
+  src/boss_63.c
+  src/player_overlays.c
+  src/obj_1928_bank_06.c
+  src/obj_1d08_leftovers.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

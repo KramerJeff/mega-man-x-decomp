@@ -6,6 +6,8 @@ typedef struct {
     void (*prepare)(MmxState *, uint32_t *);
     void (*nudge)(MmxState *, uint32_t *);
     uint32_t plays;
+    const char *file;
+    uint16_t dp;
 } EnemyRun;
 
 static bool sweep_chance(uint32_t *seed, uint32_t n) {
@@ -24,7 +26,7 @@ static void run_move_player(MmxState *in, uint32_t *seed) {
 static void run_setup(MmxState *in, const uint8_t *rom, size_t rom_size, const EnemyRun *run, uint32_t *seed) {
     static const uint8_t tiles[] = { 0x34u, 0x35u, 0x35u, 0x35u, 0x35u, 0x0Eu, 0x33u, 0x01u, 0x04u, 0x06u, 0x0Bu, 0x35u };
     setup_shot_b3_env(in, rom, rom_size, 0x00u, 0x00u, 0x00u);
-    in->dp = 0x0E68u;
+    in->dp = run->dp ? run->dp : 0x0E68u;
     in->db = 0x86u;
     memset(&in->wram[0x14A8u], 0, 0x80u);
     mmx_dp_w8(in, OBJ_ACTIVE, 0x01u);
@@ -70,7 +72,7 @@ static bool verify_enemy_run(Snes *snes, const uint8_t *rom, size_t rom_size, co
         bool fights = sweep_chance(&seed, 2u);
         uint32_t last_state = 0xFFFFFFFFu;
         for (uint32_t frame = 0; frame < 220u; frame++) {
-            cur.dp = 0x0E68u;
+            cur.dp = run->dp ? run->dp : 0x0E68u;
             cur.db = 0x86u;
             cur.m8 = true;
             cur.x8 = true;
@@ -1110,6 +1112,336 @@ static void nudge_enemy_6a(MmxState *in, uint32_t *seed) {
     }
 }
 
+static void nudge_shot_at(MmxState *in, uint32_t *seed, uint16_t dx, uint16_t dy) {
+    static const uint8_t kinds[] = { 0x00u, 0x0Au, 0x13u, 0x0Du, 0x16u, 0x07u };
+    if (mmx_wram_r8(in, 0x1228u) != 0u) {
+        mmx_wram_w16(in, 0x1228u + OBJ_X_POS, (uint16_t)(mmx_dp_r16(in, OBJ_X_POS) + dx));
+        mmx_wram_w16(in, 0x1228u + OBJ_Y_POS, (uint16_t)(mmx_dp_r16(in, OBJ_Y_POS) + dy));
+        mmx_wram_w8(in, 0x1228u + OBJ_TYPE, kinds[sweep_next(seed) % 6u]);
+    }
+}
+
+static void prepare_boss(MmxState *in, uint32_t *seed) {
+    memset(&in->wram[0x1F0Cu], 0, 0x10u);
+    mmx_wram_w8(in, WRAM_LEVEL_ID, sweep_chance(seed, 4u) ? 0x09u : 0x08u);
+    mmx_wram_w8(in, 0x1F26u, 0x00u);
+    mmx_dp_w8(in, OBJ_PARAM, 0x00u);
+    if (!sweep_chance(seed, 6u)) {
+        static const uint8_t rooms[] = { 0x02u, 0x05u, 0x06u };
+        setup_sweep_terrain(in, rooms[sweep_next(seed) % 3u], 0x35u);
+    }
+    if (sweep_chance(seed, 12u)) {
+        mmx_wram_w8(in, WRAM_LEVEL_ID, 0x01u);
+        mmx_wram_w8(in, WRAM_SUB_TANKS + 5u, 0x40u);
+    }
+}
+
+static void fill_boss_ports(MmxState *in) {
+    for (uint32_t slot = 0x1428u; slot < 0x1628u; slot += 0x40u) {
+        mmx_wram_w8(in, slot, 0x01u);
+    }
+    for (uint32_t slot = 0x1928u; slot < 0x1D08u; slot += 0x20u) {
+        mmx_wram_w8(in, slot, 0x01u);
+    }
+}
+
+static void nudge_boss(MmxState *in, uint32_t *seed, uint8_t timer, const uint8_t *subs, uint32_t count) {
+    uint8_t state = mmx_dp_r8(in, OBJ_STATE);
+    if (mmx_wram_r8(in, 0x1F13u) == 0u && state != 0x06u) {
+        mmx_wram_w8(in, 0x1F0Cu, 0x00u);
+        mmx_wram_w8(in, WRAM_PLAYER_INVULNERABLE, 0x00u);
+    }
+    run_clear_ports(in, seed);
+    if (sweep_chance(seed, 12u)) {
+        fill_boss_ports(in);
+        fill_enemy_slots(in);
+    } else {
+        memset(&in->wram[0x0EA8u], 0, 0x380u);
+    }
+    run_shorten_timer(in, seed, timer, state == 0x00u ? 2u : 20u);
+    if (state == 0x02u && sweep_chance(seed, 60u)) {
+        mmx_dp_w8(in, OBJ_STATE, 0x04u);
+        mmx_dp_w8(in, OBJ_SUB_STATE, subs[sweep_next(seed) % count]);
+        mmx_dp_w8(in, 0x03u, 0x00u);
+        mmx_dp_w8(in, 0x27u, 0xA0u);
+        state = 0x04u;
+    }
+    if (state == 0x04u && sweep_chance(seed, 200u)) {
+        mmx_dp_w8(in, OBJ_SUB_STATE, subs[sweep_next(seed) % count]);
+        mmx_dp_w8(in, 0x03u, 0x00u);
+    }
+    if (state == 0x04u && sweep_chance(seed, 60u)) {
+        mmx_dp_w8(in, 0x27u, sweep_chance(seed, 8u) ? 0x81u : 0xA0u);
+    }
+    if (state == 0x02u && sweep_chance(seed, 12u) && mmx_dp_r8(in, 0x27u) != 0u) {
+        mmx_dp_w8(in, 0x27u, 0x9Fu);
+    }
+    if (sweep_chance(seed, 200u)) {
+        mmx_wram_w8(in, WRAM_PLAYER_HEALTH, 0x00u);
+    }
+    if (state == 0x06u) {
+        if (mmx_dp_r8(in, 0x03u) != 0u && sweep_chance(seed, 60u)) {
+            mmx_dp_w8(in, 0x03u, sweep_chance(seed, 3u) ? 0x14u : 0x16u);
+            mmx_wram_w8(in, 0x1E000u, 0x01u);
+        }
+        if (mmx_dp_r8(in, 0x03u) == 0x16u) {
+            mmx_wram_w8(in, WRAM_LEVEL_ID, 0x08u);
+        }
+    }
+    run_follow_camera(in);
+}
+
+static void nudge_boss_chill_penguin(MmxState *in, uint32_t *seed) {
+    static const uint8_t subs[] = { 0x00u, 0x02u, 0x04u, 0x06u, 0x08u, 0x0Au };
+    mmx_wram_w16(in, 0x1E60u, 0x0100u);
+    nudge_boss(in, seed, 0x34u, subs, 6u);
+    if (mmx_dp_r8(in, OBJ_STATE) == 0x04u && mmx_dp_r16(in, OBJ_SPAWN_FLAG_ADDR) >= 0x2000u && !sweep_chance(seed, 4u)) {
+        mmx_dp_w16(in, OBJ_SPAWN_FLAG_ADDR, 0x1628u);
+    }
+    if (mmx_dp_r8(in, OBJ_STATE) == 0x04u && mmx_dp_r8(in, OBJ_SUB_STATE) == 0x00u) {
+        run_shorten_timer(in, seed, 0x36u, 20u);
+    }
+    if (mmx_dp_r8(in, OBJ_SUB_STATE) == 0x08u && sweep_chance(seed, 4u)) {
+        mmx_wram_w8(in, 0x1468u, 0x01u);
+        mmx_wram_w8(in, 0x1468u + OBJ_TYPE, 0x1Au);
+        mmx_wram_w8(in, 0x1468u + OBJ_PARAM, 0x01u);
+    }
+    nudge_shot_at(in, seed, 0x0000u, 0x0000u);
+    if (sweep_chance(seed, 100u)) {
+        mmx_wram_w8(in, 0x1428u, 0x01u);
+        mmx_wram_w8(in, 0x1428u + OBJ_TYPE, 0x1Au);
+        mmx_wram_w8(in, 0x1428u + OBJ_PARAM, (uint8_t)(sweep_next(seed) & 0x01u));
+    }
+    if (sweep_chance(seed, 20u)) {
+        mmx_dp_w8(in, 0x35u, 0x00u);
+    }
+}
+
+static void nudge_boss_launch_octopus(MmxState *in, uint32_t *seed) {
+    static const uint8_t subs[] = { 0x00u, 0x02u, 0x04u, 0x06u, 0x0Au };
+    uint8_t step = mmx_dp_r8(in, 0x03u);
+    bool whirl = mmx_dp_r8(in, OBJ_STATE) == 0x04u && mmx_dp_r8(in, OBJ_SUB_STATE) == 0x02u;
+    nudge_boss(in, seed, (whirl && step == 0x06u) ? 0x3Bu : 0x34u, subs, 5u);
+    nudge_shot_at(in, seed, 0x0000u, 0x0000u);
+    if (whirl && step == 0x04u && sweep_chance(seed, 4u)) {
+        mmx_wram_w16(in, WRAM_PLAYER_X_POS, mmx_dp_r16(in, OBJ_X_POS));
+        mmx_wram_w16(in, WRAM_PLAYER_Y_POS, (uint16_t)(mmx_dp_r16(in, OBJ_Y_POS) + 4u));
+    }
+    if (whirl && step == 0x06u) {
+        mmx_wram_w16(in, WRAM_PLAYER_PAD_DATA + 4u, sweep_chance(seed, 6u) ? (uint16_t)sweep_next(seed) : 0x0000u);
+        if (sweep_chance(seed, 40u)) {
+            mmx_dp_w16(in, 0x34u, (uint16_t)(sweep_next(seed) % 0x18u));
+        }
+        if (sweep_chance(seed, 40u)) {
+            mmx_wram_w8(in, WRAM_PLAYER_HEALTH, 0x81u);
+            mmx_dp_w8(in, 0x3Bu, 0x01u);
+        }
+    }
+    if (sweep_chance(seed, 20u)) {
+        mmx_dp_w8(in, 0x3Cu, 0x00u);
+    }
+    if (sweep_chance(seed, 60u)) {
+        mmx_dp_w8(in, 0x0Cu, 0x01u);
+    }
+}
+
+static void nudge_boss_63(MmxState *in, uint32_t *seed) {
+    static const uint8_t subs[] = { 0x00u, 0x02u, 0x04u, 0x06u, 0x08u, 0x0Au, 0x0Cu, 0x10u };
+    static const uint8_t hps[] = { 0x84u, 0x8Au, 0xA0u, 0x81u };
+    static const uint8_t rails[] = { 0x14u, 0x15u, 0x16u, 0x35u };
+    nudge_boss(in, seed, 0x35u, subs, 8u);
+    if (mmx_dp_r8(in, OBJ_SUB_STATE) == 0x0Au && mmx_dp_r8(in, 0x35u) == 0x11u && sweep_chance(seed, 3u)) {
+        for (uint32_t slot = 0x1428u; slot < 0x1528u; slot += 0x40u) {
+            mmx_wram_w8(in, slot, 0x01u);
+            mmx_wram_w8(in, slot + OBJ_TYPE, 0x2Bu);
+        }
+    }
+    nudge_shot_at(in, seed, 0x0000u, 0x0000u);
+    if (mmx_dp_r8(in, OBJ_STATE) == 0x04u) {
+        if (sweep_chance(seed, 20u)) {
+            mmx_dp_w8(in, 0x27u, hps[sweep_next(seed) % 4u]);
+        }
+        if (sweep_chance(seed, 10u)) {
+            mmx_dp_w8(in, 0x28u, 0x0Au);
+        }
+        if (sweep_chance(seed, 20u)) {
+            setup_sweep_terrain(in, (uint8_t)(sweep_next(seed) % 9u), rails[sweep_next(seed) % 4u]);
+        }
+        if (sweep_chance(seed, 30u)) {
+            mmx_dp_w16(in, OBJ_Y_POS, (uint16_t)(0x00D0u + sweep_next(seed) % 0xF0u));
+        }
+    }
+    if (mmx_dp_r8(in, OBJ_STATE) == 0x06u && mmx_dp_r8(in, OBJ_SUB_STATE) == 0x06u && sweep_chance(seed, 10u)) {
+        mmx_dp_w8(in, 0x35u, (uint8_t)(0xB0u + sweep_next(seed) % 3u));
+    }
+    if (mmx_dp_r8(in, OBJ_SUB_STATE) == 0x08u && sweep_chance(seed, 10u) && mmx_dp_r8(in, OBJ_STATE) == 0x06u) {
+        mmx_wram_w8(in, WRAM_COLDATA_BLUE, 0x01u);
+    }
+}
+
+static void prepare_penguin_shot(MmxState *in, uint32_t *seed) {
+    memset(&in->wram[0x1F0Cu], 0, 0x10u);
+    memset(&in->wram[0x0E68u], 0, 0x40u);
+    mmx_dp_w16(in, OBJ_SPAWN_FLAG_ADDR, 0x0E68u);
+    mmx_dp_w8(in, OBJ_ATTR, (uint8_t)(sweep_next(seed) & 0x40u));
+    mmx_wram_w8(in, 0x0E68u, 0x01u);
+    mmx_wram_w8(in, 0x0E68u + 0x27u, 0xA0u);
+    mmx_wram_w16(in, 0x0E68u + OBJ_HITBOX, 0xC42Du);
+    mmx_wram_w16(in, 0x0E68u + OBJ_X_POS, 0x0600u);
+    mmx_wram_w8(in, WRAM_PLAYER_SCRIPT_HOLD, 0x00u);
+}
+
+static void nudge_penguin_shot(MmxState *in, uint32_t *seed) {
+    if (sweep_chance(seed, 30u)) {
+        fill_boss_ports(in);
+    }
+    if (mmx_dp_r8(in, OBJ_TYPE) == 0x1Au && mmx_dp_r8(in, OBJ_STATE) >= 0x06u) {
+        if (sweep_chance(seed, 20u)) {
+            mmx_dp_w16(in, OBJ_X_SPEED, sweep_chance(seed, 2u) ? 0x0400u : 0xFC00u);
+            setup_sweep_terrain(in, (uint8_t)(3u + sweep_next(seed) % 2u), 0x35u);
+        }
+        if (sweep_chance(seed, 20u)) {
+            mmx_dp_w8(in, 0x27u, 0x01u);
+        }
+    }
+    nudge_shot_at(in, seed, 0x0000u, 0x0000u);
+    run_shorten_timer(in, seed, 0x34u, 60u);
+    if (sweep_chance(seed, 20u) && mmx_dp_r8(in, OBJ_STATE) != 0u) {
+        mmx_dp_w8(in, 0x27u, sweep_chance(seed, 4u) ? 0x01u : 0x20u);
+    }
+    if (sweep_chance(seed, 20u)) {
+        mmx_wram_w8(in, 0x1F3Fu, (uint8_t)(sweep_next(seed) & 0x01u));
+        mmx_wram_w8(in, 0x1F40u, (uint8_t)(sweep_next(seed) & 0x40u));
+    }
+    if (sweep_chance(seed, 200u)) {
+        mmx_wram_w8(in, 0x0E68u + 0x27u, 0x80u);
+    }
+    if (sweep_chance(seed, 100u)) {
+        mmx_wram_w16(in, 0x0E68u + OBJ_X_POS, mmx_dp_r16(in, OBJ_X_POS));
+        mmx_wram_w16(in, 0x0E68u + OBJ_Y_POS, mmx_dp_r16(in, OBJ_Y_POS));
+    }
+    if (sweep_chance(seed, 60u)) {
+        mmx_wram_w8(in, 0x1468u, 0x01u);
+        mmx_wram_w8(in, 0x1468u + OBJ_TYPE, 0x1Au);
+        mmx_wram_w8(in, 0x1468u + OBJ_PARAM, 0x01u);
+        mmx_wram_w16(in, 0x1468u + OBJ_HITBOX, 0xC451u);
+        mmx_wram_w16(in, 0x1468u + OBJ_X_POS, mmx_dp_r16(in, OBJ_X_POS));
+        mmx_wram_w16(in, 0x1468u + OBJ_Y_POS, mmx_dp_r16(in, OBJ_Y_POS));
+    }
+}
+
+static void nudge_player_ice(MmxState *in, uint32_t *seed) {
+    if (mmx_dp_r8(in, OBJ_STATE) == 0u) {
+        mmx_wram_w8(in, 0x1F0Cu, sweep_chance(seed, 6u) ? 0x01u : 0x00u);
+    }
+    if (sweep_chance(seed, 60u)) {
+        mmx_wram_w8(in, WRAM_PLAYER_SCRIPT_HOLD, 0x00u);
+    }
+    if (sweep_chance(seed, 200u)) {
+        mmx_wram_w8(in, WRAM_PLAYER_HIT_IMMUNE, 0x01u);
+    }
+    if (sweep_chance(seed, 200u)) {
+        mmx_wram_w8(in, WRAM_PLAYER_HEALTH, 0x00u);
+    }
+    mmx_wram_w16(in, WRAM_PLAYER_PAD_DATA + 5u, sweep_chance(seed, 4u) ? 0x0001u : 0x0000u);
+    if (sweep_chance(seed, 30u) && mmx_dp_r8(in, OBJ_PARAM) == 0u) {
+        mmx_dp_w16(in, OBJ_X_SPEED, (uint16_t)(sweep_next(seed) % 0x0Cu));
+    }
+    if (mmx_dp_r8(in, OBJ_PARAM) == 0u) {
+        run_follow_camera(in);
+    }
+}
+
+static void prepare_trail(MmxState *in, uint32_t *seed) {
+    mmx_dp_w16(in, OBJ_SPAWN_FLAG_ADDR, 0x1228u);
+    mmx_dp_w16(in, OBJ_X_SPEED, 0xD200u);
+    for (uint32_t i = 0; i < 0x180u; i += 2u) {
+        mmx_wram_w16(in, 0x1D200u + i, (uint16_t)((sweep_next(seed) & 0x4000u) | (0x0100u + sweep_next(seed) % 0x100u)));
+    }
+}
+
+static void nudge_trail(MmxState *in, uint32_t *seed) {
+    mmx_wram_w8(in, 0x1228u + 0x3Au, (uint8_t)(sweep_next(seed) & 0xFCu));
+    if (sweep_chance(seed, 100u)) {
+        mmx_wram_w16(in, 0x1D200u + (sweep_next(seed) % 0x40u) * 4u, 0x8000u);
+    }
+}
+
+static void nudge_charge_effect(MmxState *in, uint32_t *seed) {
+    static const uint8_t held[] = { 0x01u, 0x50u, 0x30u, 0x00u };
+    mmx_wram_w8(in, WRAM_PLAYER_CHARGE_STATE, sweep_chance(seed, 60u) ? 0x00u : 0x02u);
+    mmx_wram_w8(in, 0x0BFFu, held[sweep_next(seed) % 4u]);
+    mmx_wram_w8(in, WRAM_UPGRADE_FLAGS, (uint8_t)(sweep_next(seed) & 0x02u));
+    mmx_wram_w8(in, 0x0BB9u, (uint8_t)sweep_next(seed));
+}
+
+static void prepare_obj_1928_35(MmxState *in, uint32_t *seed) {
+    mmx_dp_w16(in, OBJ_Y_SPEED, (uint16_t)(sweep_next(seed) % 0x400u));
+    mmx_dp_w16(in, OBJ_X_SPEED, (uint16_t)(sweep_next(seed) % 0x200u));
+    mmx_dp_w8(in, OBJ_GRAVITY, 0x40u);
+}
+
+static void prepare_obj_1d08_0b(MmxState *in, uint32_t *seed) {
+    mmx_dp_w8(in, OBJ_PARAM, (uint8_t)((sweep_next(seed) & 0xC0u) | (sweep_next(seed) & 0x03u)));
+    mmx_wram_w8(in, WRAM_CHECKPOINT, (uint8_t)(sweep_next(seed) & 0x01u));
+}
+
+static void nudge_obj_1d08_0b(MmxState *in, uint32_t *seed) {
+    if (mmx_dp_r8(in, OBJ_STATE) != 0u && sweep_chance(seed, 3u)) {
+        uint16_t off = ((mmx_dp_r8(in, OBJ_PARAM) & 0x80u) != 0u) ? 0x0040u : 0xFFC0u;
+        mmx_wram_w16(in, WRAM_PLAYER_X_POS, (uint16_t)(mmx_dp_r16(in, OBJ_X_POS) + off));
+        mmx_wram_w16(in, WRAM_PLAYER_Y_POS, (uint16_t)(mmx_dp_r16(in, OBJ_Y_POS) + off));
+        if (sweep_chance(seed, 4u)) {
+            mmx_wram_w16(in, WRAM_OBJ_CAMERA_X, 0x0800u);
+            mmx_wram_w16(in, WRAM_CAMERA_X, 0x0800u);
+        }
+    }
+}
+
+static void nudge_obj_1d08_0d(MmxState *in, uint32_t *seed) {
+    mmx_wram_w16(in, WRAM_PLAYER_X_POS, sweep_chance(seed, 100u) ? (uint16_t)(0x0A80u + sweep_next(seed) % 0x200u) : 0x0B80u);
+    if (sweep_chance(seed, 12u)) {
+        uint16_t line = mmx_rom_r16(in, 0x86u, 0xE479u);
+        mmx_wram_w16(in, WRAM_PLAYER_Y_POS, (uint16_t)(line - 8u + sweep_next(seed) % 16u));
+    } else {
+        uint16_t line = mmx_rom_r16(in, 0x86u, 0xE479u);
+        mmx_wram_w16(in, WRAM_PLAYER_Y_POS, (uint16_t)(line + (mmx_dp_r8(in, OBJ_X_SUB) == 0x02u ? 4u : 0xFFFCu)));
+    }
+    mmx_wram_w8(in, WRAM_BG2_SLIDE_ACTIVE, sweep_chance(seed, 4u) ? 0x00u : 0x01u);
+}
+
+static void nudge_obj_1d08_1c(MmxState *in, uint32_t *seed) {
+    if (sweep_chance(seed, 2u)) {
+        mmx_wram_w16(in, WRAM_PLAYER_X_POS, 0x0100u);
+        mmx_wram_w16(in, WRAM_PLAYER_Y_POS, 0x0100u);
+    }
+    if (mmx_dp_r8(in, OBJ_STATE) != 0u) {
+        run_shorten_timer(in, seed, OBJ_SUB_STATE, 12u);
+    }
+    if (sweep_chance(seed, 60u)) {
+        memset(&in->wram[0x0E68u], 0, 0x3C0u);
+    }
+}
+
+static void nudge_obj_1d08_21(MmxState *in, uint32_t *seed) {
+    static const uint16_t spots[] = { 0x0100u, 0x0200u, 0x0C00u, 0x0E00u, 0x1C00u };
+    if (sweep_chance(seed, 6u)) {
+        mmx_wram_w16(in, WRAM_PLAYER_X_POS, spots[sweep_next(seed) % 5u]);
+    }
+    if (sweep_chance(seed, 60u)) {
+        mmx_wram_w8(in, 0x1D28u, 0x01u);
+        mmx_wram_w8(in, 0x1D28u + OBJ_TYPE, 0x21u);
+    }
+}
+
+static void nudge_obj_1d08_22(MmxState *in, uint32_t *seed) {
+    uint16_t reach = (uint16_t)(sweep_next(seed) % 0x600u);
+    if (sweep_chance(seed, 8u)) {
+        reach = (uint16_t)(0u - 0x0010u);
+    }
+    mmx_wram_w16(in, WRAM_PLAYER_X_POS, (uint16_t)(mmx_dp_r16(in, OBJ_X_POS) + (mmx_dp_r8(in, OBJ_STATE) == 0u ? 0u - reach / 0x40u : reach)));
+}
+
 static const EnemyRun enemy_runs[] = {
     { 0x01u, 0x83AE81u, enemy_type_01, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_01, nudge_enemy_01 },
     { 0x04u, 0x81C034u, enemy_type_04, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_04 },
@@ -1174,19 +1506,36 @@ static const EnemyRun enemy_runs[] = {
     { 0x64u, 0x87ED8Du, enemy_type_64, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_64, nudge_enemy_64, 0u },
     { 0x68u, 0x88D8A9u, enemy_type_68, { 0x00u, 0x40u, 0x00u, 0x40u }, NULL, nudge_enemy_68, 0u },
     { 0x6Au, 0x88D942u, enemy_type_6a, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_6a, 80u },
+    { 0x02u, 0x81B516u, boss_chill_penguin, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_chill_penguin, 250u, "boss_chill_penguin", 0u },
+    { 0x06u, 0x81BB81u, enemy_shot_type_06, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
+    { 0x1Au, 0x81BC85u, enemy_shot_type_1a, { 0x00u, 0x01u, 0x01u, 0x01u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
+    { 0x08u, 0x81BE1Bu, obj_1928_type_08, { 0x00u, 0x00u, 0x00u, 0x01u }, prepare_penguin_shot, nudge_player_ice, 80u, "boss_chill_penguin", 0x1928u },
+    { 0x07u, 0x81C433u, boss_launch_octopus, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_launch_octopus, 300u, "boss_launch_octopus", 0u },
+    { 0x63u, 0x82DB7Du, boss_63, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_63, 160u, "boss_63", 0u },
+    { 0x00u, 0x81A13Du, armor_part_overlay_update, { 0x00u, 0x01u, 0x02u, 0x01u }, NULL, NULL, 0u, "player_overlays", 0x0C38u },
+    { 0x01u, 0x81A16Du, obj_0c98_type_00, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_trail, nudge_trail, 0u, "player_overlays", 0x0C98u },
+    { 0x02u, 0x81A1BFu, charge_effect_update, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_charge_effect, 0u, "player_overlays", 0x0C98u },
+    { 0x35u, 0x86E3A0u, obj_1928_type_35, { 0x00u, 0x04u, 0x06u, 0x02u }, prepare_obj_1928_35, NULL, 0u, "obj_1928_bank_06", 0x1928u },
+    { 0x0Bu, 0x81FF22u, obj_1d08_type_0b, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_obj_1d08_0b, nudge_obj_1d08_0b, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x0Du, 0x88EBEEu, obj_1d08_type_0d, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_obj_1d08_0d, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x1Cu, 0x83FEA0u, obj_1d08_type_1c, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, nudge_obj_1d08_1c, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x21u, 0x87FDC7u, obj_1d08_type_21, { 0x00u, 0x01u, 0x00u, 0x01u }, NULL, nudge_obj_1d08_21, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x22u, 0x82FF63u, obj_1d08_type_22, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_obj_1d08_22, 0u, "obj_1d08_leftovers", 0x1D18u },
 };
 
 static bool test_enemy_runs(Snes *snes, const uint8_t *rom, size_t rom_size, const char *only) {
     bool ok = true;
     for (size_t i = 0; i < sizeof(enemy_runs) / sizeof(enemy_runs[0]); i++) {
         uint32_t checks = 0;
-        if (only && strtoul(only, NULL, 16) != enemy_runs[i].type) {
+        const char *file = enemy_runs[i].file;
+        bool chosen = !only || (file ? strcmp(only, file) == 0 : (strlen(only) == 2u && strtoul(only, NULL, 16) == enemy_runs[i].type));
+        if (!chosen || !in_part()) {
             continue;
         }
         if (!verify_enemy_run(snes, rom, rom_size, &enemy_runs[i], enemy_runs[i].plays ? enemy_runs[i].plays : 40u, &checks)) {
             ok = false;
         }
-        printf("enemy_run_%02X: %u frames compared\n", (unsigned)enemy_runs[i].type, (unsigned)checks);
+        printf("enemy_run%s%s_%02X: %u frames compared\n", file ? "_" : "", file ? file : "", (unsigned)enemy_runs[i].type, (unsigned)checks);
     }
     return ok;
 }

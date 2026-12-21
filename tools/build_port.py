@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools.rom import rom_path
@@ -27,6 +28,22 @@ def run_with_env(cmd_str, cwd, vcvars):
         full = f'call "{vcvars}" >nul && {cmd_str}'
         return subprocess.run(full, cwd=cwd, shell=True)
     return subprocess.run(cmd_str, cwd=cwd, shell=True)
+
+
+def harness_commands(exe, rom, parts):
+    return [[str(exe), str(rom), "--part", f"{part}/{parts}"] for part in range(parts)]
+
+
+def run_all(commands, cwd):
+    running = [
+        subprocess.Popen(c, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for c in commands
+    ]
+    with ThreadPoolExecutor(len(running)) as pool:
+        outputs = list(pool.map(lambda process: process.communicate()[0], running))
+    for output in outputs:
+        print(output, end="")
+    return next((process.returncode for process in running if process.returncode != 0), 0)
 
 
 def build_and_run(root=None, run_tests=True):
@@ -56,8 +73,8 @@ def build_and_run(root=None, run_tests=True):
 
     exe = build_dir / ("routine_harness.exe" if os.name == "nt" else "routine_harness")
     rp = rom_path()
-    res = subprocess.run([str(exe), rp], cwd=root)
-    return res.returncode
+    parts = max(1, (os.cpu_count() or 2) // 2)
+    return run_all(harness_commands(exe, rp, parts), root)
 
 
 def main():

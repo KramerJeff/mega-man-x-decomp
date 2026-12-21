@@ -10876,6 +10876,14 @@ static bool test_enemy_type_27_2a_20_sweep(Snes *snes, const uint8_t *rom, size_
     return ok;
 }
 
+static unsigned part_index;
+static unsigned part_total;
+static unsigned part_next;
+
+static bool in_part(void) {
+    return part_total == 0u || part_next++ % part_total == part_index;
+}
+
 #include "enemy_sweeps.h"
 
 int main(int argc, char **argv) {
@@ -10903,7 +10911,12 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    if (argc > 2) {
+    if (argc > 3 && strcmp(argv[2], "--part") == 0) {
+        if (sscanf(argv[3], "%u/%u", &part_index, &part_total) != 2 || part_index >= part_total) {
+            fprintf(stderr, "Bad part: %s\n", argv[3]);
+            return 1;
+        }
+    } else if (argc > 2) {
         bool ok = test_enemy_runs(snes, rom, rom_size, argv[2]);
         snes_free(snes);
         free(rom);
@@ -10911,286 +10924,286 @@ int main(int argc, char **argv) {
     }
 
     int failures = 0;
-    if (!test_prng_next(snes, rom, rom_size)) {
+    if (in_part() && !test_prng_next(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_distance_long(snes, rom, rom_size)) {
+    if (in_part() && !test_distance_long(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_movement(snes, rom, rom_size)) {
+    if (in_part() && !test_movement(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_slots(snes, rom, rom_size)) {
+    if (in_part() && !test_slots(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_visibility(snes, rom, rom_size)) {
+    if (in_part() && !test_visibility(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_animation(snes, rom, rom_size)) {
+    if (in_part() && !test_animation(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_player_control(snes, rom, rom_size)) {
+    if (in_part() && !test_player_control(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_input(snes, rom, rom_size)) {
+    if (in_part() && !test_input(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_checkpoint(snes, rom, rom_size)) {
+    if (in_part() && !test_checkpoint(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_palette(snes, rom, rom_size)) {
+    if (in_part() && !test_palette(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_face_player(snes, rom, rom_size)) {
+    if (in_part() && !test_face_player(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_collision(snes, rom, rom_size)) {
+    if (in_part() && !test_collision(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_palette_cycle_and_tiles(snes, rom, rom_size)) {
+    if (in_part() && !test_palette_cycle_and_tiles(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_sound_queue(snes, rom, rom_size)) {
+    if (in_part() && !test_sound_queue(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_terrain_probe(snes, rom, rom_size)) {
+    if (in_part() && !test_terrain_probe(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_walls_and_slopes(snes, rom, rom_size)) {
+    if (in_part() && !test_walls_and_slopes(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_angles(snes, rom, rom_size)) {
+    if (in_part() && !test_angles(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_table_helpers(snes, rom, rom_size)) {
+    if (in_part() && !test_table_helpers(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_camera_shake(snes, rom, rom_size)) {
+    if (in_part() && !test_camera_shake(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_effects(snes, rom, rom_size)) {
+    if (in_part() && !test_effects(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_collision_full(snes, rom, rom_size)) {
+    if (in_part() && !test_collision_full(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_dma_and_weapon_switch(snes, rom, rom_size)) {
+    if (in_part() && !test_dma_and_weapon_switch(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_player_enter_and_dash(snes, rom, rom_size)) {
+    if (in_part() && !test_player_enter_and_dash(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_player_effects_and_charge(snes, rom, rom_size)) {
+    if (in_part() && !test_player_effects_and_charge(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapons_fire_and_demo(snes, rom, rom_size)) {
+    if (in_part() && !test_weapons_fire_and_demo(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_camera_and_bg2(snes, rom, rom_size)) {
+    if (in_part() && !test_camera_and_bg2(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_oam_and_hud(snes, rom, rom_size)) {
+    if (in_part() && !test_oam_and_hud(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_terrain_collision(snes, rom, rom_size)) {
+    if (in_part() && !test_terrain_collision(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_stage_and_platform_arc(snes, rom, rom_size)) {
+    if (in_part() && !test_stage_and_platform_arc(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_defeat_and_bg_draw(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_defeat_and_bg_draw(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_player_helpers_bank_01(snes, rom, rom_size)) {
+    if (in_part() && !test_player_helpers_bank_01(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_player_states_part1(snes, rom, rom_size)) {
+    if (in_part() && !test_player_states_part1(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_player_states_part2(snes, rom, rom_size)) {
+    if (in_part() && !test_player_states_part2(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapon_shots_bank_01(snes, rom, rom_size)) {
+    if (in_part() && !test_weapon_shots_bank_01(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_drops_and_items_bank_01(snes, rom, rom_size)) {
+    if (in_part() && !test_drops_and_items_bank_01(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_pickups_and_tanks(snes, rom, rom_size)) {
+    if (in_part() && !test_pickups_and_tanks(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_ride_armor(snes, rom, rom_size)) {
+    if (in_part() && !test_ride_armor(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapon_shots_bank_03_part1(snes, rom, rom_size)) {
+    if (in_part() && !test_weapon_shots_bank_03_part1(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapon_shots_bank_03_part2(snes, rom, rom_size)) {
+    if (in_part() && !test_weapon_shots_bank_03_part2(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapon_shots_bank_03_part3(snes, rom, rom_size)) {
+    if (in_part() && !test_weapon_shots_bank_03_part3(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapon_shots_bank_03_part4(snes, rom, rom_size)) {
+    if (in_part() && !test_weapon_shots_bank_03_part4(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_weapon_shots_bank_03_complete(snes, rom, rom_size)) {
+    if (in_part() && !test_weapon_shots_bank_03_complete(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_password_and_effects(snes, rom, rom_size)) {
+    if (in_part() && !test_password_and_effects(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_effects_bank_08_and_items_07(snes, rom, rom_size)) {
+    if (in_part() && !test_effects_bank_08_and_items_07(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_tile_patches(snes, rom, rom_size)) {
+    if (in_part() && !test_tile_patches(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_items_bank_03(snes, rom, rom_size)) {
+    if (in_part() && !test_items_bank_03(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_items_bank_02_complete(snes, rom, rom_size)) {
+    if (in_part() && !test_items_bank_02_complete(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_items_bank_01_complete(snes, rom, rom_size)) {
+    if (in_part() && !test_items_bank_01_complete(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boomerang_and_obj_1928_41(snes, rom, rom_size)) {
+    if (in_part() && !test_boomerang_and_obj_1928_41(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1928_bank_07(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1928_bank_07(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1d08_bank_02(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1d08_bank_02(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1d08_banks_03_07_08(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1d08_banks_03_07_08(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1d08_bank_01(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1d08_bank_01(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1928_bank_01(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1928_bank_01(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1928_bank_03(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1928_bank_03(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1928_bank_02_part1(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1928_bank_02_part1(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_obj_1928_bank_02_complete(snes, rom, rom_size)) {
+    if (in_part() && !test_obj_1928_bank_02_complete(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_08(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_08(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_07(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_07(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_03(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_03(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_01_part1(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_01_part1(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_01_complete(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_01_complete(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_02_part1(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_02_part1(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_shots_bank_02_complete(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_shots_bank_02_complete(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_flame_mammoth(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_flame_mammoth(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_storm_eagle(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_storm_eagle(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_boomer_kuwanger(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_boomer_kuwanger(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_spark_mandrill(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_spark_mandrill(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_sting_chameleon(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_sting_chameleon(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_armored_armadillo(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_armored_armadillo(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_5d(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_5d(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_61(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_61(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_boss_65(snes, rom, rom_size)) {
+    if (in_part() && !test_boss_65(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_03(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_03(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_21(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_21(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_26(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_26(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_32(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_32(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_67(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_67(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_69(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_69(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_66(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_66(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_11(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_11(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_23(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_23(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_2f(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_2f(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_4d(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_4d(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_37(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_37(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_28_and_0d(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_28_and_0d(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_1d_and_22(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_1d_and_22(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_62_and_33(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_62_and_33(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_5e_and_09(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_5e_and_09(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_2b_1a_2c(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_2b_1a_2c(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_3a_49_6b(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_3a_49_6b(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_15_24_2d(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_15_24_2d(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_27_2a_20(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_27_2a_20(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_enemy_type_27_2a_20_sweep(snes, rom, rom_size)) {
+    if (in_part() && !test_enemy_type_27_2a_20_sweep(snes, rom, rom_size)) {
         failures++;
     }
     if (!test_enemy_runs(snes, rom, rom_size, NULL)) {
@@ -11203,6 +11216,10 @@ int main(int argc, char **argv) {
     if (failures > 0) {
         fprintf(stderr, "FAILED: %d suite(s)\n", failures);
         return 1;
+    }
+    if (part_total != 0u) {
+        printf("ROUTINE HARNESS PART %u/%u PASSED\n", part_index, part_total);
+        return 0;
     }
     printf("ALL ROUTINE HARNESS TESTS PASSED\n");
     return 0;
