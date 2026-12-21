@@ -80,6 +80,7 @@ add_library(mmx_port STATIC
   src/boss_sting_chameleon.c
   src/boss_armored_armadillo.c
   src/boss_5d.c
+  src/boss_61.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

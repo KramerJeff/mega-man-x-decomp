@@ -478,3 +478,65 @@ void object_take_hit_from_fired_shot(MmxState *s) {
     s->n = saved_n;
     s->v = saved_v;
 }
+
+void object_solid_push_player(MmxState *s) {
+    bool saved_m8 = s->m8;
+    bool saved_x8 = s->x8;
+    bool saved_c = s->c;
+    bool saved_z = s->z;
+    bool saved_n = s->n;
+    bool saved_v = s->v;
+
+    if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) != 0u) {
+        s->x = 0x0BA8u;
+        object_test_hitbox_overlap(s);
+        if (s->c) {
+            uint16_t dx = (uint16_t)(mmx_wram_r16(s, WRAM_PLAYER_X_POS) - mmx_wram_r16(s, 0x0BCAu));
+            mmx_wram_w16(s, WRAM_SCRATCH + 8u, dx);
+            uint16_t ov_y = mmx_wram_r16(s, WRAM_SCRATCH + 6u);
+            if (ov_y >= 0x0008u) {
+                uint16_t flag = 0x0002u;
+                uint16_t ov_x = mmx_wram_r16(s, WRAM_SCRATCH + 4u);
+                if (ov_x >= 0x0008u) {
+                    ov_x = 0x0007u;
+                }
+                uint16_t push = (uint16_t)(ov_x - 1u);
+                if ((mmx_wram_r16(s, WRAM_SCRATCH) & 0x8000u) != 0u) {
+                    flag = 0x0001u;
+                    push = (uint16_t)(0u - push);
+                }
+                mmx_wram_w16(s, WRAM_PLAYER_X_POS, (uint16_t)(push + mmx_wram_r16(s, WRAM_PLAYER_X_POS)));
+                mmx_wram_w16(s, WRAM_PLAYER_CONTACT_FLAGS, (uint16_t)(mmx_wram_r16(s, WRAM_PLAYER_CONTACT_FLAGS) | flag));
+            } else {
+                uint16_t flag = 0x0008u;
+                uint16_t push;
+                if ((mmx_wram_r16(s, WRAM_SCRATCH + 2u) & 0x8000u) != 0u) {
+                    mmx_dp_w16(s, 0x2Cu, (uint16_t)(mmx_dp_r16(s, 0x2Cu) | 0x0001u));
+                    flag = 0x0004u;
+                    if (ov_y >= 0x0004u) {
+                        ov_y = 0x0003u;
+                    }
+                    push = (uint16_t)(0u - (uint16_t)(ov_y - 1u));
+                } else {
+                    if ((mmx_dp_r8(s, 0x2Cu) & 0x80u) == 0u && (mmx_wram_r8(s, WRAM_PLAYER_TERRAIN_FLAGS) & 0x04u) != 0u) {
+                        mmx_wram_w8(s, WRAM_PLAYER_HIT_DAMAGE, 0x7Fu);
+                        player_take_damage(s);
+                    }
+                    push = mmx_wram_r16(s, WRAM_SCRATCH + 6u);
+                    if (push >= 0x0004u) {
+                        push = 0x0003u;
+                    }
+                }
+                mmx_wram_w16(s, WRAM_PLAYER_Y_POS, (uint16_t)(push + mmx_wram_r16(s, WRAM_PLAYER_Y_POS)));
+                mmx_wram_w16(s, WRAM_PLAYER_CONTACT_FLAGS, (uint16_t)(mmx_wram_r16(s, WRAM_PLAYER_CONTACT_FLAGS) | flag));
+            }
+        }
+    }
+
+    s->m8 = saved_m8;
+    s->x8 = saved_x8;
+    s->c = saved_c;
+    s->z = saved_z;
+    s->n = saved_n;
+    s->v = saved_v;
+}
