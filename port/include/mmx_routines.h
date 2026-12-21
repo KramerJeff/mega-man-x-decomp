@@ -2436,4 +2436,33 @@ void enemy_11_spawn_pieces_set_2(MmxState *s);
 void enemy_11_check_wall_ahead(MmxState *s);
 void enemy_11_state_shake(MmxState *s);
 
+void enemy_type_23(MmxState *s);
+void enemy_23_state_init(MmxState *s);
+void enemy_23_state_active(MmxState *s);
+void enemy_23_sub_rise_dispatch(MmxState *s);
+void enemy_23_rise_init(MmxState *s);
+void enemy_23_rise_climb(MmxState *s);
+void enemy_23_rise_hover(MmxState *s);
+void enemy_23_sub_dive_dispatch(MmxState *s);
+void enemy_23_dive_init(MmxState *s);
+void enemy_23_dive_enter_water(MmxState *s);
+void enemy_23_dive_pause(MmxState *s);
+void enemy_23_dive_move(MmxState *s);
+void enemy_23_sub_sweep_dispatch(MmxState *s);
+void enemy_23_sweep_init(MmxState *s);
+void enemy_23_sweep_wait(MmxState *s);
+void enemy_23_sweep_move(MmxState *s);
+void enemy_23_sub_charge_player(MmxState *s);
+void enemy_23_sub_follow_path(MmxState *s);
+void enemy_23_state_die_dispatch(MmxState *s);
+void enemy_23_die_init(MmxState *s);
+void enemy_23_die_bounce(MmxState *s);
+void enemy_23_die_finish(MmxState *s);
+void enemy_23_set_speed_from_path(MmxState *s);
+void enemy_23_record_trail(MmxState *s);
+void enemy_23_spawn_enemies_24_25(MmxState *s);
+void enemy_23_reset_trail(MmxState *s);
+void enemy_23_spawn_obj_1928_1a(MmxState *s);
+void enemy_23_spawn_obj_1d08_12(MmxState *s);
+
 #endif
