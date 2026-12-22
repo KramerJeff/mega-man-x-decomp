@@ -267,7 +267,6 @@ void enemy_3a_aim_at_player(MmxState *s) {
             mmx_dp_w8(s, 0x37u, 0x01u);
         }
     }
-    s->x = idx;
 }
 
 void enemy_3a_spawn_obj_1928_30(MmxState *s) {

@@ -35,4 +35,6 @@ void object_anim_start(MmxState *s) {
     uint16_t idx = (uint16_t)((mmx_wram_r16(s, WRAM_SCRATCH + 14u) & 0x00FFu) << 1);
     uint16_t rel = mmx_rom_r16(s, bank, (uint16_t)(base + idx));
     load_anim_frame(s, bank, (uint16_t)(rel + base));
+    s->x = (uint16_t)((anim_id * 3u) & 0x00FFu);
+    s->y = 0x0002u;
 }

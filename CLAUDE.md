@@ -25,6 +25,8 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `python -m tools.rename_symbols old=new [--dry-run]` (the only way to rename a symbol)
 - `python -m tools.name_queue [--bank $BB] [--limit N]` (unnamed routines, most called first, then smallest; prints `code_BBAAAA  size  callers  named callees/callees`)
 - `python -m tools.progress`
+- `python -m tools.build_port` (builds the C port and runs the routine harness; `--build-only` skips the harness)
+- `python -m tools.verify_port [--only NAME] [--frames N] [--seeds N]` (plays the whole C game in step with the ROM; see `docs/systems/c_port.md`, "Whole game")
 - `python -m tools.report` (regenerates `docs/COVERAGE.md`)
 - `python -m tools.shift_build --at '$01:8000' [--out build/shifted.sfc]` (builds a ROM with one `nop` inserted before an instruction, or one `$00` byte before data; see README "Relocation check")
 - `python -m tools.import_cdl file.cdl`

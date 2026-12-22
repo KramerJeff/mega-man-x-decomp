@@ -552,7 +552,7 @@ static bool test_animation(Snes *snes, const uint8_t *rom, size_t rom_size) {
         }
         actual = in;
         object_anim_start(&actual);
-        if (!compare_states("object_anim_start", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        if (!compare_states("object_anim_start", &expected, &actual, REG_X | REG_Y | REG_DP | REG_DB | REG_FLAGS, in.sp)) {
             return false;
         }
 

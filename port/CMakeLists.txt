@@ -13,7 +13,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(lakesnes)
 
-add_library(lakesnes STATIC
+set(LAKESNES_FILES
   ${lakesnes_SOURCE_DIR}/snes/apu.c
   ${lakesnes_SOURCE_DIR}/snes/cart.c
   ${lakesnes_SOURCE_DIR}/snes/cpu.c
@@ -26,6 +26,7 @@ add_library(lakesnes STATIC
   ${lakesnes_SOURCE_DIR}/snes/spc.c
   ${lakesnes_SOURCE_DIR}/snes/statehandler.c
 )
+add_library(lakesnes STATIC ${LAKESNES_FILES})
 target_include_directories(lakesnes PUBLIC ${lakesnes_SOURCE_DIR}/snes)
 
 add_library(mmx_port STATIC
@@ -215,3 +216,18 @@ target_link_libraries(routine_harness PRIVATE mmx_port lakesnes)
 
 enable_testing()
 add_test(NAME routine_harness COMMAND routine_harness)
+
+if(WIN32)
+  add_library(lakesnes_host STATIC ${LAKESNES_FILES} host/draw_lines.c)
+  target_include_directories(lakesnes_host PUBLIC ${lakesnes_SOURCE_DIR}/snes)
+  set_source_files_properties(${lakesnes_SOURCE_DIR}/snes/snes.c PROPERTIES COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,lakesnes_host>:-Dppu_runLine=draw_line>")
+  add_executable(mmx
+    host/main.c
+    host/game_host.c
+    host/movie.c
+    host/verify.c
+    host/window.c
+  )
+  target_compile_definitions(mmx PRIVATE _CRT_SECURE_NO_WARNINGS)
+  target_link_libraries(mmx PRIVATE mmx_port lakesnes_host winmm gdi32 user32)
+endif()

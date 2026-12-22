@@ -100,7 +100,7 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/task_scheduler.c` (`task_scheduler`, `task_yield`, `task_sleep`, `task_yield_if_frame_over`, `task_exit` and the start and resume steps), `port/src/screen.c` (the fades and their two tasks), `port/src/gfx_load.c` (`decompress_task`, the graphics set and list loaders and `stage_vram_upload_task`), `port/src/text_box.c` (`text_box_task` and its script codes), and more of `port/src/dma.c` and `port/src/bg_draw.c`.
 - `port/src/pause_menu.c` (the whole pause menu), `port/src/option_mode.c` (the option screen with its sound and music tests) and `port/src/password_screens.c` (typing in a password and showing one).
 - `port/src/opening_scene.c`, `port/src/weapon_get_scene.c`, `port/src/final_stage_scene.c` and `port/src/ending.c` (81 routines): the story scenes. Their shared helpers are in `port/include/mmx_scene.h`.
-- `port/src/title_modes.c`, `port/src/stage_play.c` and `port/src/boot.c` (86 routines): the main loop, title screen, demos and title menu; the stage loop with boss intros, death, game over and stage clear; and the boot task with the first sound upload and the logo. On a PAL console, `game_restart` never returns in the ROM but does in the C, so a program that runs the C must stop the old task itself.
+- `port/src/title_modes.c`, `port/src/stage_play.c` and `port/src/boot.c` (86 routines): the main loop, title screen, demos and title menu; the stage loop with boss intros, death, game over and stage clear; and the boot task with the first sound upload and the logo. On a PAL console, `game_restart` never returns in the ROM but does in the C, so a program that runs the C must stop the old task itself. `port/host/game_host.c` does this.
 
 ## Pausing tasks
 
@@ -130,6 +130,22 @@ The multiply and divide registers are plain C maths. The one place where that sh
 When an upload queue runs past its end the original stops in an endless loop. The C stops reading the queue instead.
 
 In `port/test/video_chip.h` the harness gives the C a second LakeSnes. After every routine it compares video memory, colours, sprites, the screen registers, the timers and the DMA channels with the ROM's. Both machines are held in vertical blank. `port/test/register_tests.h` also fills both with the same junk first, so that a missing write of zero is found.
+
+## Whole game
+
+`port/host/` builds `build/port/mmx.exe` (Windows only), which runs the whole C game. The game logic is all C. LakeSnes supplies the graphics, sound, DMA and timer chips, and its own CPU never runs in the C game. The sound chip runs the game's own sound driver, uploaded from the ROM.
+
+- `game_host.c`: the program behind `MmxBus`, `MmxApu` and `MmxTaskHost`. Tasks are Windows fibers. `game_host_frame` runs the chips to the next vertical blank, calling `irq_handler` when the timer fires, then holds chip time while `nmi_handler` and the game logic run.
+- `verify.c`: runs the ROM in a second LakeSnes with chip time held in the same way. `same_frame` then compares work RAM, video memory, colours, sprites, sound RAM, D and DB. Left out: the stacks at `$0100` to `$02FF`, the saved stack pointers and `$000F`.
+- `movie.c`: reads the pad script. One instruction per line: `wait N`, `press a+b N`, `random N SEED`, `poke ADDR VALUE`, `hold ADDR VALUE`, `release`. Addresses and values are hex, and pokes go to both games.
+- `window.c`: the window, keyboard and sound for playing.
+- `draw_lines.c`: skips drawing when no picture is wanted.
+
+Both sound chips get 16 cycles per port read while time is held, and one frame of cycles per frame. This keeps them in exact step, but it also means the C game never slows down when the original would. The checker compares one step of game logic at a time, so it does not test the original's slowdown.
+
+`python -m tools.verify_port` plays the attract mode, all eight stage clears, the ending and random play from every checkpoint of all 13 stages, several movies at once. `--only NAME` picks movies by the start of their name, `--frames` sets the length of random play and `--seeds` the runs per checkpoint. Odd seeds own every weapon and upgrade. Movies and a picture of the last frame go in `build/movies/`.
+
+These movies use pokes to pick stages, refill health and end stages. They are not one full run of the game played from start to finish.
 
 ## Sound chip
 

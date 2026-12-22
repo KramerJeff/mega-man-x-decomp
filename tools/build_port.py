@@ -24,6 +24,10 @@ def compiler_args(clang=CLANG_CL):
     return [f'-DCMAKE_C_COMPILER="{clang.as_posix()}"'] if clang.is_file() else []
 
 
+def configure_args(clang=CLANG_CL):
+    return ["-DCMAKE_BUILD_TYPE=RelWithDebInfo", *compiler_args(clang)]
+
+
 def find_vcvars(roots=VS_ROOTS):
     for root in roots:
         for edition in VS_EDITIONS:
@@ -76,7 +80,7 @@ def build_and_run(root=None, run_tests=True):
     cfg_parts = [f'"{cmake}"', "-S", f'"{port_dir}"', "-B", f'"{build_dir}"']
     if ninja:
         cfg_parts += ["-G", "Ninja", f'-DCMAKE_MAKE_PROGRAM="{ninja}"']
-    cfg_parts += compiler_args()
+    cfg_parts += configure_args()
     if lakesnes_dir.is_dir():
         cfg_parts += [f'-DFETCHCONTENT_SOURCE_DIR_LAKESNES="{lakesnes_dir.as_posix()}"']
 

@@ -1,0 +1,107 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "draw_lines.h"
+#include "movie.h"
+#include "verify.h"
+#include "window.h"
+
+#define PICTURE_WIDTH 512u
+#define PICTURE_HEIGHT 480u
+#define PICTURE_SIZE (PICTURE_WIDTH * PICTURE_HEIGHT * 4u)
+
+static GameHost game;
+
+static uint8_t *read_rom(const char *path, size_t *size) {
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        return NULL;
+    }
+    fseek(file, 0, SEEK_END);
+    *size = (size_t)ftell(file);
+    rewind(file);
+    uint8_t *rom = malloc(*size);
+    if (rom && fread(rom, 1u, *size, file) != *size) {
+        free(rom);
+        rom = NULL;
+    }
+    fclose(file);
+    return rom;
+}
+
+static bool save_picture(Snes *snes, const char *path) {
+    static uint8_t pixels[PICTURE_SIZE];
+    uint8_t header[54] = { 'B', 'M' };
+    uint32_t fields[] = { 54u + PICTURE_SIZE, 0u, 54u, 40u, PICTURE_WIDTH, (uint32_t)-(int32_t)PICTURE_HEIGHT, 0x00200001u };
+    snes_setPixels(snes, pixels);
+    memcpy(&header[2], fields, sizeof(fields));
+    FILE *file = fopen(path, "wb");
+    if (!file) {
+        return false;
+    }
+    bool ok = fwrite(header, 1u, sizeof(header), file) == sizeof(header) && fwrite(pixels, 1u, PICTURE_SIZE, file) == PICTURE_SIZE;
+    return fclose(file) == 0 && ok;
+}
+
+static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_path, bool verify, const char *picture) {
+    static Movie movie;
+    RomHost original = { NULL, false };
+    const uint8_t *ram = game.state.wram;
+    uint32_t frame = 0u;
+    if (!movie_open(&movie, movie_path) || !game_host_open(&game, rom, rom_size) ||
+        (verify && !rom_host_open(&original, rom, rom_size))) {
+        return 1;
+    }
+    bool ok = !verify || same_frame(&original, &game, frame);
+    while (ok && movie_next(&movie)) {
+        frame++;
+        draw_lines = !verify || (picture && movie.left < 2u);
+        movie_poke(&movie, game.state.wram);
+        game.chips->input1->currentState = movie.buttons;
+        ok = game_host_frame(&game);
+        if (verify) {
+            movie_poke(&movie, original.console->ram);
+            original.console->input1->currentState = movie.buttons;
+            ok = rom_host_frame(&original) && ok && same_frame(&original, &game, frame);
+        }
+    }
+    if (picture) {
+        ok = save_picture(game.chips, picture) && ok;
+    }
+    ok = ok && !movie.failed;
+    printf("%s %u frames: mode %02X %02X %02X level %02X checkpoint %02X play %02X %02X %02X %02X\n",
+           ok ? (verify ? "VERIFIED" : "PLAYED") : "STOPPED after", (unsigned)frame,
+           (unsigned)ram[WRAM_GAME_MODE], (unsigned)ram[WRAM_GAME_SUBMODE], (unsigned)ram[WRAM_GAME_MODE_STEP],
+           (unsigned)ram[WRAM_LEVEL_ID], (unsigned)ram[WRAM_CHECKPOINT], (unsigned)ram[WRAM_PLAY_STATE],
+           (unsigned)ram[WRAM_PLAY_SUBSTATE], (unsigned)ram[WRAM_PLAY_STEP], (unsigned)ram[WRAM_PLAY_SUBSTEP]);
+    return ok ? 0 : 1;
+}
+
+int main(int argc, char **argv) {
+    const char *movie = NULL;
+    const char *picture = NULL;
+    bool verify = false;
+    bool mute = false;
+    size_t rom_size = 0u;
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--verify") == 0) {
+            verify = true;
+        } else if (strcmp(argv[i], "--mute") == 0) {
+            mute = true;
+        } else if (strcmp(argv[i], "--movie") == 0 && i + 1 < argc) {
+            movie = argv[++i];
+        } else if (strcmp(argv[i], "--picture") == 0 && i + 1 < argc) {
+            picture = argv[++i];
+        }
+    }
+    uint8_t *rom = argc > 1 ? read_rom(argv[1], &rom_size) : NULL;
+    if (!rom) {
+        fprintf(stderr, "usage: mmx ROM [--mute]\n       mmx ROM --movie FILE [--verify] [--picture FILE.bmp]\n");
+        return 2;
+    }
+    if (!movie) {
+        return play_window(&game, rom, rom_size, mute);
+    }
+    return play_movie(rom, rom_size, movie, verify, picture);
+}

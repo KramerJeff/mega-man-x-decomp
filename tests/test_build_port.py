@@ -1,8 +1,9 @@
 import sys
+from pathlib import Path
 
 import pytest
 
-from tools.build_port import build_and_run, compiler_args, find_toolchain, find_vcvars, harness_commands, run_all
+from tools.build_port import build_and_run, compiler_args, configure_args, find_toolchain, find_vcvars, harness_commands, run_all
 
 
 def test_find_toolchain():
@@ -49,3 +50,7 @@ def test_run_all_fails_when_any_part_fails(tmp_path):
 @pytest.mark.real_rom
 def test_real_rom_port_routine_harness():
     assert build_and_run(run_tests=True) == 0
+
+
+def test_build_is_optimised():
+    assert configure_args(Path("no_clang.exe")) == ["-DCMAKE_BUILD_TYPE=RelWithDebInfo"]
