@@ -29,15 +29,9 @@ static void set_scroll_speeds(MmxState *s) {
     mmx_dp_w16(s, SCROLL_SPEED_BG2, 0xF800u);
 }
 
-static void scroll_layer(MmxState *s, uint32_t position, uint8_t speed, uint8_t sign) {
-    uint32_t sum = (uint32_t)mmx_wram_r16(s, position) + mmx_dp_r16(s, speed);
-    mmx_wram_w16(s, position, (uint16_t)sum);
-    mmx_wram_w8(s, position + 2u, (uint8_t)(mmx_wram_r8(s, position + 2u) + sign + (sum >> 16)));
-}
-
 void weapon_get_scroll_layers(MmxState *s) {
-    scroll_layer(s, WRAM_OBJ_CAMERA_Y - 1u, SCROLL_SPEED, 0x00u);
-    scroll_layer(s, WRAM_BG2_CAMERA_Y - 1u, SCROLL_SPEED_BG2, 0xFFu);
+    scene_scroll(s, WRAM_OBJ_CAMERA_Y - 1u, mmx_dp_r16(s, SCROLL_SPEED));
+    scene_scroll(s, WRAM_BG2_CAMERA_Y - 1u, mmx_dp_r16(s, SCROLL_SPEED_BG2));
 }
 
 static void flash_weapon_palette(MmxState *s) {

@@ -195,6 +195,9 @@ add_library(mmx_port STATIC
   src/text_box.c
   src/interrupts.c
   src/reset.c
+  src/title_modes.c
+  src/stage_play.c
+  src/boot.c
   src/final_stage_scene.c
   src/ending.c
   src/opening_scene.c

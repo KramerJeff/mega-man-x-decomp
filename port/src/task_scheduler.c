@@ -7,6 +7,7 @@ static const struct {
     uint16_t addr;
     void (*fn)(MmxState *);
 } tasks[] = {
+    { 0x852Cu, boot_task },
     { 0x89C9u, fade_in_task },
     { 0x89DBu, fade_out_task },
     { 0xB091u, stage_gfx_load_task },

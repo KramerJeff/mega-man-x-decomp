@@ -1081,8 +1081,18 @@ void player_stage_clear_center_x(MmxState *s) {
     object_anim_advance(s);
 }
 
+static bool stage_boss_beaten(const MmxState *s) {
+    uint8_t level = mmx_wram_r8(s, WRAM_LEVEL_ID);
+    return mmx_wram_r8(s, 0x1F26u) != 0u && level != 0u &&
+           (level >= 0x09u || mmx_wram_r8(s, WRAM_BOSS_INTRO_SKIPPED) == 0u);
+}
+
 void player_stage_clear_play_fanfare(MmxState *s) {
     mmx_dp_w8(s, PLAYER_STEP, 0x08u);
+    if (stage_boss_beaten(s)) {
+        s->a = 0x0021u;
+        apu_play_song_long(s);
+    }
 }
 
 void player_stage_clear_fanfare_wait(MmxState *s) {
@@ -1533,12 +1543,9 @@ void player_ending_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_SPEED, 0xFED0u);
     s->a = 0xFE2Bu;
     object_anim_start(s);
-    mmx_wram_w8(s, 0x1F32u, 0xDFu);
-    mmx_wram_w8(s, 0x1F35u, 0u);
-    mmx_wram_w8(s, 0x1F37u, 0u);
-    mmx_wram_w8(s, 0x1F33u, 0x01u);
+    s->a = 0xFEDFu;
+    text_box_task_start(s);
     mmx_wram_w8(s, 0x1F34u, 0x01u);
-    mmx_wram_w8(s, 0x0060u, 0x30u);
 }
 
 void player_ending_start_dash(MmxState *s) {

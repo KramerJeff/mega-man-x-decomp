@@ -117,6 +117,13 @@ static inline void scene_remember_camera(MmxState *s) {
     mmx_wram_w16(s, WRAM_CAMERA_PREV_Y, mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y));
 }
 
+static inline void scene_scroll(MmxState *s, uint32_t position, uint16_t speed) {
+    uint32_t sum = (uint32_t)mmx_wram_r16(s, position) + speed;
+    uint8_t sign = (speed & 0x8000u) ? 0xFFu : 0x00u;
+    mmx_wram_w16(s, position, (uint16_t)sum);
+    mmx_wram_w8(s, position + 2u, (uint8_t)(mmx_wram_r8(s, position + 2u) + sign + (sum >> 16)));
+}
+
 static inline bool scene_skipped(const MmxState *s) {
     return (mmx_wram_r8(s, WRAM_PAD1_HELD) | mmx_wram_r8(s, WRAM_PAD1_HELD_HI)) != 0u;
 }
