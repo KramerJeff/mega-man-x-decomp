@@ -44,21 +44,45 @@ static bool save_picture(Snes *snes, const char *path) {
     return fclose(file) == 0 && ok;
 }
 
-static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_path, bool verify, const char *picture) {
+static bool replay_tape(const char *path) {
+    static Movie tape;
+    FILE *file = fopen(path, "r");
+    if (!file) {
+        return true;
+    }
+    fclose(file);
+    if (!movie_open(&tape, path)) {
+        return false;
+    }
+    fprintf(stderr, "replaying %s\n", path);
+    draw_lines = false;
+    bool ok = true;
+    while (ok && movie_next(&tape)) {
+        movie_poke(&tape, game.state.wram);
+        game.chips->input1->currentState = tape.buttons;
+        ok = game_host_frame(&game);
+    }
+    fclose(tape.file);
+    draw_lines = true;
+    return ok && !tape.failed;
+}
+
+static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_path, bool verify, const char *picture, Recorder *recorder) {
     static Movie movie;
     RomHost original = { NULL, false };
     const uint8_t *ram = game.state.wram;
     uint32_t frame = 0u;
-    if (!movie_open(&movie, movie_path) || !game_host_open(&game, rom, rom_size) ||
+    if (!movie_open(&movie, movie_path) ||
         (verify && !rom_host_open(&original, rom, rom_size))) {
         return 1;
     }
     bool ok = !verify || same_frame(&original, &game, frame);
     while (ok && movie_next(&movie)) {
         frame++;
-        draw_lines = !verify || (picture && movie.left < 2u);
+        draw_lines = picture && movie.left < 2u;
         movie_poke(&movie, game.state.wram);
         game.chips->input1->currentState = movie.buttons;
+        recorder_add(recorder, movie.buttons);
         ok = game_host_frame(&game);
         if (verify) {
             movie_poke(&movie, original.console->ram);
@@ -81,6 +105,8 @@ static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_pat
 int main(int argc, char **argv) {
     const char *movie = NULL;
     const char *picture = NULL;
+    const char *tape = NULL;
+    static Recorder recorder;
     bool verify = false;
     bool mute = false;
     size_t rom_size = 0u;
@@ -93,15 +119,23 @@ int main(int argc, char **argv) {
             movie = argv[++i];
         } else if (strcmp(argv[i], "--picture") == 0 && i + 1 < argc) {
             picture = argv[++i];
+        } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc) {
+            tape = argv[++i];
         }
     }
     uint8_t *rom = argc > 1 ? read_rom(argv[1], &rom_size) : NULL;
-    if (!rom) {
-        fprintf(stderr, "usage: mmx ROM [--mute]\n       mmx ROM --movie FILE [--verify] [--picture FILE.bmp]\n");
+    if (!rom || (tape && verify)) {
+        fprintf(stderr, "usage: mmx ROM [--mute] [--record FILE]\n       mmx ROM --movie FILE [--verify | --record FILE] [--picture FILE.bmp]\n");
         return 2;
     }
-    if (!movie) {
-        return play_window(&game, rom, rom_size, mute);
+    if (!game_host_open(&game, rom, rom_size) || (tape && (!replay_tape(tape) || !recorder_open(&recorder, tape)))) {
+        return 1;
     }
-    return play_movie(rom, rom_size, movie, verify, picture);
+    int result = movie ? play_movie(rom, rom_size, movie, verify, picture, &recorder) : play_window(&game, &recorder, mute);
+    game_host_close(&game);
+    if (!recorder_close(&recorder)) {
+        fprintf(stderr, "cannot finish %s\n", tape);
+        return 1;
+    }
+    return result;
 }

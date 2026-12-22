@@ -137,7 +137,8 @@ In `port/test/video_chip.h` the harness gives the C a second LakeSnes. After eve
 
 - `game_host.c`: the program behind `MmxBus`, `MmxApu` and `MmxTaskHost`. Tasks are Windows fibers. `game_host_frame` runs the chips to the next vertical blank, calling `irq_handler` when the timer fires, then holds chip time while `nmi_handler` and the game logic run.
 - `verify.c`: runs the ROM in a second LakeSnes with chip time held in the same way. `same_frame` then compares work RAM, video memory, colours, sprites, sound RAM, D and DB. Left out: the stacks at `$0100` to `$02FF`, the saved stack pointers and `$000F`.
-- `movie.c`: reads the pad script. One instruction per line: `wait N`, `press a+b N`, `random N SEED`, `poke ADDR VALUE`, `hold ADDR VALUE`, `release`. Addresses and values are hex, and pokes go to both games.
+- `movie.c`: reads and records the pad script. `--record FILE` replays FILE if it exists, then adds the new button presses to its end. It cannot be used with `--verify`; verify the finished file instead.
+- The script format: One instruction per line: `wait N`, `press a+b N`, `random N SEED`, `poke ADDR VALUE`, `hold ADDR VALUE`, `release`. Addresses and values are hex, and pokes go to both games.
 - `window.c`: the window, keyboard and sound for playing.
 - `draw_lines.c`: skips drawing when no picture is wanted.
 
@@ -146,6 +147,16 @@ Both sound chips get 16 cycles per port read while time is held, and one frame o
 `python -m tools.verify_port` plays the attract mode, all eight stage clears, the ending and random play from every checkpoint of all 13 stages, several movies at once. `--only NAME` picks movies by the start of their name, `--frames` sets the length of random play and `--seeds` the runs per checkpoint. Odd seeds own every weapon and upgrade. Movies and a picture of the last frame go in `build/movies/`.
 
 These movies use pokes to pick stages, refill health and end stages. They are not one full run of the game played from start to finish.
+
+## Routines without a C function
+
+349 routines have no C function of the same name:
+
+- 323 interrupt vectors and one-line type stubs. The type stubs are rows in tables.
+- 21 one-line, empty or shared pieces whose work is done inside another C function: `reset`, `task_scheduler_resume_tail`, `attract_opening_scene`, the eight `stage_select_pick_level_N`, the two scene yields, and the empty steps of the title screen, stage loop, ending and last stage scene.
+- 5 routines of `obj_1d08_type_0a`, which is dead code.
+
+What is left for Phase 4 is one full run of the game, recorded with `--record` and checked with `--verify`.
 
 ## Sound chip
 

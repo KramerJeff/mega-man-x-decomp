@@ -154,12 +154,9 @@ static void wait_for_frame(LARGE_INTEGER *next) {
     Sleep((DWORD)((next->QuadPart - now.QuadPart) * 1000 / second.QuadPart));
 }
 
-int play_window(GameHost *game, const uint8_t *rom, size_t rom_size, bool mute) {
+int play_window(GameHost *game, Recorder *recorder, bool mute) {
     static Sound sound;
     LARGE_INTEGER next;
-    if (!game_host_open(game, rom, rom_size)) {
-        return 1;
-    }
     screen.open = true;
     HWND window = open_window();
     bool heard = !mute && open_sound(&sound);
@@ -171,7 +168,9 @@ int play_window(GameHost *game, const uint8_t *rom, size_t rom_size, bool mute) 
             TranslateMessage(&message);
             DispatchMessageA(&message);
         }
-        game->chips->input1->currentState = held_buttons();
+        uint16_t buttons = held_buttons();
+        recorder_add(recorder, buttons);
+        game->chips->input1->currentState = buttons;
         ok = game_host_frame(game);
         snes_setPixels(game->chips, screen.pixels);
         InvalidateRect(window, NULL, FALSE);
@@ -186,6 +185,5 @@ int play_window(GameHost *game, const uint8_t *rom, size_t rom_size, bool mute) 
         close_sound(&sound);
     }
     DestroyWindow(window);
-    game_host_close(game);
     return ok ? 0 : 1;
 }

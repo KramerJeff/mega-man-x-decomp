@@ -41,6 +41,8 @@ Windows only. Build with `python -m tools.build_port --build-only`, then run `bu
 | L, R | A, D |
 | Start, Select | Enter, right Shift |
 
+Add `--record run.txt` to save every button press. Start it again with the same file and it replays what is there, at about 500 frames a second, then lets you go on from that point. A full playthrough recorded this way can be checked against the ROM with `build/port/mmx.exe ROM --verify --movie run.txt`.
+
 `python -m tools.verify_port` plays the C game and the ROM side by side and compares them after every frame.
 
 ## Coverage from play

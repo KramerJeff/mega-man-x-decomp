@@ -132,3 +132,54 @@ void movie_poke(const Movie *movie, uint8_t *wram) {
         wram[movie->held[i].address] = movie->held[i].value;
     }
 }
+
+static void write_run(Recorder *recorder) {
+    if (recorder->count == 0u) {
+        return;
+    }
+    if (recorder->buttons == 0u) {
+        fprintf(recorder->file, "wait %u\n", (unsigned)recorder->count);
+    } else {
+        const char *before = "press ";
+        for (uint32_t i = 0u; i < BUTTON_COUNT; i++) {
+            if (recorder->buttons & (1u << i)) {
+                fprintf(recorder->file, "%s%s", before, button_names[i]);
+                before = "+";
+            }
+        }
+        fprintf(recorder->file, " %u\n", (unsigned)recorder->count);
+    }
+    fflush(recorder->file);
+    recorder->count = 0u;
+}
+
+bool recorder_open(Recorder *recorder, const char *path) {
+    memset(recorder, 0, sizeof(*recorder));
+    recorder->file = fopen(path, "a");
+    if (!recorder->file) {
+        fprintf(stderr, "cannot write %s\n", path);
+    }
+    return recorder->file != NULL;
+}
+
+void recorder_add(Recorder *recorder, uint16_t buttons) {
+    if (!recorder->file) {
+        return;
+    }
+    if (buttons != recorder->buttons) {
+        write_run(recorder);
+        recorder->buttons = buttons;
+    }
+    recorder->count++;
+}
+
+bool recorder_close(Recorder *recorder) {
+    if (!recorder->file) {
+        return true;
+    }
+    write_run(recorder);
+    bool ok = !ferror(recorder->file);
+    ok = fclose(recorder->file) == 0 && ok;
+    recorder->file = NULL;
+    return ok;
+}

@@ -2,7 +2,8 @@
 #define MMX_WINDOW_H
 
 #include "game_host.h"
+#include "movie.h"
 
-int play_window(GameHost *game, const uint8_t *rom, size_t rom_size, bool mute);
+int play_window(GameHost *game, Recorder *recorder, bool mute);
 
 #endif

@@ -47,6 +47,7 @@ def test_run_all_fails_when_any_part_fails(tmp_path):
     assert run_all([good, bad, good], tmp_path) == 3
 
 
+@pytest.mark.xdist_group("port_build")
 @pytest.mark.real_rom
 def test_real_rom_port_routine_harness():
     assert build_and_run(run_tests=True) == 0

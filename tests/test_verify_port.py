@@ -1,6 +1,10 @@
+import subprocess
+
 import pytest
 
-from tools.verify_port import CHECKPOINTS, CURSOR_MOVES, clear_movie, ending_movie, movies, run_movie, stage_movie
+from tools.build_port import build_and_run
+from tools.rom import rom_path
+from tools.verify_port import CHECKPOINTS, CURSOR_MOVES, MMX, clear_movie, ending_movie, movies, run_movie, stage_movie
 
 
 def test_stage_movie_picks_the_boss_with_the_cursor():
@@ -45,8 +49,48 @@ def test_clear_and_ending_movies_leave_the_stage():
     assert "poke 1F96 5C" in ending_movie()
 
 
+@pytest.mark.xdist_group("port_build")
 @pytest.mark.real_rom
 def test_port_matches_the_rom_in_the_first_stage(tmp_path):
+    assert build_and_run(run_tests=False) == 0
     ok, text = run_movie(tmp_path, "stage", stage_movie(0, 0, 300, 1))
     assert ok, text
     assert "level 00" in text and "play 02 04" in text
+
+
+def play(*arguments):
+    return subprocess.run([str(MMX), str(rom_path()), *map(str, arguments)], capture_output=True, text=True)
+
+
+def last_screen(done):
+    assert done.returncode == 0, done.stderr
+    return done.stdout.split(" frames: ")[1]
+
+
+@pytest.mark.xdist_group("port_build")
+@pytest.mark.real_rom
+def test_recording_can_be_stopped_continued_and_replayed(tmp_path):
+    assert build_and_run(run_tests=False) == 0
+    first, second, whole, tape = (tmp_path / name for name in ("a.txt", "b.txt", "ab.txt", "tape.txt"))
+    first.write_text("wait 700\npress start 2\nwait 400\npress start 2\nwait 200\npress start 2\nwait 700\nrandom 300 5\n")
+    second.write_text("random 300 8\nwait 5\n")
+    whole.write_text(first.read_text() + second.read_text())
+    play("--movie", first, "--record", tape)
+    recorded = last_screen(play("--movie", second, "--record", tape))
+    pictures = [tmp_path / "whole.bmp", tmp_path / "tape.bmp"]
+    assert last_screen(play("--movie", whole, "--picture", pictures[0])) == recorded
+    assert last_screen(play("--movie", tape, "--verify", "--picture", pictures[1])) == recorded
+    assert pictures[0].read_bytes() == pictures[1].read_bytes()
+    assert "random" not in tape.read_text()
+
+
+@pytest.mark.xdist_group("port_build")
+@pytest.mark.real_rom
+def test_recording_refuses_a_broken_tape(tmp_path):
+    assert build_and_run(run_tests=False) == 0
+    tape = tmp_path / "tape.txt"
+    tape.write_text("wait 5\njump 3\n")
+    movie = tmp_path / "movie.txt"
+    movie.write_text("wait 5\n")
+    assert play("--movie", movie, "--record", tape).returncode != 0
+    assert tape.read_text() == "wait 5\njump 3\n"
