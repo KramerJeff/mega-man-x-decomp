@@ -19,6 +19,8 @@ typedef struct {
     jmp_buf exit;
 } TaskRun;
 
+static unsigned pause_limit;
+
 static uint16_t task_stack_top(uint8_t slot) {
     return (uint16_t)(0x013Fu + (slot << 2));
 }
@@ -75,7 +77,7 @@ static void lockstep_pause(void *ctx, MmxState *s) {
     }
     run->pauses++;
     run->restarts += restarted ? 1u : 0u;
-    if (!run->ok || s->wram[state] == 0u) {
+    if (!run->ok || s->wram[state] == 0u || run->pauses == pause_limit) {
         longjmp(run->exit, 1);
     }
     uint32_t seed = run->seed;

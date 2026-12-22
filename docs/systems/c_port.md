@@ -99,6 +99,7 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/password.c` (5 routines: `password_encode`, `password_decode`, `password_unpack_digit`, `password_digits_to_codes`, `password_parity_check`) and `port/src/stage_select.c` (the stage select screen with its cursor and marker sprites).
 - `port/src/task_scheduler.c` (`task_scheduler`, `task_yield`, `task_sleep`, `task_yield_if_frame_over`, `task_exit` and the start and resume steps), `port/src/screen.c` (the fades and their two tasks), `port/src/gfx_load.c` (`decompress_task`, the graphics set and list loaders and `stage_vram_upload_task`), `port/src/text_box.c` (`text_box_task` and its script codes), and more of `port/src/dma.c` and `port/src/bg_draw.c`.
 - `port/src/pause_menu.c` (the whole pause menu), `port/src/option_mode.c` (the option screen with its sound and music tests) and `port/src/password_screens.c` (typing in a password and showing one).
+- `port/src/opening_scene.c`, `port/src/weapon_get_scene.c`, `port/src/final_stage_scene.c` and `port/src/ending.c` (81 routines): the story scenes. Their shared helpers are in `port/include/mmx_scene.h`.
 
 ## Pausing tasks
 
@@ -144,6 +145,7 @@ In `port/test/sound_chip.h` the harness starts the real sound driver once with R
 - `verify_task` runs one routine in the ROM and the C together. At every pause it compares all work RAM (except the task stacks and saved stack pointers), D and DB, changes the same inputs on both sides (pads, queue sizes, load counters), and goes on.
 - The scheduler test runs both schedulers for 4,000 frames with random tasks in slots 1 to 4 and 6 and compares at every task switch. It uses Windows fibers and is left out on other systems.
 - `port/test/menu_tests.h` runs the pause menu, option screen, password screens and stage select this way with random buttons.
+- `port/test/scene_tests.h` plays the four story scenes this way from start to end. The ending never returns, so it stops after 600 pauses.
 - Text codes `$84` and `$85` appear in no message, so they are tested with a script written into a copy of the ROM.
 
 ## Enemy run test

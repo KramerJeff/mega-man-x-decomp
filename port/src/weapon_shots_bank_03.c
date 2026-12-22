@@ -946,6 +946,7 @@ void player_shot_08_sub_muzzle(MmxState *s) {
         s->a = (uint16_t)((s->a & 0xFF00u) | 0x67u);
         apu_queue_sound_long(s);
         player_shot_08_spawn_spread(s);
+        af = (uint8_t)s->a;
     }
     if ((af & 0x40u) != 0u) {
         mmx_dp_w8(s, 0x30u, af);

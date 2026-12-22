@@ -917,12 +917,14 @@ static bool test_palette_cycle_and_tiles(Snes *snes, const uint8_t *rom, size_t 
     }
 
     static const uint8_t frames[] = {0x00, 0x80, 0x81, 0x82};
-    for (size_t i = 0; i < sizeof(frames) / sizeof(frames[0]); i++) {
+    static const uint8_t queued[] = {0x00, 0xE0, 0xE8, 0xF0, 0xF8};
+    for (size_t i = 0; i < sizeof(frames) * sizeof(queued); i++) {
         init_state(&in, rom, rom_size);
+        mmx_wram_w8(&in, WRAM_VRAM_QUEUE_SIZE, queued[i / sizeof(frames)]);
         in.dp = 0x0BA8;
         in.db = 0x7E;
         mmx_dp_w8(&in, OBJ_GFX_SET, 0x00u);
-        mmx_dp_w8(&in, OBJ_FRAME, frames[i]);
+        mmx_dp_w8(&in, OBJ_FRAME, frames[i % sizeof(frames)]);
         mmx_dp_w8(&in, OBJ_FRAME + 1u, 0x20u);
         mmx_dp_w16(&in, OBJ_SPRITE_SET, 0xA597u);
         mmx_wram_w16(&in, WRAM_GFX_SET_DEST, 0x4000u);
@@ -4004,6 +4006,15 @@ static bool test_weapon_shots_bank_03_part2(Snes *snes, const uint8_t *rom, size
     mmx_dp_w8(&in, OBJ_ANIM_FLAGS, 0x20u);
     mmx_dp_w8(&in, OBJ_ANIM_TIMER, 0x05u);
     if (!verify_routine(snes, rom, rom_size, "shot_08_muzzle_spread", 0x8391D2u, true, &in, player_shot_type_08, 0)) return false;
+    const MmxState spread = in;
+    for (uint32_t i = 0; i < 160u; i++) {
+        in = spread;
+        mmx_dp_w16(&in, OBJ_Y_POS, (uint16_t)(0x0040u + (i / 5u) * 0x07u));
+        for (uint32_t slot = 0; slot < 4u + i % 5u; slot++) {
+            mmx_wram_w8(&in, 0x1228u + slot * 0x40u, 0x01u);
+        }
+        if (!verify_routine(snes, rom, rom_size, "shot_08_muzzle_spread_sweep", 0x8391D2u, true, &in, player_shot_type_08, 0)) return false;
+    }
 
     setup_shot_b3_env(&in, rom, rom_size, 0x02u, 0x02u, 0x00u);
     mmx_dp_w8(&in, OBJ_ANIM, 0x0Fu);

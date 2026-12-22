@@ -122,8 +122,9 @@ void object_queue_sprite_tiles(MmxState *s) {
 
         uint8_t hi_byte = mmx_rom_r8(s, 0x85u, (uint16_t)(x + 4u));
         uint8_t vram_hi = (uint8_t)((hi_byte & 0x7Fu) + (uint8_t)(vram_off >> 8));
-        mmx_wram_w8(s, WRAM_VRAM_QUEUE + y + 2u, vram_hi);
-        if (hi_byte & 0x80u) {
+        bool last = (hi_byte & 0x80u) != 0u;
+        mmx_wram_w8(s, WRAM_VRAM_QUEUE + (last ? (y & 0x00FFu) : y) + 2u, vram_hi);
+        if (last) {
             mmx_wram_w8(s, WRAM_VRAM_QUEUE_SIZE, (uint8_t)((y & 0xFFu) + 8u));
             s->db = 0x86u;
             return;

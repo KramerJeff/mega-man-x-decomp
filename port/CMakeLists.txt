@@ -195,6 +195,10 @@ add_library(mmx_port STATIC
   src/text_box.c
   src/interrupts.c
   src/reset.c
+  src/final_stage_scene.c
+  src/ending.c
+  src/opening_scene.c
+  src/weapon_get_scene.c
   src/pause_menu.c
   src/option_mode.c
   src/password_screens.c
