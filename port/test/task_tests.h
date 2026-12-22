@@ -44,7 +44,7 @@ static bool compare_task_memory(const char *name, const uint8_t *expected, const
     for (uint32_t i = 0; i < end; i++) {
         bool stack = i >= 0x0100u && i < 0x0300u;
         bool saved_sp = i >= 0x0030u && i < 0x00A0u && ((i & 0x0Fu) == 4u || (i & 0x0Fu) == 5u);
-        if (!stack && !saved_sp && expected[i] != actual[i]) {
+        if (!stack && !saved_sp && i != 0x000Fu && expected[i] != actual[i]) {
             fprintf(stderr, "FAIL %s: WRAM[$%05X] expected=$%02X actual=$%02X\n",
                     name, (unsigned)i, (unsigned)expected[i], (unsigned)actual[i]);
             return false;

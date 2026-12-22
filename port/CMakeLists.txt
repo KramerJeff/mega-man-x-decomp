@@ -195,6 +195,9 @@ add_library(mmx_port STATIC
   src/text_box.c
   src/interrupts.c
   src/reset.c
+  src/pause_menu.c
+  src/option_mode.c
+  src/password_screens.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

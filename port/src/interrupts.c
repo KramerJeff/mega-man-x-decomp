@@ -47,16 +47,16 @@ static void leave_interrupt(MmxState *s, const Registers *saved) {
     s->x8 = saved->x8;
 }
 
-static void write_scroll(const MmxState *s, uint16_t reg, uint32_t scroll) {
+static void write_scroll(MmxState *s, uint16_t reg, uint32_t scroll) {
     mmx_reg_w8(s, reg, mmx_wram_r8(s, scroll));
     mmx_reg_w8(s, reg, mmx_wram_r8(s, scroll + 1u));
 }
 
-static void run_dma(const MmxState *s) {
+static void run_dma(MmxState *s) {
     mmx_reg_w8(s, HW_MDMAEN, CHANNEL_0);
 }
 
-static void upload_table(const MmxState *s, uint8_t port, uint16_t source, uint16_t size) {
+static void upload_table(MmxState *s, uint8_t port, uint16_t source, uint16_t size) {
     mmx_reg_w8(s, HW_BBAD0, port);
     mmx_reg_w16(s, HW_A1T0L, source);
     mmx_reg_w16(s, HW_DAS0L, size);
@@ -131,12 +131,12 @@ static void clear_tilemaps(MmxState *s) {
     mmx_wram_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mask >> 4));
 }
 
-static void begin_vram_copies(const MmxState *s) {
+static void begin_vram_copies(MmxState *s) {
     mmx_reg_w8(s, HW_BBAD0, VRAM_DATA_PORT);
     mmx_reg_w8(s, HW_DMAP0, VRAM_WORD_WRITE);
 }
 
-static void copy_to_vram(const MmxState *s, uint32_t entry, uint16_t size, uint8_t bank, uint16_t source) {
+static void copy_to_vram(MmxState *s, uint32_t entry, uint16_t size, uint8_t bank, uint16_t source) {
     mmx_reg_w8(s, HW_VMAIN, mmx_wram_r8(s, entry));
     mmx_reg_w16(s, HW_VMADDL, mmx_wram_r16(s, entry + 1u));
     mmx_reg_w16(s, HW_DAS0L, size);
@@ -222,7 +222,7 @@ void nmi_mode_normal(MmxState *s) {
     show_frame(s);
 }
 
-static void set_split_line(const MmxState *s, uint32_t world_y, uint16_t past_end) {
+static void set_split_line(MmxState *s, uint32_t world_y, uint16_t past_end) {
     uint16_t line = (uint16_t)(mmx_wram_r16(s, world_y) - mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y));
     mmx_reg_w16(s, HW_VTIMEL, line < SPLIT_LINE_LIMIT ? line : past_end);
 }

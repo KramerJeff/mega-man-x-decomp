@@ -24,6 +24,8 @@
 #define WRAM_PAD1_HELD 0x00A7u
 #define WRAM_PAD1_PREV 0x00A9u
 #define WRAM_PAD1_PRESSED 0x00ABu
+#define WRAM_PAD1_HELD_HI 0x00A8u
+#define WRAM_PAD1_PREV_HI 0x00AAu
 #define WRAM_PAD1_PRESSED_HI 0x00ACu
 #define WRAM_PAD2_HELD 0x00ADu
 #define WRAM_PAD2_PREV 0x00AFu
@@ -146,6 +148,7 @@
 #define WRAM_OBJ_SKIP_PLAYER 0x1F19u
 #define WRAM_PALETTE_CYCLE_HOLD 0x1F1Au
 #define WRAM_STAGE_EXIT 0x1F23u
+#define WRAM_PAUSE_REQUEST 0x1F24u
 #define WRAM_VRAM_DMA_LOAD 0x1F25u
 #define WRAM_BG2_SLIDE_ACTIVE 0x1F27u
 #define WRAM_SPLIT_TOP 0x1F28u
@@ -183,6 +186,10 @@
 #define WRAM_VRAM_WRAM_QUEUE 0xF000u
 #define WRAM_STAGE_OBJECT_RECORDS 0xFA02u
 #define WRAM_BUTTON_CONFIG 0xFFC0u
+#define WRAM_MUSIC_TEST 0xFFC8u
+#define WRAM_SOUND_TEST 0xFFC9u
+#define WRAM_STEREO_COMMAND 0xFFCAu
+#define WRAM_LAST_PASSWORD 0xFFCBu
 #define WRAM_SOUND_DRIVER_LOADED 0xFFFFu
 #define WRAM_APU_LOADED_SONG 0xFFFDu
 #define WRAM_APU_HANDSHAKE 0xFFFEu
@@ -294,7 +301,7 @@ typedef struct MmxState MmxState;
 typedef struct {
     void *ctx;
     uint8_t (*read)(void *ctx, const MmxState *s, uint16_t reg);
-    void (*write)(void *ctx, const MmxState *s, uint16_t reg, uint8_t value);
+    void (*write)(void *ctx, MmxState *s, uint16_t reg, uint8_t value);
 } MmxBus;
 
 typedef struct {
@@ -337,11 +344,11 @@ static inline uint16_t mmx_reg_r16(const MmxState *s, uint16_t reg) {
     return (uint16_t)(lo | (mmx_reg_r8(s, (uint16_t)(reg + 1u)) << 8));
 }
 
-static inline void mmx_reg_w8(const MmxState *s, uint16_t reg, uint8_t value) {
+static inline void mmx_reg_w8(MmxState *s, uint16_t reg, uint8_t value) {
     s->bus->write(s->bus->ctx, s, reg, value);
 }
 
-static inline void mmx_reg_w16(const MmxState *s, uint16_t reg, uint16_t value) {
+static inline void mmx_reg_w16(MmxState *s, uint16_t reg, uint16_t value) {
     mmx_reg_w8(s, reg, (uint8_t)value);
     mmx_reg_w8(s, (uint16_t)(reg + 1u), (uint8_t)(value >> 8));
 }

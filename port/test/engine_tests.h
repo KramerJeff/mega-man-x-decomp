@@ -541,12 +541,14 @@ static bool test_stage_select_cursor(Snes *snes, const uint8_t *rom, size_t rom_
 
 #include "task_tests.h"
 #include "register_tests.h"
+#include "menu_tests.h"
 
 static bool test_engine(Snes *snes, const uint8_t *rom, size_t rom_size, int only) {
     typedef bool (*EngineTest)(Snes *, const uint8_t *, size_t);
     static const EngineTest tests[] = { test_sound_upload, test_ride_armor_update, test_camera_update, test_object_types, test_objects_update_all,
         test_password_codes, test_stage_select_cursor, test_task_primitives, test_fades, test_screen_queues, test_gfx_loads,
         test_draw_screens, test_text_boxes, test_interrupts, test_register_setup, test_reset,
+        test_pause_menu, test_menu_screens,
 #ifdef _WIN32
         test_task_scheduler,
 #endif

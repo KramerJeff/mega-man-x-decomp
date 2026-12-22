@@ -24,7 +24,7 @@ static uint8_t video_read(void *ctx, const MmxState *s, uint16_t reg) {
     return snes_read(video, reg);
 }
 
-static void video_write(void *ctx, const MmxState *s, uint16_t reg, uint8_t value) {
+static void video_write(void *ctx, MmxState *s, uint16_t reg, uint8_t value) {
     (void)ctx;
     video_used = true;
     snes_write(video, reg, value);
@@ -35,6 +35,7 @@ static void video_write(void *ctx, const MmxState *s, uint16_t reg, uint8_t valu
             dma_handleDma(video->dma, 8);
         }
         hold_in_vblank(video);
+        memcpy(s->wram, video->ram, MMX_WRAM_SIZE);
     }
 }
 

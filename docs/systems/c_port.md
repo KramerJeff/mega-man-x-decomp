@@ -98,6 +98,7 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/obj_1928_bank_00.c` (25 routines): the opening scene objects `obj_1928_type_3d` and `obj_1928_type_40`.
 - `port/src/password.c` (5 routines: `password_encode`, `password_decode`, `password_unpack_digit`, `password_digits_to_codes`, `password_parity_check`) and `port/src/stage_select.c` (4 routines: the stage select cursor and marker sprites).
 - `port/src/task_scheduler.c` (`task_scheduler`, `task_yield`, `task_sleep`, `task_yield_if_frame_over`, `task_exit` and the start and resume steps), `port/src/screen.c` (the fades and their two tasks), `port/src/gfx_load.c` (`decompress_task`, the graphics set and list loaders and `stage_vram_upload_task`), `port/src/text_box.c` (`text_box_task` and its script codes), and more of `port/src/dma.c` and `port/src/bg_draw.c`.
+- `port/src/pause_menu.c` (the whole pause menu), `port/src/option_mode.c` (the option screen with its sound and music tests) and `port/src/password_screens.c` (typing in a password and showing one).
 
 ## Pausing tasks
 
@@ -116,7 +117,7 @@ A new task needs a row in the table at the top of `task_scheduler.c`. `boot_task
 
 ## Graphics chip and other registers
 
-The C reaches the hardware registers (`$2100` to `$213F` and `$4200` to `$437F`) through `MmxBus` in `mmx_state.h`: a read function, a write function and a context pointer, supplied by the program that runs the port. `mmx_hardware.h` has the register names. A write to `HW_MDMAEN` must copy the data at once, taking work RAM from the `MmxState` it is given.
+The C reaches the hardware registers (`$2100` to `$213F` and `$4200` to `$437F`) through `MmxBus` in `mmx_state.h`: a read function, a write function and a context pointer, supplied by the program that runs the port. `mmx_hardware.h` has the register names. A write to `HW_MDMAEN` must copy the data at once, taking work RAM from the `MmxState` it is given. The pause menu also copies the other way, from video memory to `$7F:A400`, so the write function must be able to change that work RAM.
 
 `interrupts.c` holds `nmi_handler` and `irq_handler`. The host calls the first at the start of vertical blank and the second at the raster line the C asked for. Both put every register back, so they can run between any two steps of the game code. `reset_init` in `reset.c` starts the game and ends in the scheduler loop. `game_restart` is the original's second entry at `$00:8016`, which keeps the loaded sound driver.
 
@@ -140,6 +141,7 @@ In `port/test/sound_chip.h` the harness starts the real sound driver once with R
 
 - `verify_task` runs one routine in the ROM and the C together. At every pause it compares all work RAM (except the task stacks and saved stack pointers), D and DB, changes the same inputs on both sides (pads, queue sizes, load counters), and goes on.
 - The scheduler test runs both schedulers for 4,000 frames with random tasks in slots 1 to 4 and 6 and compares at every task switch. It uses Windows fibers and is left out on other systems.
+- `port/test/menu_tests.h` runs the pause menu, option screen and password screens this way with random buttons.
 - Text codes `$84` and `$85` appear in no message, so they are tested with a script written into a copy of the ROM.
 
 ## Enemy run test
