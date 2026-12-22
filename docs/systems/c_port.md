@@ -96,6 +96,7 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/camera.c` (7 more routines): `camera_update`, `bg2_scroll_update` and the states that redraw background 2 row by row or column by column.
 - `port/src/sound.c` (`apu_upload`, `apu_play_song`, `apu_play_song_long`, `apu_upload_song_samples`, `apu_send_queued_command`): songs now play.
 - `port/src/obj_1928_bank_00.c` (25 routines): the opening scene objects `obj_1928_type_3d` and `obj_1928_type_40`.
+- `port/src/password.c` (5 routines: `password_encode`, `password_decode`, `password_unpack_digit`, `password_digits_to_codes`, `password_parity_check`) and `port/src/stage_select.c` (4 routines: the stage select cursor and marker sprites).
 
 ## Sound chip
 
@@ -105,7 +106,7 @@ In `port/test/sound_chip.h` the harness starts the real sound driver once with R
 
 ## Engine tests
 
-`port/test/engine_tests.h` (`routine_harness ROM engine` runs only these) covers the sound uploads for all 32 songs, the camera, every type in every object list in normal and held form, and `objects_update_all` with a player, ride armor, enemies, an item and a moving camera.
+`port/test/engine_tests.h` (`routine_harness ROM engine` runs only these) covers the sound uploads for all 32 songs, the camera, every type in every object list in normal and held form, and `objects_update_all` with a player, ride armor, enemies, an item and a moving camera. It also encodes 600 random progress states as passwords, types them back in (a third of them with a wrong digit and a third with random digits) and decodes them.
 
 ## Enemy run test
 

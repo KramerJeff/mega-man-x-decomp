@@ -396,9 +396,153 @@ static bool test_objects_update_all(Snes *snes, const uint8_t *rom, size_t rom_s
     return true;
 }
 
+static void set_password_progress(MmxState *in, uint32_t *seed) {
+    in->wram[WRAM_UPGRADE_FLAGS] = (uint8_t)sweep_next(seed);
+    in->wram[WRAM_HEART_TANK_FLAGS] = (uint8_t)sweep_next(seed);
+    for (uint32_t i = 0; i < 0x10u; i++) {
+        in->wram[WRAM_WEAPON_ENERGY + i] = (uint8_t)sweep_next(seed);
+        if (sweep_chance(seed, 2u)) {
+            in->wram[WRAM_WEAPON_ENERGY + i] |= 0x40u;
+        }
+    }
+    if (sweep_chance(seed, 8u)) {
+        for (uint32_t i = 1; i < 0x10u; i += 2u) {
+            in->wram[WRAM_WEAPON_ENERGY + i] = 0x40u;
+        }
+    }
+    in->wram[WRAM_CAPSULE_VISIT_COUNT] = sweep_chance(seed, 2u) ? 0x80u : 0x03u;
+    in->wram[WRAM_INTRO_STAGE_DONE] = sweep_chance(seed, 4u) ? 0x00u : 0x10u;
+    if (sweep_chance(seed, 10u)) {
+        in->wram[WRAM_UPGRADE_FLAGS] = 0u;
+        in->wram[WRAM_HEART_TANK_FLAGS] = 0u;
+        memset(&in->wram[WRAM_WEAPON_ENERGY], 0, 0x10u);
+    }
+    mmx_wram_w16(in, WRAM_PRNG, (uint16_t)sweep_next(seed));
+}
+
+static bool test_password_codes(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static MmxState in;
+    static MmxState typed;
+    static MmxState loaded;
+    uint32_t seed = 0x9A5501DDu;
+    uint32_t accepted = 0;
+    uint32_t refused = 0;
+    for (uint32_t i = 0; i < 600u; i++) {
+        init_state(&in, rom, rom_size);
+        in.db = 0x06u;
+        set_password_progress(&in, &seed);
+        if (!verify_engine(snes, "password_encode", 0x00F090u, false, &in, password_encode, REG_DP | REG_DB)) {
+            return false;
+        }
+        typed = in;
+        password_encode(&typed);
+        for (uint32_t digit = 0; digit < 12u; digit++) {
+            typed.wram[0x18u + digit] = typed.wram[0xFFCBu + digit];
+            typed.wram[0x0Cu + digit] = 0xEEu;
+        }
+        typed.db = 0x06u;
+        typed.m8 = true;
+        typed.x8 = true;
+        if (!verify_engine(snes, "password_digits_to_codes", 0x00F2E9u, false, &typed, password_digits_to_codes, REG_DP | REG_DB)) {
+            return false;
+        }
+        password_digits_to_codes(&typed);
+        typed.m8 = true;
+        typed.x8 = true;
+        if (i % 3u == 1u) {
+            typed.wram[0x0Cu + sweep_next(&seed) % 12u] ^= (uint8_t)(1u + sweep_next(&seed) % 7u);
+        } else if (i % 3u == 2u) {
+            for (uint32_t digit = 0; digit < 12u; digit++) {
+                typed.wram[0x0Cu + digit] = (uint8_t)(sweep_next(&seed) & 7u);
+            }
+        }
+        mmx_wram_w16(&typed, WRAM_PAD1_HELD, sweep_chance(&seed, 2u) ? 0x0470u : (uint16_t)sweep_next(&seed));
+        if (!verify_engine(snes, "password_decode", 0x00F18Cu, false, &typed, password_decode, REG_DP | REG_DB)) {
+            return false;
+        }
+        loaded = typed;
+        password_decode(&loaded);
+        if (loaded.z) {
+            accepted++;
+        } else {
+            refused++;
+        }
+        if (i % 3u == 0u && in.wram[WRAM_INTRO_STAGE_DONE] != 0u &&
+            (!loaded.z || loaded.wram[WRAM_HEART_TANK_FLAGS] != in.wram[WRAM_HEART_TANK_FLAGS])) {
+            fprintf(stderr, "FAIL password round trip %u\n", (unsigned)i);
+            return false;
+        }
+    }
+    if (accepted == 0u || refused == 0u) {
+        fprintf(stderr, "FAIL password_decode: %u accepted, %u refused\n", (unsigned)accepted, (unsigned)refused);
+        return false;
+    }
+    for (uint32_t i = 0; i < 0x200u; i++) {
+        init_state(&in, rom, rom_size);
+        in.db = 0x06u;
+        in.wram[0x30] = (uint8_t)i;
+        in.wram[0x31] = (uint8_t)(i >> 8);
+        in.wram[0x32] = (uint8_t)(i % 12u);
+        in.y = (uint16_t)(i % 5u);
+        if (!verify_engine(snes, "password_parity_check", 0x00F30Eu, false, &in, password_parity_check, REG_DP | REG_DB | REG_A) ||
+            !verify_engine(snes, "password_unpack_digit", 0x00F2CAu, false, &in, password_unpack_digit, REG_DP | REG_DB | REG_Y)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool test_stage_select_cursor(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static const struct {
+        RoutineEntry routine;
+        bool is_long;
+        uint16_t dp;
+    } updates[] = {
+        { { "stage_select_cursor_update", 0x018000u, stage_select_cursor_update }, true, 0x0000u },
+        { { "stage_select_marker_update", 0x01808Fu, stage_select_marker_update }, true, 0x0000u },
+        { { "stage_select_cursor_init", 0x018021u, stage_select_cursor_init }, false, 0x0E68u },
+        { { "stage_select_cursor_move", 0x01803Du, stage_select_cursor_move }, false, 0x0E68u },
+    };
+    static MmxState in;
+    uint32_t seed = 0x57A6E5E1u;
+    for (uint32_t i = 0; i < 1200u; i++) {
+        init_state(&in, rom, rom_size);
+        in.db = 0x86u;
+        in.dp = updates[i % 4u].dp;
+        in.wram[0x1E4Bu] = (uint8_t)((sweep_next(&seed) % 3u) * 2u);
+        in.wram[0x1E4Cu] = (uint8_t)(sweep_next(&seed) % 4u);
+        in.wram[0x1E4Fu] = sweep_chance(&seed, 20u) ? 0x40u : (uint8_t)(sweep_next(&seed) % 4u);
+        in.wram[WRAM_CAMERA_PREV_X] = sweep_chance(&seed, 2u) ? in.wram[0x1E4Cu] : (uint8_t)(sweep_next(&seed) % 4u);
+        in.wram[WRAM_CAMERA_PREV_Y] = sweep_chance(&seed, 2u) ? in.wram[0x1E4Fu] : (uint8_t)(sweep_next(&seed) % 4u);
+        in.wram[0x1E5Du] = (uint8_t)sweep_chance(&seed, 2u);
+        for (uint32_t slot = 0x0E68u; slot <= 0x1428u; slot += 0x05C0u) {
+            in.wram[slot + OBJ_ANIM] = 0x40u;
+            in.dp = (uint16_t)slot;
+            in.a = 0x0000u;
+            object_anim_start(&in);
+            in.wram[slot + OBJ_STATE] = sweep_chance(&seed, 3u) ? 0x00u : 0x02u;
+            if (sweep_chance(&seed, 2u)) {
+                in.wram[slot + OBJ_ANIM_FLAGS] |= 0x80u;
+            }
+        }
+        in.a = 0x0000u;
+        in.x = 0x0000u;
+        in.y = 0x0000u;
+        in.m8 = true;
+        in.x8 = true;
+        in.db = 0x86u;
+        in.dp = updates[i % 4u].dp;
+        if (!verify_engine(snes, updates[i % 4u].routine.name, updates[i % 4u].routine.addr, updates[i % 4u].is_long, &in, updates[i % 4u].routine.fn, REG_DP | REG_DB)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool test_engine(Snes *snes, const uint8_t *rom, size_t rom_size) {
     typedef bool (*EngineTest)(Snes *, const uint8_t *, size_t);
-    static const EngineTest tests[] = { test_sound_upload, test_ride_armor_update, test_camera_update, test_object_types, test_objects_update_all };
+    static const EngineTest tests[] = { test_sound_upload, test_ride_armor_update, test_camera_update, test_object_types, test_objects_update_all,
+        test_password_codes, test_stage_select_cursor };
     bool ok = true;
     stack_window = 0xC0u;
     for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {

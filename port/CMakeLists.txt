@@ -187,6 +187,8 @@ add_library(mmx_port STATIC
   src/obj_1928_bank_00.c
   src/object_types.c
   src/objects.c
+  src/password.c
+  src/stage_select.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

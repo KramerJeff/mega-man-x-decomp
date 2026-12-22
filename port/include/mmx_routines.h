@@ -3845,5 +3845,14 @@ void obj_1928_40_state_init(MmxState *s);
 void obj_1928_40_state_move(MmxState *s);
 void obj_1928_40_state_delete(MmxState *s);
 void obj_1928_type_40(MmxState *s);
+void password_encode(MmxState *s);
+void password_unpack_digit(MmxState *s);
+void password_parity_check(MmxState *s);
+void password_decode(MmxState *s);
+void password_digits_to_codes(MmxState *s);
+void stage_select_cursor_init(MmxState *s);
+void stage_select_cursor_move(MmxState *s);
+void stage_select_cursor_update(MmxState *s);
+void stage_select_marker_update(MmxState *s);
 
 #endif
