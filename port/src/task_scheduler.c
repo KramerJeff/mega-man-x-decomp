@@ -17,7 +17,7 @@ static const struct {
 };
 
 bool task_run(MmxState *s) {
-    uint16_t addr = mmx_wram_r16(s, WRAM_TASK_START_ADDR + mmx_wram_r8(s, WRAM_CURRENT_TASK));
+    uint16_t addr = mmx_wram_r16(s, WRAM_TASK_START_ADDR + mmx_dp_r8(s, WRAM_CURRENT_TASK));
     for (size_t i = 0; i < sizeof(tasks) / sizeof(tasks[0]); i++) {
         if (tasks[i].addr == addr) {
             tasks[i].fn(s);
@@ -28,8 +28,8 @@ bool task_run(MmxState *s) {
 }
 
 static void task_scheduler_start_task(MmxState *s, uint8_t slot) {
-    mmx_wram_w8(s, WRAM_CURRENT_TASK, slot);
-    mmx_wram_w8(s, WRAM_TASK_STATE + slot, TASK_RUNNING);
+    mmx_dp_w8(s, WRAM_CURRENT_TASK, slot);
+    mmx_dp_w8(s, (uint8_t)(WRAM_TASK_STATE + slot), TASK_RUNNING);
     s->m8 = true;
     s->x8 = true;
     s->x = slot;
@@ -37,19 +37,19 @@ static void task_scheduler_start_task(MmxState *s, uint8_t slot) {
 }
 
 static void task_scheduler_resume_task(MmxState *s, uint8_t slot) {
-    mmx_wram_w8(s, WRAM_CURRENT_TASK, slot);
-    mmx_wram_w8(s, WRAM_TASK_STATE + slot, TASK_RUNNING);
+    mmx_dp_w8(s, WRAM_CURRENT_TASK, slot);
+    mmx_dp_w8(s, (uint8_t)(WRAM_TASK_STATE + slot), TASK_RUNNING);
     s->tasks->resume(s->tasks->ctx, s, slot);
 }
 
 static bool run_frame_tasks(MmxState *s) {
     for (uint8_t slot = 0u; slot < TASK_SLOT_BACKGROUND; slot = (uint8_t)(slot + TASK_SLOT_STRIDE)) {
-        uint8_t state = mmx_wram_r8(s, WRAM_TASK_STATE + slot);
+        uint8_t state = mmx_dp_r8(s, (uint8_t)(WRAM_TASK_STATE + slot));
         if (state == TASK_CREATED) {
             task_scheduler_start_task(s, slot);
         } else if (state == TASK_SLEEPING) {
-            uint8_t timer = (uint8_t)(mmx_wram_r8(s, WRAM_TASK_TIMER + slot) - 1u);
-            mmx_wram_w8(s, WRAM_TASK_TIMER + slot, timer);
+            uint8_t timer = (uint8_t)(mmx_dp_r8(s, (uint8_t)(WRAM_TASK_TIMER + slot)) - 1u);
+            mmx_dp_w8(s, (uint8_t)(WRAM_TASK_TIMER + slot), timer);
             if (timer == 0u) {
                 task_scheduler_resume_task(s, slot);
             }
@@ -62,7 +62,7 @@ static bool run_frame_tasks(MmxState *s) {
 }
 
 static void run_background_task(MmxState *s) {
-    uint8_t state = mmx_wram_r8(s, WRAM_TASK_STATE + TASK_SLOT_BACKGROUND);
+    uint8_t state = mmx_dp_r8(s, WRAM_TASK_STATE + TASK_SLOT_BACKGROUND);
     if (state == TASK_FREE) {
         return;
     }

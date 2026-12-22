@@ -24,6 +24,10 @@
 #define WRAM_PAD1_HELD 0x00A7u
 #define WRAM_PAD1_PREV 0x00A9u
 #define WRAM_PAD1_PRESSED 0x00ABu
+#define WRAM_PLAY_STATE 0x00D1u
+#define WRAM_PLAY_SUBSTATE 0x00D2u
+#define WRAM_PLAY_STEP 0x00D3u
+#define WRAM_PLAY_SUBSTEP 0x00D4u
 #define WRAM_PAD1_HELD_HI 0x00A8u
 #define WRAM_PAD1_PREV_HI 0x00AAu
 #define WRAM_PAD1_PRESSED_HI 0x00ACu
@@ -409,7 +413,7 @@ static inline uint16_t mmx_rom_r16(const MmxState *s, uint8_t bank, uint16_t add
 }
 
 static inline uint8_t mmx_bus_r8(const MmxState *s, uint8_t bank, uint16_t addr) {
-    if (bank == 0x7Eu) {
+    if (bank == 0x7Eu || ((bank & 0x40u) == 0u && addr < 0x2000u)) {
         return mmx_wram_r8(s, addr);
     }
     if (bank == 0x7Fu) {

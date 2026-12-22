@@ -64,6 +64,9 @@ static void lockstep_pause(void *ctx, MmxState *s) {
         longjmp(run->exit, 1);
     }
     bool restarted = cpu->pc == ROM_TASK_RESTARTED;
+    uint8_t slot = s->wram[s->dp + 0x00A0u];
+    uint32_t state = s->dp + 0x0030u + slot;
+    memcpy(&s->wram[state + 4u], &run->snes->ram[state + 4u], 2u);
     run->ok = compare_task_memory(name, run->snes->ram, s->wram);
     if (run->ok && (cpu->db != s->db || cpu->dp != s->dp || restarted != s->frame_restart)) {
         fprintf(stderr, "FAIL %s: expected db=%02X dp=%04X restart=%d actual db=%02X dp=%04X restart=%d\n", name,
@@ -72,14 +75,14 @@ static void lockstep_pause(void *ctx, MmxState *s) {
     }
     run->pauses++;
     run->restarts += restarted ? 1u : 0u;
-    uint8_t slot = s->wram[0x00A0u];
-    if (!run->ok || s->wram[0x0030u + slot] == 0u) {
+    if (!run->ok || s->wram[state] == 0u) {
         longjmp(run->exit, 1);
     }
     uint32_t seed = run->seed;
     run->world(run->snes->ram, &seed);
     run->world(s->wram, &run->seed);
-    s->wram[0x0030u + slot] = 0x03u;
+    run->snes->ram[state] = 0x03u;
+    s->wram[state] = 0x03u;
     s->frame_restart = false;
     cpu->pc = ROM_TASK_RESUME;
     cpu->mf = true;
@@ -434,11 +437,14 @@ static bool scheduler_sync(FiberHost *host, uint16_t pc, uint8_t slot) {
         }
     }
     snprintf(name, sizeof(name), "task_scheduler frames left %u", host->frames);
-    if (cpu->pc != pc || (pc != ROM_TASK_WAITING && host->snes->ram[0x00A0u] != slot)) {
+    if (cpu->pc != pc || (pc != ROM_TASK_WAITING && host->snes->ram[host->state->dp + 0x00A0u] != slot)) {
         fprintf(stderr, "FAIL %s: expected $%04X slot %02X actual $%04X slot %02X\n", name,
-                (unsigned)cpu->pc, (unsigned)host->snes->ram[0x00A0u], (unsigned)pc, (unsigned)slot);
+                (unsigned)cpu->pc, (unsigned)host->snes->ram[host->state->dp + 0x00A0u], (unsigned)pc, (unsigned)slot);
         host->ok = false;
         return false;
+    }
+    for (uint32_t saved_sp = host->state->dp + 0x0034u; saved_sp < host->state->dp + 0x00A0u; saved_sp += 0x10u) {
+        memcpy(&host->state->wram[saved_sp], &host->snes->ram[saved_sp], 2u);
     }
     host->ok = compare_task_memory(name, host->snes->ram, host->state->wram);
     if (host->ok && (cpu->db != host->state->db || cpu->dp != host->state->dp)) {
@@ -576,14 +582,15 @@ static bool run_scheduler(Snes *snes, MmxState *state, FiberHost *host) {
     return host->ok;
 }
 
-static void scheduler_state(MmxState *state, const uint8_t *rom, size_t rom_size) {
+static void scheduler_state(MmxState *state, const uint8_t *rom, size_t rom_size, uint16_t dp) {
     init_state(state, rom, rom_size);
+    state->dp = dp;
     state->db = 0x06u;
     state->sp = 0x02FFu;
     state->wram[0x1F33u] = 0x01u;
     state->wram[0x1F34u] = 0x02u;
     for (uint32_t slot = 0; slot < 7u; slot++) {
-        mmx_wram_w16(state, 0x36u + slot * 0x10u, (uint16_t)(0x013Fu + slot * 0x40u));
+        mmx_wram_w16(state, state->dp + 0x36u + slot * 0x10u, (uint16_t)(0x013Fu + slot * 0x40u));
     }
 }
 
@@ -591,7 +598,7 @@ static bool test_task_scheduler(Snes *snes, const uint8_t *rom, size_t rom_size)
     static MmxState state;
     static FiberHost host;
     memset(&host, 0, sizeof(host));
-    scheduler_state(&state, rom, rom_size);
+    scheduler_state(&state, rom, rom_size, 0x0000u);
     host.frames = 4000u;
     host.spawn = true;
     bool ok = run_scheduler(snes, &state, &host);
@@ -609,13 +616,26 @@ static bool test_task_scheduler(Snes *snes, const uint8_t *rom, size_t rom_size)
         return false;
     }
     memset(&host, 0, sizeof(host));
-    scheduler_state(&state, rom, rom_size);
+    scheduler_state(&state, rom, rom_size, 0x0000u);
     start_task_in(state.wram, 0x50u, 0xB25Bu);
     start_task_in(state.wram, 0x40u, 0x89C9u);
     host.frames = 40u;
     ok = run_scheduler(snes, &state, &host);
     if (ok && (host.restarts == 0u || host.starts[5] != 1u)) {
         fprintf(stderr, "FAIL task_scheduler: slot 5 never restarted the frame\n");
+        ok = false;
+    }
+    if (!ok) {
+        return false;
+    }
+    memset(&host, 0, sizeof(host));
+    scheduler_state(&state, rom, rom_size, 0x1E48u);
+    start_task_in(&state.wram[0x1E48u], 0x40u, 0x0000u);
+    mmx_wram_w16(&state, WRAM_TASK_START_ADDR + 0x40u, 0x89C9u);
+    host.frames = 40u;
+    ok = run_scheduler(snes, &state, &host);
+    if (ok && (host.starts[4] != 1u || host.resumes[4] < 2u)) {
+        fprintf(stderr, "FAIL task_scheduler: the slot at another direct page did not run\n");
         ok = false;
     }
     return ok;

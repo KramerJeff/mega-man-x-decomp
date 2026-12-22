@@ -96,7 +96,7 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/camera.c` (7 more routines): `camera_update`, `bg2_scroll_update` and the states that redraw background 2 row by row or column by column.
 - `port/src/sound.c` (`apu_upload`, `apu_play_song`, `apu_play_song_long`, `apu_upload_song_samples`, `apu_send_queued_command`): songs now play.
 - `port/src/obj_1928_bank_00.c` (25 routines): the opening scene objects `obj_1928_type_3d` and `obj_1928_type_40`.
-- `port/src/password.c` (5 routines: `password_encode`, `password_decode`, `password_unpack_digit`, `password_digits_to_codes`, `password_parity_check`) and `port/src/stage_select.c` (4 routines: the stage select cursor and marker sprites).
+- `port/src/password.c` (5 routines: `password_encode`, `password_decode`, `password_unpack_digit`, `password_digits_to_codes`, `password_parity_check`) and `port/src/stage_select.c` (the stage select screen with its cursor and marker sprites).
 - `port/src/task_scheduler.c` (`task_scheduler`, `task_yield`, `task_sleep`, `task_yield_if_frame_over`, `task_exit` and the start and resume steps), `port/src/screen.c` (the fades and their two tasks), `port/src/gfx_load.c` (`decompress_task`, the graphics set and list loaders and `stage_vram_upload_task`), `port/src/text_box.c` (`text_box_task` and its script codes), and more of `port/src/dma.c` and `port/src/bg_draw.c`.
 - `port/src/pause_menu.c` (the whole pause menu), `port/src/option_mode.c` (the option screen with its sound and music tests) and `port/src/password_screens.c` (typing in a password and showing one).
 
@@ -110,6 +110,8 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `wait_frame`: called when the scheduler waits for the next frame. Do the NMI work and set `wram_game_run_flag`, or return false to leave `task_scheduler`.
 
 `task_yield` and `task_sleep` set the slot's state and timer, call `pause`, and put X, Y and the flags back afterwards, as the ROM does. The data bank is left as the last task had it. `task_exit` frees the slot and never returns, so the host must not resume a slot whose state is 0. `frame_restart` in `MmxState` tells the scheduler that the task gave way through `task_yield_if_frame_over`.
+
+Slot state, timer and number are read through the direct page, as in the ROM. The stage select screen pauses while D is `$1E48`, so its slot is then at `$1E78` and no other task runs until it goes on. The start address of a new task is always read from page zero (`jmp ($0032,x)`).
 
 The C has no 65816 stack, so it does not write the saved stack pointer at `+4` of a slot, and A after a pause is not the stack pointer as it is in the ROM.
 
@@ -141,7 +143,7 @@ In `port/test/sound_chip.h` the harness starts the real sound driver once with R
 
 - `verify_task` runs one routine in the ROM and the C together. At every pause it compares all work RAM (except the task stacks and saved stack pointers), D and DB, changes the same inputs on both sides (pads, queue sizes, load counters), and goes on.
 - The scheduler test runs both schedulers for 4,000 frames with random tasks in slots 1 to 4 and 6 and compares at every task switch. It uses Windows fibers and is left out on other systems.
-- `port/test/menu_tests.h` runs the pause menu, option screen and password screens this way with random buttons.
+- `port/test/menu_tests.h` runs the pause menu, option screen, password screens and stage select this way with random buttons.
 - Text codes `$84` and `$85` appear in no message, so they are tested with a script written into a copy of the ROM.
 
 ## Enemy run test
