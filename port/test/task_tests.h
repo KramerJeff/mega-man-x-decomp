@@ -33,6 +33,7 @@ static bool run_rom_until_pause(Snes *snes) {
             return false;
         }
         cpu_runOpcode(cpu);
+        hold_in_vblank(snes);
     }
     return false;
 }
@@ -49,7 +50,7 @@ static bool compare_task_memory(const char *name, const uint8_t *expected, const
             return false;
         }
     }
-    return true;
+    return compare_video(name);
 }
 
 static void lockstep_pause(void *ctx, MmxState *s) {
@@ -421,6 +422,7 @@ static bool scheduler_sync(FiberHost *host, uint16_t pc, uint8_t slot) {
     }
     for (uint32_t steps = 0;; steps++) {
         cpu_runOpcode(cpu);
+        hold_in_vblank(host->snes);
         if ((cpu->k & 0x7Fu) == 0u && (cpu->pc == ROM_TASK_STARTING || cpu->pc == ROM_TASK_RESUMING ||
             (cpu->pc == ROM_TASK_WAITING && host->snes->ram[WRAM_GAME_RUN_FLAG] == 0u))) {
             break;

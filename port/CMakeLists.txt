@@ -193,6 +193,8 @@ add_library(mmx_port STATIC
   src/screen.c
   src/gfx_load.c
   src/text_box.c
+  src/interrupts.c
+  src/reset.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

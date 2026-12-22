@@ -171,3 +171,30 @@ void vram_tilemap_rect_queue_long(MmxState *s) {
     s->m8 = true;
     s->dp = saved_dp;
 }
+
+static uint16_t solid_plane_pair(uint8_t color, unsigned plane) {
+    uint16_t low = (color >> plane) & 1u ? 0x00FFu : 0x0000u;
+    uint16_t high = (color >> (plane + 1u)) & 1u ? 0xFF00u : 0x0000u;
+    return (uint16_t)(high | low);
+}
+
+void vram_write_solid_tiles(MmxState *s) {
+    mmx_reg_w8(s, HW_VMAIN, 0x80u);
+    mmx_reg_w8(s, HW_VMADDL, 0x00u);
+    mmx_reg_w8(s, HW_VMADDH, mmx_rom_r8(s, s->db, (uint16_t)(0x812Fu + s->x)));
+    for (uint8_t color = 0u; color < 16u; color++) {
+        for (unsigned plane = 0; plane < 4u; plane += 2u) {
+            for (unsigned row = 0; row < 8u; row++) {
+                mmx_reg_w16(s, HW_VMDATAL, solid_plane_pair(color, plane));
+            }
+        }
+    }
+    mmx_dp_w8(s, 0x02u, 0x00u);
+}
+
+void hdma_channels_clear(MmxState *s) {
+    for (uint32_t channel = 0; channel < 7u; channel++) {
+        mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + channel * 7u, 0x00u);
+    }
+    mmx_reg_w8(s, HW_HDMAEN, 0x00u);
+}

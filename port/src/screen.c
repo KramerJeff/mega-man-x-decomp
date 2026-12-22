@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "mmx_routines.h"
 
 #define BRIGHTNESS_FULL 0x0Fu
@@ -76,4 +78,41 @@ void fade_out_task_start(MmxState *s) {
 void fade_out_task(MmxState *s) {
     fade_out(s);
     task_exit(s);
+}
+
+void init_bg_registers(MmxState *s) {
+    memset(&s->wram[WRAM_CAMERA_X], 0, 12u);
+    s->m8 = true;
+    s->x8 = true;
+    mmx_reg_w8(s, HW_BGMODE, 0x09u);
+    mmx_reg_w8(s, HW_BG1SC, 0x51u);
+    mmx_reg_w8(s, HW_BG2SC, 0x59u);
+    mmx_reg_w8(s, HW_BG3SC, 0x0Au);
+    mmx_reg_w8(s, HW_BG12NBA, 0x11u);
+    mmx_reg_w8(s, HW_BG34NBA, 0x00u);
+}
+
+void screen_registers_reset(MmxState *s) {
+    mmx_reg_w8(s, HW_BGMODE, 0x09u);
+    mmx_wram_w8(s, WRAM_BGMODE_SHADOW, 0x09u);
+    mmx_reg_w8(s, HW_MOSAIC, 0x00u);
+    memset(&s->wram[WRAM_CAMERA_X], 0, 12u);
+    mmx_reg_w8(s, HW_W12SEL, 0x00u);
+    mmx_wram_w8(s, WRAM_W12SEL_SHADOW, 0x00u);
+    mmx_reg_w8(s, HW_W34SEL, 0x00u);
+    mmx_wram_w8(s, WRAM_W34SEL_SHADOW, 0x00u);
+    mmx_reg_w8(s, HW_TMW, 0x00u);
+    mmx_wram_w8(s, WRAM_TMW_SHADOW, 0x00u);
+    mmx_reg_w8(s, HW_TSW, 0x00u);
+    mmx_wram_w8(s, WRAM_TSW_SHADOW, 0x00u);
+    mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x00u);
+    mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x00u);
+    mmx_reg_w8(s, HW_COLDATA, 0xE0u);
+    mmx_wram_w8(s, WRAM_COLDATA_RED, 0xE0u);
+    mmx_wram_w8(s, WRAM_COLDATA_GREEN, 0xE0u);
+    mmx_wram_w8(s, WRAM_COLDATA_BLUE, 0xE0u);
+    mmx_reg_w8(s, HW_TM, 0x17u);
+    mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x17u);
+    mmx_reg_w8(s, HW_TS, 0x00u);
+    mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x00u);
 }

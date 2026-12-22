@@ -428,13 +428,20 @@ void obj_1d08_08_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_wram_w8(s, 0x1F2Cu, (uint8_t)(mmx_wram_r8(s, 0x1F2Cu) | 0x80u));
     obj_1d08_08_init_hdma_table(s);
+    mmx_reg_w8(s, HW_COLDATA, 0xE0u);
     mmx_wram_w8(s, WRAM_COLDATA_RED, 0xE0u);
+    mmx_reg_w8(s, HW_WH0, 0x01u);
+    mmx_reg_w8(s, HW_WH1, 0x00u);
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x17u);
     mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x13u);
     mmx_wram_w8(s, 0x00C7u, 0x03u);
+    mmx_reg_w8(s, HW_W34SEL, 0x03u);
     mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x02u);
+    mmx_reg_w8(s, HW_CGWSEL, 0x02u);
     mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x7Fu);
+    mmx_reg_w8(s, HW_CGADSUB, 0x7Fu);
     mmx_wram_w8(s, 0x00CEu, 0x04u);
+    mmx_reg_w8(s, HW_TMW, 0x04u);
     mmx_wram_w16(s, WRAM_BG3_VSCROLL, 0x0000u);
     mmx_wram_w16(s, WRAM_BG3_HSCROLL, 0x0000u);
     uint8_t x = 0u;
@@ -473,11 +480,17 @@ void obj_1d08_type_08(MmxState *s) {
     }
     mmx_wram_w8(s, 0x1F2Cu, (uint8_t)(mmx_wram_r8(s, 0x1F2Cu) & (uint8_t)~0x80u));
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
+    mmx_reg_w8(s, HW_TM, 0x13u);
     mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x00u);
+    mmx_reg_w8(s, HW_TS, 0x00u);
     mmx_wram_w8(s, 0x00C7u, 0x00u);
+    mmx_reg_w8(s, HW_W34SEL, 0x00u);
     mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x00u);
+    mmx_reg_w8(s, HW_CGWSEL, 0x00u);
     mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x00u);
+    mmx_reg_w8(s, HW_CGADSUB, 0x00u);
     mmx_wram_w8(s, 0x00CEu, 0x00u);
+    mmx_reg_w8(s, HW_TMW, 0x00u);
     mmx_wram_w8(s, 0x0AA1u + mmx_dp_r8(s, OBJ_SUB_STATE), 0x00u);
     object_delete(s);
 }

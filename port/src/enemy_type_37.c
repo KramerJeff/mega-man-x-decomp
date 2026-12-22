@@ -108,6 +108,7 @@ void enemy_37_window_start(MmxState *s) {
 void enemy_37_window_enable(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
     mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x20u);
+    mmx_reg_w8(s, HW_CGWSEL, 0x20u);
 }
 
 void enemy_37_window_track(MmxState *s) {
@@ -316,6 +317,14 @@ void enemy_37_state_init(MmxState *s) {
     }
     mmx_dp_w16(s, OBJ_HITBOX, 0xD0C6u);
     mmx_dp_w16(s, 0x2Bu, 0x0000u);
+    uint8_t windows = mmx_wram_r8(s, 0x1F2Cu);
+    if (windows == 0x40u) {
+        mmx_reg_w8(s, HW_WH2, 0xFFu);
+        mmx_reg_w8(s, HW_WH3, 0x00u);
+    } else if (windows == 0x80u) {
+        mmx_reg_w8(s, HW_WH0, 0xFFu);
+        mmx_reg_w8(s, HW_WH1, 0x00u);
+    }
     s->a = 0xD000u;
     object_anim_start(s);
 }

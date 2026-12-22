@@ -1014,6 +1014,8 @@ void sting_chameleon_state_defeat(MmxState *s) {
             apu_queue_command_long(s);
             mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x17u);
             mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x00u);
+            mmx_reg_w8(s, HW_CGADSUB, 0x00u);
+            mmx_reg_w8(s, HW_CGWSEL, 0x00u);
         }
         object_delete_keep_record(s);
         return;

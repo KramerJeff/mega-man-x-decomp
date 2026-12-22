@@ -5,12 +5,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "mmx_hardware.h"
+
 #define MMX_WRAM_SIZE 0x20000u
 
 #define WRAM_SCRATCH 0x0000u
 #define WRAM_TASK_STATE 0x0030u
 #define WRAM_TASK_TIMER 0x0031u
 #define WRAM_TASK_START_ADDR 0x0032u
+#define WRAM_TASK_STACK 0x0036u
 #define WRAM_DECOMPRESS_SET 0x0098u
 #define WRAM_CURRENT_TASK 0x00A0u
 #define WRAM_PALETTE_UPLOAD_FLAG 0x00A1u
@@ -19,7 +22,12 @@
 #define WRAM_VRAM_INLINE_QUEUE_SIZE 0x00A4u
 #define WRAM_VRAM_WRAM_QUEUE_SIZE 0x00A5u
 #define WRAM_PAD1_HELD 0x00A7u
+#define WRAM_PAD1_PREV 0x00A9u
+#define WRAM_PAD1_PRESSED 0x00ABu
 #define WRAM_PAD1_PRESSED_HI 0x00ACu
+#define WRAM_PAD2_HELD 0x00ADu
+#define WRAM_PAD2_PREV 0x00AFu
+#define WRAM_PAD2_PRESSED 0x00B1u
 #define WRAM_SCREEN_BRIGHTNESS 0x00B3u
 #define WRAM_CAMERA_X 0x00B4u
 #define WRAM_CAMERA_Y 0x00B6u
@@ -29,11 +37,19 @@
 #define WRAM_BG3_VSCROLL 0x00BEu
 #define WRAM_MAIN_SCREEN_LAYERS 0x00C0u
 #define WRAM_SUB_SCREEN_LAYERS 0x00C1u
+#define WRAM_NMITIMEN_SHADOW 0x00C2u
+#define WRAM_HDMA_ENABLE 0x00C3u
+#define WRAM_SPLIT_BG2_VSCROLL 0x00C4u
+#define WRAM_W12SEL_SHADOW 0x00C6u
+#define WRAM_W34SEL_SHADOW 0x00C7u
 #define WRAM_CGWSEL_SHADOW 0x00C9u
 #define WRAM_CGADSUB_SHADOW 0x00CAu
 #define WRAM_COLDATA_RED 0x00CBu
 #define WRAM_COLDATA_GREEN 0x00CCu
 #define WRAM_COLDATA_BLUE 0x00CDu
+#define WRAM_TMW_SHADOW 0x00CEu
+#define WRAM_TSW_SHADOW 0x00CFu
+#define WRAM_BGMODE_SHADOW 0x00D0u
 #define WRAM_SPRITE_LIST_COUNTS 0x00E7u
 #define WRAM_DECOMPRESS_BUSY 0x00F4u
 #define WRAM_DECOMPRESS_DEST 0x00F8u
@@ -43,6 +59,7 @@
 #define WRAM_OAM_BUFFER 0x0700u
 #define WRAM_SPRITE_LISTS 0x0920u
 #define WRAM_HDMA_CHANNEL_TABLE 0x0AA1u
+#define WRAM_HDMA_TABLE_SHOWN 0x0AD2u
 #define WRAM_HDMA_TABLE_NEXT 0x0B22u
 #define WRAM_APU_QUEUE 0x0B72u
 #define WRAM_STAGE_COLLISION_PTR 0x0B92u
@@ -51,8 +68,13 @@
 #define WRAM_FRAME_COUNTER_LOADING 0x0B9Bu
 #define WRAM_FRAME_COUNTER_EFFECTIVE 0x0B9Cu
 #define WRAM_GAME_RUN_FLAG 0x0B9Du
+#define WRAM_FRAME_COUNTER_TRUE 0x0B9Eu
+#define WRAM_IRQ_PENDING 0x0BA0u
+#define WRAM_NMI_FRAME_MODE 0x0BA1u
+#define WRAM_IRQ_MODE 0x0BA2u
 #define WRAM_APU_QUEUE_WRITE 0x0BA3u
 #define WRAM_APU_QUEUE_READ 0x0BA4u
+#define WRAM_MENU_SPLIT_LAYERS 0x0BA5u
 #define WRAM_PRNG 0x0BA6u
 #define WRAM_PLAYER_SUB_STATE 0x0BAAu
 #define WRAM_PLAYER_STEP 0x0BABu
@@ -126,6 +148,8 @@
 #define WRAM_STAGE_EXIT 0x1F23u
 #define WRAM_VRAM_DMA_LOAD 0x1F25u
 #define WRAM_BG2_SLIDE_ACTIVE 0x1F27u
+#define WRAM_SPLIT_TOP 0x1F28u
+#define WRAM_SPLIT_BOTTOM 0x1F2Au
 #define WRAM_BG2_ANCHOR_OBJECT 0x1F2Eu
 #define WRAM_LEVEL_ID 0x1F7Au
 #define WRAM_SIGMA_PROGRESS 0x1F7Bu
@@ -159,6 +183,7 @@
 #define WRAM_VRAM_WRAM_QUEUE 0xF000u
 #define WRAM_STAGE_OBJECT_RECORDS 0xFA02u
 #define WRAM_BUTTON_CONFIG 0xFFC0u
+#define WRAM_SOUND_DRIVER_LOADED 0xFFFFu
 #define WRAM_APU_LOADED_SONG 0xFFFDu
 #define WRAM_APU_HANDSHAKE 0xFFFEu
 #define WRAM_GFX_SET_DEST 0x18000u
@@ -268,6 +293,12 @@ typedef struct MmxState MmxState;
 
 typedef struct {
     void *ctx;
+    uint8_t (*read)(void *ctx, const MmxState *s, uint16_t reg);
+    void (*write)(void *ctx, const MmxState *s, uint16_t reg, uint8_t value);
+} MmxBus;
+
+typedef struct {
+    void *ctx;
     void (*start)(void *ctx, MmxState *s, uint8_t slot);
     void (*resume)(void *ctx, MmxState *s, uint8_t slot);
     void (*pause)(void *ctx, MmxState *s);
@@ -279,6 +310,7 @@ struct MmxState {
     const uint8_t *rom;
     size_t rom_size;
     const MmxApu *apu;
+    const MmxBus *bus;
     const MmxTaskHost *tasks;
     bool frame_restart;
     uint16_t a;
@@ -295,6 +327,24 @@ struct MmxState {
     bool m8;
     bool x8;
 };
+
+static inline uint8_t mmx_reg_r8(const MmxState *s, uint16_t reg) {
+    return s->bus->read(s->bus->ctx, s, reg);
+}
+
+static inline uint16_t mmx_reg_r16(const MmxState *s, uint16_t reg) {
+    uint16_t lo = mmx_reg_r8(s, reg);
+    return (uint16_t)(lo | (mmx_reg_r8(s, (uint16_t)(reg + 1u)) << 8));
+}
+
+static inline void mmx_reg_w8(const MmxState *s, uint16_t reg, uint8_t value) {
+    s->bus->write(s->bus->ctx, s, reg, value);
+}
+
+static inline void mmx_reg_w16(const MmxState *s, uint16_t reg, uint16_t value) {
+    mmx_reg_w8(s, reg, (uint8_t)value);
+    mmx_reg_w8(s, (uint16_t)(reg + 1u), (uint8_t)(value >> 8));
+}
 
 static inline uint8_t mmx_wram_r8(const MmxState *s, uint32_t addr) {
     return s->wram[addr & 0x1FFFFu];

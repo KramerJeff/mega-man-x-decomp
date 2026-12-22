@@ -44,7 +44,9 @@ void enemy_21_release_window(MmxState *s) {
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE, 0x00u);
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + 7u, 0x00u);
     mmx_wram_w8(s, 0x00C6u, 0x00u);
+    mmx_reg_w8(s, HW_W12SEL, 0x00u);
     mmx_wram_w8(s, 0x00C7u, 0x00u);
+    mmx_reg_w8(s, HW_W34SEL, 0x00u);
     mmx_wram_w8(s, 0x1F2Cu, (uint8_t)(mmx_wram_r8(s, 0x1F2Cu) & (uint8_t)~0x40u));
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) != 0u) {
         mmx_wram_w8(s, WRAM_PALETTE_BUFFER, 0x00u);
@@ -628,10 +630,17 @@ void enemy_21_window_init(MmxState *s) {
 
 void enemy_21_window_enable(MmxState *s) {
     mmx_wram_w8(s, 0x00C6u, 0x88u);
+    mmx_reg_w8(s, HW_W12SEL, 0x88u);
     mmx_wram_w8(s, 0x00C7u, 0x08u);
+    mmx_reg_w8(s, HW_W34SEL, 0x08u);
     mmx_wram_w8(s, 0x00C8u, 0x00u);
+    mmx_reg_w8(s, HW_WOBJSEL, 0x00u);
+    mmx_reg_w8(s, HW_WBGLOG, 0x00u);
+    mmx_reg_w8(s, HW_WOBJLOG, 0x00u);
     mmx_wram_w8(s, 0x00CEu, 0x07u);
+    mmx_reg_w8(s, HW_TMW, 0x07u);
     mmx_wram_w8(s, 0x00CFu, 0x00u);
+    mmx_reg_w8(s, HW_TSW, 0x00u);
     mmx_dp_w8(s, 0x03u, 0x04u);
 }
 

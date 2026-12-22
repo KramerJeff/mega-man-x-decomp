@@ -114,6 +114,18 @@ The C has no 65816 stack, so it does not write the saved stack pointer at `+4` o
 
 A new task needs a row in the table at the top of `task_scheduler.c`. `boot_task` has none yet.
 
+## Graphics chip and other registers
+
+The C reaches the hardware registers (`$2100` to `$213F` and `$4200` to `$437F`) through `MmxBus` in `mmx_state.h`: a read function, a write function and a context pointer, supplied by the program that runs the port. `mmx_hardware.h` has the register names. A write to `HW_MDMAEN` must copy the data at once, taking work RAM from the `MmxState` it is given.
+
+`interrupts.c` holds `nmi_handler` and `irq_handler`. The host calls the first at the start of vertical blank and the second at the raster line the C asked for. Both put every register back, so they can run between any two steps of the game code. `reset_init` in `reset.c` starts the game and ends in the scheduler loop. `game_restart` is the original's second entry at `$00:8016`, which keeps the loaded sound driver.
+
+The multiply and divide registers are plain C maths. The one place where that shows is in `bugs.md` (`launch_octopus_action_2_init`).
+
+When an upload queue runs past its end the original stops in an endless loop. The C stops reading the queue instead.
+
+In `port/test/video_chip.h` the harness gives the C a second LakeSnes. After every routine it compares video memory, colours, sprites, the screen registers, the timers and the DMA channels with the ROM's. Both machines are held in vertical blank. `port/test/register_tests.h` also fills both with the same junk first, so that a missing write of zero is found.
+
 ## Sound chip
 
 The C reaches the four sound ports through `MmxApu` in `mmx_state.h`: a read function, a write function and a context pointer. The program that runs the port supplies them. The upload loops wait for answers from the chip, so a read must let the chip run for a while.
@@ -124,7 +136,7 @@ In `port/test/sound_chip.h` the harness starts the real sound driver once with R
 
 `port/test/engine_tests.h` (`routine_harness ROM engine` runs only these) covers the sound uploads for all 32 songs, the camera, every type in every object list in normal and held form, and `objects_update_all` with a player, ride armor, enemies, an item and a moving camera. It also encodes 600 random progress states as passwords, types them back in (a third of them with a wrong digit and a third with random digits) and decodes them.
 
-`port/test/task_tests.h` covers the pausing routines. `routine_harness ROM engine N` runs only engine test N.
+`port/test/task_tests.h` covers the pausing routines, and `port/test/register_tests.h` the interrupts, the reset and the register setup. `routine_harness ROM engine N` runs only engine test N.
 
 - `verify_task` runs one routine in the ROM and the C together. At every pause it compares all work RAM (except the task stacks and saved stack pointers), D and DB, changes the same inputs on both sides (pads, queue sizes, load counters), and goes on.
 - The scheduler test runs both schedulers for 4,000 frames with random tasks in slots 1 to 4 and 6 and compares at every task switch. It uses Windows fibers and is left out on other systems.

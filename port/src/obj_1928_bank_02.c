@@ -264,6 +264,7 @@ void obj_1928_type_19(MmxState *s) {
             mmx_wram_w8(s, WRAM_COLDATA_GREEN, 0x00u);
             mmx_wram_w8(s, WRAM_COLDATA_BLUE, 0x00u);
             mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
+            mmx_reg_w8(s, HW_TM, 0x13u);
             mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0xBDu);
             obj_list_1d08_find_free(s);
             uint16_t slot = s->x;

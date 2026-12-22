@@ -51,6 +51,7 @@ static uint8_t *read_file_bytes(const char *path, size_t *out_size) {
 }
 
 #include "sound_chip.h"
+#include "video_chip.h"
 
 static uint32_t stack_window = 32u;
 
@@ -59,6 +60,7 @@ static void begin_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, boo
     if (rom_chip) {
         load_chip(snes->apu, rom_chip);
     }
+    start_video(snes);
     snes->nmiEnabled = false;
     snes->hIrqEnabled = false;
     snes->vIrqEnabled = false;
@@ -105,6 +107,7 @@ static void end_rom_routine(const Snes *snes, const MmxState *in, MmxState *out)
     out->rom = in->rom;
     out->rom_size = in->rom_size;
     out->apu = in->apu;
+    out->bus = in->bus;
     out->a = cpu->a;
     out->x = cpu->x;
     out->y = cpu->y;
@@ -120,10 +123,8 @@ static void end_rom_routine(const Snes *snes, const MmxState *in, MmxState *out)
     out->x8 = cpu->xf;
 }
 
-static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long, MmxState *out) {
+static bool finish_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long, MmxState *out) {
     Cpu *cpu = snes->cpu;
-    begin_rom_routine(snes, in, addr, is_long);
-
     uint8_t target_bank = is_long ? SENTINEL_BANK : cpu->k;
     uint16_t target_pc = (uint16_t)(SENTINEL_PC + 1u);
 
@@ -133,6 +134,7 @@ static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool 
             break;
         }
         cpu_runOpcode(cpu);
+        hold_in_vblank(snes);
         steps++;
     }
     if (steps >= MAX_STEPS) {
@@ -146,6 +148,11 @@ static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool 
     return true;
 }
 
+static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long, MmxState *out) {
+    begin_rom_routine(snes, in, addr, is_long);
+    return finish_rom_routine(snes, in, addr, is_long, out);
+}
+
 static bool compare_states(const char *name, const MmxState *expected, const MmxState *actual, uint32_t reg_mask, uint16_t stack_hi) {
     for (uint32_t i = 0; i < MMX_WRAM_SIZE; i++) {
         if (i >= (uint32_t)(stack_hi - stack_window) && i <= (uint32_t)stack_hi) {
@@ -156,6 +163,9 @@ static bool compare_states(const char *name, const MmxState *expected, const Mmx
                     name, (unsigned)i, (unsigned)expected->wram[i], (unsigned)actual->wram[i]);
             return false;
         }
+    }
+    if (!compare_video(name)) {
+        return false;
     }
     if ((reg_mask & REG_A) && expected->a != actual->a) {
         fprintf(stderr, "FAIL %s: A expected=$%04X actual=$%04X\n",
@@ -201,6 +211,7 @@ static void init_state(MmxState *s, const uint8_t *rom, size_t rom_size) {
     s->rom = rom;
     s->rom_size = rom_size;
     s->apu = &answering_apu;
+    s->bus = &video_bus;
     s->wram[WRAM_APU_HANDSHAKE] = 0x01u;
     s->sp = 0x1FFF;
     s->db = 0x7E;
@@ -10954,6 +10965,13 @@ int main(int argc, char **argv) {
         free(rom);
         return 1;
     }
+
+    video = snes_init();
+    if (!video || !snes_loadRom(video, rom, (int)rom_size)) {
+        fprintf(stderr, "Failed to start the C side's graphics chip\n");
+        return 1;
+    }
+    snes_reset(video, true);
 
     if (!boot_rom_chip(snes, rom, rom_size)) {
         fprintf(stderr, "Failed to start the sound driver\n");

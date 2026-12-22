@@ -124,6 +124,8 @@ static bool verify_enemy_run(Snes *snes, const uint8_t *rom, size_t rom_size, co
                     fprintf(stderr, "FAIL %s: no return\n", name);
                     return false;
                 }
+                next = cur;
+                run->fn(&next);
                 expected.wram[0x0Fu] = next.wram[0x0Fu];
                 (*checks)++;
                 if (!compare_states(name, &expected, &next, REG_DP | REG_DB, cur.sp)) return false;

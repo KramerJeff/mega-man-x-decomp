@@ -261,10 +261,13 @@ void obj_1928_2a_sub_close(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
     mmx_wram_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_wram_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x04u));
     mmx_wram_w8(s, 0x1F2Cu, (uint8_t)(mmx_wram_r8(s, 0x1F2Cu) & (uint8_t)~0x80u));
+    mmx_reg_w8(s, HW_BGMODE, 0x09u);
     if (mmx_wram_r8(s, WRAM_SIGMA_PROGRESS) != 0x04u) {
         mmx_wram_w8(s, 0x00C6u, 0x00u);
+        mmx_reg_w8(s, HW_W12SEL, 0x00u);
         mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x00u);
         mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x00u);
+        mmx_reg_w8(s, HW_COLDATA, 0xE0u);
         mmx_wram_w8(s, WRAM_COLDATA_RED, 0x20u);
         mmx_wram_w8(s, WRAM_COLDATA_GREEN, 0x40u);
         mmx_wram_w8(s, WRAM_COLDATA_BLUE, 0x80u);
@@ -299,11 +302,20 @@ void obj_1928_type_2a(MmxState *s) {
             s->y = 0x0012u;
             palette_load_set(s);
         }
+        mmx_reg_w8(s, HW_BGMODE, 0x01u);
         mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, (uint8_t)(mmx_wram_r8(s, WRAM_MAIN_SCREEN_LAYERS) | 0x04u));
         mmx_wram_w8(s, 0x00C6u, 0x22u);
+        mmx_reg_w8(s, HW_W12SEL, 0x22u);
         mmx_wram_w8(s, 0x00C7u, 0x00u);
+        mmx_reg_w8(s, HW_W34SEL, 0x00u);
         mmx_wram_w8(s, 0x00C8u, 0x00u);
+        mmx_reg_w8(s, HW_WOBJSEL, 0x00u);
+        mmx_reg_w8(s, HW_WBGLOG, 0x00u);
+        mmx_reg_w8(s, HW_WOBJLOG, 0x00u);
+        mmx_reg_w8(s, HW_WH0, 0xFFu);
+        mmx_reg_w8(s, HW_WH1, 0x00u);
         mmx_wram_w8(s, 0x00CEu, 0x03u);
+        mmx_reg_w8(s, HW_TMW, 0x03u);
         mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x80u);
         mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, (mmx_wram_r8(s, WRAM_SIGMA_PROGRESS) == 0x04u) ? 0x13u : 0xA0u);
         mmx_wram_w8(s, WRAM_COLDATA_RED, 0x3Fu);
@@ -488,9 +500,17 @@ void obj_1928_type_44(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_wram_w8(s, 0x00C6u, 0x33u);
+        mmx_reg_w8(s, HW_W12SEL, 0x33u);
         mmx_wram_w8(s, 0x00C7u, 0x00u);
+        mmx_reg_w8(s, HW_W34SEL, 0x00u);
         mmx_wram_w8(s, 0x00C8u, 0x00u);
+        mmx_reg_w8(s, HW_WOBJSEL, 0x00u);
+        mmx_reg_w8(s, HW_WBGLOG, 0x00u);
+        mmx_reg_w8(s, HW_WOBJLOG, 0x00u);
+        mmx_reg_w8(s, HW_WH0, 0x00u);
+        mmx_reg_w8(s, HW_WH1, 0xFFu);
         mmx_wram_w8(s, 0x00CEu, 0x03u);
+        mmx_reg_w8(s, HW_TMW, 0x03u);
         mmx_dp_w8(s, OBJ_Y_SUB, 0x7Fu);
         mmx_dp_w8(s, OBJ_Y_POS, 0x01u);
         mmx_dp_w16(s, OBJ_ATTR, 0x0100u);

@@ -287,6 +287,7 @@ void launch_octopus_action_2_init(MmxState *s) {
     object_face_player(s);
     launch_octopus_anim(s, 0x01u);
     uint16_t speed = (uint16_t)((uint16_t)(launch_octopus_player_distance(s) << 8) / 0x002Au);
+    mmx_reg_w8(s, HW_HTIMEL, 0x00u);
     mmx_dp_w16(s, OBJ_Y_SPEED, 0x0720u);
     mmx_dp_w8(s, OBJ_GRAVITY, GRAVITY);
     mmx_dp_w16(s, OBJ_X_SPEED, enemy_faces_right(s) ? speed : (uint16_t)(0u - speed));

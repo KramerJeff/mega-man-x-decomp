@@ -64,8 +64,8 @@ $8097 is not the idle loop. It is the crash trap for BRK and COP. Normal code ju
 | --- | --- | --- |
 | bit 7 set | `irq_menu_layers` ($8517) | Main screen layers = `wram_menu_split_layers` AND $17. Clears `wram_irq_pending`. |
 | 0 | `irq_mode_clear` ($84C3) | Clears the IRQ mode and `wram_irq_pending`. |
-| 2 | `irq_mode_split_upper` ($84CB) | BG2 vertical scroll from `wram_split_bg2_vscroll` ($C4), next IRQ line from $1F2A minus $1E50 (capped), mode 4, clears `wram_irq_pending`. |
-| 4 | `irq_mode_split_lower` ($84FF) | BG2 vertical scroll from $1E50, mode back to 2. |
+| 2 | `irq_mode_split_upper` ($84CB) | BG1 vertical scroll (`BG1VOFS`) from `wram_split_bg2_vscroll` ($C4), next IRQ line from $1F2A minus $1E50 ($E8 when that is $E0 or more), mode 4, clears `wram_irq_pending`. |
+| 4 | `irq_mode_split_lower` ($84FF) | BG1 vertical scroll (`BG1VOFS`) from $1E50, mode back to 2. |
 | 6 | `irq_mode_none` ($8515) | Nothing. |
 
 `wram_irq_pending` is set by every NMI and cleared by the first useful IRQ of the frame. NMI only uploads when it is clear.
