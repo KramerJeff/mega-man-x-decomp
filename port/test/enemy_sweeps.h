@@ -1442,6 +1442,15 @@ static void nudge_obj_1d08_22(MmxState *in, uint32_t *seed) {
     mmx_wram_w16(in, WRAM_PLAYER_X_POS, (uint16_t)(mmx_dp_r16(in, OBJ_X_POS) + (mmx_dp_r8(in, OBJ_STATE) == 0u ? 0u - reach / 0x40u : reach)));
 }
 
+static void nudge_opening_window(MmxState *in, uint32_t *seed) {
+    if (mmx_dp_r8(in, OBJ_SUB_STATE) != 0u && sweep_chance(seed, 40u)) {
+        mmx_dp_w8(in, OBJ_SUB_STATE, (uint8_t)(2u + (sweep_next(seed) % 4u) * 2u));
+    }
+    uint8_t awaited = (uint8_t)(7u + mmx_dp_r8(in, OBJ_SUB_STATE) / 2u);
+    mmx_wram_w8(in, 0x1F3Cu, sweep_chance(seed, 6u) ? awaited : 0x00u);
+    run_shorten_timer(in, seed, OBJ_ANIM_TIMER, 2u);
+}
+
 static const EnemyRun enemy_runs[] = {
     { 0x01u, 0x83AE81u, enemy_type_01, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_01, nudge_enemy_01 },
     { 0x04u, 0x81C034u, enemy_type_04, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_04 },
@@ -1521,6 +1530,8 @@ static const EnemyRun enemy_runs[] = {
     { 0x1Cu, 0x83FEA0u, obj_1d08_type_1c, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, nudge_obj_1d08_1c, 0u, "obj_1d08_leftovers", 0x1D18u },
     { 0x21u, 0x87FDC7u, obj_1d08_type_21, { 0x00u, 0x01u, 0x00u, 0x01u }, NULL, nudge_obj_1d08_21, 0u, "obj_1d08_leftovers", 0x1D18u },
     { 0x22u, 0x82FF63u, obj_1d08_type_22, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_obj_1d08_22, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x3Du, 0x80A94Bu, obj_1928_type_3d, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_opening_window, 0u, "obj_1928_bank_00", 0x1928u },
+    { 0x40u, 0x80AB42u, obj_1928_type_40, { 0x00u, 0x05u, 0x0Au, 0x0Fu }, NULL, NULL, 0u, "obj_1928_bank_00", 0x1928u },
 };
 
 static bool test_enemy_runs(Snes *snes, const uint8_t *rom, size_t rom_size, const char *only) {

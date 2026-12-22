@@ -48,7 +48,7 @@ void enemy_2f_state_init(MmxState *s) {
         uint16_t dx = 0x0020u;
         if (mmx_wram_r16(s, WRAM_PLAYER_X_POS) >= mmx_dp_r16(s, OBJ_X_POS)) {
             mmx_wram_w16(s, WRAM_RIDE_ARMOR_HEADING, (uint16_t)(mmx_wram_r16(s, WRAM_RIDE_ARMOR_HEADING) | 0x0040u));
-            dx = 0xFFE0u;
+            dx = 0xFFE1u;
         }
         mmx_wram_w16(s, WRAM_RIDE_ARMOR_X_POS, (uint16_t)(dx + mmx_dp_r16(s, OBJ_X_POS)));
         mmx_wram_w16(s, WRAM_RIDE_ARMOR_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFF0u));

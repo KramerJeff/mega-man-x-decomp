@@ -448,3 +448,131 @@ void bg2_scroll_redraw_columns_track(MmxState *s) {
     mmx_dp_w16(s, 0x05u, (uint16_t)((mmx_wram_r16(s, WRAM_OBJ_CAMERA_X) & 0x01FFu) + mmx_dp_r16(s, 0x0Au)));
     mmx_dp_w16(s, 0x08u, (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y) + mmx_dp_r16(s, 0x0Cu)));
 }
+
+void camera_update(MmxState *s) {
+    uint16_t saved_dp = s->dp;
+    bool saved_c = s->c;
+    bool saved_z = s->z;
+    bool saved_v = s->v;
+    bool saved_n = s->n;
+    bool saved_m8 = s->m8;
+    s->m8 = false;
+    s->dp = 0x1E48u;
+    switch (mmx_dp_r8(s, 0x01u)) {
+    case 0x00u: camera_state_init(s); break;
+    case 0x02u: camera_state_follow(s); break;
+    case 0x04u: camera_state_frozen(s); break;
+    default: break;
+    }
+    if (mmx_dp_r8(s, 0x30u) & 0x01u) {
+        camera_shake_x(s);
+    }
+    if (mmx_dp_r8(s, 0x30u) & 0x02u) {
+        camera_shake_y(s);
+    }
+    camera_approach_target_bounds(s);
+    if (mmx_dp_r8(s, 0x00u) != 0u) {
+        bg1_draw_scroll_edges(s);
+    }
+    mmx_wram_w16(s, WRAM_CAMERA_X, mmx_dp_r16(s, 0x05u));
+    mmx_wram_w16(s, WRAM_CAMERA_Y, mmx_dp_r16(s, 0x08u));
+    s->dp = saved_dp;
+    s->c = saved_c;
+    s->z = saved_z;
+    s->v = saved_v;
+    s->n = saved_n;
+    s->m8 = saved_m8;
+}
+
+static void bg2_scroll_run_state(MmxState *s, uint8_t state) {
+    switch (state) {
+    case 0x00u: bg2_scroll_state_init(s); break;
+    case 0x02u: bg2_scroll_state_parallax(s); break;
+    case 0x04u: bg2_scroll_state_offset(s); break;
+    case 0x06u: bg2_scroll_state_slide_in(s); break;
+    case 0x08u: bg2_scroll_state_redraw_rows(s); break;
+    case 0x0Au: bg2_scroll_state_redraw_columns(s); break;
+    case 0x0Cu: bg2_scroll_state_frozen(s); break;
+    case 0x0Eu: bg2_scroll_state_parallax_x(s); break;
+    case 0x10u: bg2_scroll_state_parallax_y(s); break;
+    default: break;
+    }
+}
+
+void bg2_scroll_redraw_rows_step(MmxState *s) {
+    mmx_wram_w16(s, WRAM_SCRATCH, mmx_dp_r16(s, 0x0Eu));
+    mmx_wram_w16(s, WRAM_SCRATCH + 2u, (uint16_t)(mmx_dp_r16(s, 0x10u) + mmx_dp_r16(s, 0x1Cu)));
+    bg2_draw_row_at(s);
+    bg2_scroll_run_state(s, mmx_dp_r8(s, 0x03u));
+    uint16_t drawn = (uint16_t)(mmx_dp_r16(s, 0x1Cu) + 0x0010u);
+    mmx_dp_w16(s, 0x1Cu, drawn);
+    if (drawn >= 0x0100u) {
+        mmx_dp_w8(s, 0x01u, mmx_dp_r8(s, 0x03u));
+        mmx_dp_w16(s, 0x02u, 0x0000u);
+    }
+}
+
+void bg2_scroll_state_redraw_rows(MmxState *s) {
+    if (mmx_dp_r8(s, 0x02u) == 0x00u) {
+        bg2_scroll_redraw_rows_init(s);
+    } else {
+        bg2_scroll_redraw_rows_step(s);
+    }
+}
+
+void bg2_scroll_redraw_columns_step(MmxState *s) {
+    mmx_wram_w16(s, WRAM_SCRATCH, (uint16_t)(mmx_dp_r16(s, 0x0Eu) + mmx_dp_r16(s, 0x1Au)));
+    mmx_wram_w16(s, WRAM_SCRATCH + 2u, mmx_dp_r16(s, 0x10u));
+    bg2_draw_column_at(s);
+    uint16_t drawn = (uint16_t)(mmx_dp_r16(s, 0x1Au) + 0x0010u);
+    mmx_dp_w16(s, 0x1Au, drawn);
+    if (drawn >= 0x0200u) {
+        mmx_dp_w8(s, 0x02u, 0x04u);
+    }
+    bg2_scroll_redraw_columns_track(s);
+}
+
+void bg2_scroll_redraw_columns_init(MmxState *s) {
+    mmx_dp_w16(s, 0x1Au, 0x0000u);
+    mmx_dp_w16(s, 0x0Eu, mmx_dp_r16(s, 0x05u));
+    mmx_dp_w16(s, 0x10u, mmx_dp_r16(s, 0x08u));
+    mmx_dp_w8(s, 0x02u, 0x02u);
+    mmx_wram_w8(s, 0x1E88u, 0x00u);
+    bg2_scroll_redraw_columns_step(s);
+}
+
+void bg2_scroll_state_redraw_columns(MmxState *s) {
+    switch (mmx_dp_r8(s, 0x02u)) {
+    case 0x00u: bg2_scroll_redraw_columns_init(s); break;
+    case 0x02u: bg2_scroll_redraw_columns_step(s); break;
+    case 0x04u: bg2_scroll_redraw_columns_track(s); break;
+    default: break;
+    }
+}
+
+void bg2_scroll_update(MmxState *s) {
+    uint16_t saved_dp = s->dp;
+    bool saved_c = s->c;
+    bool saved_z = s->z;
+    bool saved_v = s->v;
+    bool saved_n = s->n;
+    bool saved_m8 = s->m8;
+    s->m8 = false;
+    s->dp = 0x1E88u;
+    if (mmx_dp_r8(s, 0x12u) == 0u) {
+        mmx_dp_w16(s, 0x22u, mmx_dp_r16(s, 0x05u));
+        mmx_dp_w16(s, 0x24u, mmx_dp_r16(s, 0x08u));
+    }
+    bg2_scroll_run_state(s, mmx_dp_r8(s, 0x01u));
+    if (mmx_dp_r8(s, 0x00u) != 0u) {
+        bg2_draw_scroll_edges(s);
+    }
+    mmx_wram_w16(s, WRAM_BG2_HSCROLL, mmx_dp_r16(s, 0x05u));
+    mmx_wram_w16(s, WRAM_BG2_VSCROLL, mmx_dp_r16(s, 0x08u));
+    s->dp = saved_dp;
+    s->c = saved_c;
+    s->z = saved_z;
+    s->v = saved_v;
+    s->n = saved_n;
+    s->m8 = saved_m8;
+}

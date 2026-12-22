@@ -184,6 +184,9 @@ add_library(mmx_port STATIC
   src/player_overlays.c
   src/obj_1928_bank_06.c
   src/obj_1d08_leftovers.c
+  src/obj_1928_bank_00.c
+  src/object_types.c
+  src/objects.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

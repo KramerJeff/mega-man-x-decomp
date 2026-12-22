@@ -114,6 +114,7 @@
 #define WRAM_STAGE_EXIT 0x1F23u
 #define WRAM_VRAM_DMA_LOAD 0x1F25u
 #define WRAM_BG2_SLIDE_ACTIVE 0x1F27u
+#define WRAM_BG2_ANCHOR_OBJECT 0x1F2Eu
 #define WRAM_LEVEL_ID 0x1F7Au
 #define WRAM_SIGMA_PROGRESS 0x1F7Bu
 #define WRAM_CAPSULE_VISIT_COUNT 0x1F7Eu
@@ -145,6 +146,8 @@
 #define WRAM_VRAM_WRAM_QUEUE 0xF000u
 #define WRAM_STAGE_OBJECT_RECORDS 0xFA02u
 #define WRAM_BUTTON_CONFIG 0xFFC0u
+#define WRAM_APU_LOADED_SONG 0xFFFDu
+#define WRAM_APU_HANDSHAKE 0xFFFEu
 #define WRAM_GFX_SET_DEST 0x18000u
 #define WRAM_GFX_SET_VRAM 0x18200u
 #define WRAM_GFX_SET_ATTR 0x18300u
@@ -238,9 +241,16 @@
 #define RIDE_ARMOR_KNOCKBACK_STEP 0x40u
 
 typedef struct {
+    void *ctx;
+    uint8_t (*read)(void *ctx, uint8_t port);
+    void (*write)(void *ctx, uint8_t port, uint8_t value);
+} MmxApu;
+
+typedef struct {
     uint8_t wram[MMX_WRAM_SIZE];
     const uint8_t *rom;
     size_t rom_size;
+    const MmxApu *apu;
     uint16_t a;
     uint16_t x;
     uint16_t y;

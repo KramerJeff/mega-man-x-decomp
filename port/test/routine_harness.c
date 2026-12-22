@@ -50,8 +50,15 @@ static uint8_t *read_file_bytes(const char *path, size_t *out_size) {
     return buf;
 }
 
+#include "sound_chip.h"
+
+static uint32_t stack_window = 32u;
+
 static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long, MmxState *out) {
     snes_reset(snes, true);
+    if (rom_chip) {
+        load_chip(snes->apu, rom_chip);
+    }
     snes->nmiEnabled = false;
     snes->hIrqEnabled = false;
     snes->vIrqEnabled = false;
@@ -112,6 +119,7 @@ static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool 
     memcpy(out->wram, snes->ram, MMX_WRAM_SIZE);
     out->rom = in->rom;
     out->rom_size = in->rom_size;
+    out->apu = in->apu;
     out->a = cpu->a;
     out->x = cpu->x;
     out->y = cpu->y;
@@ -130,7 +138,7 @@ static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool 
 
 static bool compare_states(const char *name, const MmxState *expected, const MmxState *actual, uint32_t reg_mask, uint16_t stack_hi) {
     for (uint32_t i = 0; i < MMX_WRAM_SIZE; i++) {
-        if (i >= (uint32_t)(stack_hi - 32u) && i <= (uint32_t)stack_hi) {
+        if (i >= (uint32_t)(stack_hi - stack_window) && i <= (uint32_t)stack_hi) {
             continue;
         }
         if (expected->wram[i] != actual->wram[i]) {
@@ -182,10 +190,35 @@ static void init_state(MmxState *s, const uint8_t *rom, size_t rom_size) {
     memset(s, 0, sizeof(*s));
     s->rom = rom;
     s->rom_size = rom_size;
+    s->apu = &answering_apu;
+    s->wram[WRAM_APU_HANDSHAKE] = 0x01u;
     s->sp = 0x1FFF;
     s->db = 0x7E;
     s->m8 = true;
     s->x8 = true;
+}
+
+static bool boot_rom_chip(Snes *snes, const uint8_t *rom, size_t rom_size) {
+    static MmxState in;
+    static MmxState out;
+    init_state(&in, rom, rom_size);
+    in.db = 0x00u;
+    for (uint16_t upload = 0; upload < 3u; upload++) {
+        in.a = upload;
+        in.y = 0x00F9u;
+        if (!run_rom_routine(snes, &in, 0x0086C6u, false, &out)) {
+            return false;
+        }
+        for (uint32_t i = 0; i < 1000u || snes->apu->outPorts[2] != 0x01u; i++) {
+            if (i > 1000000u) {
+                return false;
+            }
+            apu_runCycles(snes->apu, 16);
+        }
+        save_chip(&booted_chip, snes->apu);
+        rom_chip = &booted_chip;
+    }
+    return true;
 }
 
 static bool test_prng_next(Snes *snes, const uint8_t *rom, size_t rom_size) {
@@ -10885,6 +10918,7 @@ static bool in_part(void) {
 }
 
 #include "enemy_sweeps.h"
+#include "engine_tests.h"
 
 int main(int argc, char **argv) {
     const char *rom_path = NULL;
@@ -10911,13 +10945,20 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    if (!boot_rom_chip(snes, rom, rom_size)) {
+        fprintf(stderr, "Failed to start the sound driver\n");
+        return 1;
+    }
+
     if (argc > 3 && strcmp(argv[2], "--part") == 0) {
         if (sscanf(argv[3], "%u/%u", &part_index, &part_total) != 2 || part_index >= part_total) {
             fprintf(stderr, "Bad part: %s\n", argv[3]);
             return 1;
         }
     } else if (argc > 2) {
-        bool ok = test_enemy_runs(snes, rom, rom_size, argv[2]);
+        bool ok = strcmp(argv[2], "engine") == 0
+            ? test_engine(snes, rom, rom_size)
+            : test_enemy_runs(snes, rom, rom_size, argv[2]);
         snes_free(snes);
         free(rom);
         return ok ? 0 : 1;
@@ -11204,6 +11245,9 @@ int main(int argc, char **argv) {
         failures++;
     }
     if (in_part() && !test_enemy_type_27_2a_20_sweep(snes, rom, rom_size)) {
+        failures++;
+    }
+    if (!test_engine(snes, rom, rom_size)) {
         failures++;
     }
     if (!test_enemy_runs(snes, rom, rom_size, NULL)) {

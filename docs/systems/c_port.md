@@ -9,7 +9,7 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/include/mmx_routines.h`: declarations of all ported C routines.
 - `port/src/`: portable C11 implementations grouped by system (no inline assembly, no code comments).
 - `port/test/routine_harness.c`: loads the ROM into LakeSnes, sets up an input `MmxState`, runs the target 65816 routine in LakeSnes until it returns to a sentinel address (`$00:FFF1` for `rtl`, `k:$FFF1` for `rts`), runs the C implementation on a copy of the same input state, and compares all 128 KB of WRAM (excluding the 32-byte call stack scratch window) plus registers and flags.
-- `tools/build_port.py`: locates CMake, Ninja, and Visual Studio 2022 BuildTools (`vcvars64.bat`) when not on PATH, builds `port/` into `build/port`, and runs `routine_harness`.
+- `tools/build_port.py`: locates CMake, Ninja, and Visual Studio 2022 (any edition, `vcvars64.bat`) when not on PATH, uses `clang-cl` from `C:\Program Files\LLVM` when it is installed (LakeSnes needs a compiler that takes `= {}`, which MSVC 14.33 does not), builds `port/` into `build/port`, and runs `routine_harness`.
 
 ## Ported Routines
 
@@ -91,7 +91,21 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/enemy_type_XX.c` for `enemy_type_39` (7), `enemy_type_3b` (15), `enemy_type_3c` (19), `enemy_type_3d` (9), `enemy_type_3e` (11), `enemy_type_3f` (8), `enemy_type_40` (4), `enemy_type_41` (15), `enemy_type_42` (6), `enemy_type_43` (6), `enemy_type_44` (6), `enemy_type_45` (4), `enemy_type_46` (5), `enemy_type_47` (9), `enemy_type_48` (20), `enemy_type_4a` (1), `enemy_type_4b` (13), `enemy_type_4c` (6), `enemy_type_4e` (9), `enemy_type_4f` (12), `enemy_type_50` (10), `enemy_type_51` (11), `enemy_type_53` (5), `enemy_type_54` (6), `enemy_type_55` (1), `enemy_type_56` (4), `enemy_type_57` (8), `enemy_type_58` (6), `enemy_type_59` (14), `enemy_type_5a` (4), `enemy_type_5b` (6), `enemy_type_5c` (8), `enemy_type_5f` (15), `enemy_type_60` (15), `enemy_type_64` (5), `enemy_type_68` (3), `enemy_type_6a` (6): 312 routines, each file covering 100% of `asm/enemies/type_XX.asm`. What each enemy does is in `docs/systems/enemies.md`.
 - `port/src/boss_chill_penguin.c` (62 routines: the boss, `enemy_shot_type_06`, `enemy_shot_type_1a`, `obj_1928_type_08` and `object_spawn_debris_burst`), `port/src/boss_launch_octopus.c` (35 routines) and `port/src/boss_63.c` (29 routines). What each boss does is in `docs/systems/bosses.md`.
 - `port/src/player_overlays.c` (`armor_part_overlay_update`, `obj_0c98_type_00`, `charge_effect_update`), `port/src/obj_1928_bank_06.c` (`obj_1928_type_35`) and `port/src/obj_1d08_leftovers.c` (`obj_1d08` types `0b`, `0d`, `1c`, `21` and `22`, 19 routines).
-- `apu_play_song_long` in `port/src/boss_flame_mammoth.c` is still an empty stub, so no song plays. The branches that play one are not compared with the ROM until the sound code is ported.
+- `port/src/objects.c` (28 routines): `objects_update_all`, the slot loops of the eight object lists in their normal and held forms, the dispatch routines, the ride armor updates and `bg2_scroll_sync_object`.
+- `port/src/object_types.c`: the eight type tables. The 320 one-line `_stub` routines of `asm/engine/object_types.asm` have no function of their own; each is a table row that names the handler. `obj_1d08_type_0a` is dead code that calls stale addresses, so its row is `obj_type_none`.
+- `port/src/camera.c` (7 more routines): `camera_update`, `bg2_scroll_update` and the states that redraw background 2 row by row or column by column.
+- `port/src/sound.c` (`apu_upload`, `apu_play_song`, `apu_play_song_long`, `apu_upload_song_samples`, `apu_send_queued_command`): songs now play.
+- `port/src/obj_1928_bank_00.c` (25 routines): the opening scene objects `obj_1928_type_3d` and `obj_1928_type_40`.
+
+## Sound chip
+
+The C reaches the four sound ports through `MmxApu` in `mmx_state.h`: a read function, a write function and a context pointer. The program that runs the port supplies them. The upload loops wait for answers from the chip, so a read must let the chip run for a while.
+
+In `port/test/sound_chip.h` the harness starts the real sound driver once with ROM code and restores that state before every ROM routine. Sound tests give the C a second LakeSnes sound chip and compare all sound RAM from `$02C0` up. Every other test gives the C a stand-in that answers any wait.
+
+## Engine tests
+
+`port/test/engine_tests.h` (`routine_harness ROM engine` runs only these) covers the sound uploads for all 32 songs, the camera, every type in every object list in normal and held form, and `objects_update_all` with a player, ride armor, enemies, an item and a moving camera.
 
 ## Enemy run test
 

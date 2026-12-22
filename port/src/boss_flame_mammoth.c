@@ -1,9 +1,5 @@
 #include "mmx_routines.h"
 
-void apu_play_song_long(MmxState *s) {
-    (void)s;
-}
-
 void flame_mammoth_push_oil_pools(MmxState *s) {
     if (mmx_dp_r8(s, 0x36u) == 0u) {
         return;
