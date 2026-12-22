@@ -539,14 +539,21 @@ static bool test_stage_select_cursor(Snes *snes, const uint8_t *rom, size_t rom_
     return true;
 }
 
-static bool test_engine(Snes *snes, const uint8_t *rom, size_t rom_size) {
+#include "task_tests.h"
+
+static bool test_engine(Snes *snes, const uint8_t *rom, size_t rom_size, int only) {
     typedef bool (*EngineTest)(Snes *, const uint8_t *, size_t);
     static const EngineTest tests[] = { test_sound_upload, test_ride_armor_update, test_camera_update, test_object_types, test_objects_update_all,
-        test_password_codes, test_stage_select_cursor };
+        test_password_codes, test_stage_select_cursor, test_task_primitives, test_fades, test_screen_queues, test_gfx_loads,
+        test_draw_screens, test_text_boxes,
+#ifdef _WIN32
+        test_task_scheduler,
+#endif
+    };
     bool ok = true;
     stack_window = 0xC0u;
     for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
-        if (in_part()) {
+        if (only >= 0 ? (size_t)only == i : in_part()) {
             ok = tests[i](snes, rom, rom_size) && ok;
         }
     }

@@ -8,12 +8,19 @@
 #define MMX_WRAM_SIZE 0x20000u
 
 #define WRAM_SCRATCH 0x0000u
+#define WRAM_TASK_STATE 0x0030u
+#define WRAM_TASK_TIMER 0x0031u
+#define WRAM_TASK_START_ADDR 0x0032u
+#define WRAM_DECOMPRESS_SET 0x0098u
+#define WRAM_CURRENT_TASK 0x00A0u
 #define WRAM_PALETTE_UPLOAD_FLAG 0x00A1u
 #define WRAM_VRAM_CLEAR_MASK 0x00A2u
 #define WRAM_VRAM_QUEUE_SIZE 0x00A3u
+#define WRAM_VRAM_INLINE_QUEUE_SIZE 0x00A4u
 #define WRAM_VRAM_WRAM_QUEUE_SIZE 0x00A5u
 #define WRAM_PAD1_HELD 0x00A7u
 #define WRAM_PAD1_PRESSED_HI 0x00ACu
+#define WRAM_SCREEN_BRIGHTNESS 0x00B3u
 #define WRAM_CAMERA_X 0x00B4u
 #define WRAM_CAMERA_Y 0x00B6u
 #define WRAM_BG2_HSCROLL 0x00B8u
@@ -28,8 +35,11 @@
 #define WRAM_COLDATA_GREEN 0x00CCu
 #define WRAM_COLDATA_BLUE 0x00CDu
 #define WRAM_SPRITE_LIST_COUNTS 0x00E7u
+#define WRAM_DECOMPRESS_BUSY 0x00F4u
+#define WRAM_DECOMPRESS_DEST 0x00F8u
 #define WRAM_PALETTE_BUFFER 0x0300u
 #define WRAM_VRAM_QUEUE 0x0500u
+#define WRAM_VRAM_INLINE_QUEUE 0x0600u
 #define WRAM_OAM_BUFFER 0x0700u
 #define WRAM_SPRITE_LISTS 0x0920u
 #define WRAM_HDMA_CHANNEL_TABLE 0x0AA1u
@@ -40,6 +50,7 @@
 #define WRAM_STAGE_LAYER2_BLOCKS_PTR 0x0B98u
 #define WRAM_FRAME_COUNTER_LOADING 0x0B9Bu
 #define WRAM_FRAME_COUNTER_EFFECTIVE 0x0B9Cu
+#define WRAM_GAME_RUN_FLAG 0x0B9Du
 #define WRAM_APU_QUEUE_WRITE 0x0BA3u
 #define WRAM_APU_QUEUE_READ 0x0BA4u
 #define WRAM_PRNG 0x0BA6u
@@ -155,6 +166,11 @@
 #define WRAM_GFX_SET_ATTR 0x18300u
 #define WRAM_DEMO_STATE 0x18400u
 
+#define TASK_FREE 0x00u
+#define TASK_CREATED 0x01u
+#define TASK_SLEEPING 0x02u
+#define TASK_RUNNING 0x03u
+
 #define PLAYER_STEP 0x03u
 #define PLAYER_PREV_Y 0x24u
 #define PLAYER_HEALTH 0x27u
@@ -248,11 +264,23 @@ typedef struct {
     void (*write)(void *ctx, uint8_t port, uint8_t value);
 } MmxApu;
 
+typedef struct MmxState MmxState;
+
 typedef struct {
+    void *ctx;
+    void (*start)(void *ctx, MmxState *s, uint8_t slot);
+    void (*resume)(void *ctx, MmxState *s, uint8_t slot);
+    void (*pause)(void *ctx, MmxState *s);
+    bool (*wait_frame)(void *ctx, MmxState *s);
+} MmxTaskHost;
+
+struct MmxState {
     uint8_t wram[MMX_WRAM_SIZE];
     const uint8_t *rom;
     size_t rom_size;
     const MmxApu *apu;
+    const MmxTaskHost *tasks;
+    bool frame_restart;
     uint16_t a;
     uint16_t x;
     uint16_t y;
@@ -266,7 +294,7 @@ typedef struct {
     bool n;
     bool m8;
     bool x8;
-} MmxState;
+};
 
 static inline uint8_t mmx_wram_r8(const MmxState *s, uint32_t addr) {
     return s->wram[addr & 0x1FFFFu];

@@ -97,6 +97,22 @@ Phase 4 reimplements every routine in `symbols/rom.txt` in portable C11 under `p
 - `port/src/sound.c` (`apu_upload`, `apu_play_song`, `apu_play_song_long`, `apu_upload_song_samples`, `apu_send_queued_command`): songs now play.
 - `port/src/obj_1928_bank_00.c` (25 routines): the opening scene objects `obj_1928_type_3d` and `obj_1928_type_40`.
 - `port/src/password.c` (5 routines: `password_encode`, `password_decode`, `password_unpack_digit`, `password_digits_to_codes`, `password_parity_check`) and `port/src/stage_select.c` (4 routines: the stage select cursor and marker sprites).
+- `port/src/task_scheduler.c` (`task_scheduler`, `task_yield`, `task_sleep`, `task_yield_if_frame_over`, `task_exit` and the start and resume steps), `port/src/screen.c` (the fades and their two tasks), `port/src/gfx_load.c` (`decompress_task`, the graphics set and list loaders and `stage_vram_upload_task`), `port/src/text_box.c` (`text_box_task` and its script codes), and more of `port/src/dma.c` and `port/src/bg_draw.c`.
+
+## Pausing tasks
+
+`MmxTaskHost` in `mmx_state.h` is supplied by the program that runs the port:
+
+- `start`: give the slot a new stack and call `task_run` on it, which finds the C function for the slot's start address. Drop any old stack the slot had. Return when the task pauses.
+- `resume`: go on with the slot's stack where it paused. Return when it pauses again.
+- `pause`: called on the task's stack; switch back to the scheduler.
+- `wait_frame`: called when the scheduler waits for the next frame. Do the NMI work and set `wram_game_run_flag`, or return false to leave `task_scheduler`.
+
+`task_yield` and `task_sleep` set the slot's state and timer, call `pause`, and put X, Y and the flags back afterwards, as the ROM does. The data bank is left as the last task had it. `task_exit` frees the slot and never returns, so the host must not resume a slot whose state is 0. `frame_restart` in `MmxState` tells the scheduler that the task gave way through `task_yield_if_frame_over`.
+
+The C has no 65816 stack, so it does not write the saved stack pointer at `+4` of a slot, and A after a pause is not the stack pointer as it is in the ROM.
+
+A new task needs a row in the table at the top of `task_scheduler.c`. `boot_task` has none yet.
 
 ## Sound chip
 
@@ -107,6 +123,12 @@ In `port/test/sound_chip.h` the harness starts the real sound driver once with R
 ## Engine tests
 
 `port/test/engine_tests.h` (`routine_harness ROM engine` runs only these) covers the sound uploads for all 32 songs, the camera, every type in every object list in normal and held form, and `objects_update_all` with a player, ride armor, enemies, an item and a moving camera. It also encodes 600 random progress states as passwords, types them back in (a third of them with a wrong digit and a third with random digits) and decodes them.
+
+`port/test/task_tests.h` covers the pausing routines. `routine_harness ROM engine N` runs only engine test N.
+
+- `verify_task` runs one routine in the ROM and the C together. At every pause it compares all work RAM (except the task stacks and saved stack pointers), D and DB, changes the same inputs on both sides (pads, queue sizes, load counters), and goes on.
+- The scheduler test runs both schedulers for 4,000 frames with random tasks in slots 1 to 4 and 6 and compares at every task switch. It uses Windows fibers and is left out on other systems.
+- Text codes `$84` and `$85` appear in no message, so they are tested with a script written into a copy of the ROM.
 
 ## Enemy run test
 

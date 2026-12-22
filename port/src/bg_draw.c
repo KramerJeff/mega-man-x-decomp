@@ -636,3 +636,38 @@ void tile_patch_apply(MmxState *s) {
     mmx_wram_w16(s, 0x002Eu, 0u);
     tile_patch_apply_at(s);
 }
+
+static void draw_screen(MmxState *s, void (*select_layer)(MmxState *)) {
+    uint8_t saved_db = s->db;
+    bool saved_m8 = s->m8;
+    bool saved_x8 = s->x8;
+    s->m8 = false;
+    s->x8 = false;
+    select_layer(s);
+    s->a = 0x00F0u;
+    for (;;) {
+        bg_draw_row_at_offset(s);
+        if (s->n) {
+            break;
+        }
+        bg_draw_row_at_offset(s);
+        if (s->n) {
+            break;
+        }
+        uint16_t offset = s->a;
+        s->db = mmx_wram_r8(s, WRAM_BG_DRAW_BLOCK_DATA + 2u);
+        task_yield(s);
+        s->a = offset;
+    }
+    s->db = saved_db;
+    s->m8 = saved_m8;
+    s->x8 = saved_x8;
+}
+
+void bg1_draw_screen(MmxState *s) {
+    draw_screen(s, bg_draw_select_layer1);
+}
+
+void bg2_draw_screen(MmxState *s) {
+    draw_screen(s, bg_draw_select_layer2);
+}

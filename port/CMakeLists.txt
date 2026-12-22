@@ -189,6 +189,10 @@ add_library(mmx_port STATIC
   src/objects.c
   src/password.c
   src/stage_select.c
+  src/task_scheduler.c
+  src/screen.c
+  src/gfx_load.c
+  src/text_box.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

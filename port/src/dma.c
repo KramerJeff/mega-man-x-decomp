@@ -73,3 +73,101 @@ void vram_dma_list_queue_long(MmxState *s) {
     vram_dma_list_queue(s);
     s->dp = saved_dp;
 }
+
+void oam_clear(MmxState *s) {
+    for (uint32_t sprite = 0; sprite < 128u; sprite++) {
+        mmx_wram_w8(s, WRAM_OAM_BUFFER + sprite * 4u + 1u, 0xE0u);
+    }
+    for (uint32_t i = 0; i < 0x20u; i++) {
+        mmx_wram_w8(s, WRAM_OAM_BUFFER + 0x0200u + i, 0u);
+    }
+    mmx_dp_w8(s, 0xE4u, 0u);
+    mmx_dp_w8(s, 0xE5u, 0u);
+    s->x = 0x00FFu;
+}
+
+void screen_clear_and_yield(MmxState *s) {
+    oam_clear(s);
+    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x07u));
+    task_yield(s);
+}
+
+void bg2_tilemap_clear_request(MmxState *s) {
+    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x02u));
+}
+
+static uint8_t read_text_byte(const MmxState *s, uint8_t *y) {
+    uint8_t value = mmx_rom_r8(s, s->db, (uint16_t)(mmx_dp_r16(s, 0x10u) + *y));
+    (*y)++;
+    return value;
+}
+
+void text_print(MmxState *s) {
+    uint8_t text = (uint8_t)s->a;
+    bool erase = (text & 0x80u) != 0u;
+    s->m8 = true;
+    s->x8 = true;
+    mmx_dp_w8(s, 0x02u, text);
+    mmx_dp_w16(s, 0x10u, mmx_rom_r16(s, s->db, (uint16_t)(0x910Bu + (text & 0x7Fu) * 2u)));
+    uint8_t x = mmx_dp_r8(s, WRAM_VRAM_INLINE_QUEUE_SIZE);
+    uint8_t y = 0u;
+    for (;;) {
+        uint8_t length = read_text_byte(s, &y);
+        if (length == 0u) {
+            break;
+        }
+        uint8_t attr = read_text_byte(s, &y);
+        mmx_dp_w8(s, 0x01u, attr);
+        mmx_wram_w8(s, WRAM_VRAM_INLINE_QUEUE + x + 3u, (uint8_t)(length << 1));
+        mmx_wram_w8(s, WRAM_VRAM_INLINE_QUEUE + x, 0x80u);
+        x++;
+        mmx_wram_w8(s, WRAM_VRAM_INLINE_QUEUE + x, read_text_byte(s, &y));
+        x++;
+        mmx_wram_w8(s, WRAM_VRAM_INLINE_QUEUE + x, read_text_byte(s, &y));
+        x = (uint8_t)(x + 2u);
+        for (; length != 0u; length--) {
+            uint8_t tile = read_text_byte(s, &y);
+            mmx_wram_w8(s, WRAM_VRAM_INLINE_QUEUE + x, erase ? 0u : tile);
+            x++;
+            mmx_wram_w8(s, WRAM_VRAM_INLINE_QUEUE + x, erase ? 0u : attr);
+            x++;
+        }
+        mmx_dp_w8(s, 0x00u, 0u);
+    }
+    mmx_dp_w8(s, WRAM_VRAM_INLINE_QUEUE_SIZE, x);
+    s->x = x;
+    s->y = (uint8_t)(y - 1u);
+}
+
+void vram_tilemap_rect_queue_long(MmxState *s) {
+    uint16_t saved_dp = s->dp;
+    s->dp = 0x0000u;
+    uint16_t record = mmx_rom_r16(s, s->db, (uint16_t)(0x9AB4u + s->y));
+    uint8_t width = (uint8_t)(mmx_rom_r8(s, s->db, record) << 1);
+    uint8_t rows = mmx_rom_r8(s, s->db, (uint16_t)(record + 1u));
+    uint16_t vram = mmx_rom_r16(s, s->db, (uint16_t)(record + 2u));
+    uint16_t source = mmx_rom_r16(s, s->db, (uint16_t)(record + 4u));
+    uint8_t bank = mmx_rom_r8(s, s->db, (uint16_t)(record + 6u));
+    uint8_t x = mmx_dp_r8(s, WRAM_VRAM_QUEUE_SIZE);
+    do {
+        mmx_wram_w8(s, WRAM_VRAM_QUEUE + x, 0x80u);
+        mmx_wram_w16(s, WRAM_VRAM_QUEUE + x + 1u, vram);
+        mmx_wram_w16(s, WRAM_VRAM_QUEUE + x + 3u, width);
+        mmx_wram_w16(s, WRAM_VRAM_QUEUE + x + 5u, source);
+        mmx_wram_w8(s, WRAM_VRAM_QUEUE + x + 7u, bank);
+        x = (uint8_t)(x + 8u);
+        vram = (uint16_t)(vram + 0x0020u);
+        source = (uint16_t)(source + width);
+        rows--;
+    } while (rows != 0u);
+    mmx_dp_w16(s, 0x10u, record);
+    mmx_dp_w16(s, 0x14u, width);
+    mmx_dp_w16(s, 0x18u, vram);
+    mmx_dp_w16(s, 0x1Cu, source);
+    mmx_dp_w8(s, 0x1Eu, bank);
+    mmx_dp_w8(s, WRAM_VRAM_QUEUE_SIZE, x);
+    s->x = x;
+    s->y = 0u;
+    s->m8 = true;
+    s->dp = saved_dp;
+}

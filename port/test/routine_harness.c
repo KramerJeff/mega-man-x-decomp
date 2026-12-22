@@ -54,7 +54,7 @@ static uint8_t *read_file_bytes(const char *path, size_t *out_size) {
 
 static uint32_t stack_window = 32u;
 
-static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long, MmxState *out) {
+static void begin_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long) {
     snes_reset(snes, true);
     if (rom_chip) {
         load_chip(snes->apu, rom_chip);
@@ -97,6 +97,32 @@ static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool 
         snes->ram[cpu->sp--] = (uint8_t)(SENTINEL_PC >> 8);
         snes->ram[cpu->sp--] = (uint8_t)(SENTINEL_PC & 0xFFu);
     }
+}
+
+static void end_rom_routine(const Snes *snes, const MmxState *in, MmxState *out) {
+    const Cpu *cpu = snes->cpu;
+    memcpy(out->wram, snes->ram, MMX_WRAM_SIZE);
+    out->rom = in->rom;
+    out->rom_size = in->rom_size;
+    out->apu = in->apu;
+    out->a = cpu->a;
+    out->x = cpu->x;
+    out->y = cpu->y;
+    out->dp = cpu->dp;
+    out->sp = cpu->sp;
+    out->db = cpu->db;
+    out->pb = cpu->k;
+    out->c = cpu->c;
+    out->z = cpu->z;
+    out->v = cpu->v;
+    out->n = cpu->n;
+    out->m8 = cpu->mf;
+    out->x8 = cpu->xf;
+}
+
+static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool is_long, MmxState *out) {
+    Cpu *cpu = snes->cpu;
+    begin_rom_routine(snes, in, addr, is_long);
 
     uint8_t target_bank = is_long ? SENTINEL_BANK : cpu->k;
     uint16_t target_pc = (uint16_t)(SENTINEL_PC + 1u);
@@ -116,23 +142,7 @@ static bool run_rom_routine(Snes *snes, const MmxState *in, uint32_t addr, bool 
         return false;
     }
 
-    memcpy(out->wram, snes->ram, MMX_WRAM_SIZE);
-    out->rom = in->rom;
-    out->rom_size = in->rom_size;
-    out->apu = in->apu;
-    out->a = cpu->a;
-    out->x = cpu->x;
-    out->y = cpu->y;
-    out->dp = cpu->dp;
-    out->sp = cpu->sp;
-    out->db = cpu->db;
-    out->pb = cpu->k;
-    out->c = cpu->c;
-    out->z = cpu->z;
-    out->v = cpu->v;
-    out->n = cpu->n;
-    out->m8 = cpu->mf;
-    out->x8 = cpu->xf;
+    end_rom_routine(snes, in, out);
     return true;
 }
 
@@ -10957,7 +10967,7 @@ int main(int argc, char **argv) {
         }
     } else if (argc > 2) {
         bool ok = strcmp(argv[2], "engine") == 0
-            ? test_engine(snes, rom, rom_size)
+            ? test_engine(snes, rom, rom_size, argc > 3 ? atoi(argv[3]) : -1)
             : test_enemy_runs(snes, rom, rom_size, argv[2]);
         snes_free(snes);
         free(rom);
@@ -11247,7 +11257,7 @@ int main(int argc, char **argv) {
     if (in_part() && !test_enemy_type_27_2a_20_sweep(snes, rom, rom_size)) {
         failures++;
     }
-    if (!test_engine(snes, rom, rom_size)) {
+    if (!test_engine(snes, rom, rom_size, -1)) {
         failures++;
     }
     if (!test_enemy_runs(snes, rom, rom_size, NULL)) {
