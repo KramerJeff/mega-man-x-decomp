@@ -1,6 +1,6 @@
 # Sound
 
-Research wave 6 (2026-12-13). The game talks to the sound CPU (SPC700) through the four APU ports $2140-$2143. All uploads go through one routine, `apu_upload` ($00:86C6), which reads a numbered upload from `spc_upload_table` ($09:8000). The block list is in `config/spc.yaml`.
+The game talks to the sound CPU (SPC700) through the four APU ports $2140-$2143. The CPU-side code is in bank $00 (`asm/engine/sound.asm`, plus the cold-boot part of `boot_task`); the sound data and the SPC700 driver are in banks $09-$0C. All uploads go through one routine, `apu_upload` ($00:86C6), which reads a numbered upload from `spc_upload_table` ($09:8000). The block list is in `config/spc.yaml`. The C port of the driver is in `port/src/sound_driver.c` and `port/src/sound_voices.c` ([c_port.md](c_port.md), "Sound driver").
 
 ## Upload table
 
@@ -8,7 +8,9 @@ Research wave 6 (2026-12-13). The game talks to the sound CPU (SPC700) through t
 
 Entries $03-$0F are all zero and are never used. The streams sit back to back from $09:80DB to $0C:8B4C, with a single spare byte after some of them.
 
-Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_music_1a` ($0A:FF09) and `spc_sample_set_45_brr` ($0B:FB88). `apu_upload` reads a chain as one byte stream and carries Y into the bank byte at $8000, so a crossing can sit anywhere; `shift_build` uses this to shift bank $0A by moving the last byte of `spc_music_1a` into $0B (`shift_blockers.md`, "Bank $0A cascade"). `python -m tools.extract_assets --from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`: one asset per non-driver payload without a layout, named after the block, and a bank-crossing payload is split into `<name>_a` and `<name>_b` at the bank boundary. Every payload now has a layout (see "Payload layouts"), so the assets are the layout's pieces: 38 assets, 48,058 bytes; the tracks and sound effects are `db` lines. The emitter refuses an asset that overlaps a payload without lining up with it (start at the payload's first byte or the bank start, end at the payload's end or the bank end). Headers and drivers are not assets; headers are typed `dw` lines between the incbins, and `spc_block_NAME` / `spc_block_NAME_end` sit just before and after each payload's incbin(s).
+Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_music_1a` ($0A:FF09) and `spc_sample_set_45_brr` ($0B:FB88). `apu_upload` reads a chain as one byte stream and carries Y into the bank byte at $8000, so a crossing can sit anywhere; `shift_build` uses this to shift bank $0A by moving the last byte of the crossing piece (asset `spc_music_1a_loop_0e27_a`) into $0B ([shift_blockers.md](shift_blockers.md), "Bank $0A cascade").
+
+`python -m tools.extract_assets --from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`: one asset per non-driver payload without a layout, named after the block, and a bank-crossing payload is split into `<name>_a` and `<name>_b` at the bank boundary. Every payload has a layout (see "Payload layouts"), so the assets are the layout's pieces: 38 assets, 48,058 bytes; the tracks and sound effects are `db` lines. The emitter refuses an asset that overlaps a payload without lining up with it (start at the payload's first byte or the bank start, end at the payload's end or the bank end). Headers and drivers are not assets; headers are typed `dw` lines between the incbins, and `spc_block_NAME` / `spc_block_NAME_end` sit just before and after each payload's incbin(s).
 
 ## Stream format
 
@@ -54,9 +56,7 @@ If a record's music number were 0, the routine would compare X with `wram_apu_lo
 
 The sample directory is at $4700 (the driver writes $47 to DSP register DIR at boot, from its table at $0464). Sample sets overwrite directory entries from $1E up and put their BRR data above the common samples, so only one set of stage instruments is loaded at a time on top of the common ones.
 
-## The driver
-
-The C version is in `port/src/sound_driver.c` and `port/src/sound_voices.c`; see `c_port.md`, "Sound driver".
+## Driver
 
 Entry $02C0. It clears $00-$E7, $0100-$01CF (the `setp` loop at $02CC-$02D1) and $0200-$02BF, sets DSP registers through its own write routine ($0D64: register in Y to $F2, value in A to $F3), sets timer 0 to $40 and enables it ($02E0-$02E7), sets port 2 to 1, then loops: it reads port 0 ($046A, read twice until stable), runs the command, echoes a running count on port 2 and the command on port 3, and steps music and effects on each timer 0 tick ($02FC).
 
@@ -89,31 +89,16 @@ The driver wakes on timer 0 every 8 ms and does music on one wake and sound effe
 
 Ports 2-3 hold the amount added on each step. The game sends 0 on port 2 and its parameter on port 3, so parameter N adds N × 256: a full $F5 or $F6 fade takes 256 / N steps, which is about 2.0 s for 2, 1.4 s for 3 and 1.0 s for 4. $FE and $FF always send 2. An amount of 0 means full volume at once, for all four commands. $F5 sent during a $F6 fade, or the other way round, turns the counter over ($0683: $FFFF - $D7), so the volume goes on from where it is. Sound effects are not scaled by either.
 
-### Volume and pan tables ($0C51)
+### Volume and pan tables
 
-Two tables, both read with a straight line drawn between entries:
+Two tables in sound RAM, starting at $0C51, both read with a straight line drawn between entries:
 
 - $0C51-$0C61: 17 levels from 0 to $FF. `spc_0C30`/`spc_0C32` use it for a volume byte (0-$7F, 8 per entry) and `spc_0C2A` for a level byte (0-$FF, 16 per entry). It is close to a straight line up to $99 and twice as steep above.
 - $0C62-$0C76: 21 pan levels from 0 to $7F, plus one more $7F as the end of the last line. $0BF9 multiplies the pan by $14 / 256, reads the right volume there and the left volume at $14 minus it.
 
-### Queue entry points
-
-All in bank $00 (`engine/sound.asm`). Each takes the parameter in Y.
-
-| Routine | Address | Queues |
-| --- | --- | --- |
-| `apu_queue_command_ff` | $8867 | command $FF |
-| `apu_queue_command_fe` | $886D | command $FE |
-| `apu_queue_command_f6` | $8873 | command $F6 |
-| `apu_queue_stop_all` | $8879 | command $F0 |
-| `apu_queue_command_long` | $887F | command A, `JSL` entry that keeps X, Y and P |
-| `apu_queue_sound_at_object_long` | $88A2 | sound A with a pan from the object D points at: (object X - `wram_player_x_pos`) / 2, clamped to -127 ... 127 |
-
-`stage_check_pause` queues $FF with parameter $80 as the pause menu opens and `pause_menu_close` queues $FE with parameter $FF (`pause_menu.md`). `apu_queue_sound_at_object_long` has 195 callers in the object banks, so most sound effects from objects pan with their distance from the player.
-
 ## Requests from the game
 
-Wave 20 (2026-12-19) audited every APU port ($2140-$2143) and sound queue (`wram_apu_*`) write in banks $00-$04. All CPU-side sound code lives in `asm/engine/sound.asm` (plus cold-boot initialization in `boot_task`).
+These are all the routines that write an APU port ($2140-$2143) or the sound queue (`wram_apu_*`). All are in bank $00 (`engine/sound.asm`). The queue routines take the parameter in Y.
 
 | Entry point | Address | Arguments | RAM / ports written | Callers by system |
 | --- | --- | --- | --- | --- |
@@ -122,25 +107,21 @@ Wave 20 (2026-12-19) audited every APU port ($2140-$2143) and sound queue (`wram
 | `apu_play_song_long` | $00:87A2 | A = song number ($10-$2F), JSL | same as `apu_play_song` | 54 (bank $00 scenes/menus 7, bank $01 7, bank $02 3, bank $03 5, bank $07 9, bank $08 23) |
 | `apu_upload_song_samples` | $00:87D6 | Y = offset in `song_records` | via `apu_upload` ($F9) | 1 (`apu_play_song`) |
 | `apu_send_queued_command` | $00:8822 | none (called from NMI) | `wram_apu_handshake`, `wram_apu_queue_read`, `APUIO0`-`APUIO3` | 1 (`nmi_handler`) |
-| `apu_queue_command_ff` | $00:8867 | Y = fade parameter | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`stage_check_pause`) |
-| `apu_queue_command_fe` | $00:886D | Y = fade parameter | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`boot_task`) |
-| `apu_queue_command_f6` | $00:8873 | Y = fade speed | `wram_apu_queue`, `wram_apu_queue_write` | 9 (game modes, `stage_player_dead`, `stage_clear_fade_music`, `stage_clear_scene_play`, stage select, option mode, `password_entry_close`, `password_display_close`) |
-| `apu_queue_stop_all` | $00:8879 | Y = parameter | `wram_apu_queue`, `wram_apu_queue_write` | 5 (`boot_task`, `boot_check_skip`, `title_screen_wait_for_demo`, option mode × 2) |
-| `apu_queue_command_long` | $00:887F | A = command, Y = parameter, JSL | `wram_apu_queue`, `wram_apu_queue_write` | 39 (bank $00 7, bank $01 3, bank $02 1, bank $03 4, bank $04 `boss_defeat_state_hold` 1, bank $07 4, bank $08 19) |
+| `apu_queue_command_ff` | $00:8867 | Y = fade parameter; queues command $FF | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`stage_check_pause`) |
+| `apu_queue_command_fe` | $00:886D | Y = fade parameter; queues command $FE | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`boot_task`) |
+| `apu_queue_command_f6` | $00:8873 | Y = fade speed; queues command $F6 | `wram_apu_queue`, `wram_apu_queue_write` | 9 (game modes, `stage_player_dead`, `stage_clear_fade_music`, `stage_clear_scene_play`, stage select, option mode, `password_entry_close`, `password_display_close`) |
+| `apu_queue_stop_all` | $00:8879 | Y = parameter; queues command $F0 | `wram_apu_queue`, `wram_apu_queue_write` | 5 (`boot_task`, `boot_check_skip`, `title_screen_wait_for_demo`, option mode × 2) |
+| `apu_queue_command_long` | $00:887F | A = command, Y = parameter, JSL; keeps X, Y and P | `wram_apu_queue`, `wram_apu_queue_write` | 39 (bank $00 7, bank $01 3, bank $02 1, bank $03 4, bank $04 `boss_defeat_state_hold` 1, bank $07 4, bank $08 19) |
 | `apu_queue_sound` | $00:888B | A = sound number (pan 0) | `wram_apu_queue`, `wram_apu_queue_write` | 16 (bank $00: boot, `apu_play_song`, attract, title, boss intro, death, pause × 2, opening, text box, option mode × 4) |
 | `apu_queue_command` | $00:888F | A = command, Y = parameter | `wram_apu_queue`, `wram_apu_queue_write` | 1 (`apu_queue_command_long`, plus branches from `apu_queue_command_*` and fall-through from `apu_queue_sound`) |
-| `apu_queue_sound_at_object_long` | $00:88A2 | A = sound number, D = object slot, JSL | `wram_apu_queue`, `wram_apu_queue_write` | 195 (bank $01 20, bank $02 25, bank $03 41, bank $04 9, bank $07 47, bank $08 53) |
+| `apu_queue_sound_at_object_long` | $00:88A2 | A = sound number, D = object slot, JSL; the pan is (object X - `wram_player_x_pos`) / 2, clamped to -127 ... 127 | `wram_apu_queue`, `wram_apu_queue_write` | 195 (bank $01 20, bank $02 25, bank $03 41, bank $04 9, bank $07 47, bank $08 53) |
 | `apu_queue_sound_long` | $00:88CD | A = sound number (pan 0), JSL | `wram_apu_queue`, `wram_apu_queue_write` | 127 (bank $00 32, bank $01 48, bank $02 12, bank $03 11, bank $04 2, bank $07 8, bank $08 14) |
 
-## Unknown
-
-- What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each: eight track pointers to eight bytes of $17, the empty-track byte, so they play nothing. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.
-- $7E:FFFC is set to $FF at boot and never read by traced code.
-- The unreached bytes at $00:87E8-$00:8821 are a JSL routine like `apu_play_song_long`: it uploads the song's sample sets, then queues command $F5 with the caller's Y as parameter instead of uploading the music. No JSL in the ROM targets it.
+`stage_check_pause` queues $FF with parameter $80 as the pause menu opens and `pause_menu_close` queues $FE with parameter $FF ([pause_menu.md](pause_menu.md)). `apu_queue_sound_at_object_long` has 195 callers in the object banks, so most sound effects from objects pan with their distance from the player.
 
 ## Payload layouts
 
-A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of items, each with an `at` sound-RAM address and a `kind`. Every non-driver block except `spc_driver_volume_presets` has one (Phase 2i Task 6); see "Typed layouts" below. The items must cover the block exactly with no gaps or overlaps, and each must lie inside the block.
+A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of items, each with an `at` sound-RAM address and a `kind`. Every non-driver block except `spc_driver_volume_presets` has one; see "Typed layouts". The items must cover the block exactly with no gaps or overlaps, and each must lie inside the block.
 
 - `pointers` (`count`, `order` le or be): sound-RAM words. A word is 0 (stays numeric) or the start of an item in the same upload chain.
 - `directory` (`count`): pairs of a start word and a loop word, little-endian. A start must begin a BRR sample. A loop must lie inside that same sample.
@@ -162,7 +143,7 @@ The bank $0A cascade moves the last byte of a crossing `_a` part into `_b`. Refs
 
 ## Typed layouts
 
-Phase 2i Task 6 (research wave 13). Each structure below is proved from the driver code; the routine and instruction are named.
+Each structure below is proved from the driver code; the routine and instruction are named.
 
 ### Sample directory
 
@@ -196,9 +177,9 @@ Layout: `records` stride 2 count 1 `header` ($1C00-$1C01), `pointers` count 177 
 
 Layout: `pointers` count 8 big-endian ($0DB0-$0DBF), `tracks` from $0DC0.
 
-### Timing
+### Why tracks are `db` lines
 
-Cutting the payloads into one asset per track cost about 2.7 s per `check_build`, because asar had to open 880 more files. Writing the tracks as `db` lines needs no files: `assets.yaml` drops from 457 to 409 entries and the build time does not change.
+One asset per track costs about 2.7 s per `check_build`, because asar has to open 880 more files. Tracks written as `db` lines need no files: `assets.yaml` has 409 entries instead of 457 and the build time does not change.
 
 ### Track bytes
 
@@ -232,3 +213,9 @@ A byte below $20 is an opcode. The dispatcher pushes $08BB as the return address
 | $1E-$1F | $08E8 | 1 | no effect |
 
 No opcode calls and returns. The opcodes that hold a sound-RAM address are $0E-$15 (bytes 2-3 of the arguments) and $16 (bytes 1-2), all big-endian, all inside the track and sequence data of the same upload. The walk decodes every byte of all 49 music and effect blocks with no overlap; the only bytes no track reaches are the `$17` end bytes after a jump. All 1,014 addresses are typed.
+
+## Open questions
+
+- What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each: eight track pointers to eight bytes of $17, the empty-track byte, so they play nothing. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.
+- $7E:FFFC is set to $FF at boot and never read by traced code.
+- The unreached bytes at $00:87E8-$00:8821 are a JSL routine like `apu_play_song_long`: it uploads the song's sample sets, then queues command $F5 with the caller's Y as parameter instead of uploading the music. No JSL in the ROM targets it.

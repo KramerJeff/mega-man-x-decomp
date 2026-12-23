@@ -112,7 +112,7 @@ void obj_1d08_15_param_high(MmxState *s) {
 
 void obj_1d08_15_load_gfx_hi(MmxState *s) {
     obj_1d08_15_param_high(s);
-    mmx_wram_w8(s, 0x1F08u, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, 0x1F08u, get_a8(s));
     stage_gfx_load_task_start_long(s);
 }
 
@@ -123,7 +123,7 @@ void obj_1d08_15_load_gfx_lo(MmxState *s) {
 
 void obj_1d08_15_load_vram_hi(MmxState *s) {
     obj_1d08_15_param_high(s);
-    mmx_wram_w8(s, 0x1F09u, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, 0x1F09u, get_a8(s));
     stage_vram_upload_task_start_long(s);
 }
 
@@ -134,7 +134,7 @@ void obj_1d08_15_load_vram_lo(MmxState *s) {
 
 void obj_1d08_15_load_pal_hi(MmxState *s) {
     obj_1d08_15_param_high(s);
-    mmx_wram_w8(s, WRAM_STAGE_PALETTE_VARIANT, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_STAGE_PALETTE_VARIANT, get_a8(s));
     stage_palettes_load_long(s);
 }
 
@@ -505,7 +505,7 @@ void obj_1d08_1d_state_wait_player(MmxState *s) {
         return;
     }
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
-    mmx_wram_w8(s, 0x1F49u, (uint8_t)(mmx_wram_r8(s, 0x1F49u) + 1u));
+    wram_inc8(s, 0x1F49u);
     player_set_sub_state_1e(s);
     mmx_wram_w16(s, 0x1E6Eu, 0x0100u);
     mmx_wram_w16(s, 0x1E68u, 0x0100u);
@@ -535,7 +535,7 @@ void obj_1d08_1d_state_spawn_item(MmxState *s) {
         return;
     }
     uint16_t islot = s->x;
-    mmx_wram_w8(s, (uint32_t)(islot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(islot + OBJ_ACTIVE)) + 1u));
+    wram_inc8(s, (uint32_t)(islot + OBJ_ACTIVE));
     mmx_wram_w8(s, (uint32_t)(islot + OBJ_TYPE), 0x11u);
     mmx_wram_w16(s, (uint32_t)(islot + OBJ_X_POS), 0x0610u);
     mmx_wram_w16(s, (uint32_t)(islot + OBJ_Y_POS), 0x0100u);
@@ -552,7 +552,7 @@ void obj_1d08_1d_state_spawn_item(MmxState *s) {
         return;
     }
     uint16_t eslot = s->x;
-    mmx_wram_w8(s, (uint32_t)(eslot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(eslot + OBJ_ACTIVE)) + 1u));
+    wram_inc8(s, (uint32_t)(eslot + OBJ_ACTIVE));
     mmx_wram_w8(s, (uint32_t)(eslot + OBJ_TYPE), 0x09u);
     mmx_dp_w8(s, OBJ_STATE, 0x06u);
     mmx_wram_w16(s, (uint32_t)(eslot + OBJ_X_POS), 0x06D0u);
@@ -585,7 +585,7 @@ void obj_1d08_1d_state_spawn_capsule(MmxState *s) {
         return;
     }
     uint16_t slot = s->x;
-    mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+    wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x4Du);
     mmx_dp_w16(s, OBJ_SPAWN_FLAG_ADDR, slot);
     mmx_dp_w8(s, OBJ_STATE, 0x0Au);
@@ -609,7 +609,7 @@ void obj_1d08_1d_spawn_wall_debris(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x2Bu);
         prng_next(s);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), (uint8_t)((s->a & 0x03u) + 0xC4u));
@@ -624,11 +624,11 @@ void obj_1d08_1d_state_break_wall(MmxState *s) {
     if (t != 0u) {
         return;
     }
-    s->a = (uint16_t)((s->a & 0xFF00u) | mmx_dp_r8(s, OBJ_X_SUB));
+    set_a8(s, mmx_dp_r8(s, OBJ_X_SUB));
     tile_patch_apply(s);
     object_spawn_effect_here(s);
     obj_1d08_1d_spawn_wall_debris(s);
-    mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0020u));
+    dp_add16(s, OBJ_Y_POS, 0x0020u);
     mmx_dp_w8(s, OBJ_Y_SUB, 0x14u);
     uint8_t rem = (uint8_t)(mmx_dp_r8(s, OBJ_X_SUB) - 1u);
     mmx_dp_w8(s, OBJ_X_SUB, rem);
@@ -689,7 +689,7 @@ void obj_1d08_1f_state_spawn(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), oy);
     mmx_wram_w16(s, (uint32_t)(slot + 0x37u), oy);
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x45u);
-    mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+    wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
     uint8_t p = mmx_dp_r8(s, OBJ_PARAM);
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), p);
     mmx_dp_w8(s, OBJ_SUB_STATE, (p & 0x10u) ? 0x40u : 0x20u);
@@ -727,7 +727,7 @@ void obj_1d08_20_state_spawn_boss(MmxState *s) {
         return;
     }
     uint16_t slot = s->x;
-    mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+    wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x52u);
     mmx_wram_w8(s, 0x1F49u, 0x00u);
     object_delete_keep_record(s);
@@ -747,7 +747,7 @@ void obj_1d08_20_state_wait_player(MmxState *s) {
         mmx_wram_w16(s, 0x1E5Eu, 0x1060u);
     }
     player_set_sub_state_1e(s);
-    mmx_wram_w8(s, 0x1F49u, (uint8_t)(mmx_wram_r8(s, 0x1F49u) + 1u));
+    wram_inc8(s, 0x1F49u);
     mmx_dp_w8(s, OBJ_STATE, 0x04u);
     obj_1d08_20_state_spawn_boss(s);
 }

@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_scene.h"
 
 #define OPTION_ROW 0xFF80u
 #define OPTION_OLD_ROW 0xFF81u
@@ -14,11 +14,6 @@
 #define STEREO_ON 0xF7u
 #define STEREO_OFF 0xF8u
 #define LABEL_LENGTH 6u
-
-static void show_text(MmxState *s, uint8_t text) {
-    s->a = text;
-    text_print(s);
-}
 
 static uint8_t row_text(const MmxState *s, uint8_t row) {
     if (row == ROW_STEREO) {
@@ -155,7 +150,7 @@ void option_mode_edit_button(MmxState *s) {
 void option_mode_toggle_stereo(MmxState *s) {
     if (mmx_dp_r8(s, WRAM_PAD1_PRESSED_HI) & 0x03u) {
         bool on = mmx_wram_r8(s, WRAM_STEREO_COMMAND) != STEREO_ON;
-        show_text(s, on ? 0x41u : 0x43u);
+        scene_print(s, on ? 0x41u : 0x43u);
         apu_queue_stop_all(s);
         task_yield(s);
         mmx_wram_w8(s, WRAM_STEREO_COMMAND, on ? STEREO_ON : STEREO_OFF);
@@ -215,7 +210,7 @@ static bool option_mode_exit(MmxState *s) {
 static void move_row(MmxState *s) {
     uint8_t pressed = mmx_dp_r8(s, WRAM_PAD1_PRESSED_HI);
     if (pressed & 0x04u) {
-        mmx_wram_w8(s, OPTION_ROW, (uint8_t)(mmx_wram_r8(s, OPTION_ROW) + 1u));
+        wram_inc8(s, OPTION_ROW);
     } else if (pressed & 0x08u) {
         mmx_wram_w8(s, OPTION_ROW, (uint8_t)(mmx_wram_r8(s, OPTION_ROW) - 1u));
     } else {
@@ -249,14 +244,14 @@ static void set_up_screen(MmxState *s) {
     mmx_wram_w8(s, OPTION_REPEAT_TIMER, 0x00u);
     mmx_wram_w8(s, OPTION_SOUND_DELAY, 0x00u);
     init_bg_registers(s);
-    show_text(s, 0x1Cu);
+    scene_print(s, 0x1Cu);
     for (uint8_t row = ROW_COUNT; row != 0u; row--) {
-        show_text(s, mmx_rom_r8(s, s->db, (uint16_t)(ROW_TEXTS + row - 1u)));
+        scene_print(s, mmx_rom_r8(s, s->db, (uint16_t)(ROW_TEXTS + row - 1u)));
     }
-    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x07u));
+    dp_set_bits(s, WRAM_VRAM_CLEAR_MASK, 0x07u);
     task_yield(s);
     option_draw_button_config(s);
-    show_text(s, 0x20u);
+    scene_print(s, 0x20u);
     s->y = 0x004Eu;
     gfx_list_load_inline(s);
     task_yield(s);
@@ -269,7 +264,7 @@ static void set_up_screen(MmxState *s) {
     option_draw_music_test(s);
     option_draw_sound_test(s);
     task_yield(s);
-    show_text(s, row_text(s, ROW_STEREO));
+    scene_print(s, row_text(s, ROW_STEREO));
     fade_in(s);
     mmx_wram_w8(s, OPTION_ROW, 0x00u);
 }
@@ -294,8 +289,8 @@ void option_mode_screen(MmxState *s) {
         if (row == old_row) {
             done = run_row(s, row);
         } else {
-            show_text(s, row_text(s, old_row));
-            show_text(s, (uint8_t)(row_text(s, row) + 1u));
+            scene_print(s, row_text(s, old_row));
+            scene_print(s, (uint8_t)(row_text(s, row) + 1u));
             task_yield(s);
         }
     }

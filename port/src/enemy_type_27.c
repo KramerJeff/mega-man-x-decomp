@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 void enemy_type_27(MmxState *s) {
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | mmx_dp_r8(s, 0x33u)));
@@ -15,8 +15,7 @@ void enemy_type_27(MmxState *s) {
     if ((s->a & 0xFFu) != 0u) {
         mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x0Eu));
         if ((mmx_dp_r8(s, 0x27u) & 0x7Fu) == 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-            enemy_drop_item(s);
+            enemy_drop(s, 0x01u);
             object_spawn_effect_here(s);
             if (mmx_dp_r8(s, OBJ_PARAM) != 0u) {
                 object_delete(s);
@@ -54,8 +53,7 @@ void enemy_27_state_init(MmxState *s) {
     mmx_dp_w8(s, 0x34u, 0x00u);
     mmx_dp_w8(s, 0x26u, 0x01u);
     mmx_dp_w8(s, 0x27u, 0x04u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x02u);
     mmx_dp_w8(s, 0x2Fu, 0xFFu);
     mmx_dp_w16(s, OBJ_HITBOX, 0xCD48u);
     mmx_dp_w8(s, OBJ_GRAVITY, 0x30u);
@@ -64,7 +62,7 @@ void enemy_27_state_init(MmxState *s) {
         uint16_t ox = mmx_dp_r16(s, OBJ_X_POS);
         uint16_t diff = (uint16_t)(px - ox);
         if (px >= ox) {
-            mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+            dp_set_bits(s, OBJ_ATTR, 0x40u);
         }
         if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) {
             s->a = (uint16_t)(diff & 0xFF00u);
@@ -205,15 +203,14 @@ void enemy_27_state_climb(MmxState *s) {
     mmx_dp_w8(s, OBJ_PROBE_X, px);
     mmx_dp_w8(s, OBJ_PROBE_Y, mmx_rom_r8(s, 0x86u, (uint16_t)(0xCD73u + idx)));
     object_probe_tile_long(s);
-    uint8_t tile = (uint8_t)(s->a & 0xFFu);
+    uint8_t tile = get_a8(s);
     if (tile == 0x00u || (tile >= 0x0Du && tile < 0x34u)) {
         mmx_dp_w8(s, OBJ_STATE, 0x02u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
         mmx_dp_w16(s, OBJ_Y_SPEED, 0x0000u);
         mmx_dp_w8(s, OBJ_GRAVITY, 0x30u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x02u);
     }
 }
 
@@ -260,7 +257,7 @@ void enemy_27_crawl_step(MmxState *s) {
         mmx_dp_w8(s, OBJ_PROBE_Y, 0x38u);
         mmx_dp_w8(s, OBJ_PROBE_X, ((mmx_dp_r8(s, OBJ_ATTR) & 0x40u) != 0u) ? 0x10u : 0xF0u);
         object_probe_tile_long(s);
-        uint8_t tile = (uint8_t)(s->a & 0xFFu);
+        uint8_t tile = get_a8(s);
         if (tile == 0x00u || tile == 0x0Eu) {
             turn = true;
         }
@@ -284,8 +281,7 @@ void enemy_27_crawl_step(MmxState *s) {
 }
 
 void enemy_27_crawl_turn_init(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x03u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
 }
 

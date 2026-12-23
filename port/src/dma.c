@@ -88,12 +88,12 @@ void oam_clear(MmxState *s) {
 
 void screen_clear_and_yield(MmxState *s) {
     oam_clear(s);
-    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x07u));
+    dp_set_bits(s, WRAM_VRAM_CLEAR_MASK, 0x07u);
     task_yield(s);
 }
 
 void bg2_tilemap_clear_request(MmxState *s) {
-    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x02u));
+    dp_set_bits(s, WRAM_VRAM_CLEAR_MASK, 0x02u);
 }
 
 static uint8_t read_text_byte(const MmxState *s, uint8_t *y) {

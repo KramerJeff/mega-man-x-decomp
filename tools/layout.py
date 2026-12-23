@@ -93,11 +93,18 @@ def _label_lines(addr, name):
     return {f"{prefix}_{addr:06X}:" for prefix in AUTO_PREFIXES}
 
 
-def _find(lines, piece, addr, name):
-    wanted = _label_lines(addr, name)
+def _label_indexes(lines):
+    indexes = {}
     for index, line in enumerate(lines):
-        if line in wanted:
-            return index
+        if line.endswith(":"):
+            indexes.setdefault(line, index)
+    return indexes
+
+
+def _find(label_indexes, piece, addr, name):
+    found = [label_indexes[label] for label in _label_lines(addr, name) if label in label_indexes]
+    if found:
+        return min(found)
     hint = "" if name else "; give the symbol name as the bound, or name the address in symbols/rom.txt"
     raise ValueError(f"layout piece {piece.path}: no label line for {fmt_addr(addr)}{hint}")
 
@@ -117,11 +124,12 @@ def _from_piece(path, line):
 
 def split_bank(bank, lines, pieces):
     spans = []
+    label_indexes = _label_indexes(lines)
     for piece in pieces:
         if piece.bank != bank:
             continue
-        first = _find(lines, piece, piece.start, piece.start_name)
-        last = _find(lines, piece, piece.end, piece.end_name)
+        first = _find(label_indexes, piece, piece.start, piece.start_name)
+        last = _find(label_indexes, piece, piece.end, piece.end_name)
         if last <= first:
             raise ValueError(f"layout piece {piece.path}: end label {fmt_addr(piece.end)} is not after its start label")
         spans.append((first, last, piece))

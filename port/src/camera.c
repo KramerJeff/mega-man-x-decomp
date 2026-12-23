@@ -1,7 +1,7 @@
 #include "mmx_routines.h"
 
 void camera_shake_x_start_at(MmxState *s) {
-    mmx_wram_w8(s, WRAM_CAMERA_SHAKE_X_TIME, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_CAMERA_SHAKE_X_TIME, get_a8(s));
     mmx_wram_w8(s, WRAM_CAMERA_SHAKE_X_AMOUNT, (uint8_t)(s->x & 0xFFu));
     mmx_wram_w8(s, WRAM_CAMERA_SHAKE_X_PERIOD, (uint8_t)(s->y & 0xFFu));
     mmx_wram_w8(s, WRAM_CAMERA_SHAKE_X_COUNT, (uint8_t)(s->y & 0xFFu));
@@ -20,7 +20,7 @@ void camera_shake_x_start(MmxState *s) {
 }
 
 void camera_shake_y_start_at(MmxState *s) {
-    mmx_wram_w8(s, WRAM_CAMERA_SHAKE_Y_TIME, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_CAMERA_SHAKE_Y_TIME, get_a8(s));
     mmx_wram_w8(s, WRAM_CAMERA_SHAKE_Y_AMOUNT, (uint8_t)(s->x & 0xFFu));
     mmx_wram_w8(s, WRAM_CAMERA_SHAKE_Y_PERIOD, (uint8_t)(s->y & 0xFFu));
     mmx_wram_w8(s, WRAM_CAMERA_SHAKE_Y_COUNT, (uint8_t)(s->y & 0xFFu));
@@ -177,7 +177,7 @@ void camera_shake_x(MmxState *s) {
     if (!(mmx_dp_r8(s, 0x3Cu) & 0x80u)) {
         uint16_t amt = mmx_dp_r8(s, 0x3Au);
         mmx_wram_w16(s, WRAM_SCRATCH, amt);
-        mmx_dp_w16(s, 0x05u, (uint16_t)(mmx_dp_r16(s, 0x05u) + amt));
+        dp_add16(s, 0x05u, amt);
     }
     s->m8 = false;
 }
@@ -199,7 +199,7 @@ void camera_shake_y(MmxState *s) {
     if (!(mmx_dp_r8(s, 0x3Du) & 0x80u)) {
         uint16_t amt = mmx_dp_r8(s, 0x3Bu);
         mmx_wram_w16(s, WRAM_SCRATCH, amt);
-        mmx_dp_w16(s, 0x08u, (uint16_t)(mmx_dp_r16(s, 0x08u) + amt));
+        dp_add16(s, 0x08u, amt);
     }
     s->m8 = false;
 }

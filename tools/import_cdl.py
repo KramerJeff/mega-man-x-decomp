@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from tools.rom import canonical, fmt_addr, load_rom, pc_to_snes, rom_path
+from tools.rom import ROOT, canonical, fmt_addr, load_rom, pc_to_snes, rom_path
 from tools.hints import Entry, load_hints, parse_addr
 
 CODE = 0x01
@@ -14,9 +14,7 @@ SUB_ENTRY = 0x08
 INDEX_8 = 0x10
 MEMORY_8 = 0x20
 
-HINTS_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "hints.yaml"
-)
+HINTS_PATH = os.path.join(ROOT, "config", "hints.yaml")
 
 
 @dataclass

@@ -53,7 +53,7 @@ static void palette_cycle_apply_step(MmxState *s) {
     for (uint16_t y = 0u; y < 0x20u; y += 2u) {
         mmx_wram_w16(s, WRAM_PALETTE_BUFFER + (uint16_t)(dst_off + y), mmx_rom_r16(s, 0x85u, (uint16_t)(src + y)));
     }
-    mmx_wram_w8(s, WRAM_PALETTE_UPLOAD_FLAG, (uint8_t)(mmx_wram_r8(s, WRAM_PALETTE_UPLOAD_FLAG) + 1u));
+    wram_inc8(s, WRAM_PALETTE_UPLOAD_FLAG);
     s->db = 0x86u;
 }
 
@@ -86,7 +86,7 @@ void palette_cycle_update(MmxState *s) {
 
 void object_queue_sprite_tiles(MmxState *s) {
     if (mmx_rom_r8(s, 0x84u, 0xA48Bu) != mmx_rom_r8(s, 0x84u, 0x9D2Eu)) {
-        mmx_wram_w8(s, WRAM_COPY_CHECK_SPAWN_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_COPY_CHECK_SPAWN_COUNT) + 1u));
+        wram_inc8(s, WRAM_COPY_CHECK_SPAWN_COUNT);
     }
     uint8_t frame = mmx_dp_r8(s, OBJ_FRAME);
     if (!(frame & 0x80u)) {

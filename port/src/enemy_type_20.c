@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 static void enemy_20_snap_water_y(MmxState *s) {
     uint16_t base = (uint16_t)((uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0007u) & 0xFFF0u);
@@ -23,8 +23,7 @@ void enemy_type_20(MmxState *s) {
         mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x0Eu));
         if ((mmx_dp_r8(s, 0x27u) & 0x7Fu) == 0u) {
             object_spawn_effect_here(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-            enemy_drop_item(s);
+            enemy_drop(s, 0x01u);
             object_delete(s);
             return;
         }
@@ -67,8 +66,7 @@ void enemy_20_drop_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_SPEED, 0x0000u);
     mmx_dp_w8(s, OBJ_GRAVITY, 0x40u);
     mmx_dp_w8(s, 0x2Fu, 0xFFu);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x04u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     enemy_20_drop_fall(s);
 }
@@ -97,7 +95,7 @@ void enemy_20_drop_fall(MmxState *s) {
         obj_list_1928_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+            wram_inc8(s, slot);
             mmx_wram_w8(s, slot + 0x0Au, 0x0Cu);
             mmx_wram_w8(s, slot + 0x0Bu, 0x01u);
             mmx_wram_w16(s, slot + 0x08u, mmx_wram_r16(s, WRAM_SCRATCH));
@@ -137,8 +135,7 @@ void enemy_20_state_walk_dispatch(MmxState *s) {
 void enemy_20_walk_init(MmxState *s) {
     enemy_20_face_home_or_player(s);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     mmx_dp_w8(s, OBJ_GRAVITY, 0x00u);
     mmx_dp_w8(s, OBJ_X_ACCEL, 0x1Cu);
     uint16_t vx = ((mmx_dp_r8(s, OBJ_ATTR) & 0x40u) != 0u) ? 0x0460u : 0xFBA0u;
@@ -151,8 +148,7 @@ void enemy_20_walk_init(MmxState *s) {
 void enemy_20_walk_start_anim(MmxState *s) {
     object_anim_advance(s);
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x02u);
         mmx_dp_w8(s, OBJ_SUB_STATE, ((mmx_dp_r8(s, OBJ_ATTR) & 0x40u) != 0u) ? 0x06u : 0x04u);
     }
 }
@@ -172,7 +168,7 @@ void enemy_20_walk_left(MmxState *s) {
             mmx_dp_w8(s, 0x38u, 0x00u);
             return;
         }
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+        dp_set_bits(s, OBJ_ATTR, 0x40u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w16(s, OBJ_X_SPEED, (uint16_t)(0u - mmx_dp_r16(s, OBJ_X_SPEED)));
     }
@@ -271,7 +267,7 @@ void enemy_20_face_home_or_player(MmxState *s) {
     uint16_t target = (dist >= 0x0080u) ? home : mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     uint16_t diff = (uint16_t)(target - ox);
     if (target >= ox) {
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+        dp_set_bits(s, OBJ_ATTR, 0x40u);
     }
     s->a = (uint16_t)((diff & 0xFF00u) | ((target >= ox) ? 0x40u : 0x00u));
 }
@@ -291,7 +287,7 @@ void enemy_20_maybe_fire_shot_0c(MmxState *s) {
         enemy_shot_table_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+            wram_inc8(s, slot);
             mmx_wram_w8(s, slot + 0x0Au, 0x0Cu);
             mmx_wram_w16(s, slot + 0x05u, mmx_dp_r16(s, OBJ_X_POS));
             mmx_wram_w16(s, slot + 0x08u, mmx_dp_r16(s, OBJ_Y_POS));

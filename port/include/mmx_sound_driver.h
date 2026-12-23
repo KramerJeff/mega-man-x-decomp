@@ -7,6 +7,9 @@
 #define SOUND_VOICES 8u
 #define SOUND_LOOPS 4u
 #define SOUND_SAMPLES_PER_TICK 256u
+#define CHIP_ENVELOPE 5u
+#define CHIP_GAIN 7u
+#define PAN_CENTRE 0x80u
 
 typedef struct {
     uint16_t track;

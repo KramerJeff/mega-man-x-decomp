@@ -1,8 +1,10 @@
 # Game modes
 
-The whole game runs in task 0 (see `task_scheduler.md`). After `boot_task` finishes the start-up screens it jumps to `main_task_loop`. That loop handles everything before the player starts a game: the opening, the title screen, the demo and the title menu. Choosing GAME START or PASSWORD jumps to a second loop, `play_loop`, which handles everything in a game and never returns to the first one, except after the ending.
+The game's top-level state machines: the attract and title loop, and the play loop. All routines are in bank $00.
 
-All routines are in bank $00. Every state value is a table index, so it goes up in steps of 2.
+The whole game runs in task 0 (see [task_scheduler.md](task_scheduler.md)). After `boot_task` finishes the start-up screens it jumps to `main_task_loop`. That loop handles everything before the player starts a game: the opening, the title screen, the demo and the title menu. Choosing GAME START or PASSWORD jumps to a second loop, `play_loop`, which handles everything in a game and never returns to the first one, except after the ending.
+
+Every state value is a table index, so it goes up in steps of 2.
 
 ## Start-up (`boot_task`, $852C)
 
@@ -33,9 +35,7 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | 4 | `attract_title_screen` $8CB1 | The title screen, 12 steps on `wram_game_mode_step` ($3A), table $8CC9. |
 | 6 | `attract_demo` $9074 | A recorded demo of play. |
 
-`opening_scene_run` runs its own loop until the object at $0E68 sets its byte $35. It loads scene $23 into `wram_level_id` and moves objects through a 3-state table at $A652. It times its steps from $1F3C, which a control code in `text_box_task`'s messages adds one to. Holding any button skips to the last state. When it ends, `attract_title_screen` runs.
-
-`opening_scene_run` and `weapon_get_scene` are built the same way: an object at $0E68, a 3-state table, and identical second and third states. They are probably one shared scripted-scene engine.
+`opening_scene_run` is described in [scenes.md](scenes.md). It times its steps from $1F3C, which a control code in `text_box_task`'s messages adds one to ([text_box.md](text_box.md)). When it ends, `attract_title_screen` runs.
 
 `attract_title_screen` steps:
 
@@ -89,12 +89,25 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | Sub | Routine | What it does |
 | --- | --- | --- |
 | 0 | `play_stage_select` $9550 | If the intro stage is not done yet ($1F9B is 0), picks stage 0 and goes to sub 2. Otherwise runs `stage_select_frame` ($BCBB) each frame. |
-| 2 | `play_stage_intro` $9579 | Boss intro, 12 steps on `wram_play_step` ($D3), table $958E. |
+| 2 | `play_stage_intro` $9579 | Boss intro, 12 steps on `wram_play_step` ($D3), table $958E (`jtbl_00958E`). |
 | 4 | `play_stage` $9976 | Playing a stage, 7 steps on $D3, table $997B. |
 | 6, 8 | `play_substate_unused_6` $9D52, `play_substate_unused_8` $9D53 | `RTS` only. Not used. |
 | A | `play_game_over` $9D54 | Fades out, shows `password_display_screen` ($EFBE), sets lives to 2 and goes back to sub 0. |
 
 `play_stage_intro` steps: step 0, `stage_intro_check` ($95A6), skips to step $16 if the stage is the intro stage, a Sigma stage (9 or more), or a Maverick already beaten. It then sets $1FA0. Otherwise steps 2-$14 show the boss intro. Step $16, `stage_load` ($991B), loads the stage's graphics and goes to sub 4.
+
+| Step | Routine |
+| --- | --- |
+| 2 | `boss_intro_step_2_wait_flash` $9721 |
+| 4 | `boss_intro_step_4_fade_white` $974D |
+| 6 | `boss_intro_step_6_show_boss` $976D |
+| 8 | `boss_intro_step_8_fade_back` $97A7 |
+| A | `boss_intro_step_a_scroll_accel` $97D6 |
+| C | `boss_intro_step_c_scroll_decel` $9808 |
+| E | `boss_intro_step_e_show_name` $9828 |
+| 10 | `boss_intro_step_10_clear_bar` $9899 |
+| 12 | `boss_intro_wait_exit` $98F2 |
+| 14 | `boss_intro_wait_end` $9905 |
 
 `play_stage` steps:
 
@@ -105,12 +118,12 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | 4 | `stage_play_frame` $9A6A | One frame of play: input, objects, camera, sprites. Health 0 goes to step 6; $1F23 set goes to step 8; $1F7F bit 7 goes to step $C; $1F24 runs the pause menu (`pause_menu_frame`, $C424). |
 | 6 | `stage_player_dead` $9B23 | Waits for the death to finish ($1F0B). With lives left, takes one and restarts sub 4; otherwise goes to game over (sub $A). |
 | 8 | `stage_clear_wait` $9B70 | Keeps running until $1F23 bit 7 is set, then goes to step $A. On a PAL console it restarts the game through `reset_init` instead. |
-| A | `stage_clear` $9B8D | 5 sub-steps on `wram_play_substep` ($D4), table $9B92. Shows `weapon_get_scene` ($AB9A) after a Maverick's first defeat and `password_display_screen` ($EFBE). Then goes back to stage select unless all eight Mavericks are beaten. The first time they are, it loads stage 9 and runs it as a scene in sub-steps 4 and 6 (`stage_clear_scene_scroll_in` $9CC2, `stage_clear_scene_play` $9D00), then sets stage 8 and goes back to stage select. When `wram_sigma_progress` ($1F7B) is 4 it runs `final_stage_clear_scene` ($A028, `scenes.md`), sets $1F7F to 1 and loads stage 0 (step $16 of sub 2). |
+| A | `stage_clear` $9B8D | 5 sub-steps on `wram_play_substep` ($D4), table $9B92. Shows `weapon_get_scene` ($AB9A) after a Maverick's first defeat and `password_display_screen` ($EFBE). Then goes back to stage select unless all eight Mavericks are beaten. The first time they are, it loads stage 9 and runs it as a scene in sub-steps 4 and 6 (`stage_clear_scene_scroll_in` $9CC2, `stage_clear_scene_play` $9D00), then sets stage 8 and goes back to stage select. When `wram_sigma_progress` ($1F7B) is 4 it runs `final_stage_clear_scene` ($A028, [scenes.md](scenes.md)), sets $1F7F to 1 and loads stage 0 (step $16 of sub 2). |
 | C | `stage_go_to_ending` $9D36 | Fades out and jumps to `ending_loop` ($A50A), which runs an 8-state table at $A528. |
 
-`stage_clear` sub-step 8 (`stage_clear_return_to_title`, $9CB7) waits, fades out and jumps back to `main_task_loop`. The code that enters it ($9C8B) is not reached yet.
+`stage_clear` sub-steps (`jtbl_009B92`): 0 is `stage_clear_fade_music` ($9B9C), 2 is `stage_clear_show_scenes` ($9BAD), 4 and 6 are the stage 9 scene above, and 8 is `stage_clear_return_to_title` ($9CB7), which waits, fades out and jumps back to `main_task_loop`. The code that enters sub-step 8 ($9C8B) is not reached yet.
 
-## Helpers named in Phase 3a
+## Helpers
 
 | Routine | Address | What it does |
 | --- | --- | --- |
@@ -130,9 +143,9 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | `boss_intro_wait_end` | $9905 | Last boss intro step ($14): counts `wram_state_timer` down or ends on a button, then goes to step $16 and fades out. |
 | `boss_intro_objects_update` | $9F68 | The boss intro's object step: the $1928 list, `camera_update` and `bg2_scroll_update`. |
 | `boss_intro_scroll_y` | $9F76 | Moves the camera and BG2 objects vertically during the boss intro. |
-| `stage_load_at_checkpoint` | $9D9E | Clears the graphics set tables, loads the stage's palettes, layout (`stage_layout_load`) and solid tiles, places the cameras at the checkpoint (`checkpoint.md`) and draws both layers (`bg_draw.md`). `stage_start` and `demo_start` use it. |
-| `stage_check_pause` | $9E68 | Opens the pause menu (`pause_menu.md`). |
-| `shots_push_off_screen` | $9F0F | Walks all 32 entries of sprite lists 1 and 2 (`wram_sprite_lists`+64 and +128, numbered as in `oam.md`); for every object there that is a player shot ($1228-$1427) or in the $0C98 list, sets its X to camera X + $180, off the right of the screen. `stage_play_frame` and `demo_play` run it when the pause menu closes with bit 6 of `wram_pause_request` set (they also set the player's +$0E to 1 then). |
+| `stage_load_at_checkpoint` | $9D9E | Clears the graphics set tables, loads the stage's palettes, layout (`stage_layout_load`) and solid tiles, places the cameras at the checkpoint ([checkpoint.md](checkpoint.md)) and draws both layers ([bg_draw.md](bg_draw.md)). `stage_start` and `demo_start` use it. |
+| `stage_check_pause` | $9E68 | Opens the pause menu ([pause_menu.md](pause_menu.md)). |
+| `shots_push_off_screen` | $9F0F | Walks all 32 entries of sprite lists 1 and 2 (`wram_sprite_lists`+64 and +128, numbered as in [oam.md](oam.md)); for every object there that is a player shot ($1228-$1427) or in the $0C98 list, sets its X to camera X + $180, off the right of the screen. `stage_play_frame` and `demo_play` run it when the pause menu closes with bit 6 of `wram_pause_request` set (they also set the player's +$0E to 1 then). |
 | `weapons_all_owned` | $9FEB | Builds a byte with one bit per Maverick weapon owned (bit 6 of the high byte of each `wram_weapon_energy` word, slots 7 down to 0) and compares it with $FF, so Z is set when all eight are owned. `stage_intro_check` ANDs the byte with `data_0688CD` by level to skip the intro of a beaten Maverick; `stage_clear` uses Z. |
 
 ## Tasks used by these states
@@ -161,7 +174,7 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 | `wram_lives` | $1F80 | Lives left |
 | `wram_state_timer` | $D7 | Timer used by many states |
 | `wram_stage_exit` | $1F23 | Stage-exit flag; bit 7 means the stage is over |
-| `wram_pause_request` | $1F24 | Pause request; bit 7 and bit 0 force a stage exit (`pause_menu.md`) |
+| `wram_pause_request` | $1F24 | Pause request; bit 7 and bit 0 force a stage exit ([pause_menu.md](pause_menu.md)) |
 | | $1F7F | Set to 1 after the Sigma stages; bit 7 starts the ending |
 | `wram_intro_stage_done` | $1F9B | Non-zero once the intro stage is done |
 | `wram_boss_intro_skipped` | $1FA0 | Non-zero when no boss intro was shown, so no weapon get scene |
@@ -169,15 +182,11 @@ In mode 0, pressing Start in any sub-mode except 0 plays sound $F1 and switches 
 
 ## Still unreached
 
-The trace stops at one indirect jump (see `COVERAGE.md`):
+- $00:80E6: the scheduler's `JMP ($32,X)`. Its index is set at run time, so the trace cannot resolve it (see `docs/COVERAGE.md`). Leave it.
+- $00:9C8B: the code that enters `stage_clear` sub-step 8.
 
-- $00:80E6: the scheduler's `JMP ($32,X)`. Its index is set at run time, so it cannot be resolved statically. Leave it.
+These indirect jumps have jump table hints: $00:A715 (`opening_scene_run` state 2, 14 entries at $A72F), $00:ACC2 (`weapon_get_scene`, 16 entries at $ACDC), $00:E060 (the 9-entry table at $DF08 again, indexed by $03), $01:8007 (2 entries at $801D), $03:80E3 (13 entries at $810F), and the bank $04 tile tables $04:932C, $04:9490, $04:9600 (64 entries each, index masked with `AND #$3F`).
 
-Resolved on 2026-12-13 (wave 4, see `objects.md`): $00:A715 (`opening_scene_run` state 2, 14 entries at $A72F), $00:ACC2 (`weapon_get_scene`, 16 entries at $ACDC), $00:E060 (the 9-entry table at $DF08 again, indexed by $03), $01:8007 (2 entries at $801D), $03:80E3 (13 entries at $810F), and the bank $04 tile tables $04:932C, $04:9490, $04:9600 (64 entries each, index masked with `AND #$3F`).
+## Related
 
-Not yet looked at: the boss intro steps 2-$12 ($9721-$98FE) and most of the ending. The stage select is in `stage_select.md`, the pause menu in `pause_menu.md`, the password screens in `option_and_password.md` and the scenes in `scenes.md`.
-
-## Boss intro and stage clear states named in Wave 22
-
-- Boss intro steps (`jtbl_00958E`): `boss_intro_step_2_wait_flash` ($9721), `boss_intro_step_4_fade_white` ($974D), `boss_intro_step_6_show_boss` ($976D), `boss_intro_step_8_fade_back` ($97A7), `boss_intro_step_a_scroll_accel` ($97D6), `boss_intro_step_c_scroll_decel` ($9808), `boss_intro_step_e_show_name` ($9828), `boss_intro_step_10_clear_bar` ($9899).
-- Stage clear (`jtbl_009B92` state 2): `stage_clear_show_scenes` ($9BAD).
+Stage select: [stage_select.md](stage_select.md). Pause menu: [pause_menu.md](pause_menu.md). Option mode and password screens: [option_and_password.md](option_and_password.md). Opening, weapon get, final stage clear and ending: [scenes.md](scenes.md).

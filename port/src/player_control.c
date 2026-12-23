@@ -28,7 +28,7 @@ void player_apply_hit_damage(MmxState *s) {
 }
 
 void player_take_damage(MmxState *s) {
-    mmx_wram_w8(s, WRAM_PLAYER_INVULNERABLE, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_INVULNERABLE) + 1u));
+    wram_inc8(s, WRAM_PLAYER_INVULNERABLE);
     mmx_wram_w8(s, WRAM_PLAYER_HURT_TIMER, 0x08u);
     mmx_wram_w8(s, WRAM_PLAYER_SUB_STATE, 0x0Eu);
     mmx_wram_w8(s, WRAM_PLAYER_STEP, 0x00u);
@@ -95,7 +95,7 @@ void player_clear_sub_state(MmxState *s) {
 }
 
 void player_set_sub_state_36(MmxState *s) {
-    mmx_wram_w8(s, WRAM_PLAYER_KNOCKDOWN_TIMER, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_PLAYER_KNOCKDOWN_TIMER, get_a8(s));
     mmx_wram_w8(s, WRAM_PLAYER_SUB_STATE, 0x36u);
     mmx_wram_w8(s, WRAM_PLAYER_STEP, 0x00u);
 }

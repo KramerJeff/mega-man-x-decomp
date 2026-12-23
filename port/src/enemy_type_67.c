@@ -4,7 +4,7 @@ void enemy_66_spawn_enemy_69(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x69u);
         mmx_wram_w16(s, slot + 0x05u, 0x0B30u);
         mmx_wram_w16(s, slot + 0x08u, 0x059Bu);
@@ -48,7 +48,7 @@ void enemy_67_spawn_shot_16(MmxState *s) {
     enemy_shot_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x16u);
         mmx_wram_w8(s, slot + 0x11u, mmx_dp_r8(s, ARMOR_FACING));
         uint16_t dx = ((mmx_dp_r8(s, ARMOR_FACING) & 0x40u) != 0u) ? 0x0016u : 0xFFEAu;
@@ -78,7 +78,7 @@ void enemy_67_spawn_enemy_3c(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x3Cu);
         mmx_wram_w8(s, slot + 0x0Bu, mmx_rom_r8(s, 0x06u, (uint16_t)(0xD800u + (uint16_t)y)));
     }
@@ -88,7 +88,7 @@ void enemy_67_spawn_enemy_66(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x66u);
         mmx_wram_w8(s, slot + 0x0Bu, 0x08u);
     }
@@ -133,7 +133,7 @@ void enemy_67_decide_close(MmxState *s) {
     prng_next(s);
     uint8_t idx = (uint8_t)(s->a & 0x07u);
     if (mmx_rom_r8(s, 0x06u, (uint16_t)(0xD7DCu + idx)) != 0u) {
-        mmx_dp_w8(s, 0x10u, (uint8_t)(mmx_dp_r8(s, 0x10u) | 0x80u));
+        dp_set_bits(s, 0x10u, 0x80u);
         s->a = 0x06u;
         object_set_sub_state(s);
     }
@@ -748,7 +748,7 @@ void enemy_67_state_active(MmxState *s) {
     object_update_visibility(s);
     mmx_dp_w8(s, 0x3Bu, (uint8_t)(mmx_dp_r8(s, ARMOR_HEALTH) & 0x7Fu));
     enemy_test_player_shots(s);
-    uint8_t hit = (uint8_t)(s->a & 0xFFu);
+    uint8_t hit = get_a8(s);
     if (hit != 0u) {
         if ((hit & 0x80u) != 0u) {
             mmx_dp_w8(s, ARMOR_HEALTH, 0x30u);

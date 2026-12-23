@@ -70,6 +70,29 @@ static inline void scene_text(MmxState *s, uint8_t text) {
     text_box_task_start(s);
 }
 
+static inline void scene_print(MmxState *s, uint8_t text) {
+    s->a = text;
+    text_print(s);
+}
+
+static inline void scene_queue_sound(MmxState *s, uint8_t sound) {
+    s->a = sound;
+    apu_queue_sound(s);
+}
+
+static inline void scene_fade_music_f6(MmxState *s, uint8_t speed) {
+    s->y = speed;
+    apu_queue_command_f6(s);
+}
+
+static inline void scene_shift_level(MmxState *s, uint8_t amount) {
+    mmx_wram_w8(s, WRAM_LEVEL_ID, (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) + amount));
+}
+
+static inline void scene_next_step(MmxState *s, uint8_t step) {
+    mmx_dp_w8(s, SCENE_STEP, step);
+}
+
 static inline void scene_wait_clear(MmxState *s, uint16_t flag) {
     do {
         task_yield(s);

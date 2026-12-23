@@ -210,7 +210,7 @@ def _chunks(items, size):
     return [items[i:i + size] for i in range(0, len(items), size)]
 
 
-def _track_lines(rom, block, piece, plan, written):
+def _track_lines(rom, piece, plan, written):
     pc = snes_to_pc(piece.rom)
     end = piece.aram + piece.length
     lines = []
@@ -273,7 +273,7 @@ def plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at):
                 raise ValueError(f"layout item at ${piece.aram:04X} in block {block.name} crosses a bank boundary")
             item = items[piece.item]
             if item.kind in ("tracks", "sequences"):
-                body = _track_lines(rom, block, piece, plan, written)
+                body = _track_lines(rom, piece, plan, written)
             else:
                 body = _item_lines(rom, block, item, plan, written)
             lines = [f"{piece.label}:"] + body

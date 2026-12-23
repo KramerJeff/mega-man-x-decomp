@@ -1,18 +1,18 @@
 # Pause menu
 
-The weapon menu that opens when the player presses the pause action during a stage. The code is in `engine/pause_menu.asm` ($C41B-$CE99).
+The weapon menu that opens when the player presses the pause action during a stage. The code is in `engine/pause_menu.asm` ($00:C41B-$00:CE99). The sub tank refill bug is in [bugs.md](bugs.md).
 
 ## Opening
 
 `stage_check_pause` ($9E68) runs from `demo_play` and `stage_play_frame`. If $1F3B is 0, the player's health (`wram_player_health` AND $7F) is not 0 and bit 4 of the pressed byte at `wram_player_pad_data`+5 is set, it:
 
 1. queues sound command $F1 (stop sound effects), sets `wram_pause_request` ($1F24) to 1;
-2. saves the sprite state (`sprite_state_save`, `oam.md`) and builds OAM once more;
+2. saves the sprite state (`sprite_state_save`, [oam.md](oam.md)) and builds OAM once more;
 3. queues $F1 again, fades out with `fade_out_steps` (X = 1, Y = 2), kills tasks 1 and 6 (`task_kill_mask` with $42);
 4. keeps `wram_nmi_frame_mode` in `wram_state_timer` ($D7) and clears it, queues command $FF with parameter $80 (`apu_queue_command_ff`);
 5. jumps to `pause_menu_state_reset` ($C41B, at the start of `engine/pause_menu.asm`), which clears $1EC9 and $1ECA, the menu's state and sub-state (D = $1EC8 below).
 
-`stage_play_frame` then runs `pause_menu_frame` while $1F24 is set (`game_modes.md`).
+`stage_play_frame` then runs `pause_menu_frame` while $1F24 is set ([game_modes.md](game_modes.md)).
 
 ## States
 
@@ -27,7 +27,7 @@ The weapon menu that opens when the player presses the pause action during a sta
 
 ## Weapon cursor
 
-+$0A is the cursor, 0-13; it starts as `wram_player_weapon` / 2 (`bank_06.md`). Weapon slots are in two columns of five (0-4 and 5-9); a weapon can be chosen only if bit 6 of the high byte of its `wram_weapon_energy` word is set (owned). The three cursor routines skip slots that are not owned:
++$0A is the cursor, 0-13; it starts as `wram_player_weapon` / 2 ([bank_06.md](bank_06.md)). Weapon slots are in two columns of five (0-4 and 5-9); a weapon can be chosen only if bit 6 of the high byte of its `wram_weapon_energy` word is set (owned). The three cursor routines skip slots that are not owned:
 
 | Routine | Address | Moves |
 | --- | --- | --- |
@@ -43,13 +43,13 @@ The fixed values $0B, $0C and $0D are the menu's other entries. `pause_weapon_hd
 | --- | --- | --- |
 | `pause_draw_health_bar` | $CC40 | Queues an inline record at VRAM $5B0B: a top cap ($0882), one full segment ($0887) per 4 health, a partial segment ($0883 plus the remainder) and empty segments ($0883) up to `wram_max_health` / 4, and a bottom cap ($4882, or $0899+ when bit 1 of the maximum is set). |
 | `pause_draw_sub_tanks` | $CD16 | For each of the four bytes of `wram_sub_tanks` ($1F83) with bit 7 set, `pause_draw_sub_tank`; stops at the first without it. |
-| `pause_draw_sub_tank` | $CD27 | Draws one tank's fill (low four bits, at most $0E) as two tile pairs at the VRAM address from `data_06A105`, with `vram_inline_queue_tile_pair` (`dma.md`). |
+| `pause_draw_sub_tank` | $CD27 | Draws one tank's fill (low four bits, at most $0E) as two tile pairs at the VRAM address from `data_06A105`, with `vram_inline_queue_tile_pair` ([dma.md](dma.md)). |
 | `pause_armor_parts_show` | $C8C5 | Runs `pause_armor_part_update` for the four $1928-list slots $1928, $1948, $1968 and $1988, with parameter 4, 3, 2 when `wram_upgrade_flags` bits 3, 2, 1 are set, and with bit 0 of the flags for the last slot. |
 | `pause_armor_part_update` | $C910 | Object step with D = the slot: on the first call places it at X $80, Y $A0, sets +$16 from `data_06A03A` by the parameter, attributes $33, and starts animation $22 ($04:8F07); then refreshes its visibility each frame. |
 
 The four bytes at $1F83 are taken to be the sub tanks because the menu draws them as four tanks whose fill is the low four bits, shown only once bit 7 is set.
 
-## Screen setup, restore and helpers (Wave 20)
+## Screen setup, restore and helpers
 
 | Routine | Address | What it does |
 | --- | --- | --- |

@@ -12,14 +12,6 @@
 #define FLASH_PALETTES 0x01C0u
 #define SHOT_LIMITS 0xBAB8u
 
-static void next_step(MmxState *s, uint8_t step) {
-    mmx_dp_w8(s, SCENE_STEP, step);
-}
-
-static void shift_level(MmxState *s, uint8_t amount) {
-    mmx_wram_w8(s, WRAM_LEVEL_ID, (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) + amount));
-}
-
 static bool text_done(const MmxState *s) {
     return mmx_wram_r8(s, SCENE_TEXT_TASK) == 0u;
 }
@@ -93,7 +85,7 @@ void weapon_get_setup_player(MmxState *s) {
 }
 
 void weapon_get_sub_init_scroll(MmxState *s) {
-    next_step(s, 0x02u);
+    scene_next_step(s, 0x02u);
     mmx_dp_w8(s, FLASH_TIMER, 0x08u);
     mmx_dp_w8(s, FLASH_SIDE, 0x00u);
     set_scroll_speeds(s);
@@ -106,7 +98,7 @@ void weapon_get_sub_scroll_in(MmxState *s) {
     }
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_Y, 0x0100u);
     mmx_wram_w16(s, WRAM_BG2_CAMERA_Y, 0x0100u);
-    next_step(s, 0x04u);
+    scene_next_step(s, 0x04u);
     mmx_dp_w8(s, COLOR_LEVEL, 0xE0u);
     mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x37u);
     scene_sound(s, 0x2Du);
@@ -115,7 +107,7 @@ void weapon_get_sub_scroll_in(MmxState *s) {
 void weapon_get_sub_fade_white(MmxState *s) {
     uint8_t level = dp_inc8(s, COLOR_LEVEL);
     if (level == 0xFFu) {
-        next_step(s, 0x06u);
+        scene_next_step(s, 0x06u);
     }
     scene_color(s, level);
 }
@@ -124,7 +116,7 @@ void weapon_get_sub_slide_bg2(MmxState *s) {
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_X, 0x0000u);
     mmx_wram_w16(s, WRAM_BG2_CAMERA_X, 0x0200u);
     bg2_scroll_slide_in_long(s);
-    next_step(s, 0x08u);
+    scene_next_step(s, 0x08u);
     show_upgrade_parts(s);
 }
 
@@ -133,7 +125,7 @@ void weapon_get_sub_wait_slide(MmxState *s) {
         mmx_wram_w16(s, WRAM_OBJ_CAMERA_X, (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_X) + 0x10u));
         return;
     }
-    next_step(s, 0x0Au);
+    scene_next_step(s, 0x0Au);
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x17u);
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_X, 0x0100u);
 }
@@ -141,7 +133,7 @@ void weapon_get_sub_wait_slide(MmxState *s) {
 void weapon_get_sub_fade_in_text(MmxState *s) {
     uint8_t level = dp_dec8(s, COLOR_LEVEL);
     if (level == 0xE0u) {
-        next_step(s, 0x0Cu);
+        scene_next_step(s, 0x0Cu);
         scene_text(s, 0xC2u);
     }
     scene_color(s, level);
@@ -150,7 +142,7 @@ void weapon_get_sub_fade_in_text(MmxState *s) {
 
 void weapon_get_sub_weapon_name(MmxState *s) {
     if (text_done(s)) {
-        next_step(s, 0x0Eu);
+        scene_next_step(s, 0x0Eu);
         scene_text(s, (uint8_t)((mmx_wram_r8(s, WRAM_LEVEL_ID) + 2u) | 0xC0u));
     }
     flash_weapon_palette(s);
@@ -158,7 +150,7 @@ void weapon_get_sub_weapon_name(MmxState *s) {
 
 void weapon_get_sub_flash_start(MmxState *s) {
     if (text_done(s)) {
-        next_step(s, 0x1Cu);
+        scene_next_step(s, 0x1Cu);
         mmx_dp_w8(s, COLOR_LEVEL, 0x04u);
         scene_color(s, 0x1Fu);
         mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x37u);
@@ -168,7 +160,7 @@ void weapon_get_sub_flash_start(MmxState *s) {
 
 void weapon_get_sub_load_palette(MmxState *s) {
     if (dp_dec8(s, COLOR_LEVEL) == 0u) {
-        next_step(s, 0x1Eu);
+        scene_next_step(s, 0x1Eu);
         scene_palette(s, (uint16_t)(0x01AEu + mmx_wram_r8(s, WRAM_LEVEL_ID) * 2u));
         mmx_dp_w8(s, COLOR_LEVEL, 0x3Cu);
         scene_color(s, 0x00u);
@@ -179,7 +171,7 @@ void weapon_get_sub_load_palette(MmxState *s) {
 
 void weapon_get_sub_pause_demo(MmxState *s) {
     if (dp_dec8(s, COLOR_LEVEL) == 0u) {
-        next_step(s, 0x10u);
+        scene_next_step(s, 0x10u);
         mmx_dp_w8(s, COLOR_LEVEL, 0xE0u);
     }
     flash_weapon_palette(s);
@@ -189,7 +181,7 @@ void weapon_get_sub_dim_screen(MmxState *s) {
     uint8_t level = dp_inc8(s, COLOR_LEVEL);
     if (level == 0xF0u) {
         mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
-        next_step(s, 0x12u);
+        scene_next_step(s, 0x12u);
     }
     scene_color(s, level);
     flash_weapon_palette(s);
@@ -199,7 +191,7 @@ void weapon_get_sub_scroll_bg2_left(MmxState *s) {
     uint16_t x = (uint16_t)(mmx_wram_r16(s, WRAM_BG2_CAMERA_X) - 0x10u);
     mmx_wram_w16(s, WRAM_BG2_CAMERA_X, x);
     if (x < 0x0100u) {
-        next_step(s, 0x14u);
+        scene_next_step(s, 0x14u);
         mmx_wram_w16(s, WRAM_BG2_CAMERA_X, 0x0100u);
         weapon_get_setup_player(s);
     }
@@ -210,7 +202,7 @@ void weapon_get_sub_drop_player(MmxState *s) {
     if (mmx_wram_r16(s, WRAM_PLAYER_Y_POS) > 0x0180u) {
         mmx_wram_w16(s, WRAM_PLAYER_Y_POS, 0x0180u);
         mmx_wram_w8(s, WRAM_PLAYER_TERRAIN_FLAGS, 0x04u);
-        next_step(s, 0x16u);
+        scene_next_step(s, 0x16u);
         mmx_dp_w8(s, PRESS_TIMER, 0x14u);
         mmx_dp_w8(s, DEMO_TIMER, 0xF0u);
     }
@@ -218,7 +210,7 @@ void weapon_get_sub_drop_player(MmxState *s) {
 
 void weapon_get_sub_demo_player(MmxState *s) {
     if (dp_dec8(s, DEMO_TIMER) == 0u) {
-        next_step(s, 0x18u);
+        scene_next_step(s, 0x18u);
         mmx_wram_w8(s, WRAM_PLAYER_SUB_STATE, 0x34u);
         mmx_wram_w8(s, WRAM_PLAYER_STEP, 0x00u);
         scene_fade_music(s, 0x02u);
@@ -235,7 +227,7 @@ void weapon_get_sub_demo_player(MmxState *s) {
 void weapon_get_sub_teleport_out(MmxState *s) {
     player_update(s);
     if (mmx_wram_r16(s, WRAM_PLAYER_Y_POS) < 0x0100u) {
-        next_step(s, 0x1Au);
+        scene_next_step(s, 0x1Au);
         mmx_dp_w8(s, DEMO_TIMER, 0x20u);
         set_scroll_speeds(s);
     }
@@ -271,9 +263,9 @@ void weapon_get_scene_setup(MmxState *s) {
     scene_graphics_and_yield(s, 0x20u);
     scene_graphics_and_yield(s, 0x54u);
     scene_graphics_and_yield(s, (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) * 2u + 0x56u));
-    shift_level(s, SCENE_LEVEL_OFFSET);
+    scene_shift_level(s, SCENE_LEVEL_OFFSET);
     stage_layout_load(s);
-    shift_level(s, (uint8_t)(0u - SCENE_LEVEL_OFFSET));
+    scene_shift_level(s, (uint8_t)(0u - SCENE_LEVEL_OFFSET));
     add_upgraded_capsule_tiles(s);
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_X, 0x0000u);
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_Y, 0x0000u);
@@ -286,10 +278,10 @@ void weapon_get_scene_setup(MmxState *s) {
     scene_color_math(s, 0x00u, 0x00u);
     scene_color(s, 0x00u);
     mmx_wram_w8(s, WRAM_STAGE_GFX_VARIANT, 0x00u);
-    shift_level(s, SCENE_LEVEL_OFFSET);
+    scene_shift_level(s, SCENE_LEVEL_OFFSET);
     stage_gfx_load_task_start(s);
     scene_wait_clear(s, SCENE_GFX_TASK);
-    shift_level(s, (uint8_t)(0u - SCENE_LEVEL_OFFSET));
+    scene_shift_level(s, (uint8_t)(0u - SCENE_LEVEL_OFFSET));
     fade_in(s);
     s->dp = SCENE_PAGE;
 }

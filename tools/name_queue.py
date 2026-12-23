@@ -3,7 +3,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 
-from tools.rom import canonical
+from tools.rom import ROOT, canonical
 from tools.trace import INDIRECT_MODES, jump_target, successors
 
 RETURNS = {"RTS", "RTL", "RTI"}
@@ -104,7 +104,7 @@ def _load():
     from tools.symbols import load_symbols
     from tools.trace import trace_project
 
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     cm = trace_project(load_rom(rom_path()), root)
     return cm, load_symbols(os.path.join(root, "symbols"))
 

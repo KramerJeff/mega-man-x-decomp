@@ -4,9 +4,9 @@ import sys
 from dataclasses import dataclass, replace
 
 from tools.decode import decode, instr_size
-from tools.hints import HALF_LOADS, POINTER_MNEMONICS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
+from tools.hints import HALF_LOADS, POINTER_MNEMONICS, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
 from tools.offset_words import walk
-from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
+from tools.rom import ROOT, canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.symbols import load_symbols
 from tools.structs import load_project_structs
 from tools.trace import track_direct_page, track_index_registers, trace_project
@@ -105,8 +105,8 @@ def _record_problems(rom, hints):
     for rp in hints.record_pointers:
         try:
             spans.append(record_pointer_span(rom, rp) + (canonical(rp.start),))
-            tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
-            long_tables.extend(expand_long_record_pointers(rom, Hints(record_pointers=[rp])))
+            tables.extend(expand_record_pointers(rom, rp))
+            long_tables.extend(expand_long_record_pointers(rom, rp))
         except ValueError as err:
             problems.append(Problem("bad_record_run", canonical(rp.start), str(err)))
     spans.sort()
@@ -250,13 +250,17 @@ def _duplicate_site_problems(hints):
     return problems
 
 
-def _data_pointer_problems(rom, hints, cm, placed, inside):
+def _not_traced(at):
+    return Problem("at_not_traced", at, "no traced instruction at the hint site")
+
+
+def _data_pointer_problems(rom, hints, cm, inside):
     problems = list(_duplicate_site_problems(hints))
     for pointer in hints.data_pointers:
         at = canonical(pointer.at)
         instr = cm.instrs.get(at)
         if instr is None:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            problems.append(_not_traced(at))
             continue
         bad = _site_problem(instr, at, 3)
         if bad:
@@ -271,7 +275,7 @@ def _data_pointer_problems(rom, hints, cm, placed, inside):
             at = canonical(site)
             instr = cm.instrs.get(at)
             if instr is None:
-                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                problems.append(_not_traced(at))
                 continue
             bad = _site_problem(instr, at, width) if instr.mnemonic != "PEA" else Problem(
                 "data_pointer_mismatch", at, "PEA cannot hold half of a pair"
@@ -295,7 +299,7 @@ def _data_pointer_problems(rom, hints, cm, placed, inside):
             at = canonical(site)
             instr = cm.instrs.get(at)
             if instr is None:
-                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                problems.append(_not_traced(at))
                 continue
             if (instr.mnemonic, instr.mode) not in HALF_LOADS or instr.size != 2:
                 problems.append(
@@ -333,7 +337,7 @@ def validate(rom, hints, cm, symbols=None):
         at = canonical(table.at)
         instr = cm.instrs.get(at)
         if instr is None:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            problems.append(_not_traced(at))
             continue
         table_addr = canonical(table.table)
         if (
@@ -366,7 +370,7 @@ def validate(rom, hints, cm, symbols=None):
         at = canonical(pointer.at)
         instr = cm.instrs.get(at)
         if instr is None:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            problems.append(_not_traced(at))
             continue
         target = canonical((pointer.bank << 16) | instr.operand)
         if instr.mode not in ("immediate_m", "immediate_x") or instr.size != 3:
@@ -383,7 +387,7 @@ def validate(rom, hints, cm, symbols=None):
             at = canonical(site)
             instr = cm.instrs.get(at)
             if instr is None:
-                problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+                problems.append(_not_traced(at))
                 continue
             if instr.mnemonic != "LDA" or instr.mode != "immediate_m" or instr.size != 2:
                 problems.append(
@@ -402,7 +406,7 @@ def validate(rom, hints, cm, symbols=None):
                     )
                 )
     problems.extend(_data_table_problems(rom, hints, placed, inside))
-    problems.extend(_data_pointer_problems(rom, hints, cm, placed, inside))
+    problems.extend(_data_pointer_problems(rom, hints, cm, inside))
     for table in hints.offset_tables:
         for part, site in (("base", table.base), ("end", table.end)):
             at = canonical(site)
@@ -412,25 +416,21 @@ def validate(rom, hints, cm, symbols=None):
         else:
             if table.form and walk(rom, canonical(table.base), table.form).end != canonical(table.end):
                 problems.append(Problem("bad_offset_table", canonical(table.base), f"{table.note} does not end at {fmt_addr(canonical(table.end))} when it is walked"))
-    for site in hints.data_banks:
+    for site in list(hints.data_banks) + [d.at for d in hints.direct_pages]:
         at = canonical(site)
         if at not in cm.instrs:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
-    for d in hints.direct_pages:
-        at = canonical(d.at)
-        if at not in cm.instrs:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            problems.append(_not_traced(at))
     for i in hints.index_registers:
         at = canonical(i.at)
         if at not in cm.instrs:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            problems.append(_not_traced(at))
         elif cm.flags[at][1]:
             problems.append(Problem("index_at_x8", at, "the index registers are 8-bit at the hint site"))
     for b in hints.indexed_bases:
         at = canonical(b.at)
         instr = cm.instrs.get(at)
         if instr is None:
-            problems.append(Problem("at_not_traced", at, "no traced instruction at the hint site"))
+            problems.append(_not_traced(at))
             continue
         found = _indexed_base_problem(instr, b.symbol, symbols)
         if found is not None:
@@ -462,7 +462,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--redundant", action="store_true")
     args = parser.parse_args()
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     rom = load_rom(rom_path())
     hints = load_project_hints(root)
     cm = trace_project(rom, root)

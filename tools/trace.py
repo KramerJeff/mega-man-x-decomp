@@ -6,10 +6,10 @@ from typing import NamedTuple
 
 from tools.decode import decode, instr_size
 from tools.bank_facts import load_bank_facts
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, POINTER_MNEMONICS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
+from tools.hints import CodePointer, CodeTable, Entry, HALF_LOADS, POINTER_MNEMONICS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
 from tools.offset_words import walk
-from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
+from tools.rom import ROOT, canonical, fmt_addr, pc_or_none, snes_to_pc
 from tools.structs import common_struct, load_project_structs, slot_struct
 
 
@@ -110,11 +110,31 @@ INDIRECT_MODES = {"absolute_indirect", "absolute_indirect_long", "absolute_x_ind
 
 
 def jump_target(instr):
-    if instr.mode == "long":
-        return canonical(instr.operand)
     if instr.mode == "absolute":
         return canonical((instr.addr & 0xFF0000) | instr.operand)
     return canonical(instr.operand)
+
+
+def call_targets(cm, instr):
+    callees = cm.indirect_targets.get(instr.addr)
+    if callees is None:
+        callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
+    return callees
+
+
+def _jump_targets(cm, instr):
+    if instr.mode in INDIRECT_MODES:
+        return cm.indirect_targets.get(instr.addr, [])
+    return [jump_target(instr)]
+
+
+def _return_address(cm, instr):
+    after = instr.addr + instr.size
+    return after + cm.inline_data.get(after, 0)
+
+
+def _callee_set(cm):
+    return {c for i in cm.instrs.values() if i.mnemonic in ("JSR", "JSL") for c in call_targets(cm, i) if c in cm.instrs}
 
 
 MAX_AUTO_ENTRIES = 128
@@ -145,6 +165,20 @@ def _guess_table(rom, instr):
     if count == 0:
         return None
     return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
+
+
+def _keep_word_tables(rom, cm, used, declared, width, kind, kept):
+    covered = set()
+    for table in declared:
+        start = canonical(table.table)
+        pc = pc_or_none(rom, table.table)
+        if pc is None or pc + width * table.count > len(rom):
+            cm.stops.append(Stop(start, "bad_hint"))
+            continue
+        used.add((kind, start))
+        kept.append(table)
+        covered.update(range(start, start + width * table.count))
+    return covered
 
 
 def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None, bank_facts=None):
@@ -206,27 +240,12 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None, ba
     for rp in hints.record_pointers:
         used.add(("record_pointers", canonical(rp.start)))
         try:
-            record_tables.extend(expand_record_pointers(rom, Hints(record_pointers=[rp])))
-            long_record_tables.extend(expand_long_record_pointers(rom, Hints(record_pointers=[rp])))
+            record_tables.extend(expand_record_pointers(rom, rp))
+            long_record_tables.extend(expand_long_record_pointers(rom, rp))
         except ValueError:
             cm.stops.append(Stop(canonical(rp.start), "bad_hint"))
-    for dt in list(hints.data_tables) + record_tables:
-        dpc = pc_or_none(rom, dt.table)
-        if dpc is None or dpc + 2 * dt.count > len(rom):
-            cm.stops.append(Stop(canonical(dt.table), "bad_hint"))
-            continue
-        used.add(("data_table", canonical(dt.table)))
-        cm.data_tables.append(dt)
-        table_bytes.update(range(canonical(dt.table), canonical(dt.table) + 2 * dt.count))
-
-    for lt in list(hints.long_data_tables) + long_record_tables:
-        lpc = pc_or_none(rom, lt.table)
-        if lpc is None or lpc + 3 * lt.count > len(rom):
-            cm.stops.append(Stop(canonical(lt.table), "bad_hint"))
-            continue
-        used.add(("long_data_table", canonical(lt.table)))
-        cm.long_data_tables.append(lt)
-        table_bytes.update(range(canonical(lt.table), canonical(lt.table) + 3 * lt.count))
+    table_bytes.update(_keep_word_tables(rom, cm, used, list(hints.data_tables) + record_tables, 2, "data_table", cm.data_tables))
+    table_bytes.update(_keep_word_tables(rom, cm, used, list(hints.long_data_tables) + long_record_tables, 3, "long_data_table", cm.long_data_tables))
 
     for ct in hints.code_tables:
         size = 3 if ct.long else 2
@@ -463,29 +482,39 @@ def _yield_returns(cm):
     for addr, instr in cm.instrs.items():
         if instr.mnemonic not in ("JSR", "JSL"):
             continue
-        if any(YIELD_DB in cm.callee_db_exits.get(c, ()) for c in _call_targets(cm, instr)):
-            after = addr + instr.size
-            yield after + cm.inline_data.get(after, 0)
+        if any(YIELD_DB in cm.callee_db_exits.get(c, ()) for c in call_targets(cm, instr)):
+            yield _return_address(cm, instr)
+
+
+def _unproven_successors(cm, addr):
+    return [d for d, _ in successors(cm, cm.instrs[addr]) if d in cm.instrs and cm.data_bank.get(d) is None]
 
 
 def _db_trace_origins(cm, values, callers):
-    origins = {}
+    site_bit = {}
+    masks = {}
     work = []
     for after in _yield_returns(cm):
         found = ({after} if after in values else set()) | callers.get(after, set())
         if found and after in cm.instrs and cm.data_bank.get(after) is None:
-            origins[after] = origins.get(after, frozenset()) | frozenset(found)
+            for site in found:
+                masks[after] = masks.get(after, 0) | 1 << site_bit.setdefault(site, len(site_bit))
             work.append(after)
+    edges = {}
     while work:
         addr = work.pop()
-        for dest, _ in successors(cm, cm.instrs[addr]):
-            if dest not in cm.instrs or cm.data_bank.get(dest) is not None:
-                continue
-            merged = origins.get(dest, frozenset()) | origins[addr]
-            if merged != origins.get(dest):
-                origins[dest] = merged
+        if addr not in edges:
+            edges[addr] = _unproven_successors(cm, addr)
+        for dest in edges[addr]:
+            known = masks.get(dest, 0)
+            merged = known | masks[addr]
+            if merged != known:
+                masks[dest] = merged
                 work.append(dest)
-    return {a: o for a, o in origins.items() if a in cm.yield_dependent}
+    sites_of = {}
+    for mask in {masks[a] for a in masks if a in cm.yield_dependent}:
+        sites_of[mask] = frozenset(site for site, bit in site_bit.items() if mask >> bit & 1)
+    return {a: sites_of[mask] for a, mask in masks.items() if a in cm.yield_dependent}
 
 
 KEEPS = "keeps"
@@ -496,7 +525,6 @@ SITE = "site"
 DB_SET_CAP = 8
 STACK_CAP = 16
 MIRROR_BIT = 0x80
-CONDITIONAL = {"BCC", "BCS", "BEQ", "BNE", "BMI", "BPL", "BVC", "BVS"}
 
 
 def _meet_stack(a, b):
@@ -590,7 +618,7 @@ def _restore_flags(stack):
 def _stack_step(instr, m8, x8, stack, imm, pushed=None):
     mn = instr.mnemonic
     if mn in FLAG_RESET:
-        stack = tuple(i._replace(kept=False) if isinstance(i, _Pushed) else i for i in stack)
+        stack = _clear_stamps(stack)
     if pushed is not None:
         return _push(stack, _tag(pushed, PUSH_REG[mn]) if mn in PUSH_REG else pushed), None
     if mn == "PHK":
@@ -638,26 +666,18 @@ def _step(instr, m8, x8, db, stack, imm):
 
 def successors(cm, instr):
     mn = instr.mnemonic
-    after = instr.addr + instr.size
-    after += cm.inline_data.get(after, 0)
-    out = []
+    after = _return_address(cm, instr)
     if mn in ("JSR", "JSL"):
-        callees = cm.indirect_targets.get(instr.addr)
-        if callees is None:
-            callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
-        return [(c, True) for c in callees] + [(after, False)]
+        return [(c, True) for c in call_targets(cm, instr)] + [(after, False)]
     if mn in ("JMP", "JML"):
-        if instr.mode in INDIRECT_MODES:
-            return [(c, False) for c in cm.indirect_targets.get(instr.addr, [])]
-        return [(jump_target(instr), False)]
+        return [(c, False) for c in _jump_targets(cm, instr)]
     if mn in ("BRA", "BRL"):
         return [(canonical(instr.operand), False)]
     if mn in ENDS_PATH:
         return []
     if instr.mode in ("relative", "relative_long"):
-        out.append((canonical(instr.operand), False))
-    out.append((after, False))
-    return out
+        return [(canonical(instr.operand), False), (after, False)]
+    return [(after, False)]
 
 
 def _edge_targets(cm, instr, db):
@@ -712,7 +732,7 @@ def _dropped_exits(cm, entry, drops, reads):
         if instr.mnemonic in ("TCS", "TXS"):
             continue
         if instr.mnemonic in CALL_BYTES:
-            for callee in _call_targets(cm, instr):
+            for callee in call_targets(cm, instr):
                 reads.setdefault(callee, set()).add(entry)
                 found.update(depth + CALL_BYTES[instr.mnemonic] + d for d in drops.get(callee, ()))
         after = depth + _stack_change(instr, *cm.flags[addr])
@@ -720,27 +740,39 @@ def _dropped_exits(cm, entry, drops, reads):
     return {depth for depth in found if depth < 0}
 
 
+class _Pending:
+    def __init__(self, items):
+        self.members = set(items)
+        self.heap = sorted(self.members)
+
+    def __bool__(self):
+        return bool(self.members)
+
+    def pop_lowest(self):
+        item = heapq.heappop(self.heap)
+        self.members.discard(item)
+        return item
+
+    def add(self, items):
+        for item in items:
+            if item not in self.members:
+                self.members.add(item)
+                heapq.heappush(self.heap, item)
+
+
 def find_dropping_callees(cm):
-    callees = {c for i in cm.instrs.values() if i.mnemonic in CALL_BYTES for c in _call_targets(cm, i) if c in cm.instrs}
+    callees = _callee_set(cm)
     drops = {}
     readers = {}
-    pending = set(callees)
+    pending = _Pending(callees)
     while pending:
-        callee = min(pending)
-        pending.discard(callee)
+        callee = pending.pop_lowest()
         found = _dropped_exits(cm, callee, drops, readers) | drops.get(callee, set())
         found = {max(depth, -STACK_CAP) for depth in found}
         if found != drops.get(callee, set()):
             drops[callee] = found
-            pending |= readers.get(callee, set()) & callees
+            pending.add(readers.get(callee, set()) & callees)
     return set(drops)
-
-
-def _call_targets(cm, instr):
-    callees = cm.indirect_targets.get(instr.addr)
-    if callees is None:
-        callees = [] if instr.mode in INDIRECT_MODES else [jump_target(instr)]
-    return callees
 
 
 def _merge_mirrors(values):
@@ -837,10 +869,9 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
         m8, x8 = cm.flags[addr]
         out_db, out_stack, out_imm = _step(instr, m8, x8, dbs, stack, imm)
         out_db = _wrap(out_db)
-        after = instr.addr + instr.size
-        after += cm.inline_data.get(after, 0)
+        after = _return_address(cm, instr)
         if mn in ("JSR", "JSL"):
-            callees = _call_targets(cm, instr)
+            callees = call_targets(cm, instr)
             if reads is not None:
                 reads.update(callees)
             use = summaries if view is None else view.summaries_at(summaries, after)
@@ -853,10 +884,7 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             if values:
                 join(after, (frozenset(values), stack, None))
         elif mn in ("JMP", "JML"):
-            if instr.mode in INDIRECT_MODES:
-                targets = cm.indirect_targets.get(instr.addr, [])
-            else:
-                targets = [jump_target(instr)]
+            targets = _jump_targets(cm, instr)
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
@@ -887,26 +915,23 @@ def _yields(exits):
 
 def _summaries(cm, hints, yields, start=None, view=None):
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
-    callee_set = set()
-    for addr, instr in cm.instrs.items():
-        if instr.mnemonic in ("JSR", "JSL"):
-            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    callee_set = _callee_set(cm)
     summaries = {c: set() for c in callee_set}
-    pending = set(callee_set)
+    first = set(callee_set)
     if start is not None:
-        pending = {c for c in callee_set if _yields(start.get(c, ()))}
-        summaries.update({c: set(start[c]) for c in callee_set - pending if c in start})
+        first = {c for c in callee_set if _yields(start.get(c, ()))}
+        summaries.update({c: set(start[c]) for c in callee_set - first if c in start})
+    pending = _Pending(first)
     readers = {}
     while pending:
-        callee = min(pending)
-        pending.discard(callee)
+        callee = pending.pop_lowest()
         reads = set()
         new = summaries[callee] | _routine_exit(cm, callee, forced, summaries, callee_set, reads, yields, view)
         for read in reads:
             readers.setdefault(read, set()).add(callee)
         if new != summaries[callee]:
             summaries[callee] = new
-            pending |= readers.get(callee, set())
+            pending.add(readers.get(callee, set()))
     return summaries
 
 
@@ -960,7 +985,7 @@ def _track(cm, hints, summaries, view=None):
                 join(dest, (db, (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
                 use = summaries if view is None else view.summaries_at(summaries, dest)
-                sites, values = _split_sites(_apply_summary(use, _call_targets(cm, instr), {db}))
+                sites, values = _split_sites(_apply_summary(use, call_targets(cm, instr), {db}))
                 add_sites(sites)
                 if YIELD_DB in values and view is not None and dest in view.resume:
                     join(dest, (_one_db(view.apply(values, dest)), stack, None))
@@ -1246,18 +1271,14 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
         m8, x8 = cm.flags[addr]
         out_regs, out_stack, out_imm = tracker.step(cm, instr, m8, x8, regs, stack, imm)
         if mn in ("JSR", "JSL"):
-            callees = _call_targets(cm, instr)
+            callees = call_targets(cm, instr)
             reads.update(callees)
             for callee in cm.dropping_callees.intersection(callees):
                 join(callee, (tracker.call_entry(regs), _push(_clear_stamps(stack), RETURN_BYTES[mn]), None))
-            after = instr.addr + instr.size
-            after += cm.inline_data.get(after, 0)
+            after = _return_address(cm, instr)
             join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), _clear_stamps(stack), None))
         elif mn in ("JMP", "JML"):
-            if instr.mode in INDIRECT_MODES:
-                targets = cm.indirect_targets.get(instr.addr, [])
-            else:
-                targets = [jump_target(instr)]
+            targets = _jump_targets(cm, instr)
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
@@ -1298,19 +1319,15 @@ def _routine_returns(cm, tracker, entry, summaries, callee_set, reads):
         m8, x8 = cm.flags[addr]
         out_regs, out_stack, out_imm = tracker.step(cm, instr, m8, x8, regs, stack, imm)
         if mn in ("JSR", "JSL"):
-            callees = _call_targets(cm, instr)
+            callees = call_targets(cm, instr)
             reads.update(callees)
             for callee in cm.dropping_callees.intersection(callees):
                 join(callee, (tracker.call_entry(regs), _push(_clear_stamps(stack), RETURN_BYTES[mn]), None))
-            after = instr.addr + instr.size
-            after += cm.inline_data.get(after, 0)
+            after = _return_address(cm, instr)
             kept = tracker.after_call(regs, _keeps(summaries, callees, tracker.tracked))
             join(after, (tracker.after_return(kept, callees), _clear_stamps(stack), None))
         elif mn in ("JMP", "JML"):
-            if instr.mode in INDIRECT_MODES:
-                targets = cm.indirect_targets.get(instr.addr, [])
-            else:
-                targets = [jump_target(instr)]
+            targets = _jump_targets(cm, instr)
             if not targets:
                 exits[addr] = (None, None)
             for dest in targets:
@@ -1337,32 +1354,27 @@ def _routine_returns(cm, tracker, entry, summaries, callee_set, reads):
 
 def _find_returns(cm, tracker, summaries):
     callee_set = set(summaries)
-    pending = {c for c in callee_set if not all(summaries[c])}
+    pending = _Pending(c for c in callee_set if not all(summaries[c]))
     readers = {}
     while pending:
-        callee = min(pending)
-        pending.discard(callee)
+        callee = pending.pop_lowest()
         reads = set()
         found = _routine_returns(cm, tracker, callee, summaries, callee_set, reads)
         for read in reads:
             readers.setdefault(read, set()).add(callee)
         if found != tracker.returned.get(callee, (None, None)):
             tracker.returned[callee] = found
-            pending |= readers.get(callee, set())
+            pending.add(readers.get(callee, set()))
 
 
 def _summarize_regs(cm, tracker):
     width = tracker.tracked
-    callee_set = set()
-    for instr in cm.instrs.values():
-        if instr.mnemonic in ("JSR", "JSL"):
-            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+    callee_set = _callee_set(cm)
     summaries = {c: (True,) * width for c in callee_set}
     readers = {}
-    pending = set(callee_set)
+    pending = _Pending(callee_set)
     while pending:
-        callee = min(pending)
-        pending.discard(callee)
+        callee = pending.pop_lowest()
         if not any(summaries[callee]):
             continue
         reads = set()
@@ -1372,7 +1384,7 @@ def _summarize_regs(cm, tracker):
         keeps = tuple(a and b for a, b in zip(summaries[callee], keeps))
         if keeps != summaries[callee]:
             summaries[callee] = keeps
-            pending |= readers.get(callee, set())
+            pending.add(readers.get(callee, set()))
     return summaries
 
 
@@ -1398,7 +1410,7 @@ def _track_regs(cm, tracker):
             if is_call:
                 join(dest, (tracker.call_entry(regs), (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                callees = _call_targets(cm, instr)
+                callees = call_targets(cm, instr)
                 kept = tracker.after_call(regs, _keeps(summaries, callees, width))
                 join(dest, (tracker.after_return(kept, callees), _clear_stamps(stack), None))
             else:
@@ -1434,36 +1446,24 @@ def _unused_hints(hints, used, cm):
     declared |= {("data_pointer_halves", canonical(h.hi)) for h in hints.data_pointer_halves}
     declared |= {("returns", canonical(a)) for a in hints.returns}
     declared |= {("inline_args", canonical(a)) for a in hints.inline_args}
-    for d in hints.direct_pages:
-        addr = canonical(d.at)
-        declared.add(("direct_page", addr))
-        if addr in cm.instrs:
-            used.add(("direct_page", addr))
-    for i in hints.index_registers:
-        addr = canonical(i.at)
-        declared.add(("index_register", addr))
-        if addr in cm.instrs:
-            used.add(("index_register", addr))
-    for b in hints.indexed_bases:
-        addr = canonical(b.at)
-        declared.add(("indexed_base", addr))
-        if addr in cm.instrs:
-            used.add(("indexed_base", addr))
+    traced_sites = (
+        ("direct_page", [d.at for d in hints.direct_pages]),
+        ("index_register", [i.at for i in hints.index_registers]),
+        ("indexed_base", [b.at for b in hints.indexed_bases]),
+        ("data_bank", list(hints.data_banks)),
+        ("entry", [e.addr for e in hints.entries]),
+    )
+    for kind, sites in traced_sites:
+        for site in sites:
+            addr = canonical(site)
+            declared.add((kind, addr))
+            if addr in cm.instrs:
+                used.add((kind, addr))
     called = {jump_target(i) for i in cm.instrs.values() if i.mnemonic in ("JSR", "JSL") and i.mode not in INDIRECT_MODES}
     for a in hints.not_routines:
         declared.add(("not_routine", canonical(a)))
         if canonical(a) in called:
             used.add(("not_routine", canonical(a)))
-    for a in hints.data_banks:
-        addr = canonical(a)
-        declared.add(("data_bank", addr))
-        if addr in cm.instrs:
-            used.add(("data_bank", addr))
-    for entry in hints.entries:
-        addr = canonical(entry.addr)
-        declared.add(("entry", addr))
-        if addr in cm.instrs:
-            used.add(("entry", addr))
     return sorted((kind, fmt_addr(addr)) for kind, addr in declared - used)
 
 
@@ -1542,12 +1542,10 @@ def summarize(cm):
 
 
 def main():
-    import os
-
     from tools.rom import load_rom, rom_path
 
     rom = load_rom(rom_path())
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     _, skipped = vector_entries(rom)
     for name, ptr in skipped:
         print(f"skipped {name} vector: ${ptr:04X} is below $8000")

@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 static void boss_defeat_finish_random_effect(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x03u);
@@ -15,7 +15,7 @@ void boss_defeat_spawn_effect(MmxState *s) {
         obj_list_1928_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+            wram_inc8(s, slot + 0x00u);
             mmx_wram_w8(s, slot + 0x0Au, 0x09u);
             mmx_wram_w8(s, slot + 0x0Bu, 0x80u);
             mmx_wram_w8(s, slot + 0x0Cu, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u));
@@ -48,19 +48,19 @@ void boss_defeat_state_hold(MmxState *s) {
     mmx_dp_w8(s, 0x03u, (uint8_t)(mmx_dp_r8(s, 0x03u) + 2u));
     mmx_dp_w8(s, OBJ_ACTIVE, 0xFFu);
     mmx_wram_w8(s, 0x1E000u, 0x3Cu);
-    mmx_wram_w8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS, (uint8_t)(mmx_wram_r8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS) + 1u));
-    mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS, (uint8_t)(mmx_wram_r8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS) + 1u));
-    mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMIES, (uint8_t)(mmx_wram_r8(s, WRAM_OBJ_HOLD_ENEMIES) + 1u));
-    mmx_wram_w8(s, WRAM_OBJ_HOLD_ITEMS, (uint8_t)(mmx_wram_r8(s, WRAM_OBJ_HOLD_ITEMS) + 1u));
-    mmx_wram_w8(s, WRAM_OBJ_HOLD_1928, (uint8_t)(mmx_wram_r8(s, WRAM_OBJ_HOLD_1928) + 1u));
-    mmx_wram_w8(s, WRAM_OBJ_HOLD_1D08, (uint8_t)(mmx_wram_r8(s, WRAM_OBJ_HOLD_1D08) + 1u));
-    mmx_wram_w8(s, WRAM_PALETTE_CYCLE_HOLD, (uint8_t)(mmx_wram_r8(s, WRAM_PALETTE_CYCLE_HOLD) + 1u));
-    mmx_wram_w8(s, 0x1F3Bu, (uint8_t)(mmx_wram_r8(s, 0x1F3Bu) + 1u));
-    mmx_wram_w8(s, 0x1F31u, (uint8_t)(mmx_wram_r8(s, 0x1F31u) + 1u));
+    wram_inc8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS);
+    wram_inc8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS);
+    wram_inc8(s, WRAM_OBJ_HOLD_ENEMIES);
+    wram_inc8(s, WRAM_OBJ_HOLD_ITEMS);
+    wram_inc8(s, WRAM_OBJ_HOLD_1928);
+    wram_inc8(s, WRAM_OBJ_HOLD_1D08);
+    wram_inc8(s, WRAM_PALETTE_CYCLE_HOLD);
+    wram_inc8(s, 0x1F3Bu);
+    wram_inc8(s, 0x1F31u);
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) != 0u) {
         player_freeze(s);
     }
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xF6u);
+    set_a8(s, 0xF6u);
     s->y = 0x03u;
     apu_queue_command_long(s);
     s->a = (uint16_t)(s->a & 0xFF00u);
@@ -94,7 +94,7 @@ void boss_defeat_state_tint_red(MmxState *s) {
         mmx_wram_w8(s, 0x1E400u + i, mmx_wram_r8(s, WRAM_PALETTE_BUFFER + i));
     }
     mmx_wram_w8(s, WRAM_PALETTE_UPLOAD_FLAG, (uint8_t)(mmx_wram_r8(s, WRAM_PALETTE_UPLOAD_FLAG) | 0x01u));
-    mmx_wram_w8(s, 0x1F49u, (uint8_t)(mmx_wram_r8(s, 0x1F49u) + 1u));
+    wram_inc8(s, 0x1F49u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMIES, 0u);
@@ -112,8 +112,7 @@ void boss_defeat_state_tint_red(MmxState *s) {
     mmx_wram_w8(s, 0x1E000u, 0x78u);
     mmx_wram_w8(s, 0x1E001u, 0x1Fu);
     mmx_dp_w8(s, 0x03u, (uint8_t)(mmx_dp_r8(s, 0x03u) + 2u));
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x21u);
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x21u);
     boss_defeat_spawn_effect(s);
     boss_defeat_finish_random_effect(s);
 }
@@ -320,12 +319,12 @@ void boss_defeat_award_weapon(MmxState *s) {
             mmx_wram_w8(s, 0x1F49u, 0u);
             mmx_wram_w8(s, 0x1F31u, (uint8_t)(mmx_wram_r8(s, 0x1F31u) - 1u));
             mmx_wram_w8(s, 0x1F3Bu, (uint8_t)(mmx_wram_r8(s, 0x1F3Bu) - 1u));
-            mmx_wram_w8(s, WRAM_STAGE_EXIT, (uint8_t)(mmx_wram_r8(s, WRAM_STAGE_EXIT) + 1u));
+            wram_inc8(s, WRAM_STAGE_EXIT);
             uint16_t camx = mmx_wram_r16(s, WRAM_OBJ_CAMERA_X);
             mmx_wram_w16(s, 0x1E60u, camx);
             mmx_wram_w16(s, 0x1E5Eu, camx);
         }
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x80u);
+        set_a8(s, 0x80u);
         return;
     }
     if (lvl != 0x0Cu) {
@@ -338,7 +337,7 @@ void boss_defeat_award_weapon(MmxState *s) {
     mmx_wram_w8(s, 0x1F3Bu, (uint8_t)(mmx_wram_r8(s, 0x1F3Bu) - 1u));
     mmx_wram_w8(s, WRAM_PALETTE_CYCLE_HOLD, (uint8_t)(mmx_wram_r8(s, WRAM_PALETTE_CYCLE_HOLD) - 1u));
     mmx_wram_w8(s, 0x1F10u, 0x04u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x80u);
+    set_a8(s, 0x80u);
 }
 
 void boss_defeat_step(MmxState *s) {
@@ -364,8 +363,8 @@ void boss_exit_if_beaten(MmxState *s) {
     if (lvl < 0x09u) {
         uint8_t idx = (uint8_t)(lvl << 1);
         if ((mmx_wram_r8(s, WRAM_SUB_TANKS + 3u + idx) & 0x40u) != 0u) {
-            mmx_wram_w8(s, WRAM_STAGE_EXIT, (uint8_t)(mmx_wram_r8(s, WRAM_STAGE_EXIT) + 1u));
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+            wram_inc8(s, WRAM_STAGE_EXIT);
+            set_a8(s, 0x01u);
             s->z = false;
             s->n = false;
             return;

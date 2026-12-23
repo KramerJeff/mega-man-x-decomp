@@ -1,23 +1,8 @@
 import pytest
 
 from tests.helpers import make_rom
-from tools.trace import (
-    CodeMap,
-    CodePointer,
-    CodePointerHalves,
-    CodeTable,
-    Conflict,
-    DataPointer,
-    DataPointerPair,
-    DataTable,
-    Entry,
-    Hints,
-    JumpTable,
-    Stop,
-    TableUse,
-    load_hints,
-    trace,
-)
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerPair, DataTable, load_hints
+from tools.trace import CodeMap, Conflict, Entry, Hints, JumpTable, Stop, TableUse, trace
 
 
 def run(chunks, hints=None, addr=0x8000, m8=True, x8=True):
@@ -1018,14 +1003,14 @@ def test_routine_with_no_exit_is_marked_never_returns():
 
 
 def _round_robin_summaries(cm, hints):
-    from tools.trace import _call_targets, _routine_exit
+    from tools.trace import call_targets, _routine_exit
     from tools.rom import canonical
 
     forced = {canonical(a): b for a, b in hints.data_banks.items()}
     callee_set = set()
     for instr in cm.instrs.values():
         if instr.mnemonic in ("JSR", "JSL"):
-            callee_set.update(c for c in _call_targets(cm, instr) if c in cm.instrs)
+            callee_set.update(c for c in call_targets(cm, instr) if c in cm.instrs)
     summaries = {c: set() for c in callee_set}
     changed = True
     while changed:

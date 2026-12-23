@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 static void armored_armadillo_roll_uncurl_start(MmxState *s) {
     uint16_t vx = ((mmx_dp_r8(s, OBJ_X_SPEED + 1u) & 0x80u) != 0u) ? 0xFF00u : 0x0100u;
@@ -11,7 +11,7 @@ static void armored_armadillo_roll_uncurl_start(MmxState *s) {
 }
 
 void armored_armadillo_anim_start(MmxState *s) {
-    uint8_t idx = (uint8_t)(s->a & 0xFFu);
+    uint8_t idx = get_a8(s);
     if (idx == 0x0Bu) {
         mmx_dp_w8(s, OBJ_ANIM, 0x63u);
         s->a = s->a & 0xFF00u;
@@ -27,7 +27,7 @@ void armored_armadillo_anim_start(MmxState *s) {
     mmx_dp_w8(s, OBJ_ANIM, 0x62u);
     s->a = (s->a & 0xFF00u) | anim;
     object_anim_start(s);
-    mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x01u));
+    dp_set_bits(s, OBJ_ATTR, 0x01u);
     mmx_dp_w8(s, OBJ_TILE_BASE, 0x00u);
 }
 
@@ -74,7 +74,7 @@ void armored_armadillo_detect_player_shot(MmxState *s) {
             return;
         }
         mmx_dp_w8(s, 0x3Cu, 0x00u);
-        s->a = (s->a & 0xFF00u) | 0x01u;
+        set_a8(s, 0x01u);
         s->z = false;
         s->n = false;
         return;
@@ -105,7 +105,7 @@ void armored_armadillo_spawn_armor_pieces(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x2Bu);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, (uint8_t)((uint8_t)i + 0x1Eu));
         uint16_t y = (uint16_t)((uint8_t)i << 1);
@@ -142,7 +142,7 @@ void armored_armadillo_spawn_block_debris(MmxState *s) {
             return;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x2Bu);
         uint8_t y0 = (uint8_t)(mmx_wram_r8(s, WRAM_SCRATCH + 4u) + (uint8_t)i);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, mmx_rom_r8(s, 0x06u, (uint16_t)(0xC9D8u + y0)));
@@ -166,7 +166,7 @@ void armored_armadillo_spawn_block_debris(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x22u);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, 0x00u);
         mmx_wram_w8(s, (uint32_t)slot + 0x11u, 0x00u);
@@ -182,14 +182,13 @@ void armored_armadillo_state_init(MmxState *s) {
             object_delete_keep_record(s);
             return;
         }
-        mmx_dp_w8(s, OBJ_SUB_STATE, (uint8_t)(mmx_dp_r8(s, OBJ_SUB_STATE) + 1u));
+        dp_inc8(s, OBJ_SUB_STATE);
         player_set_sub_state_1e(s);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
-        s->a = (s->a & 0xFF00u) | 0x3Cu;
+        set_a8(s, 0x3Cu);
         camera_shake_y_start(s);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (s->a & 0xFF00u) | 0x2Eu;
-            apu_play_song_long(s);
+            boss_play_song(s, 0x2Eu);
         }
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) - 1u);
@@ -208,7 +207,7 @@ void armored_armadillo_state_init(MmxState *s) {
     mmx_dp_w8(s, 0x38u, 0x00u);
     mmx_dp_w8(s, 0x3Cu, 0x00u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
-    s->a = (s->a & 0xFF00u) | 0x0Bu;
+    set_a8(s, 0x0Bu);
     armored_armadillo_anim_start(s);
     uint16_t ox = mmx_dp_r16(s, OBJ_X_POS);
     uint16_t oy = mmx_dp_r16(s, OBJ_Y_POS);
@@ -236,7 +235,7 @@ void armored_armadillo_intro_fall(MmxState *s) {
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-        s->a = (s->a & 0xFF00u) | 0x04u;
+        set_a8(s, 0x04u);
         armored_armadillo_anim_start(s);
         mmx_dp_w16(s, OBJ_HITBOX, 0xC94Fu);
         uint16_t vy = (uint16_t)((uint16_t)(0u - mmx_dp_r16(s, OBJ_Y_SPEED)) >> 1);
@@ -249,17 +248,16 @@ void armored_armadillo_intro_bounce(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         object_anim_advance(s);
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u && (mmx_dp_r8(s, OBJ_Y_SPEED + 1u) & 0x80u) != 0u) {
-            s->a = (s->a & 0xFF00u) | 0x02u;
-            object_anim_start(s);
-            mmx_dp_w8(s, 0x03u, (uint8_t)(mmx_dp_r8(s, 0x03u) + 1u));
+            enemy_anim_start(s, 0x02u);
+            dp_inc8(s, 0x03u);
         }
     }
     object_apply_accel_down(s);
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
-        s->a = (s->a & 0xFF00u) | 0x08u;
+        set_a8(s, 0x08u);
         camera_shake_y_start(s);
-        s->a = (s->a & 0xFF00u) | 0x05u;
+        set_a8(s, 0x05u);
         armored_armadillo_anim_start(s);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
         mmx_dp_w8(s, 0x03u, 0x00u);
@@ -286,8 +284,7 @@ void armored_armadillo_intro_fill_health(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x01u) == 0u) {
         return;
     }
-    s->a = (s->a & 0xFF00u) | 0x0Cu;
-    apu_queue_sound_long(s);
+    boss_sound(s, 0x0Cu);
     uint8_t hp = (uint8_t)((mmx_dp_r8(s, 0x27u) + 1u) | 0x80u);
     mmx_dp_w8(s, 0x27u, hp);
     if ((hp & 0x7Fu) >= 0x20u) {
@@ -309,8 +306,7 @@ void armored_armadillo_intro_wait(MmxState *s) {
         mmx_dp_w8(s, OBJ_SPRITE_SET + 1u, 0x01u);
         player_clear_sub_state(s);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (s->a & 0xFF00u) | 0x1Eu;
-            apu_play_song_long(s);
+            boss_play_song(s, 0x1Eu);
         }
     }
 }
@@ -328,7 +324,7 @@ void armored_armadillo_state_intro(MmxState *s) {
 }
 
 void armored_armadillo_roll_init(MmxState *s) {
-    s->a = (s->a & 0xFF00u) | 0x03u;
+    set_a8(s, 0x03u);
     armored_armadillo_anim_start(s);
     mmx_dp_w8(s, 0x03u, 0x02u);
     object_face_player(s);
@@ -345,9 +341,9 @@ void armored_armadillo_roll_curl(MmxState *s) {
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
         mmx_dp_w8(s, 0x03u, 0x04u);
-        s->a = (s->a & 0xFF00u) | 0x0Bu;
+        set_a8(s, 0x0Bu);
         armored_armadillo_anim_start(s);
-        mmx_dp_w8(s, 0x37u, (uint8_t)(mmx_dp_r8(s, 0x37u) | 0x80u));
+        dp_set_bits(s, 0x37u, 0x80u);
         mmx_dp_w16(s, OBJ_HITBOX, 0xC945u);
         s->a = 0xC945u;
     }
@@ -386,8 +382,7 @@ void armored_armadillo_roll_charge(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x03u) == 0u) {
         return;
     }
-    s->a = (s->a & 0xFF00u) | 0x48u;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x48u);
     uint16_t dx = ((mmx_dp_r8(s, OBJ_ATTR) & 0x40u) != 0u) ? 0x0010u : 0xFFF0u;
     mmx_wram_w16(s, WRAM_SCRATCH, (uint16_t)(dx + mmx_dp_r16(s, OBJ_X_POS)));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, mmx_dp_r16(s, OBJ_Y_POS));
@@ -398,7 +393,7 @@ void armored_armadillo_roll_charge(MmxState *s) {
         armored_armadillo_roll_uncurl_start(s);
         return;
     }
-    s->a = (s->a & 0xFF00u) | 0x08u;
+    set_a8(s, 0x08u);
     camera_shake_x_start(s);
     uint16_t v = mmx_rom_r16(s, 0x06u, 0xEE49u);
     uint16_t c = (uint16_t)((v >> 15) & 1u);
@@ -427,14 +422,12 @@ void armored_armadillo_roll_ricochet(MmxState *s) {
             mmx_wram_w16(s, WRAM_SCRATCH + 2u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0010u));
             mmx_wram_w16(s, WRAM_SCRATCH, mmx_dp_r16(s, OBJ_X_POS));
             armored_armadillo_spawn_block_debris(s);
-            s->a = (s->a & 0xFF00u) | 0x48u;
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x48u);
             armored_armadillo_roll_uncurl_start(s);
             return;
         }
     }
-    s->a = (s->a & 0xFF00u) | 0x48u;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x48u);
     tf = mmx_dp_r8(s, OBJ_TERRAIN_FLAGS);
     if ((tf & 0x0Cu) != 0u) {
         uint16_t dy = ((tf & 0x04u) != 0u) ? 0x0010u : 0xFFF0u;
@@ -471,7 +464,7 @@ void armored_armadillo_roll_uncurl_fall(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x03u, 0x0Eu);
         mmx_dp_w8(s, OBJ_TERRAIN_FLAGS, 0x00u);
-        s->a = (s->a & 0xFF00u) | 0x05u;
+        set_a8(s, 0x05u);
         armored_armadillo_anim_start(s);
     }
 }
@@ -511,9 +504,9 @@ void armored_armadillo_idle_wait(MmxState *s) {
     armored_armadillo_detect_player_shot(s);
     if ((s->a & 0xFFu) != 0u) {
         mmx_dp_w8(s, 0x03u, 0x04u);
-        mmx_dp_w8(s, 0x37u, (uint8_t)(mmx_dp_r8(s, 0x37u) | 0x01u));
+        dp_set_bits(s, 0x37u, 0x01u);
         mmx_dp_w8(s, 0x3Bu, 0x1Eu);
-        s->a = (s->a & 0xFF00u) | 0x09u;
+        set_a8(s, 0x09u);
         armored_armadillo_anim_start(s);
         return;
     }
@@ -553,7 +546,7 @@ void armored_armadillo_idle_wait(MmxState *s) {
         mmx_dp_w8(s, OBJ_SPRITE_SET + 1u, 0x01u);
     } else {
         mmx_dp_w8(s, OBJ_SUB_STATE, choice);
-        mmx_dp_w8(s, OBJ_SPRITE_SET + 1u, (uint8_t)(mmx_dp_r8(s, OBJ_SPRITE_SET + 1u) + 1u));
+        dp_inc8(s, OBJ_SPRITE_SET + 1u);
     }
 }
 
@@ -587,7 +580,7 @@ void armored_armadillo_fire_init(MmxState *s) {
     prng_next(s);
     uint8_t idx = (uint8_t)(s->a & 0x0Fu);
     mmx_dp_w8(s, 0x36u, mmx_rom_r8(s, 0x06u, (uint16_t)(0xC970u + idx)));
-    s->a = (s->a & 0xFF00u) | 0x06u;
+    set_a8(s, 0x06u);
     armored_armadillo_anim_start(s);
 }
 
@@ -604,11 +597,11 @@ void armored_armadillo_fire_step(MmxState *s) {
                 mmx_dp_w8(s, 0x03u, 0x00u);
             }
         } else if (af != 0u) {
-            mmx_dp_w8(s, 0x36u, (uint8_t)(mmx_dp_r8(s, 0x36u) - 1u));
+            dp_dec8(s, 0x36u);
             enemy_shot_table_find_free(s);
             if (s->z) {
                 uint16_t slot = s->x;
-                mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+                wram_inc8(s, slot);
                 mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x04u);
                 mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, 0x00u);
                 uint8_t dir = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u);
@@ -619,7 +612,7 @@ void armored_armadillo_fire_step(MmxState *s) {
                 obj_list_1928_find_free(s);
                 if (s->z) {
                     uint16_t eslot = s->x;
-                    mmx_wram_w8(s, eslot, (uint8_t)(mmx_wram_r8(s, eslot) + 1u));
+                    wram_inc8(s, eslot);
                     mmx_wram_w8(s, (uint32_t)eslot + 0x0Au, 0x10u);
                     mmx_wram_w8(s, (uint32_t)eslot + 0x0Bu, 0x0Fu);
                     mmx_wram_w8(s, (uint32_t)eslot + 0x11u, mmx_dp_r8(s, OBJ_ATTR));
@@ -627,16 +620,15 @@ void armored_armadillo_fire_step(MmxState *s) {
                     mmx_wram_w16(s, (uint32_t)eslot + 0x08u, mmx_dp_r16(s, OBJ_Y_POS));
                 }
             }
-            s->a = (s->a & 0xFF00u) | 0x33u;
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x33u);
         }
     }
     armored_armadillo_detect_player_shot(s);
     if ((s->a & 0xFFu) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
         mmx_dp_w8(s, 0x03u, 0x04u);
-        mmx_dp_w8(s, 0x37u, (uint8_t)(mmx_dp_r8(s, 0x37u) | 0x01u));
-        s->a = (s->a & 0xFF00u) | 0x09u;
+        dp_set_bits(s, 0x37u, 0x01u);
+        set_a8(s, 0x09u);
         armored_armadillo_anim_start(s);
         mmx_dp_w8(s, 0x3Bu, 0x1Eu);
     }
@@ -659,7 +651,7 @@ void armored_armadillo_fire_guard(MmxState *s) {
         return;
     }
     mmx_dp_w8(s, 0x03u, 0x02u);
-    s->a = (s->a & 0xFF00u) | 0x06u;
+    set_a8(s, 0x06u);
     armored_armadillo_anim_start(s);
 }
 
@@ -674,12 +666,11 @@ void armored_armadillo_sub_fire_dispatch(MmxState *s) {
 
 void armored_armadillo_release_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
-    s->a = (s->a & 0xFF00u) | 0x0Au;
+    set_a8(s, 0x0Au);
     armored_armadillo_anim_start(s);
     mmx_dp_w8(s, 0x36u, 0x00u);
     mmx_dp_w8(s, 0x37u, 0x80u);
-    s->a = (s->a & 0xFF00u) | 0x4Eu;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x4Eu);
 }
 
 void armored_armadillo_release_fire(MmxState *s) {
@@ -706,7 +697,7 @@ void armored_armadillo_release_fire(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x04u);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, i);
         mmx_wram_w8(s, (uint32_t)slot + 0x11u, 0x00u);
@@ -717,8 +708,7 @@ void armored_armadillo_release_fire(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x04u);
     mmx_dp_w8(s, 0x34u, 0x1Eu);
     mmx_dp_w8(s, 0x37u, 0x00u);
-    s->a = (s->a & 0xFF00u) | 0x02u;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x02u);
 }
 
 void armored_armadillo_release_wait(MmxState *s) {
@@ -752,7 +742,7 @@ static void armored_armadillo_shock_init_common(MmxState *s) {
 }
 
 void armored_armadillo_shock_init_short(MmxState *s) {
-    s->a = (s->a & 0xFF00u) | 0x07u;
+    set_a8(s, 0x07u);
     armored_armadillo_anim_start(s);
     mmx_dp_w8(s, 0x03u, 0x04u);
     mmx_dp_w8(s, 0x3Au, 0x14u);
@@ -760,7 +750,7 @@ void armored_armadillo_shock_init_short(MmxState *s) {
 }
 
 void armored_armadillo_shock_init_strip(MmxState *s) {
-    s->a = (s->a & 0xFF00u) | 0x08u;
+    set_a8(s, 0x08u);
     armored_armadillo_anim_start(s);
     mmx_dp_w8(s, 0x03u, 0x08u);
     mmx_dp_w8(s, 0x3Au, 0x5Au);
@@ -793,7 +783,7 @@ void armored_armadillo_shock_recover(MmxState *s) {
     if (mmx_dp_r8(s, 0x36u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
         mmx_dp_w8(s, 0x03u, 0x02u);
-        s->a = (s->a & 0xFF00u) | 0x06u;
+        set_a8(s, 0x06u);
         armored_armadillo_anim_start(s);
         return;
     }
@@ -811,7 +801,7 @@ void armored_armadillo_shock_strip_armor(MmxState *s) {
         return;
     }
     armored_armadillo_spawn_armor_pieces(s);
-    mmx_dp_w8(s, 0x33u, (uint8_t)(mmx_dp_r8(s, 0x33u) + 1u));
+    dp_inc8(s, 0x33u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
     mmx_dp_w8(s, 0x03u, 0x00u);
     s->a = s->a & 0xFF00u;
@@ -824,8 +814,7 @@ void armored_armadillo_shock_anim(MmxState *s) {
     if ((frame & 0x80u) != 0u) {
         mmx_dp_w8(s, OBJ_FRAME, (uint8_t)(frame & 0x7Fu));
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-            s->a = (s->a & 0xFF00u) | 0x47u;
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x47u);
         }
     }
     uint8_t t = mmx_dp_r8(s, 0x3Au);
@@ -908,15 +897,14 @@ void armored_armadillo_state_active(MmxState *s) {
                     }
                 }
             }
-            s->a = (s->a & 0xFF00u) | 0x13u;
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
             if ((mmx_dp_r8(s, 0x27u) & 0x7Fu) == 0u) {
                 mmx_dp_w8(s, OBJ_STATE, 0x06u);
                 mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
                 mmx_dp_w8(s, 0x03u, 0x00u);
                 mmx_wram_w8(s, WRAM_PLAYER_INVULNERABLE, 0x01u);
                 mmx_wram_w8(s, 0x1F0Cu, 0x01u);
-                s->a = (s->a & 0xFF00u) | 0x07u;
+                set_a8(s, 0x07u);
                 armored_armadillo_anim_start(s);
                 mmx_dp_w8(s, OBJ_ATTR, (uint8_t)((mmx_dp_r8(s, OBJ_ATTR) & 0xF1u) | 0x08u));
                 object_update_visibility(s);
@@ -935,9 +923,8 @@ void armored_armadillo_state_defeat(MmxState *s) {
     boss_defeat_step(s);
     if (s->n) {
         if (mmx_wram_r8(s, WRAM_LEVEL_ID) >= 0x09u) {
-            s->a = (s->a & 0xFF00u) | 0x1Cu;
-            apu_play_song_long(s);
-            s->a = (s->a & 0xFF00u) | 0xF5u;
+            boss_play_song(s, 0x1Cu);
+            set_a8(s, 0xF5u);
             s->y = 0x03u;
             apu_queue_command_long(s);
         }
@@ -967,7 +954,7 @@ void enemy_shot_type_04(MmxState *s) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w8(s, 0x28u, 0x01u);
         mmx_dp_w8(s, OBJ_TILE_BASE, 0x40u);
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x28u));
+        dp_set_bits(s, OBJ_ATTR, 0x28u);
         mmx_dp_w8(s, OBJ_ANIM, 0x63u);
         mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x02u);
         uint8_t param = mmx_dp_r8(s, OBJ_PARAM);

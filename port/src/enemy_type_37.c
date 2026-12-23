@@ -41,9 +41,9 @@ void enemy_37_build_window_table(MmxState *s) {
                 mmx_dp_w8(s, 0x3Fu, v);
                 if (((uint8_t)(v - 0x05u) & 0x80u) == 0u) {
                     mmx_dp_w8(s, 0x3Fu, (uint8_t)(v - 0x05u));
-                    mmx_dp_w8(s, 0x3Eu, (uint8_t)(mmx_dp_r8(s, 0x3Eu) + 1u));
+                    dp_inc8(s, 0x3Eu);
                 } else {
-                    mmx_dp_w8(s, 0x3Eu, (uint8_t)(mmx_dp_r8(s, 0x3Eu) - 1u));
+                    dp_dec8(s, 0x3Eu);
                 }
                 y = (uint16_t)(y + 1u);
             }
@@ -75,11 +75,11 @@ void enemy_37_window_start(MmxState *s) {
     }
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     if (mmx_dp_r8(s, 0x2Du) == 0x40u) {
-        mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE, (uint8_t)(mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE) + 1u));
-        mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + 7u, (uint8_t)(mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE + 7u) + 1u));
+        wram_inc8(s, WRAM_HDMA_CHANNEL_TABLE);
+        wram_inc8(s, WRAM_HDMA_CHANNEL_TABLE + 7u);
     } else {
-        mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + 14u, (uint8_t)(mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE + 14u) + 1u));
-        mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + 21u, (uint8_t)(mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE + 21u) + 1u));
+        wram_inc8(s, WRAM_HDMA_CHANNEL_TABLE + 14u);
+        wram_inc8(s, WRAM_HDMA_CHANNEL_TABLE + 21u);
     }
     mmx_dp_w8(s, 0x03u, 0x00u);
     mmx_dp_w8(s, 0x39u, 0x00u);
@@ -267,7 +267,7 @@ void enemy_37_spawn_obj_1928_30(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x30u);
         uint8_t attr = mmx_dp_r8(s, OBJ_ATTR);
         mmx_wram_w8(s, slot + 0x11u, attr);

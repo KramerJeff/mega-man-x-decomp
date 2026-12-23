@@ -39,21 +39,6 @@ static void next_step(MmxState *s, uint8_t step) {
     mmx_wram_w8(s, WRAM_GAME_MODE_STEP, step);
 }
 
-static void queue_sound(MmxState *s, uint8_t sound) {
-    s->a = sound;
-    apu_queue_sound(s);
-}
-
-static void fade_music(MmxState *s, uint8_t speed) {
-    s->y = speed;
-    apu_queue_command_f6(s);
-}
-
-static void show_text(MmxState *s, uint8_t text) {
-    s->a = text;
-    text_print(s);
-}
-
 static void queue_dma_list(MmxState *s, uint8_t list) {
     s->y = list;
     vram_dma_list_queue(s);
@@ -388,7 +373,7 @@ void title_screen_shrink(MmxState *s) {
     mmx_wram_w16(s, WRAM_PLAYER_X_SUB, repeat);
     if (repeat & 0x8000u) {
         next_step(s, 0x0Cu);
-        queue_sound(s, 0x2Du);
+        scene_queue_sound(s, 0x2Du);
         return;
     }
     stretch_title(s);
@@ -413,7 +398,7 @@ void title_flash_brighten(MmxState *s) {
         next_step(s, 0x10u);
         mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x07u);
         scene_palette(s, 0x0012u);
-        show_text(s, 0x01u);
+        scene_print(s, 0x01u);
     }
     set_flash(s, level);
 }
@@ -581,7 +566,7 @@ void game_mode_attract(MmxState *s) {
         default: break;
     }
     if (mmx_wram_r8(s, WRAM_GAME_SUBMODE) != 0u && (mmx_wram_r8(s, WRAM_PAD1_PRESSED_HI) & 0x10u) != 0u) {
-        queue_sound(s, 0xF1u);
+        scene_queue_sound(s, 0xF1u);
         clear_mode(s, 0x02u);
     }
 }
@@ -641,8 +626,8 @@ void title_menu_init(MmxState *s) {
     mmx_wram_w8(s, SCENE_OBJ_TILES, 0x06u);
     mmx_wram_w8(s, SCENE_OBJ_SETS, 0x04u);
     oam_build(s);
-    show_text(s, 0x04u);
-    show_text(s, 0x10u);
+    scene_print(s, 0x04u);
+    scene_print(s, 0x10u);
     title_gfx_load(s);
     fade_in(s);
     mmx_wram_w8(s, 0x003Bu, 0xFFu);
@@ -651,7 +636,7 @@ void title_menu_init(MmxState *s) {
 static void move_menu_cursor(MmxState *s, uint8_t row) {
     mmx_wram_w8(s, 0x003Cu, row);
     mmx_wram_w8(s, WRAM_PLAYER_Y_POS, mmx_rom_r8(s, s->db, (uint16_t)(0x8875u + row)));
-    show_text(s, (uint8_t)(0x10u + row));
+    scene_print(s, (uint8_t)(0x10u + row));
     mmx_wram_w8(s, 0x003Bu, 0xF0u);
 }
 
@@ -675,7 +660,7 @@ void title_menu_input(MmxState *s) {
     mmx_wram_w8(s, 0x003Bu, timer);
     if (timer == 0u) {
         clear_mode(s, 0x00u);
-        fade_music(s, 0x04u);
+        scene_fade_music_f6(s, 0x04u);
         fade_out(s);
     }
 }
@@ -726,7 +711,7 @@ void title_menu_confirm(MmxState *s) {
         return;
     }
     player_slot_clear(s);
-    fade_music(s, 0x02u);
+    scene_fade_music_f6(s, 0x02u);
     switch (mmx_wram_r8(s, 0x003Cu)) {
         case 0u: title_menu_game_start(s); break;
         case 1u: title_menu_password(s); break;

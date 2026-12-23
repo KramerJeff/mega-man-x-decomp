@@ -23,9 +23,9 @@ def compare(built, original):
     diffs = [i for i in range(len(built)) if built[i] != original[i]]
     if not diffs:
         return None
-    from tools.rom import pc_to_snes
+    from tools.rom import fmt_addr, pc_to_snes
 
-    return f"DIFF first=${pc_to_snes(diffs[0]) >> 16:02X}:{pc_to_snes(diffs[0]) & 0xFFFF:04X} count={len(diffs)}"
+    return f"DIFF first={fmt_addr(pc_to_snes(diffs[0]))} count={len(diffs)}"
 
 
 def format_banks(banks):
@@ -33,9 +33,9 @@ def format_banks(banks):
 
 
 def format_split(split):
-    return " ".join(
-        f"${a >> 16:02X}:{a & 0xFFFF:04X} ({' '.join(f'${d:02X}' for d in sorted(dbs))})" for a, dbs in sorted(split.items())
-    )
+    from tools.rom import fmt_addr
+
+    return " ".join(f"{fmt_addr(a)} ({' '.join(f'${d:02X}' for d in sorted(dbs))})" for a, dbs in sorted(split.items()))
 
 
 class BuildResult:

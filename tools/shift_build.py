@@ -234,7 +234,7 @@ def cascade_chain(bank_lines, index, parts, protected=()):
     return None
 
 
-def _cascade_refusal(root, bank, refused, force):
+def _cascade_refusal(hints, bank, refused, force):
     if force:
         return None
     if bank in refused:
@@ -242,7 +242,7 @@ def _cascade_refusal(root, bank, refused, force):
     barred = range_refusal(bank << 16 | 0x8000)
     if barred:
         return _refusal(bank, barred)
-    inside = offset_table_refusal(load_project_hints(root), bank << 16 | 0x8000)
+    inside = offset_table_refusal(hints, bank << 16 | 0x8000)
     return _refusal(bank, inside) if inside else None
 
 
@@ -276,7 +276,7 @@ def _read_bank(work, bank):
     return bank_view(work, bank)
 
 
-def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected=()):
+def _cascade(hints, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected=()):
     bank_lines = [lines]
     parts = []
     current = bank
@@ -289,7 +289,7 @@ def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused
             return ShiftResult(False, f"cascade from bank ${bank:02X} found no free byte by bank ${current:02X}")
         if names is None:
             return ShiftResult(False, f"cascade from bank ${bank:02X} stops at bank ${current:02X}: its last bytes are not a bank-crossing asset")
-        blocked = _cascade_refusal(root, current + 1, refused, force)
+        blocked = _cascade_refusal(hints, current + 1, refused, force)
         if blocked is not None:
             return blocked
         payloads = []
@@ -303,7 +303,7 @@ def _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused
         trimmed = _trim_free(next_lines, protected)
         if trimmed is not None:
             if not force:
-                inside = tail_table_refusal(load_project_hints(root), current + 1, next_lines, trimmed)
+                inside = tail_table_refusal(hints, current + 1, next_lines, trimmed)
                 if inside:
                     return _refusal(current + 1, inside)
             break
@@ -390,11 +390,12 @@ def offset_table_refusal(hints, at, rom=None):
 
 def _shift(rom, root, at, work, force=False):
     bank = at >> 16
+    hints = load_project_hints(root)
     if not force:
         barred = range_refusal(at)
         if barred:
             return _refusal(bank, barred)
-        inside = offset_table_refusal(load_project_hints(root), at, rom)
+        inside = offset_table_refusal(hints, at, rom)
         if inside:
             return _refusal(bank, inside)
     db_trace = project_db_trace(rom, root)
@@ -407,23 +408,23 @@ def _shift(rom, root, at, work, force=False):
     extract(rom, assets, os.path.join(os.path.dirname(work), "assets"))
     spc_blocks = load_spc_blocks(os.path.join(root, "config", "spc.yaml"))
     plan = plan_mark(rom, codemap, base, assets, spc_blocks, at, MARK, load_project_structs(root))
-    refused = refused_banks(plan[0], db_trace)
+    refused = refused_banks(plan.written, db_trace)
     if bank in refused and not force:
         return _refusal(bank, refused[bank])
-    if plan[0].mark_error:
-        return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is {plan[0].mark_error}")
+    if plan.written.mark_error:
+        return ShiftResult(False, f"{fmt_addr(at)} is {plan.written.mark_error}")
     emitted = emit(rom, codemap, base, work, assets, spc_blocks, None, plan, layout=project_layout(root, base))
-    path = os.path.join(work, f"bank_{at >> 16:02X}.asm")
-    lines = bank_view(work, at >> 16)
+    path = os.path.join(work, f"bank_{bank:02X}.asm")
+    lines = bank_view(work, bank)
     if f"{MARK}:" not in lines:
-        return ShiftResult(False, f"${at >> 16:02X}:{at & 0xFFFF:04X} is not placed in the emitted bank")
+        return ShiftResult(False, f"{fmt_addr(at)} is not placed in the emitted bank")
     index = lines.index(f"{MARK}:")
-    protected = protected_ranges(rom, load_project_hints(root), assets)
+    protected = protected_ranges(rom, hints, assets)
     trimmed = shift_lines(lines, index, emitted.mark_data, protected)
     if trimmed is not None:
         if not force:
             inserted = lines[:index] + ["db $00" if emitted.mark_data else "nop"] + lines[index:]
-            inside = tail_table_refusal(load_project_hints(root), bank, inserted, trimmed)
+            inside = tail_table_refusal(hints, bank, inserted, trimmed)
             if inside:
                 return _refusal(bank, inside)
         return {os.path.basename(path): trimmed}, None
@@ -433,7 +434,7 @@ def _shift(rom, root, at, work, force=False):
         detail = f"no free space at its end to remove (padding before a tail needs a tail with no run of {MIN_PADDING} $FF bytes)"
     if not emitted.mark_data:
         return ShiftResult(False, f"bank ${bank:02X} has {detail}")
-    return _cascade(root, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected)
+    return _cascade(hints, work, bank, lines, index, spc_blocks, assets, detail, refused, force, protected)
 
 
 def _incbin_names(files):

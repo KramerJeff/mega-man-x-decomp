@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 void storm_eagle_pick_next_action(MmxState *s) {
     uint8_t idx = (uint8_t)((mmx_dp_r8(s, OBJ_SUB_STATE) << 1) + 0x03u);
@@ -29,11 +29,9 @@ void storm_eagle_play_flap_sound(MmxState *s) {
     }
     uint8_t a38 = mmx_dp_r8(s, 0x38u);
     if (a38 == 0x05u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x58u);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x58u);
     } else if (a38 == 0x01u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x59u);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x59u);
     }
 }
 
@@ -47,7 +45,7 @@ void storm_eagle_spawn_feather_effect(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x29u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_ATTR), (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u));
         mmx_wram_w16(s, (uint32_t)(slot + OBJ_X_POS), mmx_dp_r16(s, OBJ_X_POS));
@@ -65,8 +63,7 @@ void storm_eagle_state_init(MmxState *s) {
         }
         mmx_dp_w8(s, 0x34u, 0x3Cu);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x2Eu);
-            apu_play_song_long(s);
+            boss_play_song(s, 0x2Eu);
         }
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) - 1u);
@@ -92,9 +89,8 @@ void storm_eagle_state_init(MmxState *s) {
 void storm_eagle_intro_setup(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     mmx_dp_w8(s, 0x38u, 0x05u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
-    object_anim_start(s);
-    mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x01u));
+    enemy_anim_start(s, 0x05u);
+    dp_set_bits(s, OBJ_ATTR, 0x01u);
     mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_X) + 0x00D0u));
     mmx_dp_w16(s, OBJ_Y_POS, mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y));
     mmx_dp_w16(s, OBJ_Y_SPEED, 0xFF00u);
@@ -109,8 +105,7 @@ void storm_eagle_intro_descend(MmxState *s) {
     if (f & 0x80u) {
         mmx_dp_w8(s, OBJ_FRAME, (uint8_t)(f & 0x7Fu));
         if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x58u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x58u);
         }
     }
     object_collide_terrain(s);
@@ -118,8 +113,7 @@ void storm_eagle_intro_descend(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
         mmx_dp_w8(s, 0x2Fu, 0x00u);
         mmx_dp_w8(s, 0x38u, 0x0Bu);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Bu);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x0Bu);
         mmx_wram_w16(s, 0x1F0Eu, s->dp);
     }
 }
@@ -135,8 +129,7 @@ void storm_eagle_intro_fill_health(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) + 1u);
     mmx_dp_w8(s, 0x34u, t);
     if (t & 1u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Cu);
-        apu_queue_sound_long(s);
+        boss_sound(s, 0x0Cu);
         uint8_t hp = (uint8_t)((mmx_dp_r8(s, 0x27u) & 0x7Fu) + 1u);
         mmx_dp_w8(s, 0x27u, hp);
         if (hp >= 0x20u) {
@@ -151,7 +144,7 @@ void storm_eagle_intro_fill_health(MmxState *s) {
             }
         }
     }
-    mmx_dp_w8(s, 0x27u, (uint8_t)(mmx_dp_r8(s, 0x27u) | 0x80u));
+    dp_set_bits(s, 0x27u, 0x80u);
 }
 
 void storm_eagle_intro_wait(MmxState *s) {
@@ -213,8 +206,7 @@ void storm_eagle_gust_land(MmxState *s) {
     object_collide_terrain(s);
     if (mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) {
         mmx_dp_w8(s, 0x38u, 0x01u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x01u);
         mmx_dp_w8(s, 0x2Fu, 0x00u);
         mmx_dp_w8(s, 0x03u, 0x04u);
     }
@@ -233,7 +225,7 @@ void storm_eagle_gust_blow(MmxState *s) {
                 uint32_t sum = (uint32_t)mmx_wram_r16(s, WRAM_PLAYER_X_SUB) + 0x0200u;
                 mmx_wram_w16(s, WRAM_PLAYER_X_SUB, (uint16_t)sum);
                 if (sum >= 0x10000u) {
-                    mmx_wram_w8(s, WRAM_PLAYER_X_POS + 1u, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_X_POS + 1u) + 1u));
+                    wram_inc8(s, WRAM_PLAYER_X_POS + 1u);
                 }
             }
         } else {
@@ -251,8 +243,7 @@ void storm_eagle_gust_blow(MmxState *s) {
     if (t == 0u) {
         mmx_dp_w8(s, 0x34u, 0x28u);
         mmx_dp_w8(s, 0x38u, 0x00u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x03u, 0x06u);
     }
 }
@@ -280,8 +271,7 @@ void storm_eagle_dive_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
     if (mmx_dp_r8(s, 0x2Fu) == 0u) {
         mmx_dp_w8(s, 0x38u, 0x05u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x05u);
         mmx_dp_w8(s, 0x2Fu, 0xFFu);
     }
     mmx_dp_w16(s, OBJ_Y_SPEED, 0x0180u);
@@ -293,7 +283,7 @@ void storm_eagle_dive_init(MmxState *s) {
         prng_next(s);
         mmx_dp_w8(s, 0x36u, (uint8_t)((s->a & 0x03u) + 0x06u));
     }
-    mmx_dp_w8(s, 0x36u, (uint8_t)(mmx_dp_r8(s, 0x36u) - 1u));
+    dp_dec8(s, 0x36u);
 }
 
 void storm_eagle_dive_ascend(MmxState *s) {
@@ -319,8 +309,7 @@ void storm_eagle_dive_ascend(MmxState *s) {
         s->a = 0xFC02u;
         object_anim_start(s);
         object_queue_sprite_tiles(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Eu);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x0Eu);
     }
     object_face_player(s);
 }
@@ -343,7 +332,7 @@ void storm_eagle_dive_wait_reenter(MmxState *s) {
     }
     uint16_t ny = (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y) - 0x0030u);
     mmx_dp_w16(s, OBJ_Y_POS, ny);
-    mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x01u));
+    dp_set_bits(s, OBJ_ATTR, 0x01u);
     mmx_dp_w8(s, OBJ_ANIM, 0x89u);
     mmx_dp_w8(s, 0x38u, 0x05u);
     s->a = (uint16_t)((ny & 0xFF00u) | 0x05u);
@@ -393,8 +382,7 @@ static void storm_eagle_tornado_start_fire(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x04u);
     mmx_dp_w8(s, 0x2Fu, 0x00u);
     mmx_dp_w8(s, 0x38u, 0x03u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x03u);
 }
 
 void storm_eagle_tornado_init(MmxState *s) {
@@ -432,7 +420,7 @@ void storm_eagle_tornado_fire(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x24u);
         uint8_t dir = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_ATTR), dir);
@@ -462,8 +450,7 @@ void storm_eagle_sub_tornado_dispatch(MmxState *s) {
 
 static void storm_eagle_egg_start_drop(MmxState *s) {
     mmx_dp_w8(s, 0x38u, 0x06u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x06u);
     mmx_dp_w8(s, 0x03u, 0x04u);
 }
 
@@ -502,15 +489,14 @@ void storm_eagle_egg_drop(MmxState *s) {
     if (fl & 0x80u) {
         mmx_dp_w8(s, 0x03u, 0x06u);
         mmx_dp_w8(s, 0x38u, 0x05u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x05u);
         mmx_dp_w8(s, 0x34u, 0x14u);
         return;
     }
     enemy_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x55u);
         uint8_t dir = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_ATTR), dir);
@@ -560,21 +546,18 @@ void storm_eagle_state_active(MmxState *s) {
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
             mmx_dp_w8(s, 0x03u, 0x00u);
             mmx_dp_w8(s, OBJ_ANIM, 0x89u);
-            mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x01u));
+            dp_set_bits(s, OBJ_ATTR, 0x01u);
             mmx_dp_w8(s, 0x38u, 0x0Au);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Au);
-            object_anim_start(s);
+            enemy_anim_start(s, 0x0Au);
             object_face_player(s);
             mmx_wram_w8(s, 0x1F42u, (uint8_t)(mmx_wram_r8(s, 0x1F42u) | 0x01u));
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x13u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
             object_update_visibility(s);
             return;
         }
         if (mmx_dp_r8(s, 0x37u) == 0u) {
             mmx_dp_w8(s, 0x37u, 0x3Cu);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x13u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
         }
     }
     uint8_t inv = mmx_dp_r8(s, 0x37u);
@@ -596,9 +579,8 @@ void storm_eagle_state_defeat(MmxState *s) {
     boss_defeat_step(s);
     if (s->n) {
         if (mmx_wram_r8(s, WRAM_LEVEL_ID) >= 0x09u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x1Bu);
-            apu_play_song_long(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0xF5u);
+            boss_play_song(s, 0x1Bu);
+            set_a8(s, 0xF5u);
             s->y = 0x03u;
             apu_queue_command_long(s);
             mmx_wram_w16(s, 0x1E60u, 0x1200u);

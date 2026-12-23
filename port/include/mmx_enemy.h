@@ -7,54 +7,6 @@
 #define OBJ_HP 0x27u
 #define ENEMY_DATA_BANK 0x86u
 
-static inline void set_a8(MmxState *s, uint8_t v) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | v);
-}
-
-static inline uint8_t get_a8(const MmxState *s) {
-    return (uint8_t)(s->a & 0xFFu);
-}
-
-static inline void dp_set_bits(MmxState *s, uint8_t off, uint8_t bits) {
-    mmx_dp_w8(s, off, (uint8_t)(mmx_dp_r8(s, off) | bits));
-}
-
-static inline void dp_clear_bits(MmxState *s, uint8_t off, uint8_t bits) {
-    mmx_dp_w8(s, off, (uint8_t)(mmx_dp_r8(s, off) & (uint8_t)~bits));
-}
-
-static inline void dp_flip_bits(MmxState *s, uint8_t off, uint8_t bits) {
-    mmx_dp_w8(s, off, (uint8_t)(mmx_dp_r8(s, off) ^ bits));
-}
-
-static inline uint8_t dp_inc8(MmxState *s, uint8_t off) {
-    uint8_t v = (uint8_t)(mmx_dp_r8(s, off) + 1u);
-    mmx_dp_w8(s, off, v);
-    return v;
-}
-
-static inline uint8_t dp_dec8(MmxState *s, uint8_t off) {
-    uint8_t v = (uint8_t)(mmx_dp_r8(s, off) - 1u);
-    mmx_dp_w8(s, off, v);
-    return v;
-}
-
-static inline void dp_add16(MmxState *s, uint8_t off, uint16_t v) {
-    mmx_dp_w16(s, off, (uint16_t)(mmx_dp_r16(s, off) + v));
-}
-
-static inline void dp_negate16(MmxState *s, uint8_t off) {
-    mmx_dp_w16(s, off, (uint16_t)(0u - mmx_dp_r16(s, off)));
-}
-
-static inline bool dp_minus16(const MmxState *s, uint8_t off) {
-    return (mmx_dp_r16(s, off) & 0x8000u) != 0u;
-}
-
-static inline void wram_inc8(MmxState *s, uint32_t addr) {
-    mmx_wram_w8(s, addr, (uint8_t)(mmx_wram_r8(s, addr) + 1u));
-}
-
 static inline uint8_t enemy_data_r8(const MmxState *s, uint16_t addr) {
     return mmx_rom_r8(s, ENEMY_DATA_BANK, addr);
 }

@@ -1,14 +1,14 @@
 # Stage background: maps and tilemap drawing
 
-A stage's BG1 and BG2 come from the layout, screen, chunk and block structures in `stage_banks.md`. At stage start the game unpacks them into big maps in WRAM. While the camera moves it draws the newly visible rows and columns of 16 × 16 blocks into the WRAM VRAM queue. The code is in `engine/stage_layout.asm` ($BAC1-$BCBA) and `engine/bg_draw.asm` ($B56E-$BAC0).
+A stage's BG1 and BG2 come from the layout, screen, chunk and block structures in [stage_banks.md](stage_banks.md). At stage start the game unpacks them into big maps in WRAM. While the camera moves it draws the newly visible rows and columns of 16 × 16 blocks into the WRAM VRAM queue. The code is in `engine/stage_layout.asm` ($BAC1-$BCBA) and `engine/bg_draw.asm` ($B56E-$BAC0).
 
 ## Loading the maps
 
-`stage_layout_load` ($BAC1) uses `wram_level_id` × 3 to pick the stage's entry in the nine long pointer tables (`stage_banks.md`). For layer 1 it sets the layout, screen and chunk pointers in $10, $18 and $20, copies the block pointer to `wram_stage_layer1_blocks_ptr` ($0B95) and the collision pointer to `wram_stage_collision_ptr` ($0B92), and calls `stage_layer_unpack`. It then does layer 2 the same way (block pointer to `wram_stage_layer2_blocks_ptr`, $0B98). $D7 is the layer index (0 or 2) for the offset tables.
+`stage_layout_load` ($BAC1) uses `wram_level_id` × 3 to pick the stage's entry in the nine long pointer tables ([stage_banks.md](stage_banks.md)). For layer 1 it sets the layout, screen and chunk pointers in $10, $18 and $20, copies the block pointer to `wram_stage_layer1_blocks_ptr` ($0B95) and the collision pointer to `wram_stage_collision_ptr` ($0B92), and calls `stage_layer_unpack`. It then does layer 2 the same way (block pointer to `wram_stage_layer2_blocks_ptr`, $0B98). $D7 is the layer index (0 or 2) for the offset tables.
 
 `stage_layer_unpack` ($BB54):
 
-1. `stage_layout_unpack` ($BBFF) expands the run-length layout into $7E:F000 (the format is in `stage_banks.md`).
+1. `stage_layout_unpack` ($BBFF) expands the run-length layout into $7E:F000 (the format is in [stage_banks.md](stage_banks.md)).
 2. Copies width × height screen numbers into rows of 32 bytes: `wram_layer1_screen_map` ($7E:E800) or `wram_layer2_screen_map` ($7E:EC00), offset from `data_068D1C`.
 3. For each screen, writes its 8 × 8 chunks as 2 × 2 block numbers (words) into `wram_layer1_block_map` ($7E:2000) or `wram_layer2_block_map` ($7E:A600, the offset $8600 from `data_068D20`).
 
@@ -47,7 +47,7 @@ All drawing goes into `wram_vram_wram_queue` and is sent by `nmi_process_wram_vr
 | `bg1_draw_block` | $B8C5 | Draws the single block at (`wram_scratch`, `wram_scratch`+2) on layer 1, only if it is within 16 pixels of the screen: two 4-byte records, one per tile row. |
 | `bg1_draw_block_long` | $B8C1 | `JSL` entry of `bg1_draw_block`. Objects in other banks use it after they change a block in the map. |
 
-Scrolling:
+## Scrolling
 
 | Routine | Address | What it does |
 | --- | --- | --- |
@@ -58,6 +58,8 @@ Scrolling:
 | `bg2_draw_row_at` | $B5AA | Selects layer 2 and draws one row at `wram_scratch`. |
 | `bg2_draw_column_at` | $B5BD | Selects layer 2 and draws one column at `wram_scratch`. |
 
-`bg2_draw_row_at` and `bg2_draw_column_at` are used by the BG2 scroll states that redraw the whole layer (`camera.md`).
+`bg2_draw_row_at` and `bg2_draw_column_at` are used by the BG2 scroll states that redraw the whole layer ([camera.md](camera.md)).
 
-`stage_load_at_checkpoint` (`game_modes.md`) calls `stage_layout_load`, then `bg1_draw_screen` and `bg2_draw_screen`.
+## Callers
+
+`stage_load_at_checkpoint` ([game_modes.md](game_modes.md)) calls `stage_layout_load`, then `bg1_draw_screen` and `bg2_draw_screen`.

@@ -141,13 +141,18 @@ static bool same_bytes(const char *what, const void *expected, const void *actua
     return wrong == 0u;
 }
 
-bool same_screen(const RomHost *first, const RomHost *second, uint32_t frame) {
-    const Ppu *e = first->console->ppu;
-    const Ppu *a = second->console->ppu;
+static bool same_video(const Ppu *e, const Ppu *a) {
     bool same = same_bytes("VRAM", e->vram, a->vram, sizeof(e->vram), false);
     same = same_bytes("CGRAM", e->cgram, a->cgram, sizeof(e->cgram), false) && same;
     same = same_bytes("OAM", e->oam, a->oam, sizeof(e->oam), false) && same;
     same = same_bytes("high OAM", e->highOam, a->highOam, sizeof(e->highOam), false) && same;
+    return same;
+}
+
+bool same_screen(const RomHost *first, const RomHost *second, uint32_t frame) {
+    const Ppu *e = first->console->ppu;
+    const Ppu *a = second->console->ppu;
+    bool same = same_video(e, a);
     same = same_bytes("sound RAM", first->console->apu->ram, second->console->apu->ram, sizeof(first->console->apu->ram), false) && same;
     if (!same) {
         fprintf(stderr, "DIFFERENT at frame %u\n", (unsigned)frame);
@@ -176,10 +181,7 @@ bool same_frame(const RomHost *rom_host, GameHost *host, uint32_t frame) {
     const Ppu *e = rom_host->console->ppu;
     const Ppu *a = host->chips->ppu;
     bool same = same_bytes("WRAM", rom_host->console->ram, host->state.wram, MMX_WRAM_SIZE, true);
-    same = same_bytes("VRAM", e->vram, a->vram, sizeof(e->vram), false) && same;
-    same = same_bytes("CGRAM", e->cgram, a->cgram, sizeof(e->cgram), false) && same;
-    same = same_bytes("OAM", e->oam, a->oam, sizeof(e->oam), false) && same;
-    same = same_bytes("high OAM", e->highOam, a->highOam, sizeof(e->highOam), false) && same;
+    same = same_video(e, a) && same;
     same = same_bytes("sound RAM", &rom_host->console->apu->ram[SOUND_DATA_START], &host->chips->apu->ram[SOUND_DATA_START],
                       ECHO_BUFFER_START - SOUND_DATA_START, false) && same;
     same = same_sound(&rom_host->sound, &host->sound) && same;

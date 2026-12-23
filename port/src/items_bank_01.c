@@ -44,13 +44,13 @@ void item_03_sub_hit_test_a(MmxState *s) {
         uint8_t hp = (uint8_t)(mmx_dp_r8(s, 0x27u) & 0x7Fu);
         if (hp == 0u) {
             mmx_dp_w8(s, OBJ_STATE, 0x04u);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
+            set_a8(s, 0x03u);
             enemy_drop_item(s);
             return;
         }
         if ((int8_t)(hp - 0x07u) < 0) {
             mmx_dp_w8(s, OBJ_WALL_TILE, hp);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x07u);
+            set_a8(s, 0x07u);
             object_anim_start(s);
             return;
         }
@@ -91,7 +91,7 @@ void item_03_sub_hit_test_b(MmxState *s) {
         }
         if ((int8_t)(hp - 0x07u) < 0) {
             mmx_dp_w8(s, OBJ_WALL_TILE, hp);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x07u);
+            set_a8(s, 0x07u);
             object_anim_start(s);
             return;
         }
@@ -121,7 +121,7 @@ void item_03_sub_check_parent_36(MmxState *s) {
         return;
     }
     mmx_dp_w8(s, 0x03u, 0x06u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
+    set_a8(s, 0x05u);
     object_anim_start(s);
 }
 
@@ -164,7 +164,7 @@ void item_03_state_follow(MmxState *s) {
 
 void item_03_state_break(MmxState *s) {
     uint16_t parent = mmx_dp_r16(s, 0x29u);
-    mmx_wram_w8(s, (uint32_t)(parent + 0x37u), (uint8_t)(mmx_wram_r8(s, (uint32_t)(parent + 0x37u)) + 1u));
+    wram_inc8(s, (uint32_t)(parent + 0x37u));
     mmx_wram_w8(s, (uint32_t)(parent + 0x34u), 0x00u);
     mmx_wram_w8(s, (uint32_t)(parent + 0x35u), 0x00u);
     for (int16_t y = 2; y >= 0; y--) {
@@ -173,7 +173,7 @@ void item_03_state_break(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x04u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), (uint8_t)y);
         uint8_t attr = (uint8_t)((mmx_dp_r8(s, OBJ_ATTR) & 0xF0u) | mmx_wram_r8(s, WRAM_GFX_SET_ATTR));
@@ -284,7 +284,7 @@ void item_07_state_open(MmxState *s) {
     if (frame & 0x80u) {
         mmx_dp_w8(s, OBJ_FRAME, (uint8_t)(frame & 0x7Fu));
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x7Fu) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x40u);
+            set_a8(s, 0x40u);
             apu_queue_sound_long(s);
         }
     }
@@ -337,7 +337,7 @@ void item_07_state_close(MmxState *s) {
     mmx_wram_w8(s, WRAM_OBJ_HOLD_1928, 0x00u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_1D08, 0x00u);
     mmx_wram_w16(s, WRAM_PLAYER_X_SPEED, mmx_dp_r16(s, OBJ_Y_SPEED));
-    mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) + 0x0400u));
+    dp_add16(s, OBJ_X_POS, 0x0400u);
 }
 
 void item_type_07(MmxState *s) {
@@ -381,7 +381,7 @@ void item_15_state_anim_sound(MmxState *s) {
     if (frame & 0x80u) {
         mmx_dp_w8(s, OBJ_FRAME, (uint8_t)(frame & 0x7Fu));
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x7Fu) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x40u);
+            set_a8(s, 0x40u);
             apu_queue_sound_long(s);
         }
     }
@@ -395,11 +395,11 @@ void item_15_state_wait_timer(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, t);
     if (t == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x08u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x40u);
+        set_a8(s, 0x40u);
         apu_queue_sound_long(s);
         return;
     }
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    set_a8(s, 0x01u);
     object_anim_start(s);
 }
 
@@ -509,7 +509,7 @@ void item_16_state_open(MmxState *s) {
     if (frame & 0x80u) {
         mmx_dp_w8(s, OBJ_FRAME, (uint8_t)(frame & 0x7Fu));
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x7Fu) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x40u);
+            set_a8(s, 0x40u);
             apu_queue_sound_long(s);
         }
     }
@@ -538,7 +538,7 @@ void item_16_state_walk_through(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x08u);
     player_restore_sub_state_1c(s);
     player_set_sub_state_1e(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x40u);
+    set_a8(s, 0x40u);
     apu_queue_sound_long(s);
 }
 

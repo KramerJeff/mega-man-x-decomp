@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 void enemy_type_1d(MmxState *s) {
     uint8_t attr = mmx_dp_r8(s, OBJ_ATTR);
@@ -36,10 +36,8 @@ void enemy_type_1d(MmxState *s) {
         if ((mmx_dp_r8(s, 0x27u) & 0x7Fu) == 0u) {
             mmx_dp_w8(s, OBJ_STATE, 0x0Au);
             mmx_dp_w8(s, 0x03u, 0x00u);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x07u);
-            object_anim_start(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x23u);
-            apu_queue_sound_at_object_long(s);
+            enemy_anim_start(s, 0x07u);
+            enemy_sound(s, 0x23u);
             if (mmx_dp_r8(s, 0x3Eu) != 0u) {
                 player_unfreeze(s);
                 mmx_dp_w8(s, 0x3Eu, 0x00u);
@@ -84,7 +82,7 @@ void enemy_1d_state_approach(MmxState *s) {
         uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
         uint16_t ox = mmx_dp_r16(s, OBJ_X_POS);
         uint8_t bit = (px >= ox) ? 0x40u : 0x00u;
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | bit));
+        dp_set_bits(s, OBJ_ATTR, bit);
         uint16_t spd = (bit != 0u) ? 0x0080u : 0xFF80u;
         mmx_dp_w16(s, OBJ_X_SPEED, spd);
         s->a = (uint16_t)((spd & 0xFF00u) | 0x1Eu);
@@ -147,7 +145,7 @@ void enemy_1d_idle_wait(MmxState *s) {
             return;
         }
         object_angle_to_player(s);
-        uint8_t ang = (uint8_t)(s->a & 0xFFu);
+        uint8_t ang = get_a8(s);
         if (ang < 0x06u || ang >= 0x0Bu) {
             enemy_contact_damage(s);
             return;
@@ -164,7 +162,7 @@ void enemy_1d_idle_wait(MmxState *s) {
             return;
         }
         object_angle_to_player(s);
-        uint8_t ang = (uint8_t)(s->a & 0xFFu);
+        uint8_t ang = get_a8(s);
         if (ang < 0x16u || ang >= 0x1Bu) {
             enemy_contact_damage(s);
             return;
@@ -191,9 +189,8 @@ void enemy_1d_idle_wait(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH, 0x10u);
     mmx_wram_w8(s, WRAM_SCRATCH + 1u, 0x00u);
     enemy_1d_spawn_obj_1928_17_at(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
-    mmx_dp_w8(s, 0x3Eu, (uint8_t)(mmx_dp_r8(s, 0x3Eu) + 1u));
+    enemy_anim_start(s, 0x01u);
+    dp_inc8(s, 0x3Eu);
     player_freeze(s);
 }
 
@@ -201,7 +198,7 @@ void enemy_1d_state_grab_player(MmxState *s) {
     mmx_wram_w8(s, WRAM_PLAYER_CONTACT_FLAGS,
         (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_CONTACT_FLAGS) | 0x03u));
     object_angle_to_player(s);
-    mmx_dp_w8(s, 0x35u, (uint8_t)(s->a & 0xFFu));
+    mmx_dp_w8(s, 0x35u, get_a8(s));
     enemy_1d_move_player(s);
     object_anim_advance(s);
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
@@ -210,7 +207,7 @@ void enemy_1d_state_grab_player(MmxState *s) {
         player_unfreeze(s);
         mmx_dp_w8(s, 0x3Eu, 0x00u);
         mmx_wram_w8(s, 0x0BB6u, 0x00u);
-        mmx_dp_w8(s, 0x3Du, (uint8_t)(mmx_dp_r8(s, 0x3Du) + 1u));
+        dp_inc8(s, 0x3Du);
         mmx_wram_w8(s, 0x0BE5u, 0x01u);
         mmx_dp_w8(s, 0x33u, 0xB4u);
         mmx_dp_w16(s, OBJ_HITBOX, 0xCB3Cu);
@@ -229,14 +226,14 @@ void enemy_1d_state_patrol(MmxState *s) {
                 return;
             }
         }
-        mmx_dp_w8(s, 0x34u, (uint8_t)(mmx_dp_r8(s, 0x34u) + 1u));
+        dp_inc8(s, 0x34u);
         mmx_dp_w8(s, 0x33u, 0x1Eu);
         object_angle_to_player(s);
         uint8_t idx = (uint8_t)((s->a & 0xFFu) << 2);
         if ((idx & 0x40u) != 0u) {
             mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x40u));
         } else {
-            mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+            dp_set_bits(s, OBJ_ATTR, 0x40u);
         }
         uint16_t vx = (uint16_t)(mmx_rom_r16(s, 0x86u, (uint16_t)(0xEE37u + idx)) >> 2);
         if ((vx & 0x2000u) != 0u) {
@@ -249,7 +246,7 @@ void enemy_1d_state_patrol(MmxState *s) {
         }
         mmx_dp_w16(s, OBJ_Y_SPEED, vy);
         s->a = vy;
-        mmx_dp_w8(s, OBJ_SUB_STATE, (uint8_t)(mmx_dp_r8(s, OBJ_SUB_STATE) + 1u));
+        dp_inc8(s, OBJ_SUB_STATE);
     }
 
     enemy_1d_turn_at_range(s);
@@ -318,15 +315,13 @@ void enemy_1d_grab_struggle_a(MmxState *s) {
         (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_CONTACT_FLAGS) | 0x07u));
     if ((mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 5u) & 0x80u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x04u);
         enemy_1d_take_damage(s);
         return;
     }
     if ((mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 1u) & 0x03u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x03u);
     }
 }
 
@@ -335,16 +330,14 @@ void enemy_1d_grab_struggle_b(MmxState *s) {
         (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_CONTACT_FLAGS) | 0x07u));
     if ((mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 5u) & 0x80u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x04u);
         enemy_1d_take_damage(s);
         return;
     }
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u &&
         (mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 1u) & 0x03u) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x02u);
     }
 }
 
@@ -394,10 +387,8 @@ void enemy_1d_take_damage(MmxState *s) {
     if (hp == 0u || (hp & 0x80u) != 0u) {
         mmx_dp_w8(s, 0x27u, 0x80u);
         mmx_dp_w8(s, OBJ_STATE, 0x0Au);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
-        object_anim_start(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x23u);
-        apu_queue_sound_at_object_long(s);
+        enemy_anim_start(s, 0x06u);
+        enemy_sound(s, 0x23u);
         if (mmx_dp_r8(s, 0x3Eu) != 0u) {
             player_unfreeze(s);
             mmx_dp_w8(s, 0x3Eu, 0x00u);
@@ -418,11 +409,11 @@ void enemy_1d_take_damage(MmxState *s) {
 void enemy_1d_spawn_obj_1928_17(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x04u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
-    mmx_dp_w8(s, 0x03u, (uint8_t)(mmx_dp_r8(s, 0x03u) + 1u));
+    dp_inc8(s, 0x03u);
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Bu, 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x17u);
         mmx_wram_w8(s, slot + 0x11u, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u));
@@ -437,7 +428,7 @@ void enemy_1d_spawn_obj_1928_17_at(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Au, 0x17u);
         mmx_wram_w8(s, slot + 0x0Bu, 0x01u);
         uint8_t flip = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u);

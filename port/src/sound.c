@@ -8,7 +8,7 @@ static void enqueue_apu_pair(MmxState *s, uint8_t cmd, uint8_t param) {
 }
 
 void apu_queue_command(MmxState *s) {
-    enqueue_apu_pair(s, (uint8_t)(s->a & 0xFFu), (uint8_t)(s->y & 0xFFu));
+    enqueue_apu_pair(s, get_a8(s), (uint8_t)(s->y & 0xFFu));
     uint8_t write = mmx_wram_r8(s, WRAM_APU_QUEUE_WRITE);
     s->x = write ? write : 0x20u;
     s->a = (uint16_t)((s->a & 0xFF00u) | write);
@@ -24,39 +24,39 @@ void apu_queue_sound(MmxState *s) {
 }
 
 void apu_queue_command_ff(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xFFu);
+    set_a8(s, 0xFFu);
     s->m8 = true;
     s->x8 = true;
     apu_queue_command(s);
 }
 
 void apu_queue_command_fe(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xFEu);
+    set_a8(s, 0xFEu);
     s->m8 = true;
     s->x8 = true;
     apu_queue_command(s);
 }
 
 void apu_queue_command_f6(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xF6u);
+    set_a8(s, 0xF6u);
     s->m8 = true;
     s->x8 = true;
     apu_queue_command(s);
 }
 
 void apu_queue_stop_all(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xF0u);
+    set_a8(s, 0xF0u);
     s->m8 = true;
     s->x8 = true;
     apu_queue_command(s);
 }
 
 void apu_queue_command_long(MmxState *s) {
-    enqueue_apu_pair(s, (uint8_t)(s->a & 0xFFu), (uint8_t)(s->y & 0xFFu));
+    enqueue_apu_pair(s, get_a8(s), (uint8_t)(s->y & 0xFFu));
 }
 
 void apu_queue_sound_long(MmxState *s) {
-    enqueue_apu_pair(s, (uint8_t)(s->a & 0xFFu), 0x00u);
+    enqueue_apu_pair(s, get_a8(s), 0x00u);
 }
 
 void apu_queue_sound_at_object_long(MmxState *s) {
@@ -73,7 +73,7 @@ void apu_queue_sound_at_object_long(MmxState *s) {
             pan = 0x007F;
         }
     }
-    enqueue_apu_pair(s, (uint8_t)(s->a & 0xFFu), (uint8_t)(pan & 0xFF));
+    enqueue_apu_pair(s, get_a8(s), (uint8_t)(pan & 0xFF));
 }
 
 #define SPC_UPLOAD_TABLE_BANK 0x09u
@@ -112,13 +112,13 @@ static uint8_t upload_next_byte(MmxState *s, uint16_t *offset) {
     *offset = (uint16_t)(*offset + 1u);
     if (*offset == 0x8000u) {
         *offset = 0u;
-        mmx_dp_w8(s, 0x12u, (uint8_t)(mmx_dp_r8(s, 0x12u) + 1u));
+        dp_inc8(s, 0x12u);
     }
     return value;
 }
 
 void apu_upload(MmxState *s) {
-    uint8_t upload = (uint8_t)(s->a & 0xFFu);
+    uint8_t upload = get_a8(s);
     uint16_t entry = (uint16_t)(SPC_UPLOAD_TABLE + upload * 3u);
     if (s->x8) {
         mmx_dp_w8(s, 0x02u, (uint8_t)(s->y & 0xFFu));

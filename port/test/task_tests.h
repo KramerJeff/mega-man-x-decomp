@@ -3,7 +3,6 @@
 #define ROM_TASK_SWITCHED 0x80B9u
 #define ROM_TASK_RESTARTED 0x8099u
 #define ROM_TASK_WAITING 0x80A1u
-#define ROM_TASK_START 0x80DAu
 #define ROM_TASK_RESUME 0x80E9u
 
 typedef void (*TaskWorld)(uint8_t *wram, uint32_t *seed);

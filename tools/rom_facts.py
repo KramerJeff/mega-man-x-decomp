@@ -12,7 +12,7 @@ from tools.bank_facts import write_bank_facts
 from tools.build_port import build_and_run
 from tools.emit_data import ABSOLUTE_DATA_MODES
 from tools.rom import load_rom, rom_path
-from tools.trace import ENTRY_DB, _call_targets as call_targets, successors, trace_project
+from tools.trace import ENTRY_DB, call_targets, successors, trace_project
 from tools.verify_port import MMX, ROOT, movies
 
 FOLDER = ROOT / "build" / "facts"

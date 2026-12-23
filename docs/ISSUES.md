@@ -1,85 +1,116 @@
-- 2026-12-14 [fixed] shift_build: bank $0A needs a cascade into $0B to shift; `shift_build` cascades the last byte of `spc_music_1a` into $0B (Phase 2h Task 3) (tools/shift_build.py)
-- 2026-12-14 [fixed] shift_build: bank $06 is refused until the yield refs are verified by a trace (tools/shift_build.py); 2026-12-22: `config/db_facts.yaml` proves every one, and bank $06 is no longer refused
-- 2026-12-14 [fixed] shift_build: shifted ROMs from Phases 2e and 2f have not been booted, except `build/shifted_00.sfc`, which the user booted and played through the intro stage on 2026-12-18 with no problems (build/shifted*.sfc); 2026-12-22: one ROM with a byte in every bank plays 57 movies the same as the original (rom_facts.md, "Playing a shifted ROM")
-- 2026-12-14 [fixed] hints: data_pointer_pairs has no expected bank, so a mispaired pair is undetectable (config/hints.yaml); 2026-12-22: pairs now need a `bank`, and `validate_hints` reports a bank byte that differs
-- 2026-12-14 [fixed] tests: the pair-into-asset emit test is missing (tests/test_emit.py); 2026-12-22: the test exists
-- 2026-12-14 [fixed] trace: the tracer does not filter data_pointers by mnemonic; validate_hints does (tools/trace.py); 2026-12-22: the tracer uses the same mnemonic list as `validate_hints`
-- 2026-12-14 [fixed] tools: the Lua chain scan walks every byte; the script now logs raw stack bytes and `import_db_trace.decode_frames` walks frame by frame (Phase 2g Task 3)
-- 2026-12-14 [fixed] docs: data_tables.md said the log falls back to the target sha1; the script writes `sha1 unknown` (docs/systems/data_tables.md)
-- 2026-12-14 [fixed] tools: decode_frames is tested only on synthetic stacks; the first real log should be checked for rejected lines and for callers that are pushed data rather than return addresses (tools/import_db_trace.py); 2026-12-22: 13,433 real stacks decode, and every return address is a traced instruction (rom_facts.md)
-- 2026-12-14 [fixed] shift_build: bank $06 weapon palette tables at $86:A260-$86:A551 are relative offsets; an insert inside is now refused through `offset_tables` (Phase 2g Task 5c) (config/hints.yaml)
-- 2026-12-14 [fixed] hints: the 550 generated count-1 tables came from an uncommitted script; they are now 325 `record_pointers` entries in `config/hints.yaml` (Phase 2g Task 2)
-- 2026-12-14 [fixed] tests: the suite took about 110 s, now about 65 s (tests/test_shift_build.py, tests/conftest.py)
-- 2026-12-14 [fixed] tests: shifting a bank still assembles the whole ROM, because references in other banks move with the labels; only the changed bank file is rewritten (tools/shift_build.py); 2026-12-22: closed as intended: references in other banks have to be assembled again
-- 2026-12-14 [fixed] validate_hints: a data table word that points at the exact start of another data table is accepted, in both `validate_hints` and the emitter; `camera_region_table` ($06:E4E2, 13 words) is typed. The table at $86:910B stays untyped: its interior read `lda $910C,y` would become a 23rd raw data ref (tools/validate_hints.py, tools/emit.py)
-- 2026-12-14 [fixed] shift_build: five raw data refs and the `ADC #$F1B7` base in the graphics tasks point into the $06:E3A0 moved part ($00:B171, the base `ADC #$F1B7` at $00:B175, $00:B275, $00:B284, $00:B289, $00:B395); their data bank needs the Mesen trace at task start (docs/systems/bank_06.md); 2026-12-22: the logged bank is $86; all are typed
-- 2026-12-14 [fixed] hints: 378 hitbox immediates (+$20 and $0BC8) point into bank $06 untyped; typing needs proof that D is an object slot at each store (config/hints.yaml); 2026-12-22: all 379 are typed; the tracer or the log shows an object at each store (bank_06.md)
-- 2026-12-14 [fixed] hints: about 25 other field and table-base immediates into bank $06 ($01:E84B, $01:DEDE, $02:F834 and others in docs/systems/bank_06.md) are untyped (config/hints.yaml); 2026-12-22: 22 are typed, and three groups turned out to be $7F addresses (bank_06.md)
-- 2026-12-14 [fixed] hints: pointer tables $86:8988, $86:9AB4, $86:A116, $86:A6DE and $86:8133 are untyped; counts not proved. $86:910B and $86:A03F are typed (Phase 2g Task 5b) (config/hints.yaml); 2026-12-22: all typed; each ends where its first target starts
-- 2026-12-14 [fixed] hints: $86:98C5 needs record-level work: lists end on a word with bit 0 set, words include byte-adjacent entry points ($996D/$996E, $9986/$9987) and $9AB3, the $FF before $9AB4. Phase 2i Task 4 typed the 38 ROM records in its 20 ROM lists as `record_pointers` runs (`end_byte: "$FF"`); the 80-word table itself and the range of list numbers its callers pass are still open (config/hints.yaml, docs/systems/graphics_banks.md); 2026-12-22: the 80 words are typed; words 64-79 point at the start of the next table
-- 2026-12-14 [fixed] hints: the indirect-HDMA bases $00:C2F9 `ADC #$9EA2` and $00:C32E `ADC #$9FA2` are data_pointers bank $06 (Phase 2g Task 5b) (config/hints.yaml)
-- 2026-12-14 [fixed] hints: the HDMA source $86:89B0 built from two 8-bit halves at $00:A4E6/$00:A4EB is typed with the new `data_pointer_halves` key (Phase 2g Task 5b) (config/hints.yaml)
-- 2026-12-14 [fixed] hints: the other DMA sources into bank $86 ($00:CBC0 via $86:A116, and $00:CDDB/$00:CE0E) are untyped. Of the $0505 sources, `LDA #$8000` at $00:8ACC is the second half of a DMA record split at a bank end (source $8000 of the next bank), not a pointer, and $02:F086, $07:F0DB and $07:FB2B pair with `#$7F` at $02:F090, $07:F0E5 and $07:FB35, so they are RAM addresses (Phase 2i Task 4) (config/hints.yaml, docs/systems/bank_06.md); 2026-12-22: the nine tilemap records at $06:A128 are typed; the other three sources are in $7F
-- 2026-12-17 [fixed] shift_build: the five bank $06 relative-offset structures ($86:A1D5-$A25F, $A260-$A551, $ACEE-$B9B0, $EF37-$F1B6, $F1B7-$F52D) are guarded by refusal (`offset_tables`, Phase 2g Task 5c); a relative-offset hint key that rewrites the offsets is still open, and an insert inside them still cannot be built (config/hints.yaml); 2026-12-22: new `form` on `offset_tables` writes 3,496 words as `dw target-base` in 193 of the 196 tables; an insert at a record start inside them builds correctly, other places inside stay refused
-- 2026-12-14 [fixed] tests: the bank $06 untyped-word scan is `test_real_rom_no_untyped_word_equals_a_bank_six_structure_start`, with region allow rules and six hand-listed words, each with a reason in docs/systems/bank_06.md (Phase 2g Task 5) (tests/test_shift_build.py)
-- 2026-12-17 [fixed] emit: a read inside a typed data table entry is emitted as `table+offset` instead of a raw number; `$86:910B` is typed and $00:89E1's `lda $910C,y` is `data_06910B+1` (Phase 2g Task 5b) (tools/emit_data.py)
-- 2026-12-17 [fixed] emit: a read inside a jump or code table entry, or inside a structure that a `data_pointers` target starts, is still a raw number (or its own label); only typed data tables get `table+offset` (tools/emit_data.py); 2026-12-22: it is `table+offset` for jump and code tables too; a read into a structure keeps its own label, which moves with the data
-- 2026-12-17 [fixed] hints: `$86:910B` is typed with its structural count 117 (word 0 is $91F5 = base + 234, word 117 is $2002 and not a pointer); the checked `$1F7A` writes plus $37 stay at $5D or below, but not all 25 writes were checked (docs/systems/bank_06.md); 2026-12-22: the highest text id read in all test movies is $41
-- 2026-12-17 [fixed] shift_build: at $06:8000, 799 untyped 16-bit immediates other than the 378 hitbox stores have a value in the moved part and are not sorted into pointers and constants (docs/systems/bank_06.md); 2026-12-22: all 594 were sorted (bank_06.md, "How the immediates were sorted")
-- 2026-12-17 [fixed] tests: the full suite took 87-92 s and was cut to 61-68 s in Phase 2g, but it is 72-79 s now against the 70 s target; the fix waits for the user's approval of pytest-xdist (tests/test_shift_build.py, tests/test_emit.py, tests/conftest.py); fixed 2026-12-18: pytest-xdist added (full suite about 50 s, fast loop about 20 s) and CLAUDE.md updated
-- 2026-12-17 [fixed] tests: the fast loop (`-m "not real_rom"`) takes 33-37 s against the 30 s target; about 17.6 s of it is asar runs in tests/test_emit.py, and the real fix is pytest-xdist, which waits for the user's approval (tests/test_emit.py); fixed 2026-12-18: pytest-xdist added (full suite about 50 s, fast loop about 20 s) and CLAUDE.md updated
-- 2026-12-17 [fixed] shift_build: an insert at $06:E3A0 is proved among known references by `test_real_rom_forced_shift_bank_six` (157 operands and 238 data table words grew, 0 bad, 0 unexplained, 0 missed) and the six trace-dependent references are pinned as stale; no ROM is built (Phase 2g Task 5) (tests/test_shift_build.py)
-- 2026-12-17 [fixed] validate_hints: two typed tables that share a start went unnoticed; every byte now records all its owners (data tables, record pointer words, jump and code tables) and `table_overlap` is reported when a data table byte has another owner (final fix wave) (tools/validate_hints.py)
-- 2026-12-17 [fixed] validate_hints: a data table word at a record's interior pointer word was exempt as "another table's start"; the exemption now covers only `data_tables` starts and `record_pointers` run starts (final fix wave) (tools/validate_hints.py)
-- 2026-12-17 [fixed] trace: an unterminated `record_pointers` run raised `ValueError` and crashed `validate_hints` and `check_build`; it is now a `bad_hint` stop and `validate_hints` reports `bad_record_run` (final fix wave) (tools/trace.py)
-- 2026-12-17 [fixed] validate_hints: an `offset_tables` base or end below $8000 or outside the ROM is reported as `bad_offset_table` (final fix wave) (tools/validate_hints.py)
-- 2026-12-17 [fixed] import_db_trace: `decode_frames` started with bank 0; it now starts with the bank of the resume pc (final fix wave) (tools/import_db_trace.py)
-- 2026-12-17 [fixed] tests: the raw counts test pinned only raw data refs; it now pins raw table words, raw jumps, raw indirect, tables skipped, data table words 1100 and data pointer immediates 75 (final fix wave) (tests/test_check_build.py)
-- 2026-12-17 [fixed] shift_build: the bank $05 sprite sets and palette cycle records hold relative offsets and were unguarded; they are 32 `offset_tables` entries and `shift_build` refuses an insert inside them (final fix wave) (config/hints.yaml, docs/systems/bank_05.md)
-- 2026-12-17 [fixed] tests: the offset table end test compared the hints with a hand-written copy; it now walks every structure from the ROM (final fix wave) (tests/test_shift_build.py)
-- 2026-12-17 [fixed] tests: the forced shift at $06:8000 is proved in memory among known references (817 operands, 369 data table words, 1 halves pair; 0 bad, 0 unexplained, 0 missed) with its stale set pinned (22 raw refs and $00:B175); stale raw refs must target bank $06 (final fix wave) (tests/test_shift_build.py)
-- 2026-12-17 [fixed] docs: CLAUDE.md still gives the suite as about 65 s (measured 87-92 s), describes `validate_hints` as checking only jump table hints (it checks every hint) and leaves `docs/ISSUES.md` out of Layout; the fix wave did not edit CLAUDE.md because only the user may approve that (CLAUDE.md); fixed 2026-12-18: pytest-xdist added (full suite about 50 s, fast loop about 20 s) and CLAUDE.md updated
-- 2026-12-17 [fixed] docs: a recount finds 603 untyped 16-bit immediates in all traced code with a value from $8000 to $FA43, the 378 hitbox stores included; that does not match the "799 other" figure from Task 5b, whose counting rule is not written down (docs/systems/bank_06.md); 2026-12-22: replaced by one count with a written rule (bank_06.md)
-- 2026-12-17 [fixed] docs: two of the nine unreferenced bank $05 "sprite set" starts ($A929, $B020) do not parse as sets, the data from $AFB9 runs past $B020, and "Not referenced" leaves out $05:B000-$05:B01F; the offset table entries cover them by range, not by a parsed structure (docs/systems/bank_05.md); 2026-12-22: the ranges are really seven sets, and all of them parse (bank_05.md)
-- 2026-12-17 [fixed] validate_hints: a jump table overlapping a code table, two jump tables with different starts and two code tables with different starts went unreported; every pair of owners that share a byte is now one `table_overlap` at the later start, and two jump hints for one table count as one owner (Phase 2h Task 2) (tools/validate_hints.py)
-- 2026-12-17 [fixed] stage banks: 92 words in `stage_02_layer1_chunks` (42 of $8D26-$9FB6, 50 of $03EE-$07DE) are not block numbers of level 2's 855-block table; whether the game ever draws or collides with those chunks is unproved. They do not change any structure length (docs/systems/stage_banks.md); 2026-12-22: they are never on screen; the camera limits keep them out (stage_banks.md)
-- 2026-12-17 [fixed] stage banks: the unused tails after the largest used index (7 blocks at $19:E3E0 and 7 collision bytes at $15:F414 for level 7, one block at $19:FF38 and one collision byte at $15:FBC5 for level 12, one block at $18:FE80) stay `db`; no read of them was found, but they are not proved unused at run time (docs/systems/stage_banks.md); 2026-12-22: never read in the logged movies and named by no chunk (rom_facts.md)
-- 2026-12-17 [fixed] hints: six bank $05 sprite set pointers are stored as untyped pairs of 8-bit immediates (lo/hi/value): $01:8EB5/$01:8EB9 $A597, $01:8EE8/$01:8EEC $A886, $01:8F3C/$01:8F40 $A886, $03:8C6C/$03:8C70 $AB9A, $03:9C86/$03:9C8A $AFB9, $03:A5C4/$03:A5C8 $AB50; all six pairs are now `data_pointer_halves` hints and build/shifted_05.sfc was rebuilt (Task 5d; config/hints.yaml, docs/systems/bank_05.md)
-- 2026-12-17 [fixed] shift_build: the stage bank builds for $12 and $15-$19 were checked byte by byte but not booted (docs/systems/stage_banks.md); 2026-12-22: played in the all-bank ROM
-- 2026-12-17 [fixed] shift_build: 29 hitbox pointers in banks $01, $02, $03, $07 and $08 are stored as 8-bit halves (`LDA #lo`/`STA $20`, `LDA #hi`/`STA $21`, values $BF02-$D5AF) and are untyped; scanned (29), typing waits for the hitbox proof (Phase 2i Task 7) (docs/systems/bank_06.md); 2026-12-22: typed with `data_pointer_halves`
-- 2026-12-17 [fixed] shift_build: an insert at the start of a `_b` asset part (for example `--at '$2A:8000'`, the start of `gfx_9a_b`) is accepted and writes a ROM, but the byte lands inside a compressed stream that began in the bank before, so the stream decompresses wrongly; the tool should refuse an insert at a continuation part; refused as `inside bank-crossing asset <X>` (Phase 2i Task 7) (docs/systems/graphics_banks.md)
-- 2026-12-17 [fixed] symbols: the graphics stream header table at $06:F6F7 has no name; a `record_pointers` run labels its pointer entries but not its start, so `gfx_stream_headers` would be an unplaced symbol (docs/systems/graphics_banks.md); 2026-12-22: named `gfx_stream_headers`, now that the bank assembles from typed data
-- 2026-12-17 [fixed] graphics: streams $4F, $88 and $90 are named by no traced caller (stage graphics records, graphics lists, `#$9D`); they are kept as records of the table but whether the game ever loads them is unproved (docs/systems/graphics_banks.md); 2026-12-22: never loaded in the logged movies (rom_facts.md)
-- 2026-12-17 [fixed] graphics: the untraced long entries `JSR decompress_task_start`/`RTL` at $00:B238 and `JSR $B15B`/`RTL` at $00:B157, and eight `STX`/`STY $98` byte pairs in untraced `db` runs of banks $01-$07, are not proved unreachable; no `JSL` to the two entries exists in banks $00-$08 (docs/systems/graphics_banks.md); 2026-12-22: they never ran in the logged movies (rom_facts.md)
-- 2026-12-17 [fixed] hints: the bank $05 sprite set frame entries with a ROM bank ($AD, $AE, $AF, $8C) get `$7F:8000` + 2 × (+$10) added to their source word at run time; the evidence says the slot is 0 for those objects, but it is not proved, so the entries are untyped and block $2D, $2E and $2F below $A000; `shift_build` refuses those ranges (Phase 2i Task 8) (docs/systems/graphics_banks.md); 2026-12-22: the added value is 0 for every one the game loaded; 311 entries are typed, and $2D and $2F now shift ($2E is full)
-- 2026-12-17 [fixed] shift_build: bank $2B has its 10,976 free $FF bytes at the start ($2B:8000-$2B:AADF) and data to $2B:FFFF; `shift_build` only removes trailing padding, so an insert at $2B:AAE0 is refused (pinned by `test_real_rom_bank_2b_has_no_usable_free_byte`) and one at $2B:8000 moves nothing; $2B is not in `GRAPHICS_BANKS` (tools/shift_build.py, docs/systems/graphics_banks.md); 2026-12-22: `shift_build` now removes a free $FF byte at the bank start when there is none at the end, and the data before the insert moves down by one; an insert at $2B:AAE0 moves nothing and is still refused
-- 2026-12-17 [fixed] shift_build: `_trim_end_padding` accepted a trailing run of 16 or more `$00` bytes as padding; bank $2E ends with 18 `$00` bytes of tile data, and `--at '$2E:8000'` removed one of them. The trim now refuses a byte inside an asset, a DMA record range or a refused range, and $2D, $2E and $2F:8000-$2F:9FFF are refused without `--force` (Phase 2i Task 8) (tools/shift_build.py, docs/systems/graphics_banks.md)
-- 2026-12-17 [fixed] sprites: the animation structure at $AF:AEE3 (65 offsets, three one-step loops, up to $AF:AF73) is named by no entry of `sprite_anim_table`; no other reference to it was found (docs/systems/sprite_banks.md); 2026-12-22: never read in the logged movies (rom_facts.md)
-- 2026-12-17 [fixed] sprites: `$86:98C5` list 16 ($86:99C9) copies $AF:E000-$AF:E7FF, which is inside the animation structures, to VRAM $5800; it is probably unused, but no caller range proves it (docs/systems/graphics_banks.md); 2026-12-22: never read in the logged movies (rom_facts.md)
-- 2026-12-17 [fixed] sprites: the count 176 of `metasprite_table` and `sprite_anim_table` rests on the table shape; the immediate stores to +$16 stay at $AD or below except `#$FF` at $02:AFF4 (a timer), and 19 non-immediate stores to $16 were not bounded (docs/systems/sprite_banks.md); 2026-12-22: the highest entries read are $AE and $AD (rom_facts.md)
-- 2026-12-17 [fixed] tile banks: $2C:DC20-$2C:DC9F (128 `$00` bytes) has no reference found; it is left as `db` (docs/systems/graphics_banks.md); 2026-12-22: never read in the logged movies (rom_facts.md)
-- 2026-12-17 [fixed] tests: the full suite takes about 89-98 s (target 70 s) and `check_build` about 8.7 s; Phase 2i Task 4b already put bisect into `emit._check_assets` and `data_lines`. The time left is the real-ROM shift builds; whether to add pytest-xdist is waiting on the user (tools/emit.py, tests/test_shift_build.py); fixed 2026-12-18: pytest-xdist added (full suite about 50 s, fast loop about 20 s) and CLAUDE.md updated
-- 2026-12-17 [fixed] tests: `test_real_rom_every_offset_table_refuses_an_insert_after_its_base` and `test_real_rom_offset_table_ends_are_walked_from_the_rom` know only the bank $05 and $06 structures; they need a walker for the 158 bank $2F animation structures (rule in docs/systems/sprite_banks.md, "Walking the structures") (tests/test_shift_build.py); 2026-12-22: `_sprite_animation_offset_ends` walks the 158 structures, and the test checks all 196 tables
-- 2026-12-17 [fixed] sound: the 165 sound effect pointers at $1C02 and the 384 music track pointers at $0DB0 are proved but stay `records` bytes: typing them as `pointers` cuts the sequence and music payloads into 549 track assets and costs about 2.7 s per `check_build` (asar incbins and the `assets.yaml` load), over the 1 s limit. A typed pointer into a `split` that does not cut it, or a faster asset path, would let them be typed (Phase 2i Task 6; config/spc.yaml, docs/systems/sound.md); 2026-12-22: typed with the new `tracks` and `sequences` layout kinds, written as `db` lines, so no asset is added and the build is no slower
-- 2026-12-17 [fixed] sound: the 1,320 big-endian channel pointers in the 165 sound effect sequence headers (priority byte, then eight pointers) and the sound-RAM addresses in track opcodes $0E-$15 and $16 are not typed; they need a walk of every track with the argument lengths in docs/systems/sound.md, "Track bytes" (Phase 2i Task 6; docs/systems/sound.md); 2026-12-22: typed, together with 1,014 addresses inside tracks (`tools/spc_track.py`)
-- 2026-12-17 [fixed] sound: the driver table at $0C51 and commands $F5, $F6 and $FC-$FF are not explained; the meanings given for track opcodes are what each handler stores, not proved effects (docs/systems/sound.md); 2026-12-22: the $0C51 table is the volume and pan curve, and every command is written up with its effect in sound.md, "Fades" and "Volume and pan tables"
-- 2026-12-17 [fixed] tests: `test_real_rom_shift_bank_0a_cascades_into_0b` reads `assets/spc_music_1a_a.bin`, which Phase 2i Task 6 no longer writes (the crossing piece is now `spc_music_1a_part_0dc0_a`, $0A:FF19, 231 bytes); it passes only on a work tree that still holds the old file (tests/test_shift_build.py)
-- 2026-12-17 [fixed] shift_build: banks $2D and $2E and `$2F:8000`-`$2F:9FFF` built wrong ROMs (untyped bank $05 sprite set entries name their tiles); `REFUSED_RANGES` refuses them before tracing unless `--force` (Phase 2i Task 8) (tools/shift_build.py)
-- 2026-12-17 [fixed] shift_build: an insert inside a metasprite frame in $0D-$11 (for example `$0D:AA58`) was accepted and split the frame; `mark_checker` now refuses it (`inside metasprite frame`) and accepts a frame start, a list start and the end padding (Phase 2i Task 8) (tools/emit.py)
-- 2026-12-17 [fixed] shift_build: the `_b` part refusal fired for a `_b` asset at any address; it now needs a bank start (Phase 2i Task 8) (tools/emit.py)
-- 2026-12-17 [fixed] shift_build: a cascade chain did not look at offset tables over the trimmed byte of its last bank; `tail_table_refusal` does, and a chain test pins an offset table at a middle bank start as allowed (Phase 2i Task 8) (tools/shift_build.py)
-- 2026-12-17 [fixed] shift_build: the single-bank path never runs `tail_table_refusal`, so it checks offset tables only at the insert point; a table that starts after the insert and spans the trimmed byte is not refused. Only the cascade path runs it. No such table exists in the ROM today (tools/shift_build.py); 2026-12-22: it now checks the trimmed byte too
-- 2026-12-17 [fixed] tests: the 29 hitbox half pairs are pinned as a dict from the `LDA #lo` address to the combined value, each lo paired with the nearest following hi and each hi used once (Phase 2i Task 8) (tests/test_shift_build.py)
-- 2026-12-17 [fixed] shift_build: the 24 graphics, sprite and tile ROMs (`build/shifted_0D.sfc` to `build/shifted_11.sfc`, `build/shifted_1A.sfc` to `build/shifted_2A.sfc`, `build/shifted_2C.sfc`, `build/shifted_2F.sfc`) are checked byte by byte but not booted (README, "Relocation check"); 2026-12-22: bank $0D-$11, $1A, $2C, $2D and $2F inserts are in the all-bank ROM that plays the same; the $1A insert moves the whole chain up to $2A
-- 2026-12-17 [fixed] shift_build: `dma_record_ranges` covers the runs of `record_pointers` hints that end on a terminator; the 19 `$86:9AB4` records (row length, row count) are covered only by their assets (tools/shift_build.py); 2026-12-22: it covers the 19 tilemap records too
-- 2026-12-18 [fixed] emit: an indexed operand is named by its base address only, so reads of `wram_weapon_energy` indexed by weapon × 2 or level × 2 whose base is $1F85 or $1F86 print as `wram_sub_tanks+2,x` and `wram_sub_tanks+3,x`; the `indexed_bases` hint fixed 13 of the 20 sites on 2026-12-18 (proofs in `docs/systems/ram_map.md`, "Indexed names"), and 7 are left because the index is not shown to be at least 2: $01:E0A9, $01:E0CE, $00:D94E, $00:D95E, $00:D9A4, $00:D9AB and $04:AAE6 (tools/emit.py, config/hints.yaml); 2026-12-22: all 20 sites are named through `indexed_bases` (ram_map.md, "Indexed names")
-- 2026-12-18 [fixed] emit: indexed struct fields read through X are left numeric in three forms: absolute below $0100 with `,x`, and struct-mode `direct_x`/`direct_y` where X is an arbitrary offset (for example `cmp.b OBJ_ACTIVE,x` at bank_01 about line 15859 and bank_03 about line 16356 after `lda.w $0BA8,x; tax`, and 5 `OBJ_SPRITE_SET,y` in bank_02; about 7 operands); the next tool task should cover all three forms together (tools/emit.py); 2026-12-22: fields that hold a slot and routines that return one now feed the index tracker (230 to 2,049 named operands), and an array field read with an index is named; the reads left as numbers use an offset the ROM picks at run time
-- 2026-12-18 [fixed] symbols: SRAM ($70:xxxx) operands have no names (tools/symbols.py, tools/emit.py); fixed 2026-12-18: `ram.txt` takes $70:0000-$7D:7FFF, and the four copy check probes are `sram_copy_check_player_damage`, `_player_update`, `_player_state` and `_spawn_1928` (`docs/systems/objects.md`, "Copy check")
-- 2026-12-18 [fixed] trace: a callee that drops its return address and returns to its caller's caller is not modelled for the direct page, the same gap as the data bank summaries (tools/trace.py); 2026-12-22: both trackers follow such a callee with its caller's stack; 11 callees do it, and no name or bank changed
-- 2026-12-18 [fixed] symbols: `wram_armor_parts_data` ($0C30-$0C37) overlapped player bytes +$88-+$8F and +$8A was read as a hit-immune test; wave 17 split it into `wram_player_contact_immune` ($0C30), `wram_player_shot_invulnerable` ($0C31), `wram_player_hit_immune` ($0C32) and `wram_player_hadouken_count` ($0C35), with the matching `PLAYER_*` fields (Phase 3c Task 3, `player.md`) (symbols/ram.txt)
-- 2026-12-18 [fixed] emit: object field names print in handlers that reuse the bytes for something else (`docs/systems/objects.md`, "Slot fields"); a later phase needs per-list structs or per-handler overrides (tools/emit.py, config/structs.yaml). Wave 17 found `OBJ_SPAWN_FLAG_ADDR` (+$0C) reused as a parent slot by `enemy_type_38`, bank $03 enemy shots and player shots, and `obj_1928_type_2c`, as a tile patch number by `obj_1d08_type_1b`, and as a floor Y by `obj_1928_type_2b`; these still print `OBJ_SPAWN_FLAG_ADDR` (`docs/systems/enemies.md`, "Variants"); 2026-12-22: every handler that reuses +$0C has a variant (`docs/systems/enemies.md`, "Variants")
-- 2026-12-18 [fixed] trace: stack pushes of A, X, Y and D now carry their register and width, and a `PLP` that restores the flags pushed after them lets a `PLX`/`PLY`/`PLA` decoded at another width pull what was pushed; 47 `direct_pages` and 16 `index_registers` hints that only worked around the shared `terrain_probe_tile` tail are gone (Phase 3c Task 2; tools/trace.py, `docs/systems/collision.md`, "Hints")
-- 2026-12-18 [fixed] docs: some `enemies.md` rows for banks $07 and $08 describe behaviour from the helpers each handler calls, not a full trace of its states; a later wave should trace them (`docs/systems/enemies.md`); 2026-12-22: all 92 rows, and the two $0C98 rows, checked against every state; 25 rows had wrong claims and were fixed
-- 2026-12-19 [fixed] name_queue: `code_019F8A`, `code_019FB2` and `code_01A18C` stay in the bank $01 queue because the stale calls of $1D08 type $0A make them routine starts, though none is a real entry (`objects.md`, "Broken calls in $1D08 type $0A"); the queue has no way to skip them (tools/name_queue.py); 2026-12-22: new `not_routines` hint key lists them
-- 2026-12-19 [fixed] docs: the wave 19 rows in `enemies.md` ("Banks $01 and $02") describe each handler from its first states and the helpers it calls; the jump-table states of every handler stay `code_` labels and were not each traced (`docs/systems/enemies.md`); 2026-12-22: all 97 rows checked against every state; 35 rows had wrong claims and were fixed
-- 2026-12-19 [fixed] names: wave 19 left RAM bytes the bank $01/$02 handlers share without names: $1F2C (the two window bits that `obj_1d08_type_01`, `enemy_type_21` and `enemy_type_37` take), $1E5E/$1E60/$1E68/$1E6E (area limits written by doors and $1D08 types $0E and $13) and $1F3F (the enemy type $4B table of `enemy_28_spawn_enemies_4b`); wave 21 named the two `boss_launch_octopus` helpers `launch_octopus_spawn_torpedoes` ($01:CA55) and `launch_octopus_tick_phase_timer` ($01:CAB7) (symbols/ram.txt); 2026-12-22: `wram_window_flags`, `wram_object_shared_flags` and four `wram_camera_target_...` names
+# Issues
+
+Add a new problem under "Open" as `- DATE area: what is wrong (file)`. When it is fixed, move it to "Fixed" and say in one line what fixed it.
+
+## Open
+
+These were found on 2026-12-23 by checking the finished phase plans against the repo.
+
+- 2026-12-23 port: no full run of the game, played from start to finish, has been recorded with `mmx.exe --record` and checked with `--verify`. The 99 movies that match use pokes to pick stages, refill health and end stages. This is the last step of Phase 4 (`docs/systems/c_port.md`, "Whole game").
+- 2026-12-23 trace: the plan asked for zero stops and zero conflicts. `docs/COVERAGE.md` lists 4 stops ($00:80E6 indirect, $00:80F4 `plp_unknown`, $01:A274 and $01:A290 overlap) and 560 conflicts. All are explained (the scheduler, and stale calls in $1D08 type $0A; the conflicts are joins that decode the same), but none is modelled away (tools/trace.py).
+- 2026-12-23 names: ordinary enemies, items and effects keep list-and-type names (`enemy_type_2f`, `asm/enemies/type_2f.asm`). Only the eight Maverick bosses have real names. The Phase 4 notes identify many enemies, so they could be renamed with `rename_symbols` (`docs/systems/enemies.md`, "Names").
+- 2026-12-23 names: 4,367 of 12,068 labels are named. The rest are branch targets and data labels with generated names. Every real routine is named (README, "Status").
+- 2026-12-23 objects: the latent crash in item type 9 (a `BRK` at $02:E9A4 when the hitbox test at $02:E999 reports a hit) has not been shown reachable or unreachable in the real game (`docs/systems/objects.md`, "Latent crash in item type 9").
+
+## Fixed
+
+One line each: the problem, then the fix. Dates are when the problem was logged.
+
+### shift_build
+
+- 2026-12-14 Bank $0A had no free byte. `shift_build` cascades the last byte of `spc_music_1a` into $0B.
+- 2026-12-14 Bank $06 was refused until its yield-dependent refs were verified. `config/db_facts.yaml` proves every one.
+- 2026-12-14 Shifted ROMs were not booted. One ROM with a byte in every bank plays 57 movies the same as the original (`rom_facts.md`, "Playing a shifted ROM").
+- 2026-12-14 The bank $06 weapon palette tables at $86:A260-$86:A551 hold relative offsets. Guarded by `offset_tables`.
+- 2026-12-14 Five raw data refs and `ADC #$F1B7` in the graphics tasks pointed into moved bank $06 data. The logged bank is $86; all are typed.
+- 2026-12-17 The five bank $06 relative-offset structures could only be refused. `form` on `offset_tables` writes 3,496 words as `dw target-base`; an insert at a record start builds.
+- 2026-12-17 An insert at $06:E3A0 was unproved. `test_real_rom_forced_shift_bank_six` proves it among known references.
+- 2026-12-17 The bank $05 sprite sets and palette cycle records hold relative offsets and were unguarded. They are 32 `offset_tables` entries.
+- 2026-12-17 At $06:8000, 799 untyped 16-bit immediates were not sorted into pointers and constants. All 594 are sorted (`bank_06.md`, "How the immediates were sorted").
+- 2026-12-17 The stage bank builds for $12 and $15-$19 were not booted. Played in the all-bank ROM.
+- 2026-12-17 29 hitbox pointers stored as 8-bit halves were untyped. Typed with `data_pointer_halves`.
+- 2026-12-17 An insert at the start of a `_b` asset part broke a compressed stream. Refused as `inside bank-crossing asset <X>`; the refusal needs a bank start.
+- 2026-12-17 Bank $2B has its free bytes at the start. `shift_build` removes a free $FF byte at the bank start when there is none at the end.
+- 2026-12-17 The end trim took a `$00` byte of tile data in bank $2E. The trim refuses a byte inside an asset or a DMA record range.
+- 2026-12-17 Banks $2D, $2E and $2F:8000-$2F:9FFF built wrong ROMs (untyped bank $05 sprite set entries). 311 entries are typed; $2D and $2F shift, $2E is full.
+- 2026-12-17 An insert inside a metasprite frame in $0D-$11 split the frame. `mark_checker` refuses it.
+- 2026-12-17 A cascade chain did not look at offset tables over the trimmed byte of its last bank. `tail_table_refusal` does, and the single-bank path runs it too.
+- 2026-12-17 The 24 graphics, sprite and tile ROMs were not booted. Their inserts are in the all-bank ROM that plays the same.
+- 2026-12-17 `dma_record_ranges` missed the 19 `$86:9AB4` tilemap records. It covers them.
+
+### Hints and typing
+
+- 2026-12-14 `data_pointer_pairs` had no expected bank. Pairs need a `bank`, and `validate_hints` reports a bank byte that differs.
+- 2026-12-14 The 550 generated one-word tables came from an uncommitted script. They are 325 `record_pointers` entries.
+- 2026-12-14 378 hitbox immediates into bank $06 were untyped. All 379 are typed; the tracer or the log shows an object at each store (`bank_06.md`).
+- 2026-12-14 About 25 other field and table-base immediates into bank $06 were untyped. 22 are typed; three groups are $7F addresses.
+- 2026-12-14 Pointer tables $86:8988, $86:9AB4, $86:A116, $86:A6DE and $86:8133 were untyped. All typed; each ends where its first target starts.
+- 2026-12-14 `$86:98C5` needed record-level work. Its 38 ROM records are `record_pointers` runs and its 80 words are typed.
+- 2026-12-14 The indirect-HDMA bases at $00:C2F9 and $00:C32E were untyped. They are `data_pointers`.
+- 2026-12-14 The HDMA source $86:89B0 is built from two 8-bit halves. Typed with the new `data_pointer_halves` key.
+- 2026-12-14 Other DMA sources into bank $86 were untyped. The nine tilemap records at $06:A128 are typed; the other sources are in $7F or are a split record.
+- 2026-12-17 The count 117 of `$86:910B` was not fully checked. The highest text id read in all test movies is $41.
+- 2026-12-17 Six bank $05 sprite set pointers were stored as untyped 8-bit pairs. They are `data_pointer_halves` hints.
+- 2026-12-17 Bank $05 sprite set frame entries with a ROM bank were untyped. The value added at run time is 0 for every one the game loaded; 311 entries are typed.
+- 2026-12-17 The graphics stream header table at $06:F6F7 had no name. It is `gfx_stream_headers`.
+
+### validate_hints and trace
+
+- 2026-12-14 The tracer did not filter `data_pointers` by mnemonic. It uses the same list as `validate_hints`.
+- 2026-12-14 A data table word that points at the start of another data table was refused. It is accepted; `camera_region_table` is typed.
+- 2026-12-17 Two typed tables that share a start went unnoticed. Every byte records all its owners and `table_overlap` is reported, for every pair of table kinds.
+- 2026-12-17 A data table word at a record's interior pointer word was exempt. The exemption covers only `data_tables` starts and `record_pointers` run starts.
+- 2026-12-17 An unterminated `record_pointers` run crashed the tools. It is a `bad_hint` stop, reported as `bad_record_run`.
+- 2026-12-17 An `offset_tables` base or end outside the ROM was not reported. It is `bad_offset_table`.
+- 2026-12-18 A callee that returns to its caller's caller was not modelled. Both trackers follow it; 11 callees do it.
+- 2026-12-18 A pull decoded at another width lost what was pushed. Pushes carry their register and width; 47 `direct_pages` and 16 `index_registers` workaround hints are gone.
+- 2026-12-19 `code_019F8A`, `code_019FB2` and `code_01A18C` stayed in `name_queue`. The new `not_routines` hint key lists them.
+
+### Emit and symbols
+
+- 2026-12-17 A read inside a typed data table entry was a raw number. It is `table+offset`, for jump and code tables too.
+- 2026-12-18 Indexed reads of `wram_weapon_energy` printed as `wram_sub_tanks+2,x`. All 20 sites are named through `indexed_bases` (`ram_map.md`, "Indexed names").
+- 2026-12-18 Struct fields read through X were left as numbers. Fields that hold a slot and routines that return one feed the index tracker (230 to 2,049 named operands).
+- 2026-12-18 SRAM operands had no names. `ram.txt` takes $70:0000-$7D:7FFF; the four copy check probes are named.
+- 2026-12-18 `wram_armor_parts_data` overlapped player bytes. Split into four `wram_player_*` names with matching `PLAYER_*` fields.
+- 2026-12-18 Object field names printed in handlers that reuse the bytes. Every handler that reuses +$0C has a variant (`enemies.md`, "Variants").
+- 2026-12-19 RAM bytes shared by bank $01 and $02 handlers had no names. Named `wram_window_flags`, `wram_object_shared_flags` and four `wram_camera_target_...`.
+
+### Data questions settled by the log
+
+All answered by `rom_facts.md`, "Settled with the log", unless another note is named.
+
+- 2026-12-17 92 words in `stage_02_layer1_chunks` are not block numbers. They are never on screen (`stage_banks.md`).
+- 2026-12-17 Unused tails after the largest used block and collision index. Never read, and named by no chunk.
+- 2026-12-17 Streams $4F, $88 and $90 have no traced caller. Never loaded.
+- 2026-12-17 Untraced long entries at $00:B157 and $00:B238. They never ran.
+- 2026-12-17 The animation structure at $AF:AEE3 is named by no table entry. Never read.
+- 2026-12-17 `$86:98C5` list 16 copies $AF:E000-$AF:E7FF to VRAM. Never read.
+- 2026-12-17 The count 176 of `metasprite_table` and `sprite_anim_table` rested on the table shape. The highest entries read are $AE and $AD.
+- 2026-12-17 $2C:DC20-$2C:DC9F has no reference. Never read.
+
+### Sound
+
+- 2026-12-17 The 165 sound effect pointers and 384 music track pointers stayed bytes. Typed with the `tracks` and `sequences` layout kinds, with no extra asset.
+- 2026-12-17 The 1,320 channel pointers in sound effect headers and the addresses in track opcodes were untyped. Typed, with 1,014 addresses inside tracks (`tools/spc_track.py`).
+- 2026-12-17 The driver table at $0C51 and commands $F5, $F6 and $FC-$FF were not explained. Written up in `sound.md`, "Fades" and "Volume and pan tables".
+
+### Tools, tests and docs
+
+- 2026-12-14 The Lua chain scan walked every byte. The script logs raw stack bytes and `import_db_trace.decode_frames` walks frame by frame.
+- 2026-12-14 `decode_frames` was tested only on synthetic stacks. 13,433 real stacks decode, and every return address is a traced instruction.
+- 2026-12-17 `decode_frames` started with bank 0. It starts with the bank of the resume pc.
+- 2026-12-14 The pair-into-asset emit test was missing. It exists.
+- 2026-12-14, 2026-12-17 The suite was slow (up to 110 s). pytest-xdist added: full suite about 50 s, fast loop about 20 s.
+- 2026-12-14 Shifting one bank assembles the whole ROM. Closed as intended: references in other banks have to be assembled again.
+- 2026-12-14 The bank $06 untyped-word scan was missing. It is `test_real_rom_no_untyped_word_equals_a_bank_six_structure_start`.
+- 2026-12-17 The raw counts test pinned only raw data refs. It pins the other counts too.
+- 2026-12-17 The offset table end test compared hints with a hand-written copy. It walks every structure from the ROM, all 196 tables, the 158 bank $2F animation structures included.
+- 2026-12-17 The forced shift at $06:8000 was unproved. It is proved in memory among known references.
+- 2026-12-17 `test_real_rom_shift_bank_0a_cascades_into_0b` read an asset file that is no longer written. Fixed.
+- 2026-12-17 The 29 hitbox half pairs were not pinned. They are pinned by value.
+- 2026-12-14 `data_tables.md` said the log falls back to the target sha1. The script writes `sha1 unknown`.
+- 2026-12-17 CLAUDE.md gave stale suite times and left out `docs/ISSUES.md`. Updated.
+- 2026-12-17 Two counts of untyped immediates did not agree. Replaced by one count with a written rule (`bank_06.md`).
+- 2026-12-17 Two bank $05 "sprite set" starts did not parse. The ranges are seven sets, and all parse (`bank_05.md`).
+- 2026-12-18, 2026-12-19 Some `enemies.md` rows described behaviour from helpers only. All 191 rows were checked against every state; 60 had wrong claims and were fixed.

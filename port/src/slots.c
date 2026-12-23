@@ -20,7 +20,7 @@ static void find_free_slot(MmxState *s, uint16_t base, uint16_t stride, uint16_t
         if (x >= end) {
             s->x = x;
             s->m8 = true;
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+            set_a8(s, 0x01u);
             s->z = false;
             s->n = false;
             return;

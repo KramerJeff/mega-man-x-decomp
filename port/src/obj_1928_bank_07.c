@@ -5,7 +5,7 @@ static void obj_1928_2e_spawn_child(MmxState *s, uint8_t param) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x2Eu);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), mmx_wram_r8(s, WRAM_SCRATCH + 0u));
         mmx_dp_w16(s, OBJ_SPAWN_FLAG_ADDR, slot);
@@ -267,7 +267,7 @@ void obj_1928_type_34(MmxState *s) {
         mmx_dp_w8(s, OBJ_PARAM, 0x00u);
         mmx_dp_w8(s, OBJ_ANIM, 0x75u);
         uint8_t flip = (uint8_t)(mmx_wram_r8(s, (uint32_t)(parent + OBJ_ATTR)) & 0x40u);
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | flip));
+        dp_set_bits(s, OBJ_ATTR, flip);
         mmx_dp_w16(s, OBJ_X_SPEED, flip ? 0xFFF0u : 0x0010u);
         mmx_dp_w16(s, OBJ_Y_POS, mmx_wram_r16(s, (uint32_t)(parent + OBJ_Y_POS)));
     }
@@ -310,7 +310,7 @@ void obj_1928_type_36(MmxState *s) {
         mmx_dp_w8(s, OBJ_ATTR, attr);
         mmx_dp_w8(s, OBJ_SPRITE_LIST, (uint8_t)(mmx_rom_r8(s, s->db, (uint16_t)(0xE39Fu + y)) & 0x0Fu));
         mmx_dp_w8(s, OBJ_ANIM, mmx_rom_r8(s, s->db, (uint16_t)(0xE39Du + y)));
-        s->a = (uint16_t)((s->a & 0xFF00u) | mmx_rom_r8(s, s->db, (uint16_t)(0xE39Eu + y)));
+        set_a8(s, mmx_rom_r8(s, s->db, (uint16_t)(0xE39Eu + y)));
         object_anim_start(s);
         return;
     }
@@ -325,7 +325,7 @@ void obj_1928_38_spawn_spark(MmxState *s) {
         return;
     }
     uint16_t slot = s->x;
-    mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+    wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x39u);
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_SPAWN_FLAG_ADDR), 0x01u);
     mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), 0x80u);
@@ -414,7 +414,7 @@ void obj_1928_type_39(MmxState *s) {
         object_anim_start(s);
         if (p & 0x80u) {
             if (mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR) != 0u) {
-                mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+                dp_set_bits(s, OBJ_ATTR, 0x40u);
                 mmx_dp_w16(s, OBJ_X_SPEED, 0xFF40u);
             } else {
                 mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x40u));
@@ -474,7 +474,7 @@ void obj_1928_3a_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_X_ACCEL, 0x00u);
     mmx_dp_w8(s, OBJ_ATTR, 0x00u);
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x00u);
-    mmx_dp_w8(s, 0x10u, (uint8_t)(mmx_dp_r8(s, 0x10u) + 1u));
+    dp_inc8(s, 0x10u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x17u);
     mmx_dp_w8(s, 0x03u, 0x00u);
     uint8_t x = mmx_dp_r8(s, OBJ_PARAM);
@@ -559,7 +559,7 @@ void obj_1928_3a_state_fade_out(MmxState *s) {
 
 void obj_1928_3a_state_hold(MmxState *s) {
     if (mmx_dp_r8(s, 0x10u) == 0u) {
-        mmx_dp_w8(s, OBJ_GRAVITY, (uint8_t)(mmx_dp_r8(s, OBJ_GRAVITY) - 1u));
+        dp_dec8(s, OBJ_GRAVITY);
     }
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     if ((int16_t)(px - mmx_dp_r16(s, OBJ_X_SPEED)) >= 0 && (int16_t)(px - mmx_dp_r16(s, OBJ_Y_SPEED)) < 0) {

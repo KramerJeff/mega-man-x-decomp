@@ -128,7 +128,7 @@ static bool oam_draw_list_range(MmxState *s, uint8_t count_dp, uint16_t list_add
         if (oam_draw_object_core(s)) {
             return true;
         }
-        mmx_dp_w8(s, 0x0Eu, (uint8_t)(mmx_dp_r8(s, 0x0Eu) + 1u));
+        dp_inc8(s, 0x0Eu);
     }
     return false;
 }

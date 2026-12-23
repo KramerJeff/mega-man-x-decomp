@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from tools.rom import fmt_addr, load_rom, parse_snes_addr, pc_to_snes, rom_path, snes_to_pc, verify_rom
+from tools.rom import ROOT, fmt_addr, load_rom, parse_snes_addr, pc_to_snes, rom_path, snes_to_pc, verify_rom
 
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -140,7 +140,7 @@ def rewrite_from_spc(spc_path, assets_path, rom=None, table=None):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     if "--from-spc" in argv:
         from tools.symbols import load_symbols
 

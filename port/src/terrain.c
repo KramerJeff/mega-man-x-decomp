@@ -276,7 +276,7 @@ void terrain_wall_probe(MmxState *s) {
     uint16_t obj = s->x;
     mmx_dp_w16(s, 0x10u, mmx_wram_r16(s, obj + OBJ_X_POS));
     mmx_dp_w16(s, 0x12u, mmx_wram_r16(s, obj + OBJ_Y_POS));
-    uint8_t tile = (uint8_t)(s->a & 0xFFu);
+    uint8_t tile = get_a8(s);
     mmx_wram_w8(s, obj + OBJ_WALL_TILE, tile);
     mmx_dp_w16(s, 0x2Cu, obj);
 
@@ -440,7 +440,7 @@ void terrain_ceiling_probe(MmxState *s) {
     terrain_probe_tile(s);
     mmx_dp_w16(s, 0x10u, mmx_wram_r16(s, obj + OBJ_X_POS));
     mmx_dp_w16(s, 0x12u, mmx_wram_r16(s, obj + OBJ_Y_POS));
-    uint8_t tile = (uint8_t)(s->a & 0xFFu);
+    uint8_t tile = get_a8(s);
     mmx_wram_w8(s, obj + OBJ_VERTICAL_TILE, tile);
     mmx_dp_w16(s, 0x2Cu, obj);
 
@@ -685,7 +685,7 @@ void terrain_floor_reprobe_above(MmxState *s) {
     mmx_wram_w16(s, obj + OBJ_Y_POS, (uint16_t)(mmx_wram_r16(s, obj + OBJ_Y_POS) + snap - 0x0010u));
     mmx_dp_w8(s, 0x1Au, mmx_dp_r8(s, 0x18u));
     terrain_probe_tile(s);
-    uint8_t tile = (uint8_t)(s->a & 0xFFu);
+    uint8_t tile = get_a8(s);
     mmx_wram_w8(s, obj + OBJ_VERTICAL_TILE, tile);
     mmx_dp_w8(s, 0x18u, tile);
     mmx_dp_w16(s, 0x28u, (uint16_t)((tile & 0x3Fu) << 1));
@@ -836,7 +836,7 @@ void terrain_floor_probe(MmxState *s) {
     uint8_t snap = (uint8_t)(mmx_dp_r8(s, WRAM_SCRATCH + 8u) & 0x7Fu);
     mmx_wram_w8(s, obj + OBJ_PROBE_Y, (uint8_t)(snap + saved_py));
     terrain_probe_tile(s);
-    uint8_t tile = (uint8_t)(s->a & 0xFFu);
+    uint8_t tile = get_a8(s);
     mmx_wram_w8(s, obj + OBJ_VERTICAL_TILE, tile);
     mmx_dp_w8(s, 0x18u, tile);
     mmx_dp_w16(s, 0x28u, (uint16_t)((tile & 0x3Fu) << 1));

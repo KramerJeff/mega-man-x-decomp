@@ -2,7 +2,7 @@ import pytest
 import yaml
 
 from tools.import_cdl import CdlByte, cdl_to_entries, merge_into_hints, read_cdl
-from tools.trace import Entry, load_hints
+from tools.hints import Entry, load_hints
 
 CODE, DATA, JUMP, SUB, X8, M8 = 0x01, 0x02, 0x04, 0x08, 0x10, 0x20
 

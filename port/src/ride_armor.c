@@ -7,7 +7,7 @@ static void armor_spawn_debris_loop(MmxState *s, uint16_t count) {
             break;
         }
         uint16_t x = s->x;
-        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        wram_inc8(s, x);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x2Bu);
         uint8_t p = mmx_wram_r8(s, WRAM_SCRATCH);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), p);
@@ -34,7 +34,7 @@ void armor_spawn_small_debris(MmxState *s) {
 }
 
 void armor_spawn_wreck_debris(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x21u);
+    set_a8(s, 0x21u);
     apu_queue_sound_at_object_long(s);
     mmx_wram_w8(s, WRAM_SCRATCH, 0x08u);
     armor_spawn_debris_loop(s, 9u);
@@ -47,7 +47,7 @@ void armor_spawn_large_debris(MmxState *s) {
             break;
         }
         uint16_t x = s->x;
-        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        wram_inc8(s, x);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x2Bu);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), (uint8_t)(((uint8_t)y & 0x03u) + 0x0Eu));
         mmx_wram_w8(s, (uint16_t)(x + 0x11u), mmx_dp_r8(s, OBJ_ATTR));
@@ -66,11 +66,11 @@ void armor_spawn_large_debris(MmxState *s) {
 }
 
 void armor_spawn_obj_1928_2c(MmxState *s) {
-    mmx_wram_w8(s, WRAM_SCRATCH, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t x = s->x;
-        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        wram_inc8(s, x);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x2Cu);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), mmx_wram_r8(s, WRAM_SCRATCH));
         mmx_wram_w8(s, (uint16_t)(x + 0x11u), (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | mmx_dp_r8(s, ARMOR_FACING)));
@@ -84,7 +84,7 @@ void armor_spawn_obj_1928_10(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t x = s->x;
-        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        wram_inc8(s, x);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x10u);
         mmx_wram_w8(s, (uint16_t)(x + 0x11u), (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | mmx_dp_r8(s, ARMOR_FACING)));
         mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), 0x0Bu);
@@ -119,7 +119,7 @@ void armor_spawn_effect_pair(MmxState *s) {
             break;
         }
         uint16_t x = s->x;
-        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        wram_inc8(s, x);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x09u);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), 0u);
         mmx_wram_w16(s, (uint16_t)(x + 0x08u), (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0020u));
@@ -144,8 +144,8 @@ void armor_spawn_effect_trail(MmxState *s) {
         obj_list_1928_find_free(s);
         if (s->z) {
             uint16_t x = s->x;
-            mmx_dp_w8(s, ARMOR_EFFECT_COUNT, (uint8_t)(mmx_dp_r8(s, ARMOR_EFFECT_COUNT) + 1u));
-            mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+            dp_inc8(s, ARMOR_EFFECT_COUNT);
+            wram_inc8(s, x);
             mmx_wram_w8(s, (uint16_t)(x + 0x0Au), 0x09u);
             mmx_wram_w8(s, (uint16_t)(x + 0x0Bu), 0u);
             mmx_wram_w16(s, (uint16_t)(x + 0x08u), (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0020u));
@@ -159,12 +159,12 @@ void armor_spawn_effect_trail(MmxState *s) {
 }
 
 void object_set_sub_state(MmxState *s) {
-    mmx_dp_w8(s, OBJ_SUB_STATE, (uint8_t)(s->a & 0xFFu));
+    mmx_dp_w8(s, OBJ_SUB_STATE, get_a8(s));
     mmx_dp_w8(s, 0x03u, 0u);
 }
 
 void ride_armor_set_player_anim(MmxState *s) {
-    mmx_wram_w8(s, 0x0C23u, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, 0x0C23u, get_a8(s));
     mmx_wram_w8(s, WRAM_PLAYER_STEP, 0u);
 }
 
@@ -251,7 +251,7 @@ void ride_armor_double_tap_dash(MmxState *s) {
         ride_armor_test_sub_state_2_4_a(s);
         if (s->z) {
             mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & ~0x08u));
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Eu);
+            set_a8(s, 0x0Eu);
             object_set_sub_state(s);
             return;
         }
@@ -275,8 +275,8 @@ void ride_armor_test_dash_button(MmxState *s) {
     if (!s->z) {
         return;
     }
-    mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) | 0x08u));
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Eu);
+    dp_set_bits(s, RIDE_ARMOR_FLAGS, 0x08u);
+    set_a8(s, 0x0Eu);
     object_set_sub_state(s);
 }
 
@@ -351,7 +351,7 @@ void ride_armor_mount_player(MmxState *s) {
     mmx_wram_w8(s, WRAM_PLAYER_HIT_RECOVERY_TIMER, 0u);
     mmx_wram_w8(s, WRAM_PLAYER_TERRAIN_FLAGS, 0u);
     mmx_wram_w8(s, 0x0BB6u, 0x01u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x17u);
+    set_a8(s, 0x17u);
     apu_queue_sound_long(s);
     uint8_t anim = ((mmx_wram_r8(s, WRAM_UPGRADE_FLAGS) & 0x01u) != 0u) ? 0x6Bu : 0x6Au;
     mmx_wram_w8(s, 0x0BBEu, anim);
@@ -372,7 +372,7 @@ void ride_armor_mount_player(MmxState *s) {
     s->a = 0xBB56u;
     s->m8 = true;
     s->x8 = true;
-    mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) | 0x40u));
+    dp_set_bits(s, RIDE_ARMOR_FLAGS, 0x40u);
     ride_armor_sync_player_pos(s);
 }
 
@@ -390,7 +390,7 @@ void ride_armor_destroy_init(MmxState *s) {
         off = 0x00u;
     }
     mmx_dp_w8(s, 0x10u, off);
-    mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) | 0x04u));
+    dp_set_bits(s, RIDE_ARMOR_FLAGS, 0x04u);
     mmx_dp_w8(s, 0x2Cu, 0x1Eu);
     armor_spawn_wreck_debris(s);
     armor_spawn_large_debris(s);
@@ -475,11 +475,11 @@ void ride_armor_knockback_step(MmxState *s) {
 }
 
 void ride_armor_spawn_player_shot(MmxState *s) {
-    mmx_wram_w8(s, WRAM_SCRATCH, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     player_shot_table_find_free(s);
     if (s->z) {
         uint16_t x = s->x;
-        mmx_wram_w8(s, x, (uint8_t)(mmx_wram_r8(s, x) + 1u));
+        wram_inc8(s, x);
         uint8_t t = mmx_wram_r8(s, WRAM_SCRATCH);
         mmx_wram_w8(s, (uint16_t)(x + 0x0Au), t);
         s->a = (uint16_t)((s->a & 0xFF00u) | t);
@@ -523,7 +523,7 @@ void ride_armor_sub_empty(MmxState *s) {
         return;
     }
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+        set_a8(s, 0x18u);
         object_set_sub_state(s);
         return;
     }
@@ -565,12 +565,12 @@ void ride_armor_sub_stand(MmxState *s) {
     }
     ride_armor_test_exit_input(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+        set_a8(s, 0x18u);
         object_set_sub_state(s);
         return;
     }
@@ -579,18 +579,18 @@ void ride_armor_sub_stand(MmxState *s) {
     }
     ride_armor_face_from_pad(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+        set_a8(s, 0x04u);
         object_set_sub_state(s);
         return;
     }
     uint8_t pressed = mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u);
     if ((pressed & 0x80u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x08u);
+        set_a8(s, 0x08u);
         object_set_sub_state(s);
         return;
     }
     if ((pressed & 0x40u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+        set_a8(s, 0x06u);
         object_set_sub_state(s);
     }
 }
@@ -600,36 +600,36 @@ void ride_armor_sub_walk(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w8(s, 0x34u, 0x78u);
         mmx_dp_w8(s, 0x35u, 0x01u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+        set_a8(s, 0x01u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
     ride_armor_test_exit_input(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+        set_a8(s, 0x18u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x02u) == 0u) {
         ride_armor_face_from_pad(s);
         if (s->z) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+            set_a8(s, 0x02u);
             object_set_sub_state(s);
             return;
         }
         uint8_t pressed = mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u);
         if ((pressed & 0x80u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x08u);
+            set_a8(s, 0x08u);
             object_set_sub_state(s);
             return;
         }
         if ((pressed & 0x40u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+            set_a8(s, 0x06u);
             object_set_sub_state(s);
             return;
         }
@@ -639,7 +639,7 @@ void ride_armor_sub_walk(MmxState *s) {
     object_anim_advance(s);
     uint8_t af = (uint8_t)(mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x03u);
     if (af != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | (uint8_t)(af | 0x38u));
+        set_a8(s, (uint8_t)(af | 0x38u));
         apu_queue_sound_long(s);
     }
 }
@@ -647,15 +647,15 @@ void ride_armor_sub_walk(MmxState *s) {
 void ride_armor_sub_punch(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x19u);
+        set_a8(s, 0x19u);
         ride_armor_spawn_player_shot(s);
         mmx_wram_w8(s, WRAM_SHOT_FIRED_TYPE, (uint8_t)((s->a & 0xFFu) + 1u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+        set_a8(s, 0x02u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+        set_a8(s, 0x02u);
         object_set_sub_state(s);
         return;
     }
@@ -670,21 +670,21 @@ void ride_armor_sub_jump(MmxState *s) {
         mmx_dp_w16(s, OBJ_GRAVITY, 0x0040u);
         s->a = 0x000Cu;
         armor_spawn_obj_1928_2c(s);
-        mmx_dp_w8(s, 0x2Fu, (uint8_t)(mmx_dp_r8(s, 0x2Fu) + 1u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x38u);
+        dp_inc8(s, 0x2Fu);
+        set_a8(s, 0x38u);
         apu_queue_sound_long(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
+        set_a8(s, 0x03u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u) & 0x40u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Cu);
+        set_a8(s, 0x0Cu);
         object_set_sub_state(s);
         return;
     }
     ride_armor_test_exit_input(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
         return;
     }
@@ -696,7 +696,7 @@ void ride_armor_sub_jump(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x08u) != 0u ||
         (mmx_dp_r8(s, OBJ_Y_SPEED + 1u) & 0x80u) != 0u ||
         (mmx_dp_r8(s, RIDE_ARMOR_PAD_HELD + 1u) & 0x80u) == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+        set_a8(s, 0x18u);
         object_set_sub_state(s);
         return;
     }
@@ -711,36 +711,36 @@ void ride_armor_sub_land(MmxState *s) {
         mmx_dp_w8(s, 0x35u, 0x01u);
         s->x = 0x02u;
         s->y = 0x01u;
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Au);
+        set_a8(s, 0x0Au);
         camera_shake_y_start_at(s);
         armor_spawn_obj_1928_10(s);
         armor_spawn_effect_pair(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x39u);
+        set_a8(s, 0x39u);
         apu_queue_sound_long(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+        set_a8(s, 0x04u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
-        mmx_dp_w8(s, OBJ_TERRAIN_FLAGS, (uint8_t)(mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) | 0x04u));
+        dp_set_bits(s, OBJ_TERRAIN_FLAGS, 0x04u);
     }
     ride_armor_test_exit_input(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+        set_a8(s, 0x02u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x82u) == 0u) {
         if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+            set_a8(s, 0x18u);
             object_set_sub_state(s);
             return;
         }
         if ((mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u) & 0x40u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+            set_a8(s, 0x06u);
             object_set_sub_state(s);
             return;
         }
@@ -756,15 +756,15 @@ void ride_armor_sub_land(MmxState *s) {
 void ride_armor_sub_air_punch(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x19u);
+        set_a8(s, 0x19u);
         ride_armor_spawn_player_shot(s);
         mmx_wram_w8(s, WRAM_SHOT_FIRED_TYPE, (uint8_t)((s->a & 0xFFu) + 1u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
+        set_a8(s, 0x05u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Au);
+        set_a8(s, 0x0Au);
         object_set_sub_state(s);
         return;
     }
@@ -798,45 +798,45 @@ void ride_armor_sub_dash(MmxState *s) {
         s->a = vx;
         mmx_dp_w8(s, ARMOR_EFFECT_COUNT, 0u);
         mmx_dp_w8(s, 0x2Cu, 0x40u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x3Bu);
+        set_a8(s, 0x3Bu);
         apu_queue_sound_long(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+        set_a8(s, 0x06u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
     armor_spawn_effect_trail(s);
     ride_armor_test_exit_input(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x02u) == 0u) {
         uint8_t pressed = mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u);
         if ((pressed & 0x80u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x08u);
+            set_a8(s, 0x08u);
             object_set_sub_state(s);
             return;
         }
         if ((pressed & 0x40u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x12u);
+            set_a8(s, 0x12u);
             object_set_sub_state(s);
             return;
         }
         uint8_t tf = mmx_dp_r8(s, OBJ_TERRAIN_FLAGS);
         if ((tf & 0x04u) == 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+            set_a8(s, 0x18u);
             object_set_sub_state(s);
             return;
         }
         if ((tf & 0x03u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
+            set_a8(s, 0x10u);
             object_set_sub_state(s);
             return;
         }
         ride_armor_test_move_held(s);
         if (s->z) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
+            set_a8(s, 0x10u);
             object_set_sub_state(s);
             return;
         }
@@ -844,7 +844,7 @@ void ride_armor_sub_dash(MmxState *s) {
         uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x2Cu) - 1u);
         mmx_dp_w8(s, 0x2Cu, t);
         if ((t & 0x80u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
+            set_a8(s, 0x10u);
             object_set_sub_state(s);
             return;
         }
@@ -857,35 +857,35 @@ void ride_armor_sub_crouch(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w8(s, 0x34u, 0x78u);
         mmx_dp_w8(s, 0x35u, 0x01u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x07u);
+        set_a8(s, 0x07u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
     ride_armor_test_exit_input(s);
     if (!s->z) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
         return;
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x02u) == 0u) {
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+            set_a8(s, 0x02u);
             object_set_sub_state(s);
             return;
         }
         uint8_t pressed = mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u);
         if ((pressed & 0x80u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x08u);
+            set_a8(s, 0x08u);
             object_set_sub_state(s);
             return;
         }
         if ((pressed & 0x40u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+            set_a8(s, 0x06u);
             object_set_sub_state(s);
             return;
         }
         if ((mmx_dp_r8(s, RIDE_ARMOR_PAD_HELD + 1u) & 0x03u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+            set_a8(s, 0x04u);
             object_set_sub_state(s);
             return;
         }
@@ -896,16 +896,16 @@ void ride_armor_sub_crouch(MmxState *s) {
 void ride_armor_sub_dash_punch(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x1Au);
+        set_a8(s, 0x1Au);
         ride_armor_spawn_player_shot(s);
         mmx_wram_w8(s, WRAM_SHOT_FIRED_TYPE, (uint8_t)((s->a & 0xFFu) + 1u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x08u);
+        set_a8(s, 0x08u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
-    mmx_dp_w8(s, 0x2Cu, (uint8_t)(mmx_dp_r8(s, 0x2Cu) - 1u));
+    dp_dec8(s, 0x2Cu);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+        set_a8(s, 0x18u);
         object_set_sub_state(s);
         return;
     }
@@ -926,7 +926,7 @@ void ride_armor_sub_dash_punch(MmxState *s) {
 void ride_armor_sub_board(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x09u);
+        set_a8(s, 0x09u);
         ride_armor_set_player_anim(s);
         object_anim_start(s);
     }
@@ -948,7 +948,7 @@ void ride_armor_sub_board(MmxState *s) {
 void ride_armor_exit(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
-        mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+        dp_inc8(s, 0x30u);
         mmx_dp_w16(s, 0x41u, 0u);
         mmx_dp_w16(s, 0x43u, 0u);
         mmx_dp_w16(s, 0x45u, 0x0040u);
@@ -967,11 +967,11 @@ void ride_armor_exit(MmxState *s) {
             ride_armor_eject_player(s);
         }
         if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
+            set_a8(s, 0x18u);
             object_set_sub_state(s);
             return;
         }
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Au);
+        set_a8(s, 0x0Au);
         object_anim_start(s);
     }
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
@@ -994,18 +994,18 @@ void ride_armor_sub_fall(MmxState *s) {
         mmx_dp_w16(s, OBJ_Y_SPEED, 0u);
         mmx_dp_w16(s, OBJ_GRAVITY, 0x0040u);
         s->a = 0x0040u;
-        mmx_dp_w8(s, 0x2Fu, (uint8_t)(mmx_dp_r8(s, 0x2Fu) + 1u));
+        dp_inc8(s, 0x2Fu);
         if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x40u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
+            set_a8(s, 0x03u);
             ride_armor_set_player_anim(s);
         }
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
+        set_a8(s, 0x03u);
         object_anim_start(s);
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x40u) != 0u) {
         ride_armor_test_exit_input(s);
         if (!s->z) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+            set_a8(s, 0x16u);
             object_set_sub_state(s);
             return;
         }
@@ -1015,13 +1015,13 @@ void ride_armor_sub_fall(MmxState *s) {
             mmx_dp_w8(s, 0x2Fu, 0u);
             s->x = 0x02u;
             s->y = 0x01u;
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Au);
+            set_a8(s, 0x0Au);
             camera_shake_y_start_at(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+            set_a8(s, 0x16u);
             object_set_sub_state(s);
             return;
         }
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Au);
+        set_a8(s, 0x0Au);
         object_set_sub_state(s);
         return;
     }
@@ -1029,7 +1029,7 @@ void ride_armor_sub_fall(MmxState *s) {
     if ((fl & 0x02u) == 0u) {
         if ((fl & 0x80u) == 0u && (fl & 0x40u) != 0u) {
             if ((mmx_dp_r8(s, RIDE_ARMOR_PAD_PRESSED + 1u) & 0x40u) != 0u) {
-                s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Cu);
+                set_a8(s, 0x0Cu);
                 object_set_sub_state(s);
                 return;
             }
@@ -1096,7 +1096,7 @@ void ride_armor_state_active(MmxState *s) {
     uint8_t hp = mmx_dp_r8(s, ARMOR_HEALTH);
     if ((hp & 0x80u) != 0u) {
         if (hp == 0x80u) {
-            mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) | 0x80u));
+            dp_set_bits(s, RIDE_ARMOR_FLAGS, 0x80u);
             mmx_dp_w8(s, 0x47u, 0x1Eu);
             mmx_dp_w8(s, 0x32u, 0x1Eu);
             mmx_dp_w8(s, 0x26u, 0u);
@@ -1104,11 +1104,11 @@ void ride_armor_state_active(MmxState *s) {
             s->a = (uint16_t)((s->a & 0xFF00u) | sub);
             object_set_sub_state(s);
         }
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Du);
+        set_a8(s, 0x0Du);
         armor_spawn_obj_1928_2c(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x09u);
+        set_a8(s, 0x09u);
         apu_queue_sound_long(s);
-        mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) | 0x02u));
+        dp_set_bits(s, RIDE_ARMOR_FLAGS, 0x02u);
         mmx_dp_w8(s, RIDE_ARMOR_KNOCKBACK_STEP, 0x02u);
         mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & ~0x0Eu));
     }
@@ -1123,7 +1123,7 @@ void ride_armor_state_active(MmxState *s) {
     }
     if ((mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & 0x41u) == 0x41u) {
         mmx_dp_w8(s, RIDE_ARMOR_FLAGS, (uint8_t)(mmx_dp_r8(s, RIDE_ARMOR_FLAGS) & ~0x01u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x16u);
+        set_a8(s, 0x16u);
         object_set_sub_state(s);
     }
     ride_armor_double_tap_dash(s);
