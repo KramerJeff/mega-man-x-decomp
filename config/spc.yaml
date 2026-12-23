@@ -1,55 +1,55 @@
 - {name: spc_driver_volume_presets, rom: "$09:80DF", aram: "$0D90", length: 20, kind: data}
 - {name: spc_driver, rom: "$09:80F7", aram: "$02C0", length: 2757, kind: driver, entry: "$02C0", entries: ["$079C"], code_tables: [{table: "$0546", count: 16}, {table: "$08E9", count: 32}], data: ["$0464", "$0896", "$0B03", "$0B1D", "$0C51", "$0D6B"]}
-- {name: spc_sound_effects, rom: "$09:8BC5", aram: "$1C00", length: 10884, kind: data, layout: [{at: "$1C00", kind: records, stride: 2, count: 1, name: header}, {at: "$1C02", kind: records, stride: 2, count: 177, name: sequence_pointers}, {at: "$1D64", kind: split}]}
+- {name: spc_sound_effects, rom: "$09:8BC5", aram: "$1C00", length: 10884, kind: data, layout: [{at: "$1C00", kind: records, stride: 2, count: 1, name: header}, {at: "$1C02", kind: pointers, count: 177, order: be}, {at: "$1D64", kind: sequences}]}
 - {name: spc_common_samples, rom: "$09:B652", aram: "$4700", length: 31534, kind: samples, layout: [{at: "$4700", kind: directory, count: 43}, {at: "$47AC", kind: records, stride: 6, count: 43, name: instruments}, {at: "$48AE", kind: brr}]}
-- {name: spc_music_10, rom: "$0A:B189", aram: "$0DB0", length: 358, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_11, rom: "$0A:B2F7", aram: "$0DB0", length: 1964, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_12, rom: "$0A:BAAB", aram: "$0DB0", length: 1702, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_13, rom: "$0A:C159", aram: "$0DB0", length: 1714, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_14, rom: "$0A:C813", aram: "$0DB0", length: 3294, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_15, rom: "$0A:D4F9", aram: "$0DB0", length: 2330, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_16, rom: "$0A:DE1B", aram: "$0DB0", length: 2200, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_17, rom: "$0A:E6BB", aram: "$0DB0", length: 2160, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_18, rom: "$0A:EF33", aram: "$0DB0", length: 2724, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_19, rom: "$0A:F9DF", aram: "$0DB0", length: 1314, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_1a, rom: "$0A:FF09", aram: "$0DB0", length: 1370, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_1b, rom: "$0B:846B", aram: "$0DB0", length: 1618, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_1c, rom: "$0B:8AC5", aram: "$0DB0", length: 746, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_1d, rom: "$0B:8DB7", aram: "$0DB0", length: 256, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_1e, rom: "$0B:8EBF", aram: "$0DB0", length: 1306, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_1f, rom: "$0B:93E1", aram: "$0DB0", length: 1292, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_20, rom: "$0B:98F5", aram: "$0DB0", length: 460, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_21, rom: "$0B:9AC9", aram: "$0DB0", length: 700, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_22, rom: "$0B:9D8D", aram: "$0DB0", length: 458, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_23, rom: "$0B:9F5F", aram: "$0DB0", length: 228, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_24, rom: "$0B:A04B", aram: "$0DB0", length: 400, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_25, rom: "$0B:A1E3", aram: "$0DB0", length: 494, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_26, rom: "$0B:A3D9", aram: "$0DB0", length: 658, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_27, rom: "$0B:A673", aram: "$0DB0", length: 348, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_28, rom: "$0B:A7D7", aram: "$0DB0", length: 1064, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_29, rom: "$0B:AC07", aram: "$0DB0", length: 436, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_2a, rom: "$0B:ADC3", aram: "$0DB0", length: 748, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_2b, rom: "$0B:B0B7", aram: "$0DB0", length: 404, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_2c, rom: "$0B:B253", aram: "$0DB0", length: 2186, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_2d, rom: "$0B:BAE5", aram: "$0DB0", length: 768, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_2e, rom: "$0B:BDED", aram: "$0DB0", length: 416, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_2f, rom: "$0B:BF95", aram: "$0DB0", length: 214, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_30, rom: "$0B:C073", aram: "$0DB0", length: 1592, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_31, rom: "$0B:C6B3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_32, rom: "$0B:C6D3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_33, rom: "$0B:C6F3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_34, rom: "$0B:C713", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_35, rom: "$0B:C733", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_36, rom: "$0B:C753", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_37, rom: "$0B:C773", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_38, rom: "$0B:C793", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_39, rom: "$0B:C7B3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_3a, rom: "$0B:C7D3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_3b, rom: "$0B:C7F3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_3c, rom: "$0B:C813", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_3d, rom: "$0B:C833", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_3e, rom: "$0B:C853", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
-- {name: spc_music_3f, rom: "$0B:C873", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: records, stride: 2, count: 8, name: track_pointers}, {at: "$0DC0", kind: split}]}
+- {name: spc_music_10, rom: "$0A:B189", aram: "$0DB0", length: 358, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_11, rom: "$0A:B2F7", aram: "$0DB0", length: 1964, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_12, rom: "$0A:BAAB", aram: "$0DB0", length: 1702, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_13, rom: "$0A:C159", aram: "$0DB0", length: 1714, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_14, rom: "$0A:C813", aram: "$0DB0", length: 3294, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_15, rom: "$0A:D4F9", aram: "$0DB0", length: 2330, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_16, rom: "$0A:DE1B", aram: "$0DB0", length: 2200, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_17, rom: "$0A:E6BB", aram: "$0DB0", length: 2160, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_18, rom: "$0A:EF33", aram: "$0DB0", length: 2724, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_19, rom: "$0A:F9DF", aram: "$0DB0", length: 1314, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_1a, rom: "$0A:FF09", aram: "$0DB0", length: 1370, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_1b, rom: "$0B:846B", aram: "$0DB0", length: 1618, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_1c, rom: "$0B:8AC5", aram: "$0DB0", length: 746, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_1d, rom: "$0B:8DB7", aram: "$0DB0", length: 256, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_1e, rom: "$0B:8EBF", aram: "$0DB0", length: 1306, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_1f, rom: "$0B:93E1", aram: "$0DB0", length: 1292, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_20, rom: "$0B:98F5", aram: "$0DB0", length: 460, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_21, rom: "$0B:9AC9", aram: "$0DB0", length: 700, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_22, rom: "$0B:9D8D", aram: "$0DB0", length: 458, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_23, rom: "$0B:9F5F", aram: "$0DB0", length: 228, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_24, rom: "$0B:A04B", aram: "$0DB0", length: 400, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_25, rom: "$0B:A1E3", aram: "$0DB0", length: 494, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_26, rom: "$0B:A3D9", aram: "$0DB0", length: 658, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_27, rom: "$0B:A673", aram: "$0DB0", length: 348, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_28, rom: "$0B:A7D7", aram: "$0DB0", length: 1064, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_29, rom: "$0B:AC07", aram: "$0DB0", length: 436, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_2a, rom: "$0B:ADC3", aram: "$0DB0", length: 748, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_2b, rom: "$0B:B0B7", aram: "$0DB0", length: 404, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_2c, rom: "$0B:B253", aram: "$0DB0", length: 2186, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_2d, rom: "$0B:BAE5", aram: "$0DB0", length: 768, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_2e, rom: "$0B:BDED", aram: "$0DB0", length: 416, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_2f, rom: "$0B:BF95", aram: "$0DB0", length: 214, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_30, rom: "$0B:C073", aram: "$0DB0", length: 1592, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_31, rom: "$0B:C6B3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_32, rom: "$0B:C6D3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_33, rom: "$0B:C6F3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_34, rom: "$0B:C713", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_35, rom: "$0B:C733", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_36, rom: "$0B:C753", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_37, rom: "$0B:C773", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_38, rom: "$0B:C793", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_39, rom: "$0B:C7B3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_3a, rom: "$0B:C7D3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_3b, rom: "$0B:C7F3", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_3c, rom: "$0B:C813", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_3d, rom: "$0B:C833", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_3e, rom: "$0B:C853", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
+- {name: spc_music_3f, rom: "$0B:C873", aram: "$0DB0", length: 24, kind: music, layout: [{at: "$0DB0", kind: pointers, count: 8, order: be}, {at: "$0DC0", kind: tracks}]}
 - {name: spc_sample_set_40_directory, rom: "$0B:C893", aram: "$4778", length: 8, kind: data, layout: [{at: "$4778", kind: directory, count: 2}]}
 - {name: spc_sample_set_40_instruments, rom: "$0B:C89F", aram: "$4860", length: 12, kind: data, layout: [{at: "$4860", kind: records, stride: 6, count: 2}]}
 - {name: spc_sample_set_40_brr, rom: "$0B:C8AF", aram: "$C300", length: 4653, kind: samples, layout: [{at: "$C300", kind: brr}]}

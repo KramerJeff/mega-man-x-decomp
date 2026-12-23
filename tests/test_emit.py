@@ -1854,17 +1854,20 @@ CROSS_PAYLOAD = (
 CROSS_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: directory, count: 1}, {at: "$0DB8", kind: brr}, {at: "$0DE5", kind: split}]'
 RECORD_PAYLOAD = bytes(range(1, 9)) + b"\x0C" + b"\x01" * 8
 RECORD_LAYOUT = '[{at: "$4700", kind: records, stride: 4, count: 2, name: inst}, {at: "$4708", kind: split}]'
+TRACK_PAYLOAD = b"\x0D\xB4\x0D\xBA" + b"\x30\x0E\x02\x0D\xB4\x17" + b"\x16\x0D\xB4\x17"
+TRACK_LAYOUT = '[{at: "$0DB0", kind: pointers, count: 2, order: be}, {at: "$0DB4", kind: tracks}]'
 LAYOUT_CHAINS = [
     ("spc_x", 0x098020, 0x4700, SAMPLE_PAYLOAD, "samples", SAMPLE_LAYOUT),
     ("spc_m", 0x098074, 0x0DB0, MUSIC_PAYLOAD, "music", MUSIC_LAYOUT),
     ("spc_c", 0x09FFF4, 0x0DB0, CROSS_PAYLOAD, "music", CROSS_LAYOUT),
     ("spc_r", 0x0980A4, 0x4700, RECORD_PAYLOAD, "data", RECORD_LAYOUT),
+    ("spc_t", 0x0980C8, 0x0DB0, TRACK_PAYLOAD, "music", TRACK_LAYOUT),
 ]
 
 
 def _layout_rom():
-    table = b"\x12\x00\x00\x00\x00\x00"
-    chunks = {0x8000: BIAS_CODE, 0x098012: b"\x00\x00\xC0\x02"}
+    table = b"\x15\x00\x00\x00\x00\x00"
+    chunks = {0x8000: BIAS_CODE, 0x098015: b"\x00\x00\xC0\x02"}
     for _, rom_at, aram, payload, _, _ in LAYOUT_CHAINS:
         header = rom_at - 4
         table += (header & 0xFFFF).to_bytes(2, "little") + b"\x00"
@@ -1899,7 +1902,7 @@ def test_directory_word_emits_a_sound_ram_expression(layout_build):
     assert "dw $4700+spc_x_brr_00-spc_block_spc_x, " in text
     assert "dw $4700+spc_x_brr_01-spc_block_spc_x, $4700+spc_x_brr_01-spc_block_spc_x" in text
     assert 'incbin "../assets/spc_x_brr_00.bin"' in text and "spc_x_brr_00:" in text
-    assert emitted.spc_pointer_words == 10
+    assert emitted.spc_pointer_words == 14
     assert built == rom
 
 
@@ -1914,6 +1917,14 @@ def test_big_endian_pointer_emits_the_high_byte_first(layout_build):
     rom, _, text, built, _, _ = layout_build
     assert "db ($0DB0+spc_m_track_0DC0-spc_block_spc_m)>>8&$FF,($0DB0+spc_m_track_0DC0-spc_block_spc_m)&$FF" in text
     assert "spc_m_track_0DC8:" in text
+    assert built == rom
+
+
+def test_track_address_is_written_as_a_label_high_byte_first(layout_build):
+    rom, _, text, built, _, _ = layout_build
+    where = "$0DB0+spc_t_track_0DB4-spc_block_spc_t"
+    assert f"spc_t_track_0DB4:\ndb $30,$0E,$02\ndb ({where})>>8&$FF,({where})&$FF\ndb $17\nspc_t_track_0DBA:" in text
+    assert "spc_t_track" not in "".join(line for line in text.splitlines() if line.startswith("incbin"))
     assert built == rom
 
 
@@ -2404,6 +2415,17 @@ def test_direct_x_struct_d_stays_numeric(tmp_path):
     assert result.struct_operands == 0
     assert result.index_struct_operands == 0
     assert assemble(tmp_path / "main.asm") == rom
+
+
+def test_direct_x_into_an_array_field_is_named(tmp_path):
+    from tools.emit import direct_operand
+    from tools.structs import Field, Struct
+
+    structs = {"part": Struct("part", None, [Field("PART_LINKS", 0x31, 6), Field("PART_X", 5, 2)])}
+    ram = None
+    assert direct_operand(ram, structs, 0x31, "part", "direct_y") == ("struct", "PART_LINKS", "PART_LINKS")
+    assert direct_operand(ram, structs, 0x33, "part", "direct_x") == ("struct", "PART_LINKS", "PART_LINKS+2")
+    assert direct_operand(ram, structs, 5, "part", "direct_x") is None
 
 
 def test_direct_x_indirect_struct_d_stays_numeric(tmp_path):

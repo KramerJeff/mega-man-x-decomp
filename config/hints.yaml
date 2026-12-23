@@ -1430,7 +1430,113 @@ direct_pages:
   - {at: "$01:F437", struct: obj_1928_12}
   - {at: "$02:FCB0", struct: obj_1d08_10}
   - {at: "$02:FD0A", struct: obj_1d08_11}
+  - {at: "$01:A16D", struct: child}
+  - {at: "$07:82CC", struct: child}
+  - {at: "$01:BB81", struct: child}
+  - {at: "$01:BC85", struct: child}
+  - {at: "$03:A6B4", struct: child}
+  - {at: "$03:A73E", struct: child}
+  - {at: "$03:A8BD", struct: child}
+  - {at: "$03:AB58", struct: child}
+  - {at: "$01:AE28", struct: child}
+  - {at: "$02:8E79", struct: child}
+  - {at: "$02:9111", struct: child}
+  - {at: "$02:9524", struct: child}
+  - {at: "$07:8328", struct: child}
+  - {at: "$07:83FF", struct: child}
+  - {at: "$07:8637", struct: child}
+  - {at: "$07:86E2", struct: child}
+  - {at: "$08:803C", struct: child}
+  - {at: "$08:8162", struct: child}
+  - {at: "$08:82C4", struct: child}
+  - {at: "$08:833C", struct: child}
+  - {at: "$01:CB06", struct: child}
+  - {at: "$02:95A4", struct: child}
+  - {at: "$01:D551", struct: child}
+  - {at: "$02:A0E5", struct: child}
+  - {at: "$02:C393", struct: child}
+  - {at: "$02:C734", struct: child}
+  - {at: "$03:DF7F", struct: child}
+  - {at: "$02:EAC4", struct: child}
+  - {at: "$07:EF92", struct: child}
+  - {at: "$01:BE1B", struct: child}
+  - {at: "$01:EF7B", struct: child}
+  - {at: "$01:F1EB", struct: child}
+  - {at: "$02:EE69", struct: child}
+  - {at: "$02:F35A", struct: child}
+  - {at: "$02:F3D0", struct: child}
+  - {at: "$02:F465", struct: child}
+  - {at: "$02:F765", struct: child}
+  - {at: "$02:F949", struct: child}
+  - {at: "$02:FAF1", struct: child}
+  - {at: "$03:F9F4", struct: child}
+  - {at: "$07:F110", struct: child}
+  - {at: "$07:F3C0", struct: child}
+  - {at: "$02:E292", struct: child}
+  - {at: "$08:EB4B", struct: child}
+  - {at: "$08:CF51", struct: child}
+  - {at: "$01:A5B6", struct: child}
+  - {at: "$01:A75B", struct: child}
+  - {at: "$02:83B0", struct: child}
+  - {at: "$01:B516", struct: chill_penguin}
+  - {at: "$01:C433", struct: launch_octopus}
+  - {at: "$08:C3B2", struct: boss_65}
+  - {at: "$02:DB7D", struct: boss_63}
+  - {at: "$08:DADA", struct: enemy_69}
+  - {at: "$01:B191", struct: enemy_shot_08}
+  - {at: "$01:F001", struct: obj_1928_09}
+  - {at: "$07:F56F", struct: obj_1928_39}
+  - {at: "$01:F2D6", struct: obj_1928_0e}
+  - {at: "$01:F493", struct: obj_1928_16}
+  - {at: "$02:F192", struct: obj_1928_1b}
+  - {at: "$02:FA71", struct: obj_1928_37}
+  - {at: "$07:F477", struct: obj_1928_38}
+  - {at: "$08:E3E5", struct: obj_1928_41}
+  - {at: "$03:F945", struct: obj_1928_2b}
+  - {at: "$03:FE44", struct: obj_1d08_1b}
+  - {at: "$07:F797", struct: obj_1d08_02}
+  - {at: "$07:FB40", struct: obj_1d08_1d}
+  - {at: "$03:8E9D", struct: homing_shot}
+  - {at: "$03:995D", struct: homing_shot}
+  - {at: "$01:A18C", struct: child}
+  - {at: "$00:88A2", struct: obj}
+  - {at: "$04:AA8F", struct: obj}
+  - {at: "$04:A4D0", struct: obj}
+  - {at: "$03:917D", struct: obj}
 index_registers:
+  - {at: "$03:BB24", reg: x, struct: obj_1928_2b}
+  - {at: "$03:BB6A", reg: x, struct: obj_1928_2b}
+  - {at: "$03:CC8A", reg: x, struct: obj_1928_2b}
+  - {at: "$03:A8B7", reg: x, struct: obj_1928_2b}
+  - {at: "$04:B7E3", reg: x, struct: obj_1928_2b}
+  - {at: "$01:D220", reg: x, struct: enemy_shot_08}
+  - {at: "$03:BF16", reg: x, struct: obj_1928_2b}
+  - {at: "$02:D177", reg: x, struct: obj_1928_2b}
+  - {at: "$08:9B3D", reg: x, struct: obj_1928_2b}
+  - {at: "$03:D7E7", reg: x, struct: obj_1928_2b}
+  - {at: "$03:DAF5", reg: x, struct: obj_1928_2b}
+  - {at: "$07:B12E", reg: x, struct: obj_1928_38}
+  - {at: "$07:B169", reg: x, struct: obj_1928_38}
+  - {at: "$07:B699", reg: x, struct: obj}
+  - {at: "$07:C00B", reg: x, struct: obj_1928_2b}
+  - {at: "$07:D5C3", reg: x, struct: obj_1928_38}
+  - {at: "$07:E4F6", reg: x, struct: obj_1928_2b}
+  - {at: "$07:E523", reg: x, struct: obj_1928_2b}
+  - {at: "$07:EE66", reg: x, struct: obj_1928_2b}
+  - {at: "$00:DD91", reg: x, struct: obj}
+  - {at: "$04:AAAD", reg: x, struct: obj_1928_09}
+  - {at: "$02:F5E2", reg: x, struct: obj_1928_09}
+  - {at: "$07:F52B", reg: x, struct: obj_1928_39}
+  - {at: "$02:FF40", reg: x, struct: obj_1928_38}
+  - {at: "$03:FE8C", reg: x, struct: obj_1d08_1b}
+  - {at: "$02:82CE", reg: x, struct: child}
+  - {at: "$02:82E8", reg: x, struct: child}
+  - {at: "$02:8302", reg: x, struct: child}
+  - {at: "$02:831C", reg: x, struct: child}
+  - {at: "$02:8336", reg: x, struct: child}
+  - {at: "$02:833B", reg: x, struct: child}
+  - {at: "$02:8353", reg: x, struct: child}
+  - {at: "$02:836D", reg: x, struct: child}
   - {at: "$04:90BA", reg: x, struct: obj}
   - {at: "$04:92AE", reg: x, struct: obj}
   - {at: "$04:9332", reg: x, struct: obj}

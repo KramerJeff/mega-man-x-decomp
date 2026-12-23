@@ -1215,9 +1215,9 @@ def test_real_rom_shift_bank_0a_cascades_into_0b(rom, real_check, first_placed, 
     from tools.extract_assets import load_assets
 
     names = [a.name for a in load_assets(os.path.join(ROOT, "config", "assets.yaml"))]
-    assert "spc_music_1a_part_0dc0_a" in names
-    with open(os.path.join(ROOT, "assets", "spc_music_1a_part_0dc0_a.bin"), "rb") as f:
-        assert f.read() == rom[snes_to_pc(0x0AFF19):snes_to_pc(0x0AFF19) + 231]
+    assert "spc_music_1a_loop_0e27_a" in names
+    with open(os.path.join(ROOT, "assets", "spc_music_1a_loop_0e27_a.bin"), "rb") as f:
+        assert f.read() == rom[snes_to_pc(0x0AFF80):snes_to_pc(0x0AFF80) + 128]
 
 
 def test_bank_zero_tail_holding_its_own_padding_is_refused(tmp_path):

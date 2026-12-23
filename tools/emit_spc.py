@@ -210,6 +210,27 @@ def _chunks(items, size):
     return [items[i:i + size] for i in range(0, len(items), size)]
 
 
+def _track_lines(rom, block, piece, plan, written):
+    pc = snes_to_pc(piece.rom)
+    end = piece.aram + piece.length
+    lines = []
+    plain = []
+    at = piece.aram
+    while at < end:
+        words = []
+        while at in plan.refs and len(words) < 4:
+            words += _words(plan.refs[at], written)
+            at += 2
+        if words:
+            lines += [f"db {','.join(group)}" for group in _chunks(plain, 16)]
+            plain = []
+            lines.append("db " + ",".join(w[1] for w in words))
+        else:
+            plain.append(f"${rom[pc + at - piece.aram]:02X}")
+            at += 1
+    return lines + [f"db {','.join(group)}" for group in _chunks(plain, 16)]
+
+
 def _item_lines(rom, block, item, plan, written):
     if item.kind == "pointers":
         words = _words(plan.refs[item.at], written)
@@ -250,5 +271,10 @@ def plan_layouts(rom, spc_blocks, symbols, names, data_names, written, spc_at):
             end = piece.rom + piece.length
             if pc_to_snes(snes_to_pc(piece.rom) + piece.length - 1) >> 16 != piece.rom >> 16:
                 raise ValueError(f"layout item at ${piece.aram:04X} in block {block.name} crosses a bank boundary")
-            lines = [f"{piece.label}:"] + _item_lines(rom, block, items[piece.item], plan, written)
+            item = items[piece.item]
+            if item.kind in ("tracks", "sequences"):
+                body = _track_lines(rom, block, piece, plan, written)
+            else:
+                body = _item_lines(rom, block, item, plan, written)
+            lines = [f"{piece.label}:"] + body
             _point(spc_at, piece.rom, lines, end)

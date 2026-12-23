@@ -1722,7 +1722,7 @@ def test_sep_x_flag_loses_struct():
 
 
 def test_callee_that_writes_x_loses_it():
-    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\x22\x00\x90\x00\xBD\x00\x00\x60", 0x9000: b"\xA2\x28\x16\x6B"})
+    cm = run_index({0x8000: b"\xC2\x30\xA2\x28\x16\x22\x00\x90\x00\xBD\x00\x00\x60", 0x9000: b"\xA2\x29\x16\x6B"})
     assert 0x8009 not in cm.index_regs
 
 
@@ -1940,6 +1940,49 @@ def test_entry_d_meets_struct_and_slot_number_through_slot_struct():
     far = code.replace(b"\x68\x0E", b"\x00\x05")
     cm = trace(make_rom({0x8000: far, 0x9000: b"\xA5\x01\x60"}), [Entry(0x8000, True, True)], hints, structs=structs)
     assert 0x9000 not in cm.direct_page
+
+
+def _holding_structs():
+    from tools.structs import Field, Struct, link_structs
+
+    structs = _index_structs()
+    structs["child"] = Struct("child", None, [Field("CHILD_PARENT", 0x0C, 2, "obj")], extends="obj")
+    return link_structs(structs)
+
+
+@pytest.mark.parametrize("load,use,reg", [(b"\xA6", b"\xBD", "x"), (b"\xA4", b"\xB9", "y")])
+def test_load_of_a_field_that_holds_a_slot_sets_index_struct(load, use, reg):
+    from tools.hints import DirectPage
+
+    hints = Hints(direct_pages=[DirectPage(0x8000, None, "child")])
+    cm = run_index({0x8000: b"\xC2\x30" + load + b"\x0C" + use + b"\x01\x00\x60"}, hints, structs=_holding_structs())
+    assert cm.index_regs[0x8004] == {reg: "obj"}
+    narrow = run_index({0x8000: load + b"\x0C" + use + b"\x01\x00\x60"}, hints, structs=_holding_structs())
+    assert 0x8002 not in narrow.index_regs
+    half = run_index({0x8000: b"\xC2\x30" + load + b"\x0D" + use + b"\x01\x00\x60"}, hints, structs=_holding_structs())
+    assert 0x8004 not in half.index_regs
+
+
+def test_callee_that_returns_a_slot_sets_the_callers_index():
+    find = b"\xC2\x30\xA2\x28\x16\xBD\x00\x00\xF0\x05\xA2\x68\x0E\xE2\x20\x60"
+    cm = run_index({0x8000: b"\x20\x00\x90\xBD\x01\x00\x60", 0x9000: find}, x8=False)
+    assert cm.index_regs[0x8003] == {"x": "obj"}
+
+
+def test_callee_that_may_return_its_callers_index_leaves_it_unknown():
+    find = b"\xC2\x30\xF0\x03\xA2\x28\x16\x60"
+    cm = run_index({0x8000: b"\x20\x00\x90\xBD\x01\x00\x60", 0x9000: find}, x8=False)
+    assert 0x8003 not in cm.index_regs
+
+
+def test_returned_slot_passes_through_a_wrapper_that_jumps_or_calls():
+    find = b"\xC2\x30\xA2\x28\x16\x60"
+    cm = run_index({
+        0x8000: b"\x20\x00\x91\xBD\x01\x00\x20\x00\x92\xBD\x01\x00\x20\x00\x90\x60",
+        0x9000: find, 0x9100: b"\x4C\x00\x90", 0x9200: b"\x20\x00\x90\x60",
+    }, x8=False)
+    assert cm.index_regs[0x8003] == {"x": "obj"}
+    assert cm.index_regs[0x8009] == {"x": "obj"}
 
 
 def test_index_meet_uses_common_struct():

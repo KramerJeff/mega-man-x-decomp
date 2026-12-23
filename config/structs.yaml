@@ -191,7 +191,7 @@ structs:
     extends: obj
     drop: [OBJ_PROBE_X, OBJ_PROBE_Y]
     fields:
-    - {name: ITEM_03_PARENT_SLOT, offset: 0x29, size: 2}
+    - {name: ITEM_03_PARENT_SLOT, offset: 0x29, size: 2, holds: obj}
   enemy_1d:
     extends: obj
     drop: [OBJ_SPRITE_SET]
@@ -199,15 +199,16 @@ structs:
     - {name: ENEMY_1D_HOME_X, offset: 0x31, size: 2}
   enemy_shot_09:
     extends: obj
-    drop: [OBJ_X_ACCEL, OBJ_SPRITE_SET]
+    drop: [OBJ_SPAWN_FLAG_ADDR, OBJ_X_ACCEL, OBJ_SPRITE_SET]
     fields:
+    - {name: ENEMY_SHOT_09_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
     - {name: ENEMY_SHOT_09_BLOCK_SHAPE, offset: 0x1F, size: 1}
     - {name: ENEMY_SHOT_09_LINKS, offset: 0x31, size: 14}
   item_0c:
     extends: obj
     drop: [OBJ_X_SPEED]
     fields:
-    - {name: ITEM_0C_ENEMY_SLOT, offset: 0x1A, size: 2}
+    - {name: ITEM_0C_ENEMY_SLOT, offset: 0x1A, size: 2, holds: obj}
   obj_1928_0a:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
@@ -217,7 +218,7 @@ structs:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_0F_PARENT_SLOT, offset: 0x0C, size: 2}
+    - {name: OBJ_1928_0F_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
   obj_1928_12:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
@@ -239,3 +240,106 @@ structs:
     - {name: OBJ_1D08_11_DISTANCE, offset: 0x07, size: 2}
     - {name: OBJ_1D08_11_DEATH_WAIT, offset: 0x09, size: 1}
     - {name: OBJ_1D08_11_STEP, offset: 0x0B, size: 1}
+  child:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: CHILD_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
+  chill_penguin:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: CHILL_PENGUIN_ITEM_SLOT, offset: 0x0C, size: 2, holds: obj}
+  launch_octopus:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: LAUNCH_OCTOPUS_PHASE_TIMER, offset: 0x0C, size: 1}
+  boss_65:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: BOSS_65_EFFECT_SLOT, offset: 0x0C, size: 2, holds: obj}
+  boss_63:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: BOSS_63_FADE_LEVEL, offset: 0x0C, size: 1}
+    - {name: BOSS_63_LOWERED, offset: 0x0D, size: 1}
+  enemy_69:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: ENEMY_69_TIMER, offset: 0x0C, size: 2}
+  enemy_shot_08:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: ENEMY_SHOT_08_START_ANIM, offset: 0x0C, size: 1}
+    - {name: ENEMY_SHOT_08_START_STATE, offset: 0x0D, size: 1}
+  obj_1928_09:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_09_DRIFT_SIDE, offset: 0x0C, size: 1}
+  obj_1928_39:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_39_DRIFT_SIDE, offset: 0x0C, size: 1}
+  obj_1928_0e:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_0E_TURN_DELAY, offset: 0x0C, size: 1}
+    - {name: OBJ_1928_0E_LIFE_TIMER, offset: 0x0D, size: 1}
+  obj_1928_16:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_16_SPAWNS_LEFT, offset: 0x0C, size: 1}
+  obj_1928_1b:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_1B_PARENT_OR_START_X, offset: 0x0C, size: 2}
+  obj_1928_37:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_37_FLOOR_Y, offset: 0x0C, size: 2}
+  obj_1928_38:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_38_EMITTER, offset: 0x0C, size: 1}
+  obj_1928_41:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_41_TIMER, offset: 0x0C, size: 1}
+  obj_1928_2b:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1928_2B_BOUNCE_Y, offset: 0x0C, size: 2}
+  obj_1d08_1b:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1D08_1B_PATCH, offset: 0x0C, size: 1}
+  obj_1d08_02:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1D08_02_BLOCK_LIST, offset: 0x0C, size: 2}
+  obj_1d08_1d:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: OBJ_1D08_1D_SPAWNED_SLOT, offset: 0x0C, size: 2, holds: obj}
+  homing_shot:
+    extends: obj
+    drop: [OBJ_SPAWN_FLAG_ADDR]
+    fields:
+    - {name: HOMING_SHOT_TARGET_SLOT, offset: 0x0C, size: 2, holds: obj}

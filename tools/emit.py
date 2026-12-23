@@ -206,13 +206,14 @@ def indexed_base_operand(symbols, symbol, addr, db, mode):
     return symbol, f"{symbol}{distance:+d}" if distance else symbol
 
 
-def struct_operand(structs, offset, d):
+def direct_page_struct(structs, d):
     if isinstance(d, str):
-        struct = structs.get(d)
-    elif d:
-        struct = next((s for s in structs.values() if s.base == d), None)
-    else:
-        struct = None
+        return structs.get(d)
+    return next((s for s in structs.values() if s.base == d), None) if d else None
+
+
+def struct_operand(structs, offset, d):
+    struct = direct_page_struct(structs, d)
     found = struct.field_at(offset) if struct is not None else None
     if found is None:
         return None
@@ -241,7 +242,10 @@ def direct_operand(ram, structs, offset, d, mode, regs=None):
         if isinstance(d, int) and d == 0:
             found = index_operand(structs, offset, regs, mode)
             return ("index", *found) if found else None
-        return None
+        struct = direct_page_struct(structs, d)
+        if struct is None or not struct.array_at(offset):
+            return None
+        return ("struct", *struct_operand(structs, offset, d))
     if d == 0 and not isinstance(d, str):
         found = ram.name(0x7E0000 | offset)
         return ("ram", *found) if found else None

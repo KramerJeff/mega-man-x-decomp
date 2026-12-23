@@ -38,7 +38,32 @@ What the fields mean, and why they hold everywhere the variant is used:
 
 Other handlers reuse obj bytes too but got no variant, because what the bytes hold was not traced through all of their code: `boss_armored_armadillo` (+$31-+$33 counters), `obj_1928_type_2a` and `obj_1928_type_44` (window edges kept in the X speed and attribute bytes), and `obj_1928_type_2f` (a 24-bit buffer address kept in the X position bytes, and the animation byte as a write index).
 
-The word at +$0C (`OBJ_SPAWN_FLAG_ADDR`, the spawn record of stage-placed objects) is reused by many objects that are spawned by code rather than from a stage list, and these handlers still print the `obj` name for it. As the slot of a parent or target object: `enemy_type_38` (13 uses, among them `enemy_38_follow_parent`, which reads the parent's fields through it with `(+$0C),y`), several handlers in `asm/enemies/enemy_shots.asm` (8 uses), the player shots in `asm/weapons/shots_bank_03.asm` (8 uses) and the spark of `obj_1928_type_2c` (set by `armor_spawn_obj_1928_2c`). As a tile patch number: `obj_1d08_type_1b` passes its low byte to `tile_patch_apply` and `tile_patch_apply_at` (set by `obj_1d08_type_1b_spawn_long`). As a floor Y: `obj_1928_type_2b`, when it is not 0 and the piece falls past it, puts the piece on that Y, clears the word and turns the Y speed round (one bounce). Such children are deleted with `object_delete_keep_record`, so the reused word is never treated as a record address. None got a variant here, because each list handler's use of +$0C was not checked against every handler that would share the variant. The four handlers `objects.md` lists in banks $01 and $02 got variants in wave 18 ("Banks $07 and $08", "Variants" below).
+The word at +$0C is the spawn record address (`OBJ_SPAWN_FLAG_ADDR`) only for objects placed by a stage list. Objects spawned by code reuse it, and every handler that does now has a variant that drops the old name (2026-12-22). 48 handlers share `child`, whose `CHILD_PARENT_SLOT` is the slot of the object that spawned them; the direct page hints in `config/hints.yaml` list them. The rest have their own:
+
+| Variant | Field at +$0C | What it holds |
+| --- | --- | --- |
+| `chill_penguin` | `CHILL_PENGUIN_ITEM_SLOT` | the item it spawns in its intro |
+| `launch_octopus` | `LAUNCH_OCTOPUS_PHASE_TIMER` | frames to the next phase step |
+| `boss_65` | `BOSS_65_EFFECT_SLOT` | the $1928 object it spawns at the door |
+| `boss_63` | `BOSS_63_FADE_LEVEL` (+$0C), `BOSS_63_LOWERED` | color level of the defeat fade; set once it has been lowered |
+| `enemy_69` | `ENEMY_69_TIMER` | the state timer |
+| `enemy_shot_08` | `ENEMY_SHOT_08_START_ANIM` (+$0C), `ENEMY_SHOT_08_START_STATE` | set by the spawner, read at init |
+| `obj_1928_09` and `obj_1928_39` | `OBJ_1928_09_DRIFT_SIDE` | which way the smoke drifts |
+| `obj_1928_0e` | `OBJ_1928_0E_TURN_DELAY` (+$0C), `OBJ_1928_0E_LIFE_TIMER` | frames between turns, frames left |
+| `obj_1928_16` | `OBJ_1928_16_SPAWNS_LEFT` | how many type $1B objects it may still spawn |
+| `obj_1928_1b` | `OBJ_1928_1B_PARENT_OR_START_X` | the parent slot in one mode, the start X in the other |
+| `obj_1928_37` | `OBJ_1928_37_FLOOR_Y` | the Y where its fall ends |
+| `obj_1928_38` | `OBJ_1928_38_EMITTER` | not 0: it spawns sparks |
+| `obj_1928_41` | `OBJ_1928_41_TIMER` | the state timer |
+| `obj_1928_2b` | `OBJ_1928_2B_BOUNCE_Y` | the Y it bounces on once; 0 for none |
+| `obj_1d08_1b` | `OBJ_1D08_1B_PATCH` | the tile patch number |
+| `obj_1d08_02` | `OBJ_1D08_02_BLOCK_LIST` | pointer to the next block number to write |
+| `obj_1d08_1d` | `OBJ_1D08_1D_SPAWNED_SLOT` | the item or capsule it waits for |
+| `homing_shot` | `HOMING_SHOT_TARGET_SLOT` | the enemy it steers at (player shots $07 and $10) |
+
+A field with `holds: obj` tells the tracker that loading it into a 16-bit index register gives an object slot, so the parent's fields read through it are named too. The find-free routines return a slot the same way. A new object's +$0C prints as `CHILD_PARENT_SLOT,x`, and the 25 spawners that store something else there have an `index_registers` hint with the right variant. `OBJ_SPAWN_FLAG_ADDR` is left in `object_delete` and the stage object loader, where it is the spawn record.
+
+`enemy_shot_type_00` keeps five part slots at +$29-$32 but also probes tiles through the same bytes, so its four `$29,y` reads stay numbers.
 
 ## Ride armor
 

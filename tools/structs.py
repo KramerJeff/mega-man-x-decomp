@@ -7,6 +7,7 @@ import yaml
 UPPER_SNAKE = re.compile(r"[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$")
 SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 FIELD_KEYS = {"name", "offset", "size"}
+ARRAY_SIZE = 3
 STRUCT_KEYS = {"base", "fields"}
 VARIANT_KEYS = {"extends", "drop", "fields", "base", "lists"}
 LIST_KEYS = {"base", "stride", "count"}
@@ -17,6 +18,7 @@ class Field:
     name: str
     offset: int
     size: int
+    holds: str | None = None
 
 
 @dataclass
@@ -108,6 +110,13 @@ class Struct:
             chain.append(node.name)
         return chain
 
+    def held_at(self, offset):
+        return next((f.holds for f in self.all_fields() if f.offset == offset), None)
+
+    def array_at(self, offset):
+        found = next((f for f in self.all_fields() if f.offset <= offset < f.offset + f.size), None)
+        return found is not None and found.size >= ARRAY_SIZE
+
     def field_at(self, offset):
         for f in self.all_fields():
             if f.offset <= offset < f.offset + f.size:
@@ -120,9 +129,9 @@ def _is_int(value):
 
 
 def _field(where, raw):
-    if not isinstance(raw, dict) or set(raw) != FIELD_KEYS:
-        raise ValueError(f"{where}: a field needs exactly name, offset and size")
-    return Field(raw["name"], raw["offset"], raw["size"])
+    if not isinstance(raw, dict) or set(raw) - {"holds"} != FIELD_KEYS:
+        raise ValueError(f"{where}: a field needs exactly name, offset and size, and may have holds")
+    return Field(raw["name"], raw["offset"], raw["size"], raw.get("holds"))
 
 
 def _list(where, raw):
@@ -132,6 +141,10 @@ def _list(where, raw):
 
 
 def link_structs(structs):
+    for struct in structs.values():
+        for f in struct.fields:
+            if f.holds is not None and (f.size != 2 or f.holds not in structs):
+                raise ValueError(f"struct {struct.name}: field {f.name} holds {f.holds!r}, so it needs size 2 and a known struct")
     for struct in structs.values():
         if struct.extends is None:
             continue

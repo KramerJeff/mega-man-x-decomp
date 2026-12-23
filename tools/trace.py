@@ -1068,6 +1068,12 @@ class _DirectPageTracker:
     def after_call(self, regs, keeps):
         return (regs[0] if keeps[0] else None,)
 
+    def after_return(self, regs, callees):
+        return regs
+
+    def learn(self, cm, summaries):
+        return None
+
     def result(self, regs):
         return regs[0]
 
@@ -1102,6 +1108,7 @@ class _IndexTracker:
         for i in hints.index_registers:
             self.forced.setdefault(canonical(i.at), {})[i.reg] = i.struct
         self.entry = (ENTRY_X, ENTRY_Y, None, None)
+        self.returned = {}
         self.unknown = (None, None, None, None)
 
     def enter(self, cm, addr, regs, forced=True):
@@ -1136,6 +1143,15 @@ class _IndexTracker:
                 return a[0], False
         return None
 
+    def _loaded(self, cm, instr, x8):
+        if instr.mode == "immediate_x" and instr.size == 3:
+            return slot_struct(self.structs, instr.operand)
+        if instr.mode != "direct" or x8:
+            return None
+        d = cm.direct_page.get(instr.addr)
+        struct = self.structs.get(d if isinstance(d, str) else slot_struct(self.structs, d))
+        return struct.held_at(instr.operand) if struct is not None else None
+
     def step(self, cm, instr, m8, x8, regs, stack, imm):
         x, y, a, wide = regs
         mn = instr.mnemonic
@@ -1155,9 +1171,9 @@ class _IndexTracker:
             else:
                 y = pulled
         elif mn == "LDX":
-            x = slot_struct(self.structs, instr.operand) if instr.mode == "immediate_x" and instr.size == 3 else None
+            x = self._loaded(cm, instr, x8)
         elif mn == "LDY":
-            y = slot_struct(self.structs, instr.operand) if instr.mode == "immediate_x" and instr.size == 3 else None
+            y = self._loaded(cm, instr, x8)
         elif mn == "TAX":
             x = a[0] if a is not None else None
         elif mn == "TAY":
@@ -1184,6 +1200,16 @@ class _IndexTracker:
 
     def after_call(self, regs, keeps):
         return regs[0] if keeps[0] else None, regs[1] if keeps[1] else None, None, None
+
+    def learn(self, cm, summaries):
+        _find_returns(cm, self, summaries)
+
+    def after_return(self, regs, callees):
+        found = [self.returned.get(c, (None, None)) for c in callees] or [(None, None)]
+        joined = found[0]
+        for other in found[1:]:
+            joined = tuple(_meet_value(self.structs, a, b) for a, b in zip(joined, other))
+        return tuple(a if a is not None else b for a, b in zip(regs, joined)) + regs[2:]
 
     def result(self, regs):
         found = {r: v for r, v in (("x", regs[0]), ("y", regs[1])) if isinstance(v, str)}
@@ -1250,6 +1276,81 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
     return keeps
 
 
+def _routine_returns(cm, tracker, entry, summaries, callee_set, reads):
+    flow = _Flow(cm.instrs, tracker.meet)
+    states, work, join = flow.states, flow.work, flow.join
+    exits = {}
+
+    join(entry, (tracker.entry, (), None))
+    while work:
+        addr = work.pop()
+        instr = cm.instrs[addr]
+        regs, stack, imm = states[addr]
+        regs = tracker.enter(cm, addr, regs)
+        mn = instr.mnemonic
+        if mn in ("RTS", "RTL"):
+            if not _in_callee(stack):
+                exits[addr] = regs[:2]
+            continue
+        if mn in ("TCS", "TXS"):
+            exits[addr] = (None, None)
+            continue
+        m8, x8 = cm.flags[addr]
+        out_regs, out_stack, out_imm = tracker.step(cm, instr, m8, x8, regs, stack, imm)
+        if mn in ("JSR", "JSL"):
+            callees = _call_targets(cm, instr)
+            reads.update(callees)
+            for callee in cm.dropping_callees.intersection(callees):
+                join(callee, (tracker.call_entry(regs), _push(_clear_stamps(stack), RETURN_BYTES[mn]), None))
+            after = instr.addr + instr.size
+            after += cm.inline_data.get(after, 0)
+            kept = tracker.after_call(regs, _keeps(summaries, callees, tracker.tracked))
+            join(after, (tracker.after_return(kept, callees), _clear_stamps(stack), None))
+        elif mn in ("JMP", "JML"):
+            if instr.mode in INDIRECT_MODES:
+                targets = cm.indirect_targets.get(instr.addr, [])
+            else:
+                targets = [jump_target(instr)]
+            if not targets:
+                exits[addr] = (None, None)
+            for dest in targets:
+                if dest in cm.reset_path:
+                    continue
+                if dest in callee_set and _in_callee(stack):
+                    if dest in cm.dropping_callees:
+                        join(dest, (out_regs, out_stack, out_imm))
+                elif dest in callee_set:
+                    reads.add(dest)
+                    kept = tracker.after_call(regs, _keeps(summaries, [dest], tracker.tracked))
+                    exits[addr, dest] = tracker.after_return(kept, [dest])[:2]
+                else:
+                    join(dest, (out_regs, out_stack, out_imm))
+        else:
+            for dest, _ in successors(cm, instr):
+                join(dest, (out_regs, out_stack, out_imm))
+    values = list(exits.values()) or [(None, None)]
+    joined = values[0]
+    for other in values[1:]:
+        joined = tuple(_meet_value(tracker.structs, a, b) for a, b in zip(joined, other))
+    return tuple(v if isinstance(v, str) else None for v in joined)
+
+
+def _find_returns(cm, tracker, summaries):
+    callee_set = set(summaries)
+    pending = {c for c in callee_set if not all(summaries[c])}
+    readers = {}
+    while pending:
+        callee = min(pending)
+        pending.discard(callee)
+        reads = set()
+        found = _routine_returns(cm, tracker, callee, summaries, callee_set, reads)
+        for read in reads:
+            readers.setdefault(read, set()).add(callee)
+        if found != tracker.returned.get(callee, (None, None)):
+            tracker.returned[callee] = found
+            pending |= readers.get(callee, set())
+
+
 def _summarize_regs(cm, tracker):
     width = tracker.tracked
     callee_set = set()
@@ -1277,6 +1378,7 @@ def _summarize_regs(cm, tracker):
 
 def _track_regs(cm, tracker):
     summaries = _summarize_regs(cm, tracker)
+    tracker.learn(cm, summaries)
     width = tracker.tracked
     flow = _Flow(cm.instrs, tracker.meet)
     states, work, join = flow.states, flow.work, flow.join
@@ -1296,8 +1398,9 @@ def _track_regs(cm, tracker):
             if is_call:
                 join(dest, (tracker.call_entry(regs), (), None))
             elif instr.mnemonic in ("JSR", "JSL"):
-                keeps = _keeps(summaries, _call_targets(cm, instr), width)
-                join(dest, (tracker.after_call(regs, keeps), _clear_stamps(stack), None))
+                callees = _call_targets(cm, instr)
+                kept = tracker.after_call(regs, _keeps(summaries, callees, width))
+                join(dest, (tracker.after_return(kept, callees), _clear_stamps(stack), None))
             else:
                 join(dest, (out_regs, out_stack, out_imm))
     result = {}

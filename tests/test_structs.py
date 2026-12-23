@@ -252,3 +252,16 @@ def test_variant_rejects_non_string_drop(tmp_path):
     text = VARIANTS.replace("drop: [OBJ_ANIM_FLAGS]", "drop: [5]")
     with pytest.raises(ValueError, match="drop entries must be strings"):
         load_structs(write(tmp_path, text))
+
+
+def test_field_may_say_which_struct_its_word_holds(tmp_path):
+    text = OBJ + "    - {name: OBJ_PARENT, offset: 12, size: 2, holds: obj}\n"
+    obj = load_structs(write(tmp_path, text))["obj"]
+    assert obj.held_at(12) == "obj"
+    assert obj.held_at(13) is None and obj.held_at(5) is None
+
+
+@pytest.mark.parametrize("tail", ["size: 1, holds: obj", "size: 2, holds: ghost"])
+def test_field_that_holds_a_bad_struct_is_an_error(tmp_path, tail):
+    with pytest.raises(ValueError, match="holds"):
+        load_structs(write(tmp_path, OBJ + "    - {name: OBJ_PARENT, offset: 12, " + tail + "}\n"))

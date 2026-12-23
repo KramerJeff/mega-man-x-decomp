@@ -168,7 +168,7 @@ def _trim_start_padding(lines, index):
 
 
 LABEL_LINE = re.compile(r"[A-Za-z_]\w*:$")
-ASSET_SUFFIX = re.compile(r"(brr_[0-9a-f]{2}|part_[0-9a-f]{4}|track_[0-9a-f]{4})$")
+ASSET_SUFFIX = re.compile(r"(brr_[0-9a-f]{2}|part_[0-9a-f]{4}|track_[0-9a-f]{4}|loop_[0-9a-f]{4})$")
 
 
 def _planned_asset(name, spc_blocks):

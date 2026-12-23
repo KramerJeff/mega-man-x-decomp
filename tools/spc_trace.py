@@ -1,17 +1,20 @@
 import os
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 
 import yaml
 
 from tools.rom import canonical, fmt_addr, parse_aram_addr, parse_snes_addr, pc_or_none, pc_to_snes, snes_to_pc
 from tools.spc_decode import format_spc, spc_decode
+from tools.spc_track import SEQUENCE_BYTES, walk_tracks
 
 _TOKEN = re.compile(r"\{([a-z])\}")
 _STOPS = {"bra", "jmp", "ret", "reti", "brk", "stop", "sleep"}
 _KEYS = {"name", "rom", "aram", "length", "kind", "entry", "entries", "code_tables", "data", "layout"}
 _ITEM_KEYS = {"at", "kind", "count", "order", "stride", "name"}
-_ITEM_KINDS = ("pointers", "directory", "records", "brr", "split")
+_ITEM_KINDS = ("pointers", "directory", "records", "brr", "split", "tracks", "sequences")
+_TRACK_KINDS = ("tracks", "sequences")
 _LABEL = re.compile(r"^[a-z][a-z0-9_]*$")
 BANK_BYTES = 0x8000
 BRR_BLOCK = 9
@@ -530,6 +533,72 @@ def _asset_pieces(block, kind, label, aram, length, item_at):
     return pieces
 
 
+def _track_targets(rom, entries, cuts):
+    refs = []
+    opcodes = {}
+    for block, item in entries:
+        if item.kind not in _TRACK_KINDS:
+            continue
+        key = (block.name, item.at)
+        named = {at: "track" for at in cuts.get(key, ())}
+        starts = set(named)
+        data = _stream_bytes(rom, block, item.at, item.end)
+        found = {}
+        sizes = {}
+        if item.kind == "sequences":
+            heads, starts = starts, set()
+            for head in heads:
+                named[head] = "sequence"
+                sizes[head] = SEQUENCE_BYTES
+                if head + SEQUENCE_BYTES > item.end:
+                    raise ValueError(f"sequence at ${head:04X} runs past ${item.end:04X}")
+                for at in range(head + 1, head + SEQUENCE_BYTES, 2):
+                    found[at] = int.from_bytes(data[at - item.at:at - item.at + 2], "big")
+                    starts.add(found[at])
+            named.update((at, "track") for at in starts)
+        track_sizes, addresses = walk_tracks(data, item.at, starts)
+        clash = [h for h in sizes if any(at in track_sizes for at in range(h, h + SEQUENCE_BYTES))]
+        if clash:
+            raise ValueError(f"sequence at ${min(clash):04X} overlaps a track")
+        sizes.update(track_sizes)
+        found.update(addresses)
+        for target in addresses.values():
+            named.setdefault(target, "loop")
+        cuts[key] = named
+        spans = sorted((at, at + sizes[at]) for at in sizes if any(w in found for w in range(at, at + sizes[at])))
+        opcodes[key] = spans
+        refs += [(block, at, target) for at, target in sorted(found.items())]
+    return refs, opcodes
+
+
+def _track_pieces(block, item, cuts, spans):
+    bname = block.name.lower()
+    named = dict(cuts[(block.name, item.at)])
+    named.setdefault(item.at, "part")
+    edge = None
+    first = bank_parts(stream_rom(block, item.at), item.end - item.at)[0][1]
+    if item.at + first < item.end:
+        edge = item.at + first
+        for lo, hi in spans:
+            if lo < edge < hi:
+                raise ValueError(f"address opcode at ${lo:04X} in block {block.name} crosses a bank boundary")
+        if edge not in named:
+            before = max(at for at in named if at < edge)
+            after = min([at for at in named if at > edge] + [item.end])
+            named.setdefault(max([before] + [hi for _, hi in spans if before < hi <= edge]), "part")
+            named.setdefault(min([after] + [lo for lo, _ in spans if edge <= lo < after]), "part")
+            named.pop(item.end, None)
+    points = sorted(named) + [item.end]
+    pieces = []
+    for lo, hi in zip(points, points[1:]):
+        label = f"{bname}_{named[lo]}_{lo:04X}"
+        if edge is not None and lo < edge < hi:
+            pieces += _asset_pieces(block, named[lo], label, lo, hi - lo, item.at)
+        else:
+            pieces.append(LayoutPiece(named[lo], label, lo, hi - lo, stream_rom(block, lo), item.at))
+    return pieces
+
+
 def _chain_pieces(rom, chain, number):
     where = "??" if number is None else f"{number:02X}"
     entries = [(b, i) for b in chain for i in b.layout]
@@ -559,12 +628,13 @@ def _chain_pieces(rom, chain, number):
                 if hit.kind != "brr":
                     raise ValueError(f"directory entry at ${word_at:04X} names ${target:04X}, which is not a BRR sample")
                 sample_starts.setdefault((holder.name, hit.at), {}).setdefault(target, i // 2)
-            elif hit.kind == "split":
+            elif hit.kind == "split" or hit.kind in _TRACK_KINDS:
                 cuts.setdefault((holder.name, hit.at), set()).add(target)
             elif hit.kind == "brr":
                 continue
             elif target != hit.at:
                 raise ValueError(f"pointer at ${word_at:04X} names ${target:04X}, which starts no item in upload {where}")
+    track_refs, opcodes = _track_targets(rom, entries, cuts)
     sample_ends = {}
     for block, item in entries:
         plan = plans[block.name]
@@ -573,6 +643,8 @@ def _chain_pieces(rom, chain, number):
         if item.kind in ("pointers", "directory", "records"):
             label = f"{bname}_{item.name}" if item.name else f"{bname}_{item.kind}_{item.at:04X}"
             plan.pieces.append(LayoutPiece(item.kind, label, item.at, length, stream_rom(block, item.at), item.at))
+        elif item.kind in _TRACK_KINDS:
+            plan.pieces += _track_pieces(block, item, cuts, opcodes[(block.name, item.at)])
         elif item.kind == "split":
             points = sorted(cuts.get((block.name, item.at), set()) | {item.at})
             points.append(item.end)
@@ -594,14 +666,22 @@ def _chain_pieces(rom, chain, number):
     for plan in plans.values():
         plan.pieces.sort(key=lambda p: p.aram)
 
+    starts = {name: [p.aram for p in plan.pieces] for name, plan in plans.items()}
+
+    def holding(name, target):
+        i = bisect_right(starts[name], target) - 1
+        piece = plans[name].pieces[i] if i >= 0 else None
+        return piece if piece is not None and target < piece.aram + piece.length else None
+
     def ref(target, prefer):
-        holder = prefer if any(p.aram <= target < p.aram + p.length for p in plans[prefer.name].pieces) else None
-        if holder is None:
-            holder = next(b for b in chain if b.name in plans and any(p.aram <= target < p.aram + p.length for p in plans[b.name].pieces))
-        piece = next(p for p in plans[holder.name].pieces if p.aram <= target < p.aram + p.length)
+        holder = next(b for b in [prefer, *chain] if b.name in plans and holding(b.name, target) is not None)
+        piece = holding(holder.name, target)
         if piece.first:
             piece = next(p for p in plans[holder.name].pieces if p.label == piece.first)
         return SpcRef(holder, piece.label, target - piece.aram, piece.rom)
+
+    for block, word_at, target in track_refs:
+        plans[block.name].refs[word_at] = [ref(target, block)]
 
     for block, item in entries:
         if item.kind not in ("pointers", "directory"):

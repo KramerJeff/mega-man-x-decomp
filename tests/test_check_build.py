@@ -118,7 +118,7 @@ def test_check_build_prints_contradicted_refs_and_split_sites(tmp_path, monkeypa
 def test_check_build_prints_spc_pointer_words(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert out.index("spc code bytes:") < out.index("spc pointer words: 114\n")
+    assert out.index("spc code bytes:") < out.index("spc pointer words: 2997\n")
 
 
 def test_check_build_prints_operand_counts(real_check, capsys):
@@ -139,7 +139,7 @@ def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
 def test_check_build_prints_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nstruct operands named: 11352\n" in out
+    assert "\nstruct operands named: 11357\n" in out
     assert out.index("hardware operands yield-dependent:") < out.index("struct operands named:")
 
 
@@ -162,6 +162,6 @@ def test_check_build_splits_files_by_the_layout_config(tmp_path, monkeypatch):
 def test_check_build_prints_index_struct_operand_count(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nindex struct operands named: 230\n" in out
-    assert "\nindex struct operands yield-dependent: 110\n" in out
+    assert "\nindex struct operands named: 2049\n" in out
+    assert "\nindex struct operands yield-dependent: 1918\n" in out
     assert out.index("\nstruct operands named:") < out.index("\nindex struct operands named:")

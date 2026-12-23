@@ -8,7 +8,7 @@ Research wave 6 (2026-12-13). The game talks to the sound CPU (SPC700) through t
 
 Entries $03-$0F are all zero and are never used. The streams sit back to back from $09:80DB to $0C:8B4C, with a single spare byte after some of them.
 
-Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_music_1a` ($0A:FF09) and `spc_sample_set_45_brr` ($0B:FB88). `apu_upload` reads a chain as one byte stream and carries Y into the bank byte at $8000, so a crossing can sit anywhere; `shift_build` uses this to shift bank $0A by moving the last byte of `spc_music_1a` into $0B (`shift_blockers.md`, "Bank $0A cascade"). `python -m tools.extract_assets --from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`: one asset per non-driver payload without a layout, named after the block, and a bank-crossing payload is split into `<name>_a` and `<name>_b` at the bank boundary. Every payload now has a layout (see "Payload layouts"), so the assets are the layout's pieces: 86 assets, 95,960 bytes. The emitter refuses an asset that overlaps a payload without lining up with it (start at the payload's first byte or the bank start, end at the payload's end or the bank end). Headers and drivers are not assets; headers are typed `dw` lines between the incbins, and `spc_block_NAME` / `spc_block_NAME_end` sit just before and after each payload's incbin(s).
+Three payloads cross a ROM bank boundary: `spc_common_samples` ($09:B652), `spc_music_1a` ($0A:FF09) and `spc_sample_set_45_brr` ($0B:FB88). `apu_upload` reads a chain as one byte stream and carries Y into the bank byte at $8000, so a crossing can sit anywhere; `shift_build` uses this to shift bank $0A by moving the last byte of `spc_music_1a` into $0B (`shift_blockers.md`, "Bank $0A cascade"). `python -m tools.extract_assets --from-spc` rewrites `config/assets.yaml` from `config/spc.yaml`: one asset per non-driver payload without a layout, named after the block, and a bank-crossing payload is split into `<name>_a` and `<name>_b` at the bank boundary. Every payload now has a layout (see "Payload layouts"), so the assets are the layout's pieces: 38 assets, 48,058 bytes; the tracks and sound effects are `db` lines. The emitter refuses an asset that overlaps a payload without lining up with it (start at the payload's first byte or the bank start, end at the payload's end or the bank end). Headers and drivers are not assets; headers are typed `dw` lines between the incbins, and `spc_block_NAME` / `spc_block_NAME_end` sit just before and after each payload's incbin(s).
 
 ## Stream format
 
@@ -145,6 +145,8 @@ A non-driver block in `config/spc.yaml` may carry a `layout`: an ordered list of
 - `records` (`stride`, `count`, optional `name`): raw bytes, one `db` line per record under the label `<block>_<name>`.
 - `brr`: runs to the next item or the block end. It is cut into one asset per sample, walking 9-byte blocks from each directory start to the block whose header has bit 0 set. The samples must tile the item exactly. Assets are named `<block>_brr_NN`, with NN the first directory index that uses the sample.
 - `split`: runs to the next item or the block end. It is cut at every pointer target. The piece at the item start is `<block>_part_AAAA` unless a pointer names it, and every other piece is `<block>_track_AAAA`.
+- `tracks`: runs to the next item or the block end and holds music tracks. The tool walks every track from the pointers that name it, with the argument lengths in "Track bytes" (`tools/spc_track.py`). It writes the bytes as `db` lines, not assets, and every address in an opcode as a label, high byte first. A pointer target is `<block>_track_AAAA`; a target only a track opcode names is `<block>_loop_AAAA`. Where the block crosses a ROM bank, the bytes around the edge between two address opcodes stay an asset pair (`_a`, `_b`), so the bank $0A cascade can still move a byte. An address that itself crosses the edge is an error, and so is a track that overlaps another one out of step.
+- `sequences`: the same for sound effects. A pointer target is a 17-byte header, `<block>_sequence_AAAA`: a priority byte and eight big-endian channel pointers, each naming a track.
 
 Asset file names use lowercase hex (`spc_m_track_0dc0`) because asset names must be lower snake_case. The asm labels use uppercase hex (`spc_m_track_0DC0`). A piece that crosses a ROM bank is split into `_a` and `_b`. The emitter refuses a layout block that is not in a typed upload chain, and an asset that overlaps a layout block must equal one of the planned pieces.
 
@@ -184,19 +186,17 @@ Layout: `records` stride 6, count 43, name `instruments` in the common block (la
 
 All 177 entries are inside the block: 12 are $0000 and 165 name 165 distinct sequences at $1D64-$4642, in ascending order. A sequence is a priority byte, then eight big-endian channel pointers read by the loop at $04C5-$0516 (one per voice, voice 7 first); a channel whose first byte is $17 is left alone. All 1,320 channel pointers of the 165 sequences point inside $1D64-$4683.
 
-Layout: `records` stride 2 count 1 `header` ($1C00-$1C01), `records` stride 2 count 177 `sequence_pointers` ($1C02-$1D63), `split` from $1D64. The pointers stay numbers; see "Timing" below.
+Layout: `records` stride 2 count 1 `header` ($1C00-$1C01), `pointers` count 177 big-endian ($1C02-$1D63), `sequences` from $1D64. All 165 effect pointers, their 1,320 channel pointers and every address inside the tracks are labels.
 
 ### Music track pointers
 
 `spc_05A3` sets $A0/$A1 to $0DAF and `spc_05BD` loops X from 7 to 0: `incw $A0`, read the high byte, `incw $A0`, read the low byte, so the music block starts with eight big-endian track pointers at $0DB0-$0DBF, voice 7's pointer first in memory order. A track whose first byte is $17 is skipped (`cmp a,#$17` at $05CB). In all 48 music blocks the 384 pointers are distinct within a block and point inside it; every first pointer is $0DC0, right after the table.
 
-Layout: `records` stride 2 count 8 `track_pointers` ($0DB0-$0DBF), `split` from $0DC0.
+Layout: `pointers` count 8 big-endian ($0DB0-$0DBF), `tracks` from $0DC0.
 
 ### Timing
 
-With the pointers typed (`pointers` items, 549 words cut into one track asset per target) `check_build` took about 2.7 s more (alternating runs: 11.4 s without layouts, 14.2 s with), most of it asar reading 880 more incbins and loading a 957-line `assets.yaml`. That is over the 1 s limit, so the sound effect and music payloads keep one `split` piece each with no cut and their pointer tables are `records`. The sample layouts cost about 0.25 s and stay. `spc pointer words: 114` (86 common directory words and 28 set directory words). Typing the 549 track and sequence pointers needs either a faster asset load and incbin path or a typed pointer that does not cut the split; it is an open issue.
-
-The brief's `label+$NN` fallback form is not possible, because the tool cuts a split at every pointer target; those tables are raw db records.
+Cutting the payloads into one asset per track cost about 2.7 s per `check_build`, because asar had to open 880 more files. Writing the tracks as `db` lines needs no files: `assets.yaml` drops from 457 to 409 entries and the build time does not change.
 
 ### Track bytes
 
@@ -229,4 +229,4 @@ A byte below $20 is an opcode. The dispatcher pushes $08BB as the return address
 | $1D | $0B57 | 1 | release rate: the GAIN value used once the note is let go |
 | $1E-$1F | $08E8 | 1 | no effect |
 
-No opcode calls and returns. The opcodes that hold a sound-RAM address are $0E-$15 (bytes 2-3 of the arguments) and $16 (bytes 1-2), all big-endian, all inside the track and sequence data of the same upload. They are not typed: typing them needs a walk of every track and sound effect channel from its pointer, and those pieces stay one `split` each (see "Timing"). 
+No opcode calls and returns. The opcodes that hold a sound-RAM address are $0E-$15 (bytes 2-3 of the arguments) and $16 (bytes 1-2), all big-endian, all inside the track and sequence data of the same upload. The walk decodes every byte of all 49 music and effect blocks with no overlap; the only bytes no track reaches are the `$17` end bytes after a jump. All 1,014 addresses are typed.
