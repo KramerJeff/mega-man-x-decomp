@@ -56,6 +56,8 @@ The sample directory is at $4700 (the driver writes $47 to DSP register DIR at b
 
 ## The driver
 
+The C version is in `port/src/sound_driver.c` and `port/src/sound_voices.c`; see `c_port.md`, "Sound driver".
+
 Entry $02C0. It clears $00-$E7, $0100-$01CF (the `setp` loop at $02CC-$02D1) and $0200-$02BF, sets DSP registers through its own write routine ($0D64: register in Y to $F2, value in A to $F3), sets timer 0 to $40 and enables it ($02E0-$02E7), sets port 2 to 1, then loops: it reads port 0 ($046A, read twice until stable), runs the command, echoes a running count on port 2 and the command on port 3, and steps music and effects on each timer 0 tick ($02FC).
 
 Tracing from the entry alone reaches 1,589 bytes. Adding the 16 command handlers (jump table at $0546), the music opcode handlers (32 entries at $08E9, called by pushing a return address and the handler address and then `ret`, $08BB-$08D3) and the push-return target $079C gives 2,518 of the 2,757 bytes as code. The first data in the block is at $0464 (the 420 bytes before it are straight code). The other 239 bytes are eight small tables: $0464 (DSP boot values), $0546 (command jump table), $0896 (note lengths and octaves, see "Track bytes"), $08E9 (music opcode table), $0B03 (the DSP registers EVOL left, EVOL right and EON, cleared by $0AED), $0B1D (four sets of eight echo FIR coefficients; $0B06 writes set A to registers $0F, $1F, ..., $7F), $0C51 and $0D6B (pitch table, the last 26 bytes).

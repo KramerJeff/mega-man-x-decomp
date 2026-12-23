@@ -15,7 +15,7 @@ ChipTime chip_time(const Snes *snes) {
 }
 
 void run_sound_chip(Snes *snes) {
-    apu_runCycles(snes->apu, SAMPLES_PER_FRAME * APU_CYCLES_PER_SAMPLE);
+    run_sound_cycles(snes->apu, SAMPLES_PER_FRAME * APU_CYCLES_PER_SAMPLE);
     snes->apuCatchupCycles = 0.0;
 }
 
@@ -46,13 +46,14 @@ Snes *open_console(const uint8_t *rom, size_t rom_size) {
 }
 
 static uint8_t read_sound_port(void *ctx, uint8_t port) {
-    Apu *apu = ((GameHost *)ctx)->chips->apu;
-    apu_runCycles(apu, APU_CYCLES_PER_READ);
-    return apu->outPorts[port];
+    SoundHost *sound = &((GameHost *)ctx)->sound;
+    sound_host_run(sound, APU_CYCLES_PER_READ);
+    sound->command_limit = NO_COMMAND_LIMIT;
+    return sound->driver.out[port];
 }
 
 static void write_sound_port(void *ctx, uint8_t port, uint8_t value) {
-    ((GameHost *)ctx)->chips->apu->inPorts[port] = value;
+    ((GameHost *)ctx)->sound.driver.in[port] = value;
 }
 
 static uint8_t read_register(void *ctx, const MmxState *s, uint16_t reg) {
@@ -139,6 +140,7 @@ bool game_host_open(GameHost *host, const uint8_t *rom, size_t rom_size) {
     if (!host->chips) {
         return false;
     }
+    sound_host_open(&host->sound, host->chips->apu);
     host->apu = (MmxApu){ host, read_sound_port, write_sound_port };
     host->bus = (MmxBus){ host, read_register, write_register };
     host->tasks = (MmxTaskHost){ host, start_task, resume_task, pause_task, wait_frame };

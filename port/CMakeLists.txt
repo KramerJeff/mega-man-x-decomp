@@ -206,12 +206,18 @@ add_library(mmx_port STATIC
   src/pause_menu.c
   src/option_mode.c
   src/password_screens.c
+  src/sound_driver.c
+  src/sound_voices.c
 )
 target_include_directories(mmx_port PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_executable(routine_harness
   test/routine_harness.c
+  host/command_log.c
+  host/sound_check.c
+  host/sound_host.c
 )
+target_include_directories(routine_harness PRIVATE host)
 target_link_libraries(routine_harness PRIVATE mmx_port lakesnes)
 
 enable_testing()
@@ -220,12 +226,15 @@ add_test(NAME routine_harness COMMAND routine_harness)
 if(WIN32)
   add_library(lakesnes_host STATIC ${LAKESNES_FILES} host/draw_lines.c)
   target_include_directories(lakesnes_host PUBLIC ${lakesnes_SOURCE_DIR}/snes)
-  set_source_files_properties(${lakesnes_SOURCE_DIR}/snes/snes.c PROPERTIES COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,lakesnes_host>:-Dppu_runLine=draw_line>")
+  set_source_files_properties(${lakesnes_SOURCE_DIR}/snes/snes.c PROPERTIES COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,lakesnes_host>:-Dppu_runLine=draw_line>;$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,lakesnes_host>:-Dapu_runCycles=run_sound_cycles>")
   add_executable(mmx
     host/main.c
+    host/command_log.c
     host/facts.c
     host/game_host.c
     host/movie.c
+    host/sound_check.c
+    host/sound_host.c
     host/verify.c
     host/window.c
   )

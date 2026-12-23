@@ -10,6 +10,8 @@
 #define MAX_OPCODES 50000000u
 #define SOUND_PORTS 0x2140u
 #define MAX_REPORTED 24u
+#define SOUND_DATA_START 0x02C0u
+#define ECHO_BUFFER_START 0xE800u
 
 static bool at_bank_0(const Cpu *cpu, uint16_t pc) {
     return (cpu->k & 0x7Fu) == 0u && cpu->pc == pc;
@@ -20,6 +22,10 @@ static uint8_t read_console(void *mem, uint32_t address) {
     Apu *apu = rom_host->console->apu;
     if (rom_host->held && (address & 0x40FFFCu) == SOUND_PORTS) {
         apu_runCycles(apu, APU_CYCLES_PER_READ);
+        if (!rom_host->port_read) {
+            rom_host->port_read = true;
+            rom_host->commands_answered = rom_host->sound.answered;
+        }
         return apu->outPorts[address & 3u];
     }
     if (rom_host->facts) {
@@ -87,6 +93,9 @@ bool rom_host_open(RomHost *rom_host, const uint8_t *rom, size_t rom_size, const
     if (!rom_host->console) {
         return false;
     }
+    if (rom_host->check_sound) {
+        sound_check_attach(&rom_host->sound, rom_host->console->apu);
+    }
     rom_host->wait_pc = find_wait(rom, original);
     Cpu *cpu = rom_host->console->cpu;
     cpu->mem = rom_host;
@@ -106,6 +115,8 @@ bool rom_host_frame(RomHost *rom_host) {
         run_opcode(rom_host);
     }
     run_sound_chip(console);
+    rom_host->commands_answered = rom_host->sound.answered;
+    rom_host->port_read = false;
     return run_until_idle(rom_host);
 }
 
@@ -151,6 +162,14 @@ static void copy_saved_stacks(const RomHost *rom_host, GameHost *host) {
     }
 }
 
+static bool same_sound(const SoundCheck *original, const SoundHost *sound) {
+    if (!same_commands(&original->command_log, &sound->commands)) {
+        fprintf(stderr, "sound commands expected=%u actual=%u\n", (unsigned)original->command_log.count, (unsigned)sound->commands.count);
+        return false;
+    }
+    return !original->failed;
+}
+
 bool same_frame(const RomHost *rom_host, GameHost *host, uint32_t frame) {
     const Cpu *cpu = rom_host->console->cpu;
     copy_saved_stacks(rom_host, host);
@@ -161,7 +180,9 @@ bool same_frame(const RomHost *rom_host, GameHost *host, uint32_t frame) {
     same = same_bytes("CGRAM", e->cgram, a->cgram, sizeof(e->cgram), false) && same;
     same = same_bytes("OAM", e->oam, a->oam, sizeof(e->oam), false) && same;
     same = same_bytes("high OAM", e->highOam, a->highOam, sizeof(e->highOam), false) && same;
-    same = same_bytes("sound RAM", rom_host->console->apu->ram, host->chips->apu->ram, sizeof(host->chips->apu->ram), false) && same;
+    same = same_bytes("sound RAM", &rom_host->console->apu->ram[SOUND_DATA_START], &host->chips->apu->ram[SOUND_DATA_START],
+                      ECHO_BUFFER_START - SOUND_DATA_START, false) && same;
+    same = same_sound(&rom_host->sound, &host->sound) && same;
     if (cpu->dp != host->state.dp || cpu->db != host->state.db) {
         fprintf(stderr, "D and DB expected=$%04X $%02X actual=$%04X $%02X\n", (unsigned)cpu->dp, (unsigned)cpu->db,
                 (unsigned)host->state.dp, (unsigned)host->state.db);

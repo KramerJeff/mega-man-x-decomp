@@ -133,16 +133,18 @@ In `port/test/video_chip.h` the harness gives the C a second LakeSnes. After eve
 
 ## Whole game
 
-`port/host/` builds `build/port/mmx.exe` (Windows only), which runs the whole C game. The game logic is all C. LakeSnes supplies the graphics, sound, DMA and timer chips, and its own CPU never runs in the C game. The sound chip runs the game's own sound driver, uploaded from the ROM.
+`port/host/` builds `build/port/mmx.exe` (Windows only), which runs the whole C game. The game logic is all C. LakeSnes supplies the graphics, DMA and timer chips and the DSP, the chip that turns samples into sound. Its CPU and its sound processor (SPC700) never run in the C game. The sound driver is C; see "Sound driver".
 
 - `game_host.c`: the program behind `MmxBus`, `MmxApu` and `MmxTaskHost`. Tasks are Windows fibers. `game_host_frame` runs the chips to the next vertical blank, calling `irq_handler` when the timer fires, then holds chip time while `nmi_handler` and the game logic run.
-- `verify.c`: runs the ROM in a second LakeSnes with chip time held in the same way. `same_frame` then compares work RAM, video memory, colours, sprites, sound RAM, D and DB. Left out: the stacks at `$0100` to `$02FF`, the saved stack pointers and `$000F`.
+- `verify.c`: runs the ROM in a second LakeSnes with chip time held in the same way. `same_frame` then compares work RAM, video memory, colours, sprites, sound RAM from `$02C0` to `$E7FF`, the sound commands taken, D and DB. Left out: the stacks at `$0100` to `$02FF`, the saved stack pointers and `$000F`.
+- `sound_host.c`: runs the C sound driver. It steps the DSP once per sample and gives the driver a tick every 256 samples (8 ms), which is what timer 0 did.
+- `sound_check.c`: watches the original driver in the ROM's LakeSnes and runs the C driver beside it.
 - `movie.c`: reads and records the pad script. `--record FILE` replays FILE if it exists, then adds the new button presses to its end. It cannot be used with `--verify`; verify the finished file instead.
 - The script format: One instruction per line: `wait N`, `press a+b N`, `random N SEED`, `poke ADDR VALUE`, `hold ADDR VALUE`, `release`. Addresses and values are hex, and pokes go to both games.
 - `window.c`: the window, keyboard and sound for playing.
 - `draw_lines.c`: skips drawing when no picture is wanted.
 
-Both sound chips get 16 cycles per port read while time is held, and one frame of cycles per frame. This keeps them in exact step, but it also means the C game never slows down when the original would. The checker compares one step of game logic at a time, so it does not test the original's slowdown.
+Both sound sides get 16 cycles per port read while time is held, and one frame of cycles per frame. This also means the C game never slows down when the original would. The checker compares one step of game logic at a time, so it does not test the original's slowdown.
 
 `python -m tools.verify_port` plays the attract mode, all eight stage clears, the ending and random play from every checkpoint of all 13 stages, several movies at once. `--only NAME` picks movies by the start of their name, `--frames` sets the length of random play and `--seeds` the runs per checkpoint. Odd seeds own every weapon and upgrade. Movies and a picture of the last frame go in `build/movies/`.
 
@@ -163,6 +165,24 @@ What is left for Phase 4 is one full run of the game, recorded with `--record` a
 The C reaches the four sound ports through `MmxApu` in `mmx_state.h`: a read function, a write function and a context pointer. The program that runs the port supplies them. The upload loops wait for answers from the chip, so a read must let the chip run for a while.
 
 In `port/test/sound_chip.h` the harness starts the real sound driver once with ROM code and restores that state before every ROM routine. Sound tests give the C a second LakeSnes sound chip and compare all sound RAM from `$02C0` up. Every other test gives the C a stand-in that answers any wait.
+
+## Sound driver
+
+`port/src/sound_driver.c` has the commands, uploads, fades and the two halves of a tick; `port/src/sound_voices.c` has the tracks, notes, pitch and volume. The driver's variables are the `SoundDriver` and `SoundVoice` structs in `mmx_sound_driver.h`, not sound RAM. Songs, effects, samples and the driver's own tables (note lengths, pitch, volume curve, pan, echo filters) are read from sound RAM, where the upload puts them, so no ROM bytes are in the source.
+
+The program that runs the port supplies the sound RAM and two functions that read and write DSP registers. It calls `sound_driver_poll` often and adds to `new_ticks` every 256 samples. The upload handshake is a small state machine, so no call waits.
+
+How it is checked:
+
+- `sound_check.c` runs the C driver beside the original one. After every command and every tick it compares all driver and voice variables, the answers on ports 2 and 3, and the full ordered list of DSP writes. `mmx --verify` does this during every movie.
+- `port/test/sound_driver_tests.h` does the same for all 48 song uploads (30 seconds each for the 33 with music), all 176 sound effects, and 3,840 random commands and effects over changing songs.
+- `test_sound_host` plays five songs through both and compares loudness second by second. They are within 2%.
+
+Known differences:
+
+- The C driver does its work at once. The original needs time: in the tests a tick took up to 39 ms, and about 1.5% of ticks in songs started late and were caught up afterwards. So the C plays those notes slightly earlier than the original. The song's overall speed is the same.
+- When the original is late it can also take a command a frame late. The checker tells the C driver when the original answered, so that the sound queue in work RAM can be compared. In normal play the C never waits.
+- If command `$FD` (pitch) is sent while a new song's voice is still resting and has no instrument, the original computes a pitch from its own variables. No note is playing, so it cannot be heard. The game never sends `$FD`. The checker skips that one value.
 
 ## Engine tests
 

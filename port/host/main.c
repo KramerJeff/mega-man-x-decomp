@@ -72,6 +72,7 @@ static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_pat
     RomHost original = { 0 };
     const uint8_t *ram = game.state.wram;
     uint32_t frame = 0u;
+    original.check_sound = true;
     if (!movie_open(&movie, movie_path) ||
         (verify && !rom_host_open(&original, rom, rom_size, rom))) {
         return 1;
@@ -83,12 +84,13 @@ static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_pat
         movie_poke(&movie, game.state.wram);
         game.chips->input1->currentState = movie.buttons;
         recorder_add(recorder, movie.buttons);
-        ok = game_host_frame(&game);
         if (verify) {
             movie_poke(&movie, original.console->ram);
             original.console->input1->currentState = movie.buttons;
-            ok = rom_host_frame(&original) && ok && same_frame(&original, &game, frame);
+            ok = rom_host_frame(&original);
+            game.sound.command_limit = original.commands_answered;
         }
+        ok = game_host_frame(&game) && ok && (!verify || same_frame(&original, &game, frame));
     }
     if (picture) {
         ok = save_picture(game.chips, picture) && ok;

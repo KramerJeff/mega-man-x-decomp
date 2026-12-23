@@ -3,12 +3,17 @@
 
 #include "facts.h"
 #include "game_host.h"
+#include "sound_check.h"
 
 typedef struct {
     Snes *console;
     bool held;
     uint16_t wait_pc;
     Facts *facts;
+    bool check_sound;
+    uint32_t commands_answered;
+    bool port_read;
+    SoundCheck sound;
 } RomHost;
 
 bool rom_host_open(RomHost *rom_host, const uint8_t *rom, size_t rom_size, const uint8_t *original);

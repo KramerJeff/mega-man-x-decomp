@@ -3,6 +3,7 @@
 
 #include "mmx_routines.h"
 #include "snes.h"
+#include "sound_host.h"
 
 #define TASK_SLOTS 7u
 #define APU_CYCLES_PER_READ 16
@@ -13,6 +14,7 @@ typedef struct {
     MmxBus bus;
     MmxTaskHost tasks;
     Snes *chips;
+    SoundHost sound;
     void *main;
     void *game;
     void *scheduler;
