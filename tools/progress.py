@@ -35,7 +35,6 @@ def is_ported(name, port_words, merged):
 def progress(rom, cm, symbols, docs_dir):
     starts = routine_starts(cm)
     named_routines = [n for n in (symbols.name_for(a) for a in starts) if n is not None]
-    named = [n for n in (symbols.name_for(a) for a in cm.labels) if n is not None]
     doc_words = words(read_all(os.path.join(docs_dir, "**", "*.md")))
     root = os.path.dirname(os.path.abspath(docs_dir))
     port_words = words(read_all(os.path.join(root, "port", "**", "*.c")))
@@ -44,8 +43,6 @@ def progress(rom, cm, symbols, docs_dir):
         "rom_bytes": len(rom),
         "code_bytes": sum(i.size for i in cm.placed_instrs().values()),
         "labels": len(cm.labels),
-        "named_labels": len(named),
-        "documented": sum(1 for n in named if n in doc_words),
         "ram_names": len(symbols.ram),
         "routines": len(starts),
         "named_routines": len(named_routines),
@@ -58,10 +55,8 @@ def table(result):
     total = result["rom_bytes"]
     rows = [
         ("ROM bytes", result["rom_bytes"], None),
-        ("Traced as code (bytes)", result["code_bytes"], total),
+        ("Share of ROM that is code (bytes)", result["code_bytes"], total),
         ("Labels", result["labels"], None),
-        ("Named labels", result["named_labels"], result["labels"]),
-        ("Documented labels", result["documented"], result["labels"]),
         ("RAM names", result["ram_names"], None),
         ("Routines", result["routines"], None),
         ("Named routines", result["named_routines"], result["routines"]),

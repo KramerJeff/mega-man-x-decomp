@@ -23,8 +23,6 @@ def test_progress_counts(tmp_path):
         "rom_bytes": 1000,
         "code_bytes": 6,
         "labels": 3,
-        "named_labels": 2,
-        "documented": 1,
         "ram_names": 2,
         "ported": 0,
         "routines": 0,
@@ -74,8 +72,16 @@ def test_merged_names_exist_in_symbols():
 
 
 def test_table_shows_ported_as_share_of_routines():
-    result = dict.fromkeys(("rom_bytes", "code_bytes", "labels", "named_labels", "documented", "ram_names", "named_routines", "documented_routines"), 100)
+    result = dict.fromkeys(("rom_bytes", "code_bytes", "labels", "ram_names", "named_routines", "documented_routines"), 100)
     assert "| Ported to C | 3 | 75.0% |" in table(dict(result, routines=4, ported=3))
+
+
+def test_table_labels_code_share_and_has_no_label_percentages():
+    result = dict.fromkeys(("rom_bytes", "code_bytes", "labels", "ram_names", "routines", "named_routines", "documented_routines", "ported"), 100)
+    text = table(result)
+    assert "| Share of ROM that is code (bytes) | 100 | 100.0% |" in text
+    assert "Named labels" not in text
+    assert "Documented labels" not in text
 
 
 def test_progress_counts_routines(tmp_path):
