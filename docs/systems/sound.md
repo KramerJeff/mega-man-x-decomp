@@ -70,8 +70,29 @@ In the driver ($048A):
 - $F0: stop everything (`apu_queue_stop_all`, $00:8879). $F1: stop sound effects only. $F2: stop music only. $F3/$F4: pause and resume music.
 - $F7/$F8: pick one of the volume and echo presets from $0D90.
 - $F9: receive an upload. $FA: receive an upload and start the music at $0DB0. $FB: restart the music already loaded.
-- $FC and $FD: set two signed 16-bit offsets from port 1 (probably tempo and pitch).
-- $F5/$F6 and $FE/$FF: start fades in one direction or the other, with the time taken from ports 2-3.
+- $F5/$F6: fade the music in or out ("Fades" below). $FE/$FF: raise or lower the overall music level to a target.
+- $FC: change the music tempo. The signed byte P on port 1 becomes 3.41 × P ($05EA: P × 3 + P × $69 / 256) in $CE, which $03C0 adds to the song's own tempo in $CC on every music step.
+- $FD: change the music pitch. P × 16 goes to $D2 ($060F), and $0CC6 adds it to every music note. The high byte of a note is its semitone, so P = 16 is one semitone up. Starting a song sets both offsets back to 0. No traced game code sends $FC or $FD.
+
+### Fades
+
+The driver wakes on timer 0 every 8 ms and does music on one wake and sound effects on the next (bit 7 of $B0), so a music step is 16 ms.
+
+| Command | What it does |
+| --- | --- |
+| $F5 | Fade in. $D7 counts from 0 to $FFFF and scales the music volume. |
+| $F6 | Fade out. The same counter, with $FFFF - $D7 as the scale; it stays silent at the end until $F5 or a new song. |
+| $FE | Raise the overall music level $DD to the target byte on port 1. |
+| $FF | Lower $DD to the target byte on port 1. |
+
+Ports 2-3 hold the amount added on each step. The game sends 0 on port 2 and its parameter on port 3, so parameter N adds N × 256: a full $F5 or $F6 fade takes 256 / N steps, which is about 2.0 s for 2, 1.4 s for 3 and 1.0 s for 4. $FE and $FF always send 2. An amount of 0 means full volume at once, for all four commands. $F5 sent during a $F6 fade, or the other way round, turns the counter over ($0683: $FFFF - $D7), so the volume goes on from where it is. Sound effects are not scaled by either.
+
+### Volume and pan tables ($0C51)
+
+Two tables, both read with a straight line drawn between entries:
+
+- $0C51-$0C61: 17 levels from 0 to $FF. `spc_0C30`/`spc_0C32` use it for a volume byte (0-$7F, 8 per entry) and `spc_0C2A` for a level byte (0-$FF, 16 per entry). It is close to a straight line up to $99 and twice as steep above.
+- $0C62-$0C76: 21 pan levels from 0 to $7F, plus one more $7F as the end of the last line. $0BF9 multiplies the pan by $14 / 256, reads the right volume there and the left volume at $14 minus it.
 
 ### Queue entry points
 
@@ -112,7 +133,6 @@ Wave 20 (2026-12-19) audited every APU port ($2140-$2143) and sound queue (`wram
 ## Unknown
 
 - What uploads $30-$3F are for. $30 looks like a full song; $31-$3F are 24 bytes each: eight track pointers to eight bytes of $17, the empty-track byte, so they play nothing. Nothing in `song_records` names them, and the only other caller of `apu_upload` is the boot code.
-- The exact meaning of the driver table at $0C51 and of commands $F5, $F6 and $FC-$FF.
 - $7E:FFFC is set to $FF at boot and never read by traced code.
 - The unreached bytes at $00:87E8-$00:8821 are a JSL routine like `apu_play_song_long`: it uploads the song's sample sets, then queues command $F5 with the caller's Y as parameter instead of uploading the music. No JSL in the ROM targets it.
 
@@ -186,27 +206,27 @@ A byte below $20 is an opcode. The dispatcher pushes $08BB as the return address
 
 | Opcode | Handler | Bytes | Meaning (what the code does) |
 | --- | --- | --- | --- |
-| $00-$03 | $0929-$0937 | 0 | toggle or set voice flag bits $20, $40, $10, $08 |
-| $04 | $0A18 | 1 | set voice flag bits |
-| $05 | $093E | 2 | two bytes to $CC/$CD (music) or $0258/$0260+X (sound effect) |
-| $06 | $0951 | 1 | store to $18+X |
+| $00-$03 | $0929-$0937 | 0 | flags: $00 turns triplet lengths on or off, $01 turns slur on or off (the next note is not struck again), $02 makes the next note dotted, $03 moves the voice two octaves up or back |
+| $04 | $0A18 | 1 | set the triplet, slur and octave flags together |
+| $05 | $093E | 2 | tempo: for the whole song, or for this voice of a sound effect |
+| $06 | $0951 | 1 | how much of each note's length is played (out of 256) before release |
 | $07 | $0954 | 1 | volume to $0228+X (music scaled by $1C01) |
 | $08 | $0969 | 1 | instrument |
-| $09 | $09A3 | 1 | low 3 bits of voice flags |
-| $0A | $09AE | 1 | store to $D1 (music only) |
-| $0B | $09B4 | 1 | store to $0218+X |
-| $0C | $09B8 | 1 | store to $0220+X |
-| $0D | $09BC | 1 | store to $0128+X |
+| $09 | $09A3 | 1 | octave |
+| $0A | $09AE | 1 | transpose all music voices, in semitones |
+| $0B | $09B4 | 1 | transpose this voice, in semitones |
+| $0C | $09B8 | 1 | fine tuning, signed, in 256ths of a semitone |
+| $0D | $09BC | 1 | slide speed from one note to the next; 0 is no slide |
 | $0E-$11 | $09C0-$09CC | 3 | loop: count, then a big-endian sound-RAM address. Counter slot $30/$38/$40/$48+X; jump while the count runs, skip the address on the last pass |
 | $12-$15 | $09C0-$09CC | 3 | loop exit: flag byte, then a big-endian sound-RAM address. On the last pass of the matching loop clear its counter, set the flags and jump; otherwise skip the address |
 | $16 | $0A02 | 2 | jump to a big-endian sound-RAM address |
 | $17 | $0A23 | 1 | end of track (drops the dispatcher frames; the byte after it is read but unused) |
 | $18 | $0A5E | 1 | pan (stored plus $80) |
-| $19 | $0A65 | 1 | store a scaled value to $D0 (music only) |
-| $1A | $0A6F | 2 | per-voice setting at $0100/$0108+X |
+| $19 | $0A65 | 1 | song volume |
+| $1A | $0A6F | 2 | vibrato and tremolo: first byte 0 is vibrato depth, 1 tremolo depth, 2 their speed, 3 whether both start again on every note |
 | $1B | $0A95 | 2 | echo preset: the second byte times 10 indexes $0D90 |
-| $1C | $0B3D | 1 | bit 0 sets or clears the voice's bit in $CA or $C2 |
-| $1D | $0B57 | 1 | store (byte or $A0) to $0248+X |
+| $1C | $0B3D | 1 | echo on or off for this voice |
+| $1D | $0B57 | 1 | release rate: the GAIN value used once the note is let go |
 | $1E-$1F | $08E8 | 1 | no effect |
 
-No opcode calls and returns. The opcodes that hold a sound-RAM address are $0E-$15 (bytes 2-3 of the arguments) and $16 (bytes 1-2), all big-endian, all inside the track and sequence data of the same upload. They are not typed: typing them needs a walk of every track and sound effect channel from its pointer, and those pieces stay one `split` each (see "Timing"). The meanings in the table come from what each handler stores; only the lengths and the address operands are needed for typing.
+No opcode calls and returns. The opcodes that hold a sound-RAM address are $0E-$15 (bytes 2-3 of the arguments) and $16 (bytes 1-2), all big-endian, all inside the track and sequence data of the same upload. They are not typed: typing them needs a walk of every track and sound effect channel from its pointer, and those pieces stay one `split` each (see "Timing"). 

@@ -77,6 +77,13 @@ data_tables:
   - {table: "$05:8022", count: 30, bank: "$05"}
   - {table: "$05:82C2", count: 16, bank: "$05"}
   - {table: "$06:D3C5", count: 4, bank: "$05"}
+  - {table: "$06:8133", count: 256, bank: "$06"}
+  - {table: "$06:8988", count: 20, bank: "$06"}
+  - {table: "$06:98C5", count: 80, bank: "$06"}
+  - {table: "$06:9AB4", count: 32, bank: "$06"}
+  - {table: "$06:9C17", count: 8, bank: "$06"}
+  - {table: "$06:A116", count: 9, bank: "$06"}
+  - {table: "$06:A6DE", count: 9, bank: "$06"}
   - {table: "$06:910B", count: 117, bank: "$06"}
   - {table: "$06:A03F", count: 14, bank: "$06"}
   - {table: "$06:E4E2", count: 13, bank: "$06"}
@@ -283,6 +290,30 @@ long_data_tables:
   - {table: "$0D:AA48", count: 5}
   - {table: "$2F:A000", count: 176}
 record_pointers:
+  - {start: "$05:A642", stride: 5, offset: 1, long: true, count: 116}
+  - {start: "$05:A890", stride: 5, offset: 1, long: true, count: 4}
+  - {start: "$05:A8D3", stride: 5, offset: 1, long: true, count: 4}
+  - {start: "$05:A94C", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:A963", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:AB1D", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:AB28", stride: 5, offset: 1, long: true, count: 8}
+  - {start: "$05:AB5E", stride: 5, offset: 1, long: true, count: 12}
+  - {start: "$05:ABB2", stride: 5, offset: 1, long: true, count: 10}
+  - {start: "$05:AC05", stride: 5, offset: 1, long: true, count: 32}
+  - {start: "$05:ACC5", stride: 5, offset: 1, long: true, count: 32}
+  - {start: "$05:AD80", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:AD9D", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:ADC7", stride: 5, offset: 1, long: true, count: 32}
+  - {start: "$05:AEA7", stride: 5, offset: 1, long: true, count: 8}
+  - {start: "$05:AF03", stride: 5, offset: 1, long: true, count: 4}
+  - {start: "$05:AF24", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:AF57", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:AF7C", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:AF91", stride: 5, offset: 1, long: true, count: 8}
+  - {start: "$05:AFCF", stride: 5, offset: 1, long: true, count: 19}
+  - {start: "$05:B03F", stride: 5, offset: 1, long: true, count: 2}
+  - {start: "$05:B061", stride: 5, offset: 1, long: true, count: 4}
+  - {start: "$06:A128", stride: 5, offset: 2, bank: "$06", count: 9}
   - {start: "$05:805F", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
   - {start: "$05:8087", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
   - {start: "$05:80AF", stride: 3, offset: 1, bank: "$05", end_byte: "$00"}
@@ -637,8 +668,8 @@ record_pointers:
   - {start: "$06:A24A", stride: 9, offset: 4, end: "$0000", long: true}
   - {start: "$06:A255", stride: 9, offset: 4, end: "$0000", long: true}
 data_pointer_pairs:
-  - {lo: "$00:CB2F", bank_at: "$00:CB1E"}
-  - {lo: "$00:CB59", bank_at: "$00:CB48"}
+  - {lo: "$00:CB2F", bank_at: "$00:CB1E", bank: "$05"}
+  - {lo: "$00:CB59", bank_at: "$00:CB48", bank: "$05"}
 data_pointers:
   - {at: "$00:A1D9", bank: "$05"}
   - {at: "$01:8225", bank: "$05"}
@@ -709,6 +740,407 @@ data_pointers:
   - {at: "$08:D5AE", bank: "$06"}
   - {at: "$08:E1A3", bank: "$06"}
   - {at: "$08:E1AF", bank: "$06"}
+  - {at: "$00:8021", bank: "$06"}
+  - {at: "$00:A478", bank: "$06"}
+  - {at: "$00:B175", bank: "$06"}
+  - {at: "$00:C17E", bank: "$06"}
+  - {at: "$00:C190", bank: "$06"}
+  - {at: "$00:C1A6", bank: "$06"}
+  - {at: "$00:C1BE", bank: "$06"}
+  - {at: "$00:C1D2", bank: "$06"}
+  - {at: "$00:C1DD", bank: "$06"}
+  - {at: "$00:F2F5", bank: "$06"}
+  - {at: "$01:8203", bank: "$06"}
+  - {at: "$01:8302", bank: "$06"}
+  - {at: "$01:867C", bank: "$06"}
+  - {at: "$01:893D", bank: "$06"}
+  - {at: "$01:89B7", bank: "$06"}
+  - {at: "$01:9E10", bank: "$06"}
+  - {at: "$01:A24B", bank: "$06"}
+  - {at: "$01:A2FA", bank: "$06"}
+  - {at: "$01:A36F", bank: "$06"}
+  - {at: "$01:A37F", bank: "$06"}
+  - {at: "$01:A430", bank: "$06"}
+  - {at: "$01:A4F2", bank: "$06"}
+  - {at: "$01:A5EB", bank: "$06"}
+  - {at: "$01:A660", bank: "$06"}
+  - {at: "$01:A749", bank: "$06"}
+  - {at: "$01:A7C6", bank: "$06"}
+  - {at: "$01:AB52", bank: "$06"}
+  - {at: "$01:AC3D", bank: "$06"}
+  - {at: "$01:AED4", bank: "$06"}
+  - {at: "$01:B211", bank: "$06"}
+  - {at: "$01:B2CC", bank: "$06"}
+  - {at: "$01:B2D8", bank: "$06"}
+  - {at: "$01:B345", bank: "$06"}
+  - {at: "$01:B3B3", bank: "$06"}
+  - {at: "$01:B429", bank: "$06"}
+  - {at: "$01:B507", bank: "$06"}
+  - {at: "$01:B565", bank: "$06"}
+  - {at: "$01:B62F", bank: "$06"}
+  - {at: "$01:B65B", bank: "$06"}
+  - {at: "$01:BC26", bank: "$06"}
+  - {at: "$01:BCD2", bank: "$06"}
+  - {at: "$01:BCF9", bank: "$06"}
+  - {at: "$01:C08D", bank: "$06"}
+  - {at: "$01:C0B2", bank: "$06"}
+  - {at: "$01:C11B", bank: "$06"}
+  - {at: "$01:C31A", bank: "$06"}
+  - {at: "$01:C416", bank: "$06"}
+  - {at: "$01:C490", bank: "$06"}
+  - {at: "$01:C71A", bank: "$06"}
+  - {at: "$01:C8A4", bank: "$06"}
+  - {at: "$01:CB62", bank: "$06"}
+  - {at: "$01:CC24", bank: "$06"}
+  - {at: "$01:CC35", bank: "$06"}
+  - {at: "$01:CCA3", bank: "$06"}
+  - {at: "$01:D096", bank: "$06"}
+  - {at: "$01:D359", bank: "$06"}
+  - {at: "$01:D59B", bank: "$06"}
+  - {at: "$01:D69E", bank: "$06"}
+  - {at: "$01:D81C", bank: "$06"}
+  - {at: "$01:D829", bank: "$06"}
+  - {at: "$01:D866", bank: "$06"}
+  - {at: "$01:D9FB", bank: "$06"}
+  - {at: "$01:DD43", bank: "$06"}
+  - {at: "$01:DDAC", bank: "$06"}
+  - {at: "$01:DDC4", bank: "$06"}
+  - {at: "$01:DEDE", bank: "$06"}
+  - {at: "$01:DEE7", bank: "$06"}
+  - {at: "$01:E19C", bank: "$06"}
+  - {at: "$01:E361", bank: "$06"}
+  - {at: "$01:E4FC", bank: "$06"}
+  - {at: "$01:E6FB", bank: "$06"}
+  - {at: "$01:E84B", bank: "$06"}
+  - {at: "$01:E8EC", bank: "$06"}
+  - {at: "$01:E9CB", bank: "$06"}
+  - {at: "$01:EC86", bank: "$06"}
+  - {at: "$01:EDCE", bank: "$06"}
+  - {at: "$01:F57C", bank: "$06"}
+  - {at: "$01:F591", bank: "$06"}
+  - {at: "$02:83F1", bank: "$06"}
+  - {at: "$02:85D6", bank: "$06"}
+  - {at: "$02:8C46", bank: "$06"}
+  - {at: "$02:8C91", bank: "$06"}
+  - {at: "$02:8D8E", bank: "$06"}
+  - {at: "$02:8DF2", bank: "$06"}
+  - {at: "$02:8EAE", bank: "$06"}
+  - {at: "$02:8EDB", bank: "$06"}
+  - {at: "$02:9064", bank: "$06"}
+  - {at: "$02:907C", bank: "$06"}
+  - {at: "$02:919E", bank: "$06"}
+  - {at: "$02:91B0", bank: "$06"}
+  - {at: "$02:92C0", bank: "$06"}
+  - {at: "$02:930B", bank: "$06"}
+  - {at: "$02:933F", bank: "$06"}
+  - {at: "$02:9373", bank: "$06"}
+  - {at: "$02:93CC", bank: "$06"}
+  - {at: "$02:93D8", bank: "$06"}
+  - {at: "$02:9459", bank: "$06"}
+  - {at: "$02:9465", bank: "$06"}
+  - {at: "$02:9471", bank: "$06"}
+  - {at: "$02:947D", bank: "$06"}
+  - {at: "$02:9489", bank: "$06"}
+  - {at: "$02:9704", bank: "$06"}
+  - {at: "$02:99E5", bank: "$06"}
+  - {at: "$02:9B9E", bank: "$06"}
+  - {at: "$02:9C06", bank: "$06"}
+  - {at: "$02:9CBC", bank: "$06"}
+  - {at: "$02:9FAB", bank: "$06"}
+  - {at: "$02:A1FB", bank: "$06"}
+  - {at: "$02:A281", bank: "$06"}
+  - {at: "$02:A3DE", bank: "$06"}
+  - {at: "$02:A4C4", bank: "$06"}
+  - {at: "$02:A537", bank: "$06"}
+  - {at: "$02:A82D", bank: "$06"}
+  - {at: "$02:AA1E", bank: "$06"}
+  - {at: "$02:AB34", bank: "$06"}
+  - {at: "$02:AE33", bank: "$06"}
+  - {at: "$02:B931", bank: "$06"}
+  - {at: "$02:BAB3", bank: "$06"}
+  - {at: "$02:BCE7", bank: "$06"}
+  - {at: "$02:BDF2", bank: "$06"}
+  - {at: "$02:C3DB", bank: "$06"}
+  - {at: "$02:C45A", bank: "$06"}
+  - {at: "$02:C7A2", bank: "$06"}
+  - {at: "$02:C878", bank: "$06"}
+  - {at: "$02:CA15", bank: "$06"}
+  - {at: "$02:CA4A", bank: "$06"}
+  - {at: "$02:CBB3", bank: "$06"}
+  - {at: "$02:CCD6", bank: "$06"}
+  - {at: "$02:CE00", bank: "$06"}
+  - {at: "$02:CEA6", bank: "$06"}
+  - {at: "$02:CFC6", bank: "$06"}
+  - {at: "$02:D1D9", bank: "$06"}
+  - {at: "$02:D256", bank: "$06"}
+  - {at: "$02:D28B", bank: "$06"}
+  - {at: "$02:D3D1", bank: "$06"}
+  - {at: "$02:D3DE", bank: "$06"}
+  - {at: "$02:D3F1", bank: "$06"}
+  - {at: "$02:D4D3", bank: "$06"}
+  - {at: "$02:D591", bank: "$06"}
+  - {at: "$02:D59D", bank: "$06"}
+  - {at: "$02:D5A9", bank: "$06"}
+  - {at: "$02:D5B5", bank: "$06"}
+  - {at: "$02:D5DC", bank: "$06"}
+  - {at: "$02:D5F9", bank: "$06"}
+  - {at: "$02:D603", bank: "$06"}
+  - {at: "$02:D60F", bank: "$06"}
+  - {at: "$02:D61B", bank: "$06"}
+  - {at: "$02:D627", bank: "$06"}
+  - {at: "$02:D882", bank: "$06"}
+  - {at: "$02:DA58", bank: "$06"}
+  - {at: "$02:DBC8", bank: "$06"}
+  - {at: "$02:E369", bank: "$06"}
+  - {at: "$02:E372", bank: "$06"}
+  - {at: "$02:E613", bank: "$06"}
+  - {at: "$02:E769", bank: "$06"}
+  - {at: "$02:E7A0", bank: "$06"}
+  - {at: "$02:E7A9", bank: "$06"}
+  - {at: "$02:EA7C", bank: "$06"}
+  - {at: "$02:EAE5", bank: "$06"}
+  - {at: "$03:8064", bank: "$06"}
+  - {at: "$03:8131", bank: "$06"}
+  - {at: "$03:8178", bank: "$06"}
+  - {at: "$03:8664", bank: "$06"}
+  - {at: "$03:86B8", bank: "$06"}
+  - {at: "$03:89E8", bank: "$06"}
+  - {at: "$03:8D7A", bank: "$06"}
+  - {at: "$03:8DF9", bank: "$06"}
+  - {at: "$03:8F15", bank: "$06"}
+  - {at: "$03:9259", bank: "$06"}
+  - {at: "$03:9283", bank: "$06"}
+  - {at: "$03:9489", bank: "$06"}
+  - {at: "$03:9632", bank: "$06"}
+  - {at: "$03:9692", bank: "$06"}
+  - {at: "$03:987F", bank: "$06"}
+  - {at: "$03:98A7", bank: "$06"}
+  - {at: "$03:99D1", bank: "$06"}
+  - {at: "$03:9F33", bank: "$06"}
+  - {at: "$03:A0D2", bank: "$06"}
+  - {at: "$03:A1A7", bank: "$06"}
+  - {at: "$03:A232", bank: "$06"}
+  - {at: "$03:A401", bank: "$06"}
+  - {at: "$03:A5EE", bank: "$06"}
+  - {at: "$03:A620", bank: "$06"}
+  - {at: "$03:A6D8", bank: "$06"}
+  - {at: "$03:A74B", bank: "$06"}
+  - {at: "$03:A8FB", bank: "$06"}
+  - {at: "$03:AA72", bank: "$06"}
+  - {at: "$03:AB92", bank: "$06"}
+  - {at: "$03:AC9E", bank: "$06"}
+  - {at: "$03:AD8A", bank: "$06"}
+  - {at: "$03:AEAF", bank: "$06"}
+  - {at: "$03:AF40", bank: "$06"}
+  - {at: "$03:AFCE", bank: "$06"}
+  - {at: "$03:AFD9", bank: "$06"}
+  - {at: "$03:B005", bank: "$06"}
+  - {at: "$03:B012", bank: "$06"}
+  - {at: "$03:B092", bank: "$06"}
+  - {at: "$03:B1DE", bank: "$06"}
+  - {at: "$03:B22C", bank: "$06"}
+  - {at: "$03:B439", bank: "$06"}
+  - {at: "$03:B5AB", bank: "$06"}
+  - {at: "$03:B86A", bank: "$06"}
+  - {at: "$03:B96F", bank: "$06"}
+  - {at: "$03:B9A0", bank: "$06"}
+  - {at: "$03:BC1A", bank: "$06"}
+  - {at: "$03:BC38", bank: "$06"}
+  - {at: "$03:BF8C", bank: "$06"}
+  - {at: "$03:BFC6", bank: "$06"}
+  - {at: "$03:BFFA", bank: "$06"}
+  - {at: "$03:C398", bank: "$06"}
+  - {at: "$03:C5E9", bank: "$06"}
+  - {at: "$03:C79F", bank: "$06"}
+  - {at: "$03:C7E2", bank: "$06"}
+  - {at: "$03:CB79", bank: "$06"}
+  - {at: "$03:CE8B", bank: "$06"}
+  - {at: "$03:CF9B", bank: "$06"}
+  - {at: "$03:D8DE", bank: "$06"}
+  - {at: "$03:D97E", bank: "$06"}
+  - {at: "$03:DBD8", bank: "$06"}
+  - {at: "$03:DDD3", bank: "$06"}
+  - {at: "$03:DFAE", bank: "$06"}
+  - {at: "$03:E012", bank: "$06"}
+  - {at: "$03:E1C3", bank: "$06"}
+  - {at: "$03:E1D0", bank: "$06"}
+  - {at: "$03:E311", bank: "$06"}
+  - {at: "$03:E3E3", bank: "$06"}
+  - {at: "$03:E3F4", bank: "$06"}
+  - {at: "$03:E4C0", bank: "$06"}
+  - {at: "$03:E831", bank: "$06"}
+  - {at: "$03:F11B", bank: "$06"}
+  - {at: "$03:F124", bank: "$06"}
+  - {at: "$03:F186", bank: "$06"}
+  - {at: "$03:F18F", bank: "$06"}
+  - {at: "$03:F2D3", bank: "$06"}
+  - {at: "$03:F2DC", bank: "$06"}
+  - {at: "$03:F33E", bank: "$06"}
+  - {at: "$03:F347", bank: "$06"}
+  - {at: "$03:F3F7", bank: "$06"}
+  - {at: "$03:F400", bank: "$06"}
+  - {at: "$04:AEFA", bank: "$06"}
+  - {at: "$07:8369", bank: "$06"}
+  - {at: "$07:83D5", bank: "$06"}
+  - {at: "$07:8537", bank: "$06"}
+  - {at: "$07:85DD", bank: "$06"}
+  - {at: "$07:866E", bank: "$06"}
+  - {at: "$07:873E", bank: "$06"}
+  - {at: "$07:880C", bank: "$06"}
+  - {at: "$07:8830", bank: "$06"}
+  - {at: "$07:883D", bank: "$06"}
+  - {at: "$07:8986", bank: "$06"}
+  - {at: "$07:89FC", bank: "$06"}
+  - {at: "$07:8A45", bank: "$06"}
+  - {at: "$07:8AFE", bank: "$06"}
+  - {at: "$07:921B", bank: "$06"}
+  - {at: "$07:97DE", bank: "$06"}
+  - {at: "$07:9813", bank: "$06"}
+  - {at: "$07:9820", bank: "$06"}
+  - {at: "$07:98D0", bank: "$06"}
+  - {at: "$07:98DD", bank: "$06"}
+  - {at: "$07:99A3", bank: "$06"}
+  - {at: "$07:9AD2", bank: "$06"}
+  - {at: "$07:9B31", bank: "$06"}
+  - {at: "$07:9C46", bank: "$06"}
+  - {at: "$07:9C50", bank: "$06"}
+  - {at: "$07:9C90", bank: "$06"}
+  - {at: "$07:9E2F", bank: "$06"}
+  - {at: "$07:9FF8", bank: "$06"}
+  - {at: "$07:A002", bank: "$06"}
+  - {at: "$07:A173", bank: "$06"}
+  - {at: "$07:A17B", bank: "$06"}
+  - {at: "$07:A1E6", bank: "$06"}
+  - {at: "$07:A1EE", bank: "$06"}
+  - {at: "$07:A36F", bank: "$06"}
+  - {at: "$07:A377", bank: "$06"}
+  - {at: "$07:A564", bank: "$06"}
+  - {at: "$07:AA06", bank: "$06"}
+  - {at: "$07:ADF8", bank: "$06"}
+  - {at: "$07:AFE5", bank: "$06"}
+  - {at: "$07:B01B", bank: "$06"}
+  - {at: "$07:B0E6", bank: "$06"}
+  - {at: "$07:B204", bank: "$06"}
+  - {at: "$07:B20E", bank: "$06"}
+  - {at: "$07:B2CF", bank: "$06"}
+  - {at: "$07:B2D7", bank: "$06"}
+  - {at: "$07:B433", bank: "$06"}
+  - {at: "$07:B473", bank: "$06"}
+  - {at: "$07:B55A", bank: "$06"}
+  - {at: "$07:B950", bank: "$06"}
+  - {at: "$07:B955", bank: "$06"}
+  - {at: "$07:B95D", bank: "$06"}
+  - {at: "$07:B965", bank: "$06"}
+  - {at: "$07:B99E", bank: "$06"}
+  - {at: "$07:BAC0", bank: "$06"}
+  - {at: "$07:BC25", bank: "$06"}
+  - {at: "$07:BCA5", bank: "$06"}
+  - {at: "$07:BDD3", bank: "$06"}
+  - {at: "$07:C0A8", bank: "$06"}
+  - {at: "$07:C12B", bank: "$06"}
+  - {at: "$07:C741", bank: "$06"}
+  - {at: "$07:C785", bank: "$06"}
+  - {at: "$07:C9CC", bank: "$06"}
+  - {at: "$07:CAF9", bank: "$06"}
+  - {at: "$07:CB2B", bank: "$06"}
+  - {at: "$07:CB41", bank: "$06"}
+  - {at: "$07:D133", bank: "$06"}
+  - {at: "$07:D13D", bank: "$06"}
+  - {at: "$07:D147", bank: "$06"}
+  - {at: "$07:D191", bank: "$06"}
+  - {at: "$07:D42B", bank: "$06"}
+  - {at: "$07:D4F1", bank: "$06"}
+  - {at: "$07:D67B", bank: "$06"}
+  - {at: "$07:D840", bank: "$06"}
+  - {at: "$07:D8AF", bank: "$06"}
+  - {at: "$07:D8F6", bank: "$06"}
+  - {at: "$07:DF1F", bank: "$06"}
+  - {at: "$07:E079", bank: "$06"}
+  - {at: "$07:E0B4", bank: "$06"}
+  - {at: "$07:E0D0", bank: "$06"}
+  - {at: "$07:E25A", bank: "$06"}
+  - {at: "$07:E2E5", bank: "$06"}
+  - {at: "$07:E3BA", bank: "$06"}
+  - {at: "$07:E5B3", bank: "$06"}
+  - {at: "$07:E6F4", bank: "$06"}
+  - {at: "$07:E839", bank: "$06"}
+  - {at: "$07:EB4D", bank: "$06"}
+  - {at: "$07:EC6D", bank: "$06"}
+  - {at: "$07:EE89", bank: "$06"}
+  - {at: "$07:EE96", bank: "$06"}
+  - {at: "$07:EF3B", bank: "$06"}
+  - {at: "$08:8079", bank: "$06"}
+  - {at: "$08:812A", bank: "$06"}
+  - {at: "$08:81B9", bank: "$06"}
+  - {at: "$08:82A9", bank: "$06"}
+  - {at: "$08:8300", bank: "$06"}
+  - {at: "$08:830D", bank: "$06"}
+  - {at: "$08:831A", bank: "$06"}
+  - {at: "$08:8327", bank: "$06"}
+  - {at: "$08:838E", bank: "$06"}
+  - {at: "$08:8409", bank: "$06"}
+  - {at: "$08:852F", bank: "$06"}
+  - {at: "$08:8657", bank: "$06"}
+  - {at: "$08:872A", bank: "$06"}
+  - {at: "$08:887F", bank: "$06"}
+  - {at: "$08:88BA", bank: "$06"}
+  - {at: "$08:88D6", bank: "$06"}
+  - {at: "$08:8A22", bank: "$06"}
+  - {at: "$08:8A7D", bank: "$06"}
+  - {at: "$08:8C4B", bank: "$06"}
+  - {at: "$08:8C83", bank: "$06"}
+  - {at: "$08:8CCE", bank: "$06"}
+  - {at: "$08:8D5B", bank: "$06"}
+  - {at: "$08:8E55", bank: "$06"}
+  - {at: "$08:8E68", bank: "$06"}
+  - {at: "$08:8E7B", bank: "$06"}
+  - {at: "$08:8E8E", bank: "$06"}
+  - {at: "$08:8EAA", bank: "$06"}
+  - {at: "$08:8FA7", bank: "$06"}
+  - {at: "$08:8FB6", bank: "$06"}
+  - {at: "$08:8FEB", bank: "$06"}
+  - {at: "$08:97E9", bank: "$06"}
+  - {at: "$08:9C3E", bank: "$06"}
+  - {at: "$08:9D9E", bank: "$06"}
+  - {at: "$08:9FBC", bank: "$06"}
+  - {at: "$08:A008", bank: "$06"}
+  - {at: "$08:A0DC", bank: "$06"}
+  - {at: "$08:A101", bank: "$06"}
+  - {at: "$08:A124", bank: "$06"}
+  - {at: "$08:A1BA", bank: "$06"}
+  - {at: "$08:A24B", bank: "$06"}
+  - {at: "$08:A2A3", bank: "$06"}
+  - {at: "$08:A3BA", bank: "$06"}
+  - {at: "$08:B5AE", bank: "$06"}
+  - {at: "$08:BF80", bank: "$06"}
+  - {at: "$08:C338", bank: "$06"}
+  - {at: "$08:C6DD", bank: "$06"}
+  - {at: "$08:C7B1", bank: "$06"}
+  - {at: "$08:C7C7", bank: "$06"}
+  - {at: "$08:C82E", bank: "$06"}
+  - {at: "$08:C909", bank: "$06"}
+  - {at: "$08:C976", bank: "$06"}
+  - {at: "$08:C9F7", bank: "$06"}
+  - {at: "$08:CBD3", bank: "$06"}
+  - {at: "$08:CC31", bank: "$06"}
+  - {at: "$08:CDC4", bank: "$06"}
+  - {at: "$08:D0FD", bank: "$06"}
+  - {at: "$08:D175", bank: "$06"}
+  - {at: "$08:D1F0", bank: "$06"}
+  - {at: "$08:D9D7", bank: "$06"}
+  - {at: "$08:DA11", bank: "$06"}
+  - {at: "$08:DA4B", bank: "$06"}
+  - {at: "$08:DA95", bank: "$06"}
+  - {at: "$08:DB09", bank: "$06"}
+  - {at: "$08:DFA2", bank: "$06"}
+  - {at: "$08:E061", bank: "$06"}
+  - {at: "$08:E792", bank: "$06"}
+  - {at: "$08:E810", bank: "$06"}
+  - {at: "$08:E819", bank: "$06"}
+  - {at: "$08:E822", bank: "$06"}
+  - {at: "$08:E8DE", bank: "$06"}
+  - {at: "$08:E900", bank: "$06"}
+  - {at: "$08:E924", bank: "$06"}
 data_pointer_halves:
   - {hi: "$00:A4EB", lo: "$00:A4E6", bank: "$06"}
   - {hi: "$01:8EB9", lo: "$01:8EB5", bank: "$05"}
@@ -717,204 +1149,237 @@ data_pointer_halves:
   - {hi: "$03:8C70", lo: "$03:8C6C", bank: "$05"}
   - {hi: "$03:9C8A", lo: "$03:9C86", bank: "$05"}
   - {hi: "$03:A5C8", lo: "$03:A5C4", bank: "$05"}
+  - {hi: "$01:A774", lo: "$01:A770", bank: "$06"}
+  - {hi: "$02:C3FD", lo: "$02:C3F9", bank: "$06"}
+  - {hi: "$02:D97C", lo: "$02:D978", bank: "$06"}
+  - {hi: "$03:9350", lo: "$03:934C", bank: "$06"}
+  - {hi: "$03:935C", lo: "$03:9358", bank: "$06"}
+  - {hi: "$03:9CB1", lo: "$03:9CAD", bank: "$06"}
+  - {hi: "$03:9CDF", lo: "$03:9CDB", bank: "$06"}
+  - {hi: "$03:9E16", lo: "$03:9E12", bank: "$06"}
+  - {hi: "$03:AA4A", lo: "$03:AA46", bank: "$06"}
+  - {hi: "$03:CB9C", lo: "$03:CB98", bank: "$06"}
+  - {hi: "$07:C3DE", lo: "$07:C3DA", bank: "$06"}
+  - {hi: "$07:C3F8", lo: "$07:C3F4", bank: "$06"}
+  - {hi: "$07:C61C", lo: "$07:C618", bank: "$06"}
+  - {hi: "$07:C641", lo: "$07:C63D", bank: "$06"}
+  - {hi: "$07:C958", lo: "$07:C954", bank: "$06"}
+  - {hi: "$07:C96E", lo: "$07:C96A", bank: "$06"}
+  - {hi: "$07:CBCB", lo: "$07:CBC7", bank: "$06"}
+  - {hi: "$07:CC94", lo: "$07:CC90", bank: "$06"}
+  - {hi: "$08:8016", lo: "$08:8012", bank: "$06"}
+  - {hi: "$08:986B", lo: "$08:9867", bank: "$06"}
+  - {hi: "$08:9877", lo: "$08:9873", bank: "$06"}
+  - {hi: "$08:9883", lo: "$08:987F", bank: "$06"}
+  - {hi: "$08:AE2E", lo: "$08:AE2A", bank: "$06"}
+  - {hi: "$08:B239", lo: "$08:B235", bank: "$06"}
+  - {hi: "$08:B478", lo: "$08:B474", bank: "$06"}
+  - {hi: "$08:B6B8", lo: "$08:B6B4", bank: "$06"}
+  - {hi: "$08:BE14", lo: "$08:BE10", bank: "$06"}
+  - {hi: "$08:BEA1", lo: "$08:BE9D", bank: "$06"}
+  - {hi: "$08:BEC9", lo: "$08:BEC5", bank: "$06"}
 
 offset_tables:
-  - {base: "$05:805E", end: "$05:81F5", note: palette_cycle_records}
-  - {base: "$05:A597", end: "$05:A885", note: sprite_set_a597}
-  - {base: "$05:A886", end: "$05:A8A4", note: sprite_set_a886}
-  - {base: "$05:A8A5", end: "$05:A8E7", note: sprite_set_a8a5}
-  - {base: "$05:A8E8", end: "$05:A928", note: sprite_set_a8e8}
-  - {base: "$05:A929", end: "$05:A956", note: sprite_set_a929}
-  - {base: "$05:A957", end: "$05:A96D", note: sprite_set_a957}
-  - {base: "$05:A96E", end: "$05:AA2C", note: sprite_set_a96e}
-  - {base: "$05:AA2D", end: "$05:AAC6", note: sprite_set_aa2d}
-  - {base: "$05:AAC7", end: "$05:AAF2", note: sprite_set_aac7}
-  - {base: "$05:AAF3", end: "$05:AB4F", note: sprite_set_aaf3}
-  - {base: "$05:AB50", end: "$05:AB99", note: sprite_set_ab50}
-  - {base: "$05:AB9A", end: "$05:ABE4", note: sprite_set_ab9a}
-  - {base: "$05:ABE5", end: "$05:ACA4", note: sprite_set_abe5}
-  - {base: "$05:ACA5", end: "$05:AD64", note: sprite_set_aca5}
-  - {base: "$05:AD65", end: "$05:AD89", note: sprite_set_ad65}
-  - {base: "$05:AD8A", end: "$05:ADA6", note: sprite_set_ad8a}
-  - {base: "$05:ADA7", end: "$05:AE66", note: sprite_set_ada7}
-  - {base: "$05:AE67", end: "$05:AECE", note: sprite_set_ae67}
-  - {base: "$05:AECF", end: "$05:AF17", note: sprite_set_aecf}
-  - {base: "$05:AF18", end: "$05:AF86", note: sprite_set_af18}
-  - {base: "$05:AF87", end: "$05:AFB8", note: sprite_set_af87}
-  - {base: "$05:AFB9", end: "$05:B048", note: sprite_set_afb9}
-  - {base: "$05:B049", end: "$05:B074", note: sprite_set_b049}
-  - {base: "$05:B075", end: "$05:B0F4", note: sprite_set_b075}
-  - {base: "$05:B0F5", end: "$05:B19B", note: sprite_set_b0f5}
-  - {base: "$05:B19C", end: "$05:B1EC", note: sprite_set_b19c}
-  - {base: "$05:B1ED", end: "$05:B23D", note: sprite_set_b1ed}
-  - {base: "$05:B23E", end: "$05:B28E", note: sprite_set_b23e}
-  - {base: "$05:B28F", end: "$05:B2DF", note: sprite_set_b28f}
-  - {base: "$05:B2E0", end: "$05:B306", note: sprite_set_b2e0}
-  - {base: "$05:B307", end: "$05:B32D", note: sprite_set_b307}
-  - {base: "$05:B32E", end: "$05:B381", note: sprite_set_b32e}
-  - {base: "$06:A1D5", end: "$06:A25F", note: stage_vram_upload_offsets}
-  - {base: "$06:A260", end: "$06:A551", note: weapon_palette_offsets}
-  - {base: "$06:ACEE", end: "$06:B9B0", note: stage_gfx_load_offsets}
-  - {base: "$06:EF37", end: "$06:F1B6", note: damage_table_offsets}
-  - {base: "$06:F1B7", end: "$06:F52D", note: graphics_set_offsets}
-  - {base: "$2F:A210", end: "$2F:A4E6", note: sprite_anim_a210}
-  - {base: "$2F:A4E7", end: "$2F:A523", note: sprite_anim_a4e7}
-  - {base: "$2F:A524", end: "$2F:A5AC", note: sprite_anim_a524}
-  - {base: "$2F:A5AD", end: "$2F:A5ED", note: sprite_anim_a5ad}
-  - {base: "$2F:A5EE", end: "$2F:A613", note: sprite_anim_a5ee}
-  - {base: "$2F:A614", end: "$2F:A636", note: sprite_anim_a614}
-  - {base: "$2F:A637", end: "$2F:A80D", note: sprite_anim_a637}
-  - {base: "$2F:A80E", end: "$2F:A834", note: sprite_anim_a80e}
-  - {base: "$2F:A835", end: "$2F:A87C", note: sprite_anim_a835}
-  - {base: "$2F:A87D", end: "$2F:A92B", note: sprite_anim_a87d}
-  - {base: "$2F:A92C", end: "$2F:A9E2", note: sprite_anim_a92c}
-  - {base: "$2F:A9E3", end: "$2F:AA92", note: sprite_anim_a9e3}
-  - {base: "$2F:AA93", end: "$2F:AAE0", note: sprite_anim_aa93}
-  - {base: "$2F:AAE1", end: "$2F:AB2C", note: sprite_anim_aae1}
-  - {base: "$2F:AB2D", end: "$2F:ABB1", note: sprite_anim_ab2d}
-  - {base: "$2F:ABB2", end: "$2F:ABF1", note: sprite_anim_abb2}
-  - {base: "$2F:ABF2", end: "$2F:AC61", note: sprite_anim_abf2}
-  - {base: "$2F:AC62", end: "$2F:AC87", note: sprite_anim_ac62}
-  - {base: "$2F:AC88", end: "$2F:ACBF", note: sprite_anim_ac88}
-  - {base: "$2F:ACC0", end: "$2F:AD23", note: sprite_anim_acc0}
-  - {base: "$2F:AD24", end: "$2F:AD46", note: sprite_anim_ad24}
-  - {base: "$2F:AD47", end: "$2F:AD93", note: sprite_anim_ad47}
-  - {base: "$2F:AD94", end: "$2F:AE2F", note: sprite_anim_ad94}
-  - {base: "$2F:AE30", end: "$2F:AEE2", note: sprite_anim_ae30}
-  - {base: "$2F:AEE3", end: "$2F:AF73", note: sprite_anim_aee3}
-  - {base: "$2F:AF74", end: "$2F:AFC5", note: sprite_anim_af74}
-  - {base: "$2F:AFC6", end: "$2F:B01B", note: sprite_anim_afc6}
-  - {base: "$2F:B01C", end: "$2F:B08C", note: sprite_anim_b01c}
-  - {base: "$2F:B08D", end: "$2F:B0EF", note: sprite_anim_b08d}
-  - {base: "$2F:B0F0", end: "$2F:B114", note: sprite_anim_b0f0}
-  - {base: "$2F:B115", end: "$2F:B18E", note: sprite_anim_b115}
-  - {base: "$2F:B18F", end: "$2F:B27E", note: sprite_anim_b18f}
-  - {base: "$2F:B27F", end: "$2F:B375", note: sprite_anim_b27f}
-  - {base: "$2F:B376", end: "$2F:B37C", note: sprite_anim_b376}
-  - {base: "$2F:B37D", end: "$2F:B44A", note: sprite_anim_b37d}
-  - {base: "$2F:B44B", end: "$2F:B637", note: sprite_anim_b44b}
-  - {base: "$2F:B638", end: "$2F:B6B5", note: sprite_anim_b638}
-  - {base: "$2F:B6B6", end: "$2F:B6DA", note: sprite_anim_b6b6}
-  - {base: "$2F:B6DB", end: "$2F:B724", note: sprite_anim_b6db}
-  - {base: "$2F:B725", end: "$2F:B740", note: sprite_anim_b725}
-  - {base: "$2F:B741", end: "$2F:B78F", note: sprite_anim_b741}
-  - {base: "$2F:B790", end: "$2F:B7D7", note: sprite_anim_b790}
-  - {base: "$2F:B7D8", end: "$2F:B8A4", note: sprite_anim_b7d8}
-  - {base: "$2F:B8A5", end: "$2F:B90E", note: sprite_anim_b8a5}
-  - {base: "$2F:B90F", end: "$2F:B9A6", note: sprite_anim_b90f}
-  - {base: "$2F:B9A7", end: "$2F:B9E3", note: sprite_anim_b9a7}
-  - {base: "$2F:B9E4", end: "$2F:BA52", note: sprite_anim_b9e4}
-  - {base: "$2F:BA53", end: "$2F:BAB8", note: sprite_anim_ba53}
-  - {base: "$2F:BAB9", end: "$2F:BB3D", note: sprite_anim_bab9}
-  - {base: "$2F:BB3E", end: "$2F:BBF0", note: sprite_anim_bb3e}
-  - {base: "$2F:BBF1", end: "$2F:BC7B", note: sprite_anim_bbf1}
-  - {base: "$2F:BC7C", end: "$2F:BDBD", note: sprite_anim_bc7c}
-  - {base: "$2F:BDBE", end: "$2F:BE6B", note: sprite_anim_bdbe}
-  - {base: "$2F:BE6C", end: "$2F:BE97", note: sprite_anim_be6c}
-  - {base: "$2F:BE98", end: "$2F:BEB3", note: sprite_anim_be98}
-  - {base: "$2F:BEB4", end: "$2F:BEC3", note: sprite_anim_beb4}
-  - {base: "$2F:BEC4", end: "$2F:BED9", note: sprite_anim_bec4}
-  - {base: "$2F:BEDA", end: "$2F:BEE3", note: sprite_anim_beda}
-  - {base: "$2F:BEE4", end: "$2F:BEED", note: sprite_anim_bee4}
-  - {base: "$2F:BEEE", end: "$2F:BEFD", note: sprite_anim_beee}
-  - {base: "$2F:BEFE", end: "$2F:C000", note: sprite_anim_befe}
-  - {base: "$2F:C001", end: "$2F:C03C", note: sprite_anim_c001}
-  - {base: "$2F:C03D", end: "$2F:C066", note: sprite_anim_c03d}
-  - {base: "$2F:C067", end: "$2F:C0D4", note: sprite_anim_c067}
-  - {base: "$2F:C0D5", end: "$2F:C165", note: sprite_anim_c0d5}
-  - {base: "$2F:C166", end: "$2F:C1B2", note: sprite_anim_c166}
-  - {base: "$2F:C1B3", end: "$2F:C1DE", note: sprite_anim_c1b3}
-  - {base: "$2F:C1DF", end: "$2F:C219", note: sprite_anim_c1df}
-  - {base: "$2F:C21A", end: "$2F:C233", note: sprite_anim_c21a}
-  - {base: "$2F:C234", end: "$2F:C288", note: sprite_anim_c234}
-  - {base: "$2F:C289", end: "$2F:C2A2", note: sprite_anim_c289}
-  - {base: "$2F:C2A3", end: "$2F:C2CD", note: sprite_anim_c2a3}
-  - {base: "$2F:C2CE", end: "$2F:C47A", note: sprite_anim_c2ce}
-  - {base: "$2F:C47B", end: "$2F:C4BD", note: sprite_anim_c47b}
-  - {base: "$2F:C4BE", end: "$2F:C524", note: sprite_anim_c4be}
-  - {base: "$2F:C525", end: "$2F:C571", note: sprite_anim_c525}
-  - {base: "$2F:C572", end: "$2F:C5AF", note: sprite_anim_c572}
-  - {base: "$2F:C5B0", end: "$2F:C5F8", note: sprite_anim_c5b0}
-  - {base: "$2F:C5F9", end: "$2F:C5FF", note: sprite_anim_c5f9}
-  - {base: "$2F:C600", end: "$2F:C7E9", note: sprite_anim_c600}
-  - {base: "$2F:C7EA", end: "$2F:C93E", note: sprite_anim_c7ea}
-  - {base: "$2F:C93F", end: "$2F:C95A", note: sprite_anim_c93f}
-  - {base: "$2F:C95B", end: "$2F:C9B2", note: sprite_anim_c95b}
-  - {base: "$2F:C9B3", end: "$2F:C9D2", note: sprite_anim_c9b3}
-  - {base: "$2F:C9D3", end: "$2F:CA78", note: sprite_anim_c9d3}
-  - {base: "$2F:CA79", end: "$2F:CA9B", note: sprite_anim_ca79}
-  - {base: "$2F:CA9C", end: "$2F:CAC1", note: sprite_anim_ca9c}
-  - {base: "$2F:CAC2", end: "$2F:CAFB", note: sprite_anim_cac2}
-  - {base: "$2F:CAFC", end: "$2F:CB17", note: sprite_anim_cafc}
-  - {base: "$2F:CB18", end: "$2F:CB5F", note: sprite_anim_cb18}
-  - {base: "$2F:CB60", end: "$2F:CB8B", note: sprite_anim_cb60}
-  - {base: "$2F:CB8C", end: "$2F:CCB7", note: sprite_anim_cb8c}
-  - {base: "$2F:CCB8", end: "$2F:CE12", note: sprite_anim_ccb8}
-  - {base: "$2F:CE13", end: "$2F:CE64", note: sprite_anim_ce13}
-  - {base: "$2F:CE65", end: "$2F:CEE7", note: sprite_anim_ce65}
-  - {base: "$2F:CEE8", end: "$2F:CF95", note: sprite_anim_cee8}
-  - {base: "$2F:CF96", end: "$2F:CFDF", note: sprite_anim_cf96}
-  - {base: "$2F:CFE0", end: "$2F:D0FB", note: sprite_anim_cfe0}
-  - {base: "$2F:D0FC", end: "$2F:D112", note: sprite_anim_d0fc}
-  - {base: "$2F:D113", end: "$2F:D152", note: sprite_anim_d113}
-  - {base: "$2F:D153", end: "$2F:D20A", note: sprite_anim_d153}
-  - {base: "$2F:D20B", end: "$2F:D250", note: sprite_anim_d20b}
-  - {base: "$2F:D251", end: "$2F:D2A6", note: sprite_anim_d251}
-  - {base: "$2F:D2A7", end: "$2F:D2F7", note: sprite_anim_d2a7}
-  - {base: "$2F:D2F8", end: "$2F:D366", note: sprite_anim_d2f8}
-  - {base: "$2F:D367", end: "$2F:D4A1", note: sprite_anim_d367}
-  - {base: "$2F:D4A2", end: "$2F:D703", note: sprite_anim_d4a2}
-  - {base: "$2F:D704", end: "$2F:D7AB", note: sprite_anim_d704}
-  - {base: "$2F:D7AC", end: "$2F:D7EB", note: sprite_anim_d7ac}
-  - {base: "$2F:D7EC", end: "$2F:D807", note: sprite_anim_d7ec}
-  - {base: "$2F:D808", end: "$2F:D891", note: sprite_anim_d808}
-  - {base: "$2F:D892", end: "$2F:D898", note: sprite_anim_d892}
-  - {base: "$2F:D899", end: "$2F:D8A8", note: sprite_anim_d899}
-  - {base: "$2F:D8A9", end: "$2F:D8F3", note: sprite_anim_d8a9}
-  - {base: "$2F:D8F4", end: "$2F:D928", note: sprite_anim_d8f4}
-  - {base: "$2F:D929", end: "$2F:D944", note: sprite_anim_d929}
-  - {base: "$2F:D945", end: "$2F:D98C", note: sprite_anim_d945}
-  - {base: "$2F:D98D", end: "$2F:D9BC", note: sprite_anim_d98d}
-  - {base: "$2F:D9BD", end: "$2F:D9D2", note: sprite_anim_d9bd}
-  - {base: "$2F:D9D3", end: "$2F:DA03", note: sprite_anim_d9d3}
-  - {base: "$2F:DA04", end: "$2F:DA54", note: sprite_anim_da04}
-  - {base: "$2F:DA55", end: "$2F:DA70", note: sprite_anim_da55}
-  - {base: "$2F:DA71", end: "$2F:DAE7", note: sprite_anim_da71}
-  - {base: "$2F:DAE8", end: "$2F:DB1A", note: sprite_anim_dae8}
-  - {base: "$2F:DB1B", end: "$2F:DBC9", note: sprite_anim_db1b}
-  - {base: "$2F:DBCA", end: "$2F:DC45", note: sprite_anim_dbca}
-  - {base: "$2F:DC46", end: "$2F:DC92", note: sprite_anim_dc46}
-  - {base: "$2F:DC93", end: "$2F:DCDF", note: sprite_anim_dc93}
-  - {base: "$2F:DCE0", end: "$2F:DDC3", note: sprite_anim_dce0}
-  - {base: "$2F:DDC4", end: "$2F:DE14", note: sprite_anim_ddc4}
-  - {base: "$2F:DE15", end: "$2F:DE54", note: sprite_anim_de15}
-  - {base: "$2F:DE55", end: "$2F:DE6A", note: sprite_anim_de55}
-  - {base: "$2F:DE6B", end: "$2F:E012", note: sprite_anim_de6b}
-  - {base: "$2F:E013", end: "$2F:E037", note: sprite_anim_e013}
-  - {base: "$2F:E038", end: "$2F:E0A7", note: sprite_anim_e038}
-  - {base: "$2F:E0A8", end: "$2F:E0E6", note: sprite_anim_e0a8}
-  - {base: "$2F:E0E7", end: "$2F:E12F", note: sprite_anim_e0e7}
-  - {base: "$2F:E130", end: "$2F:E139", note: sprite_anim_e130}
-  - {base: "$2F:E13A", end: "$2F:E171", note: sprite_anim_e13a}
-  - {base: "$2F:E172", end: "$2F:E1D5", note: sprite_anim_e172}
-  - {base: "$2F:E1D6", end: "$2F:E341", note: sprite_anim_e1d6}
-  - {base: "$2F:E342", end: "$2F:E3AD", note: sprite_anim_e342}
-  - {base: "$2F:E3AE", end: "$2F:E47B", note: sprite_anim_e3ae}
-  - {base: "$2F:E47C", end: "$2F:E48B", note: sprite_anim_e47c}
-  - {base: "$2F:E48C", end: "$2F:E4E6", note: sprite_anim_e48c}
-  - {base: "$2F:E4E7", end: "$2F:E52C", note: sprite_anim_e4e7}
-  - {base: "$2F:E52D", end: "$2F:E5C8", note: sprite_anim_e52d}
-  - {base: "$2F:E5C9", end: "$2F:E65A", note: sprite_anim_e5c9}
-  - {base: "$2F:E65B", end: "$2F:E727", note: sprite_anim_e65b}
-  - {base: "$2F:E728", end: "$2F:E735", note: sprite_anim_e728}
-  - {base: "$2F:E736", end: "$2F:E748", note: sprite_anim_e736}
-  - {base: "$2F:E749", end: "$2F:E801", note: sprite_anim_e749}
-  - {base: "$2F:E802", end: "$2F:E855", note: sprite_anim_e802}
-  - {base: "$2F:E856", end: "$2F:E86E", note: sprite_anim_e856}
-  - {base: "$2F:E86F", end: "$2F:E88B", note: sprite_anim_e86f}
-  - {base: "$2F:E88C", end: "$2F:E93C", note: sprite_anim_e88c}
-  - {base: "$2F:E93D", end: "$2F:E96D", note: sprite_anim_e93d}
-  - {base: "$2F:E96E", end: "$2F:E990", note: sprite_anim_e96e}
+  - {base: "$05:805E", end: "$05:81F5", note: palette_cycle_records, form: palette_cycle}
+  - {base: "$05:A597", end: "$05:A885", note: sprite_set_a597, form: sprite_set}
+  - {base: "$05:A886", end: "$05:A8A4", note: sprite_set_a886, form: sprite_set}
+  - {base: "$05:A8A5", end: "$05:A8E7", note: sprite_set_a8a5, form: sprite_set}
+  - {base: "$05:A8E8", end: "$05:A928", note: sprite_set_a8e8, form: sprite_set}
+  - {base: "$05:A929", end: "$05:A943", note: sprite_set_a929, form: sprite_set}
+  - {base: "$05:A944", end: "$05:A956", note: sprite_set_a944, form: sprite_set}
+  - {base: "$05:A957", end: "$05:A96D", note: sprite_set_a957, form: sprite_set}
+  - {base: "$05:A96E", end: "$05:AA2C", note: sprite_set_a96e, form: sprite_set}
+  - {base: "$05:AA2D", end: "$05:AAC6", note: sprite_set_aa2d, form: sprite_set}
+  - {base: "$05:AAC7", end: "$05:AAF2", note: sprite_set_aac7, form: sprite_set}
+  - {base: "$05:AAF3", end: "$05:AB4F", note: sprite_set_aaf3, form: sprite_set}
+  - {base: "$05:AB50", end: "$05:AB99", note: sprite_set_ab50, form: sprite_set}
+  - {base: "$05:AB9A", end: "$05:ABE4", note: sprite_set_ab9a, form: sprite_set}
+  - {base: "$05:ABE5", end: "$05:ACA4", note: sprite_set_abe5, form: sprite_set}
+  - {base: "$05:ACA5", end: "$05:AD64", note: sprite_set_aca5, form: sprite_set}
+  - {base: "$05:AD65", end: "$05:AD89", note: sprite_set_ad65, form: sprite_set}
+  - {base: "$05:AD8A", end: "$05:ADA6", note: sprite_set_ad8a, form: sprite_set}
+  - {base: "$05:ADA7", end: "$05:AE66", note: sprite_set_ada7, form: sprite_set}
+  - {base: "$05:AE67", end: "$05:AECE", note: sprite_set_ae67, form: sprite_set}
+  - {base: "$05:AECF", end: "$05:AF17", note: sprite_set_aecf, form: sprite_set}
+  - {base: "$05:AF18", end: "$05:AF2E", note: sprite_set_af18, form: sprite_set}
+  - {base: "$05:AF2F", end: "$05:AF61", note: sprite_set_af2f, form: sprite_set}
+  - {base: "$05:AF62", end: "$05:AF86", note: sprite_set_af62, form: sprite_set}
+  - {base: "$05:AF87", end: "$05:AFB8", note: sprite_set_af87, form: sprite_set}
+  - {base: "$05:AFB9", end: "$05:B02E", note: sprite_set_afb9, form: sprite_set}
+  - {base: "$05:B02F", end: "$05:B048", note: sprite_set_b02f, form: sprite_set}
+  - {base: "$05:B049", end: "$05:B074", note: sprite_set_b049, form: sprite_set}
+  - {base: "$05:B075", end: "$05:B0F4", note: sprite_set_b075, form: sprite_set}
+  - {base: "$05:B0F5", end: "$05:B19B", note: sprite_set_b0f5, form: sprite_set}
+  - {base: "$05:B19C", end: "$05:B1EC", note: sprite_set_b19c, form: sprite_set}
+  - {base: "$05:B1ED", end: "$05:B23D", note: sprite_set_b1ed, form: sprite_set}
+  - {base: "$05:B23E", end: "$05:B28E", note: sprite_set_b23e, form: sprite_set}
+  - {base: "$05:B28F", end: "$05:B2DF", note: sprite_set_b28f, form: sprite_set}
+  - {base: "$05:B2E0", end: "$05:B306", note: sprite_set_b2e0, form: sprite_set}
+  - {base: "$05:B307", end: "$05:B32D", note: sprite_set_b307, form: sprite_set}
+  - {base: "$05:B32E", end: "$05:B381", note: sprite_set_b32e, form: sprite_set}
+  - {base: "$06:A1D5", end: "$06:A25F", note: stage_vram_upload_offsets, form: vram_upload}
+  - {base: "$06:A260", end: "$06:A551", note: weapon_palette_offsets, form: weapon_palette}
+  - {base: "$06:ACEE", end: "$06:B9B0", note: stage_gfx_load_offsets, form: stage_gfx}
+  - {base: "$06:EF37", end: "$06:F1B6", note: damage_table_offsets, form: damage}
+  - {base: "$06:F1B7", end: "$06:F52D", note: graphics_set_offsets, form: graphics_set}
+  - {base: "$2F:A210", end: "$2F:A4E6", note: sprite_anim_a210, form: sprite_anim}
+  - {base: "$2F:A4E7", end: "$2F:A523", note: sprite_anim_a4e7, form: sprite_anim}
+  - {base: "$2F:A524", end: "$2F:A5AC", note: sprite_anim_a524, form: sprite_anim}
+  - {base: "$2F:A5AD", end: "$2F:A5ED", note: sprite_anim_a5ad, form: sprite_anim}
+  - {base: "$2F:A5EE", end: "$2F:A613", note: sprite_anim_a5ee, form: sprite_anim}
+  - {base: "$2F:A614", end: "$2F:A636", note: sprite_anim_a614, form: sprite_anim}
+  - {base: "$2F:A637", end: "$2F:A80D", note: sprite_anim_a637, form: sprite_anim}
+  - {base: "$2F:A80E", end: "$2F:A834", note: sprite_anim_a80e, form: sprite_anim}
+  - {base: "$2F:A835", end: "$2F:A87C", note: sprite_anim_a835, form: sprite_anim}
+  - {base: "$2F:A87D", end: "$2F:A92B", note: sprite_anim_a87d, form: sprite_anim}
+  - {base: "$2F:A92C", end: "$2F:A9E2", note: sprite_anim_a92c, form: sprite_anim}
+  - {base: "$2F:A9E3", end: "$2F:AA92", note: sprite_anim_a9e3, form: sprite_anim}
+  - {base: "$2F:AA93", end: "$2F:AAE0", note: sprite_anim_aa93, form: sprite_anim}
+  - {base: "$2F:AAE1", end: "$2F:AB2C", note: sprite_anim_aae1, form: sprite_anim}
+  - {base: "$2F:AB2D", end: "$2F:ABB1", note: sprite_anim_ab2d, form: sprite_anim}
+  - {base: "$2F:ABB2", end: "$2F:ABF1", note: sprite_anim_abb2, form: sprite_anim}
+  - {base: "$2F:ABF2", end: "$2F:AC61", note: sprite_anim_abf2, form: sprite_anim}
+  - {base: "$2F:AC62", end: "$2F:AC87", note: sprite_anim_ac62, form: sprite_anim}
+  - {base: "$2F:AC88", end: "$2F:ACBF", note: sprite_anim_ac88, form: sprite_anim}
+  - {base: "$2F:ACC0", end: "$2F:AD23", note: sprite_anim_acc0, form: sprite_anim}
+  - {base: "$2F:AD24", end: "$2F:AD46", note: sprite_anim_ad24, form: sprite_anim}
+  - {base: "$2F:AD47", end: "$2F:AD93", note: sprite_anim_ad47, form: sprite_anim}
+  - {base: "$2F:AD94", end: "$2F:AE2F", note: sprite_anim_ad94, form: sprite_anim}
+  - {base: "$2F:AE30", end: "$2F:AEE2", note: sprite_anim_ae30, form: sprite_anim}
+  - {base: "$2F:AEE3", end: "$2F:AF73", note: sprite_anim_aee3, form: sprite_anim}
+  - {base: "$2F:AF74", end: "$2F:AFC5", note: sprite_anim_af74, form: sprite_anim}
+  - {base: "$2F:AFC6", end: "$2F:B01B", note: sprite_anim_afc6, form: sprite_anim}
+  - {base: "$2F:B01C", end: "$2F:B08C", note: sprite_anim_b01c, form: sprite_anim}
+  - {base: "$2F:B08D", end: "$2F:B0EF", note: sprite_anim_b08d, form: sprite_anim}
+  - {base: "$2F:B0F0", end: "$2F:B114", note: sprite_anim_b0f0, form: sprite_anim}
+  - {base: "$2F:B115", end: "$2F:B18E", note: sprite_anim_b115, form: sprite_anim}
+  - {base: "$2F:B18F", end: "$2F:B27E", note: sprite_anim_b18f, form: sprite_anim}
+  - {base: "$2F:B27F", end: "$2F:B375", note: sprite_anim_b27f, form: sprite_anim}
+  - {base: "$2F:B376", end: "$2F:B37C", note: sprite_anim_b376, form: sprite_anim}
+  - {base: "$2F:B37D", end: "$2F:B44A", note: sprite_anim_b37d, form: sprite_anim}
+  - {base: "$2F:B44B", end: "$2F:B637", note: sprite_anim_b44b, form: sprite_anim}
+  - {base: "$2F:B638", end: "$2F:B6B5", note: sprite_anim_b638, form: sprite_anim}
+  - {base: "$2F:B6B6", end: "$2F:B6DA", note: sprite_anim_b6b6, form: sprite_anim}
+  - {base: "$2F:B6DB", end: "$2F:B724", note: sprite_anim_b6db, form: sprite_anim}
+  - {base: "$2F:B725", end: "$2F:B740", note: sprite_anim_b725, form: sprite_anim}
+  - {base: "$2F:B741", end: "$2F:B78F", note: sprite_anim_b741, form: sprite_anim}
+  - {base: "$2F:B790", end: "$2F:B7D7", note: sprite_anim_b790, form: sprite_anim}
+  - {base: "$2F:B7D8", end: "$2F:B8A4", note: sprite_anim_b7d8, form: sprite_anim}
+  - {base: "$2F:B8A5", end: "$2F:B90E", note: sprite_anim_b8a5, form: sprite_anim}
+  - {base: "$2F:B90F", end: "$2F:B9A6", note: sprite_anim_b90f, form: sprite_anim}
+  - {base: "$2F:B9A7", end: "$2F:B9E3", note: sprite_anim_b9a7, form: sprite_anim}
+  - {base: "$2F:B9E4", end: "$2F:BA52", note: sprite_anim_b9e4, form: sprite_anim}
+  - {base: "$2F:BA53", end: "$2F:BAB8", note: sprite_anim_ba53, form: sprite_anim}
+  - {base: "$2F:BAB9", end: "$2F:BB3D", note: sprite_anim_bab9, form: sprite_anim}
+  - {base: "$2F:BB3E", end: "$2F:BBF0", note: sprite_anim_bb3e, form: sprite_anim}
+  - {base: "$2F:BBF1", end: "$2F:BC7B", note: sprite_anim_bbf1, form: sprite_anim}
+  - {base: "$2F:BC7C", end: "$2F:BDBD", note: sprite_anim_bc7c, form: sprite_anim}
+  - {base: "$2F:BDBE", end: "$2F:BE6B", note: sprite_anim_bdbe, form: sprite_anim}
+  - {base: "$2F:BE6C", end: "$2F:BE97", note: sprite_anim_be6c, form: sprite_anim}
+  - {base: "$2F:BE98", end: "$2F:BEB3", note: sprite_anim_be98, form: sprite_anim}
+  - {base: "$2F:BEB4", end: "$2F:BEC3", note: sprite_anim_beb4, form: sprite_anim}
+  - {base: "$2F:BEC4", end: "$2F:BED9", note: sprite_anim_bec4, form: sprite_anim}
+  - {base: "$2F:BEDA", end: "$2F:BEE3", note: sprite_anim_beda, form: sprite_anim}
+  - {base: "$2F:BEE4", end: "$2F:BEED", note: sprite_anim_bee4, form: sprite_anim}
+  - {base: "$2F:BEEE", end: "$2F:BEFD", note: sprite_anim_beee, form: sprite_anim}
+  - {base: "$2F:BEFE", end: "$2F:C000", note: sprite_anim_befe, form: sprite_anim}
+  - {base: "$2F:C001", end: "$2F:C03C", note: sprite_anim_c001, form: sprite_anim}
+  - {base: "$2F:C03D", end: "$2F:C066", note: sprite_anim_c03d, form: sprite_anim}
+  - {base: "$2F:C067", end: "$2F:C0D4", note: sprite_anim_c067, form: sprite_anim}
+  - {base: "$2F:C0D5", end: "$2F:C165", note: sprite_anim_c0d5, form: sprite_anim}
+  - {base: "$2F:C166", end: "$2F:C1B2", note: sprite_anim_c166, form: sprite_anim}
+  - {base: "$2F:C1B3", end: "$2F:C1DE", note: sprite_anim_c1b3, form: sprite_anim}
+  - {base: "$2F:C1DF", end: "$2F:C219", note: sprite_anim_c1df, form: sprite_anim}
+  - {base: "$2F:C21A", end: "$2F:C233", note: sprite_anim_c21a, form: sprite_anim}
+  - {base: "$2F:C234", end: "$2F:C288", note: sprite_anim_c234, form: sprite_anim}
+  - {base: "$2F:C289", end: "$2F:C2A2", note: sprite_anim_c289, form: sprite_anim}
+  - {base: "$2F:C2A3", end: "$2F:C2CD", note: sprite_anim_c2a3, form: sprite_anim}
+  - {base: "$2F:C2CE", end: "$2F:C47A", note: sprite_anim_c2ce, form: sprite_anim}
+  - {base: "$2F:C47B", end: "$2F:C4BD", note: sprite_anim_c47b, form: sprite_anim}
+  - {base: "$2F:C4BE", end: "$2F:C524", note: sprite_anim_c4be, form: sprite_anim}
+  - {base: "$2F:C525", end: "$2F:C571", note: sprite_anim_c525, form: sprite_anim}
+  - {base: "$2F:C572", end: "$2F:C5AF", note: sprite_anim_c572, form: sprite_anim}
+  - {base: "$2F:C5B0", end: "$2F:C5F8", note: sprite_anim_c5b0, form: sprite_anim}
+  - {base: "$2F:C5F9", end: "$2F:C5FF", note: sprite_anim_c5f9, form: sprite_anim}
+  - {base: "$2F:C600", end: "$2F:C7E9", note: sprite_anim_c600, form: sprite_anim}
+  - {base: "$2F:C7EA", end: "$2F:C93E", note: sprite_anim_c7ea, form: sprite_anim}
+  - {base: "$2F:C93F", end: "$2F:C95A", note: sprite_anim_c93f, form: sprite_anim}
+  - {base: "$2F:C95B", end: "$2F:C9B2", note: sprite_anim_c95b, form: sprite_anim}
+  - {base: "$2F:C9B3", end: "$2F:C9D2", note: sprite_anim_c9b3, form: sprite_anim}
+  - {base: "$2F:C9D3", end: "$2F:CA78", note: sprite_anim_c9d3, form: sprite_anim}
+  - {base: "$2F:CA79", end: "$2F:CA9B", note: sprite_anim_ca79, form: sprite_anim}
+  - {base: "$2F:CA9C", end: "$2F:CAC1", note: sprite_anim_ca9c, form: sprite_anim}
+  - {base: "$2F:CAC2", end: "$2F:CAFB", note: sprite_anim_cac2, form: sprite_anim}
+  - {base: "$2F:CAFC", end: "$2F:CB17", note: sprite_anim_cafc, form: sprite_anim}
+  - {base: "$2F:CB18", end: "$2F:CB5F", note: sprite_anim_cb18, form: sprite_anim}
+  - {base: "$2F:CB60", end: "$2F:CB8B", note: sprite_anim_cb60, form: sprite_anim}
+  - {base: "$2F:CB8C", end: "$2F:CCB7", note: sprite_anim_cb8c, form: sprite_anim}
+  - {base: "$2F:CCB8", end: "$2F:CE12", note: sprite_anim_ccb8, form: sprite_anim}
+  - {base: "$2F:CE13", end: "$2F:CE64", note: sprite_anim_ce13, form: sprite_anim}
+  - {base: "$2F:CE65", end: "$2F:CEE7", note: sprite_anim_ce65, form: sprite_anim}
+  - {base: "$2F:CEE8", end: "$2F:CF95", note: sprite_anim_cee8, form: sprite_anim}
+  - {base: "$2F:CF96", end: "$2F:CFDF", note: sprite_anim_cf96, form: sprite_anim}
+  - {base: "$2F:CFE0", end: "$2F:D0FB", note: sprite_anim_cfe0, form: sprite_anim}
+  - {base: "$2F:D0FC", end: "$2F:D112", note: sprite_anim_d0fc, form: sprite_anim}
+  - {base: "$2F:D113", end: "$2F:D152", note: sprite_anim_d113, form: sprite_anim}
+  - {base: "$2F:D153", end: "$2F:D20A", note: sprite_anim_d153, form: sprite_anim}
+  - {base: "$2F:D20B", end: "$2F:D250", note: sprite_anim_d20b, form: sprite_anim}
+  - {base: "$2F:D251", end: "$2F:D2A6", note: sprite_anim_d251, form: sprite_anim}
+  - {base: "$2F:D2A7", end: "$2F:D2F7", note: sprite_anim_d2a7, form: sprite_anim}
+  - {base: "$2F:D2F8", end: "$2F:D366", note: sprite_anim_d2f8, form: sprite_anim}
+  - {base: "$2F:D367", end: "$2F:D4A1", note: sprite_anim_d367, form: sprite_anim}
+  - {base: "$2F:D4A2", end: "$2F:D703", note: sprite_anim_d4a2, form: sprite_anim}
+  - {base: "$2F:D704", end: "$2F:D7AB", note: sprite_anim_d704, form: sprite_anim}
+  - {base: "$2F:D7AC", end: "$2F:D7EB", note: sprite_anim_d7ac, form: sprite_anim}
+  - {base: "$2F:D7EC", end: "$2F:D807", note: sprite_anim_d7ec, form: sprite_anim}
+  - {base: "$2F:D808", end: "$2F:D891", note: sprite_anim_d808, form: sprite_anim}
+  - {base: "$2F:D892", end: "$2F:D898", note: sprite_anim_d892, form: sprite_anim}
+  - {base: "$2F:D899", end: "$2F:D8A8", note: sprite_anim_d899, form: sprite_anim}
+  - {base: "$2F:D8A9", end: "$2F:D8F3", note: sprite_anim_d8a9, form: sprite_anim}
+  - {base: "$2F:D8F4", end: "$2F:D928", note: sprite_anim_d8f4, form: sprite_anim}
+  - {base: "$2F:D929", end: "$2F:D944", note: sprite_anim_d929, form: sprite_anim}
+  - {base: "$2F:D945", end: "$2F:D98C", note: sprite_anim_d945, form: sprite_anim}
+  - {base: "$2F:D98D", end: "$2F:D9BC", note: sprite_anim_d98d, form: sprite_anim}
+  - {base: "$2F:D9BD", end: "$2F:D9D2", note: sprite_anim_d9bd, form: sprite_anim}
+  - {base: "$2F:D9D3", end: "$2F:DA03", note: sprite_anim_d9d3, form: sprite_anim}
+  - {base: "$2F:DA04", end: "$2F:DA54", note: sprite_anim_da04, form: sprite_anim}
+  - {base: "$2F:DA55", end: "$2F:DA70", note: sprite_anim_da55, form: sprite_anim}
+  - {base: "$2F:DA71", end: "$2F:DAE7", note: sprite_anim_da71, form: sprite_anim}
+  - {base: "$2F:DAE8", end: "$2F:DB1A", note: sprite_anim_dae8, form: sprite_anim}
+  - {base: "$2F:DB1B", end: "$2F:DBC9", note: sprite_anim_db1b, form: sprite_anim}
+  - {base: "$2F:DBCA", end: "$2F:DC45", note: sprite_anim_dbca, form: sprite_anim}
+  - {base: "$2F:DC46", end: "$2F:DC92", note: sprite_anim_dc46, form: sprite_anim}
+  - {base: "$2F:DC93", end: "$2F:DCDF", note: sprite_anim_dc93, form: sprite_anim}
+  - {base: "$2F:DCE0", end: "$2F:DDC3", note: sprite_anim_dce0, form: sprite_anim}
+  - {base: "$2F:DDC4", end: "$2F:DE14", note: sprite_anim_ddc4, form: sprite_anim}
+  - {base: "$2F:DE15", end: "$2F:DE54", note: sprite_anim_de15, form: sprite_anim}
+  - {base: "$2F:DE55", end: "$2F:DE6A", note: sprite_anim_de55, form: sprite_anim}
+  - {base: "$2F:DE6B", end: "$2F:E012", note: sprite_anim_de6b, form: sprite_anim}
+  - {base: "$2F:E013", end: "$2F:E037", note: sprite_anim_e013, form: sprite_anim}
+  - {base: "$2F:E038", end: "$2F:E0A7", note: sprite_anim_e038, form: sprite_anim}
+  - {base: "$2F:E0A8", end: "$2F:E0E6", note: sprite_anim_e0a8, form: sprite_anim}
+  - {base: "$2F:E0E7", end: "$2F:E12F", note: sprite_anim_e0e7, form: sprite_anim}
+  - {base: "$2F:E130", end: "$2F:E139", note: sprite_anim_e130, form: sprite_anim}
+  - {base: "$2F:E13A", end: "$2F:E171", note: sprite_anim_e13a, form: sprite_anim}
+  - {base: "$2F:E172", end: "$2F:E1D5", note: sprite_anim_e172, form: sprite_anim}
+  - {base: "$2F:E1D6", end: "$2F:E341", note: sprite_anim_e1d6, form: sprite_anim}
+  - {base: "$2F:E342", end: "$2F:E3AD", note: sprite_anim_e342, form: sprite_anim}
+  - {base: "$2F:E3AE", end: "$2F:E47B", note: sprite_anim_e3ae, form: sprite_anim}
+  - {base: "$2F:E47C", end: "$2F:E48B", note: sprite_anim_e47c, form: sprite_anim}
+  - {base: "$2F:E48C", end: "$2F:E4E6", note: sprite_anim_e48c, form: sprite_anim}
+  - {base: "$2F:E4E7", end: "$2F:E52C", note: sprite_anim_e4e7, form: sprite_anim}
+  - {base: "$2F:E52D", end: "$2F:E5C8", note: sprite_anim_e52d, form: sprite_anim}
+  - {base: "$2F:E5C9", end: "$2F:E65A", note: sprite_anim_e5c9, form: sprite_anim}
+  - {base: "$2F:E65B", end: "$2F:E727", note: sprite_anim_e65b, form: sprite_anim}
+  - {base: "$2F:E728", end: "$2F:E735", note: sprite_anim_e728, form: sprite_anim}
+  - {base: "$2F:E736", end: "$2F:E748", note: sprite_anim_e736, form: sprite_anim}
+  - {base: "$2F:E749", end: "$2F:E801", note: sprite_anim_e749, form: sprite_anim}
+  - {base: "$2F:E802", end: "$2F:E855", note: sprite_anim_e802, form: sprite_anim}
+  - {base: "$2F:E856", end: "$2F:E86E", note: sprite_anim_e856, form: sprite_anim}
+  - {base: "$2F:E86F", end: "$2F:E88B", note: sprite_anim_e86f, form: sprite_anim}
+  - {base: "$2F:E88C", end: "$2F:E93C", note: sprite_anim_e88c, form: sprite_anim}
+  - {base: "$2F:E93D", end: "$2F:E96D", note: sprite_anim_e93d, form: sprite_anim}
+  - {base: "$2F:E96E", end: "$2F:E990", note: sprite_anim_e96e, form: sprite_anim}
 direct_pages:
   - {at: "$00:D53A", struct: obj}
   - {at: "$00:D2CD", struct: obj}
@@ -1009,6 +1474,13 @@ index_registers:
   - {at: "$04:9B58", reg: x, struct: obj}
   - {at: "$04:9E15", reg: x, struct: obj}
 indexed_bases:
+  - {at: "$00:D94E", symbol: wram_weapon_energy}
+  - {at: "$00:D95E", symbol: wram_weapon_energy}
+  - {at: "$00:D9A4", symbol: wram_weapon_energy}
+  - {at: "$00:D9AB", symbol: wram_weapon_energy}
+  - {at: "$01:E0A9", symbol: wram_weapon_energy}
+  - {at: "$01:E0CE", symbol: wram_weapon_energy}
+  - {at: "$04:AAE6", symbol: wram_weapon_energy}
   - {at: "$00:AFF6", symbol: wram_weapon_energy}
   - {at: "$00:C947", symbol: wram_weapon_energy}
   - {at: "$00:D918", symbol: wram_weapon_energy}
@@ -1022,3 +1494,9 @@ indexed_bases:
   - {at: "$01:E062", symbol: wram_weapon_energy}
   - {at: "$01:E12B", symbol: wram_weapon_energy}
   - {at: "$01:E154", symbol: wram_weapon_energy}
+not_routines: ["$01:9F8A", "$01:9FB2", "$01:A18C"]
+
+data_banks:
+  "$00:B395": "$86"
+  "$01:F599": "$86"
+  "$01:F59E": "$86"

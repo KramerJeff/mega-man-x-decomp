@@ -152,8 +152,12 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1D08-$7E:1E07 | `wram_obj_list_1d08` | 0x100 | `objects.md` |
 | $7E:1E4D-$7E:1E4E | `wram_obj_camera_x` | 0x2 | `objects.md` |
 | $7E:1E50-$7E:1E51 | `wram_obj_camera_y` | 0x2 | `camera.md` |
+| $7E:1E5E-$7E:1E5F | `wram_camera_target_min_x` | 0x2 | `camera.md` |
+| $7E:1E60-$7E:1E61 | `wram_camera_target_max_x` | 0x2 | `camera.md` |
+| $7E:1E68-$7E:1E69 | `wram_camera_target_min_y` | 0x2 | `camera.md` |
 | $7E:1E6A-$7E:1E6B | `wram_camera_prev_x` | 0x2 | `stage_objects.md` |
 | $7E:1E6C-$7E:1E6D | `wram_camera_prev_y` | 0x2 | `camera.md` |
+| $7E:1E6E-$7E:1E6F | `wram_camera_target_max_y` | 0x2 | `camera.md` |
 | $7E:1E78 | `wram_camera_shake_flags` | 0x1 | `camera.md` |
 | $7E:1E79 | `wram_camera_shake_x_time` | 0x1 | `camera.md` |
 | $7E:1E7A | `wram_camera_shake_y_time` | 0x1 | `camera.md` |
@@ -184,15 +188,18 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 | $7E:1F24 | `wram_pause_request` | 0x1 | `pause_menu.md` |
 | $7E:1F25 | `wram_vram_dma_load` | 0x1 | `text_box.md` |
 | $7E:1F27 | `wram_bg2_slide_active` | 0x1 | `camera.md` |
+| $7E:1F2C | `wram_window_flags` | 0x1 | which of the two window effects are in use, bits 6 and 7 |
 | $7E:1F2E-$7E:1F2F | `wram_bg2_anchor_object` | 0x2 | `camera.md` |
+| $7E:1F3F-$7E:1F47 | `wram_object_shared_flags` | 0x9 | bytes the objects of one stage use to signal each other; the meaning differs by stage |
+| $7E:1F48 | `wram_pad1_ignored` | 0x1 | not 0: `nmi_handler` leaves pad 1 as it was |
 | $7E:1F7A | `wram_level_id` | 0x1 | `game_modes.md` |
 | $7E:1F7B | `wram_sigma_progress` | 0x1 | `stage_select.md` |
 | $7E:1F7E | `wram_capsule_visit_count` | 0x1 | none |
 | $7E:1F7F | `wram_ending_flag` | 0x1 | `player.md` |
 | $7E:1F80 | `wram_lives` | 0x1 | `game_modes.md` |
 | $7E:1F81 | `wram_checkpoint` | 0x1 | `checkpoint.md` |
-| $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md`; 7 indexed reads of `wram_weapon_energy` still print as `wram_sub_tanks+2,x`/`+3,x`, see "Indexed names" |
-| $7E:1F87-$7E:1F96 | `wram_weapon_energy` | 0x10 | `pause_menu.md`; 13 indexed reads print relative to it through `indexed_bases`, see "Indexed names" |
+| $7E:1F83-$7E:1F86 | `wram_sub_tanks` | 0x4 | `pause_menu.md` |
+| $7E:1F87-$7E:1F96 | `wram_weapon_energy` | 0x10 | `pause_menu.md`; 20 indexed reads print relative to it through `indexed_bases`, see "Indexed names" |
 | $7E:1F99 | `wram_upgrade_flags` | 0x1 | `pause_menu.md` |
 | $7E:1F9A | `wram_max_health` | 0x1 | `player.md` |
 | $7E:1F9B | `wram_intro_stage_done` | 0x1 | `game_modes.md` |
@@ -237,7 +244,7 @@ Every named RAM range in `symbols/ram.txt`, by address, with the note that expla
 
 An indexed operand is named by its base address. Code that reads `wram_weapon_energy` with X or Y = weapon × 2 or level × 2 often uses a base of $1F85 or $1F86, so it would print as `wram_sub_tanks+2,x` or `wram_sub_tanks+3,x` although it reaches `wram_weapon_energy` ($1F87) and up, not the sub tanks.
 
-The hint key `indexed_bases` (`at`, `symbol`) names one such instruction relative to a RAM symbol instead: `lda.w wram_weapon_energy-2,x` for base $1F85, `lda.w wram_weapon_energy-1,x` for base $1F86. It changes only the name; the bytes are the same. A site gets a hint only when the index is shown to be at least 2 for base $1F85, or at least 1 for base $1F86 (weapon 0 is the buster and has no energy word; the words start at weapon 1, $1F87).
+The hint key `indexed_bases` (`at`, `symbol`) names one such instruction relative to a RAM symbol instead: `lda.w wram_weapon_energy-2,x` for base $1F85, `lda.w wram_weapon_energy-1,x` for base $1F86. It changes only the name; the bytes are the same. The first 13 sites are the ones where the index is shown to be at least 2 for base $1F85, or at least 1 for base $1F86 (weapon 0 is the buster and has no energy word; the words start at weapon 1, $1F87).
 
 `wram_player_weapon` ($0BDB, `PLAYER_WEAPON`) is always even. Its writers are `sta` of 2 × the menu cursor at $00:CE3A, `sta` of 2 × the level at $00:AFF0, `stz` at $07:CCF2 and $08:D6CE, and the weapon switch at $01:9A01-$01:9A29, which steps it by 2, stores $10 or stores 0. The 18 writes to direct byte $33 in $00:A7C6-$00:AFC5 are the scene's own byte under D = $0E68, not the weapon.
 
@@ -251,12 +258,12 @@ The hint key `indexed_bases` (`at`, `symbol`) names one such instruction relativ
 | $01:E062 | $1F86 | Y = `wram_player_weapon`, reached only by the `BNE` at $01:E058. |
 | $01:E12B, $01:E154 | $1F85 | X starts at 2 at $01:E129 and the loop only adds 2. |
 
-Left as they were, because the index is not shown to be at least 2:
+Seven more sites read the same table with the same index, but the index can be 0. They have the hint too, because the table is what the code means to read. With index 0 the read lands on the bytes just before the table, which are the last two sub tanks.
 
-| Site | Prints as | Why it is not proved |
-| --- | --- | --- |
-| $01:E0A9, $01:E0CE | `wram_sub_tanks+2,y` | Y = `wram_player_weapon` in the next state of the same object. The check for weapon 0 is in an earlier state and weapon switching is skipped only through `wram_obj_skip_player`, so a change in between is not ruled out. |
-| $00:D94E, $00:D95E, $00:D9A4, $00:D9AB | `wram_sub_tanks+3,y` | The weapon is read again on later frames than the check at $00:D90F, and the switch at $01:9A14 can set it to 0 (both shoulder buttons). |
-| $04:AAE6 | `wram_sub_tanks+3,x` | X = 2 × `wram_level_id` with only a check for 9 and up. Level 0 (the intro stage) is not excluded here, and its nine callers were not traced. |
+| Site | When the index can be 0 |
+| --- | --- |
+| $01:E0A9, $01:E0CE | Y = `wram_player_weapon` in the next state of the same object. The check for weapon 0 is in an earlier state. |
+| $00:D94E, $00:D95E, $00:D9A4, $00:D9AB | The weapon is read again on later frames than the check at $00:D90F, and the switch at $01:9A14 can set it to 0 (both shoulder buttons). |
+| $04:AAE6 | X = 2 × `wram_level_id` with only a check for 9 and up, so the intro stage gives 0. |
 
 The `stz.w wram_sub_tanks+2` and `+3` operands that are not indexed are the sub tanks themselves and stay as they are.

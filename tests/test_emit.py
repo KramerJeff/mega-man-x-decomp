@@ -465,7 +465,7 @@ def test_cross_bank_word_reference_masked(tmp_path):
     assert assemble(tmp_path / "main.asm") == rom
 
 
-def test_target_inside_table_entry_stays_number(tmp_path):
+def test_read_inside_a_jump_table_entry_is_the_table_plus_an_offset(tmp_path):
     chunks = {
         0x8000: b"\x7C\x10\x80\xAD\x11\x80\x60",
         0x8010: b"\x20\x80\x30\x80",
@@ -474,7 +474,7 @@ def test_target_inside_table_entry_stays_number(tmp_path):
     }
     hints = Hints(jump_tables=[JumpTable(at=0x8000, table=0x8010, count=2, bank=0x00)])
     rom, result, text = _data_build(tmp_path, chunks, 0x00, (0x8000, 0x8003), hints=hints)
-    assert "lda.w $8011" in text and result.raw_data_refs == 1
+    assert "lda.w jtbl_008010+1" in text and result.raw_data_refs == 0
     assert assemble(tmp_path / "main.asm") == rom
 
 
@@ -2612,4 +2612,15 @@ def test_structs_asm_defines_each_field_once(tmp_path):
 
 def test_variant_names_assemble_to_same_bytes(tmp_path):
     rom, _, _, out = _variant_build(tmp_path, b"\xA5\x05\xA5\x0F\xA5\x20")
+    assert assemble(out / "main.asm") == rom
+
+
+def test_data_pointer_pair_into_an_asset_uses_an_offset(tmp_path):
+    chunks = {0x018000: b"\xA2\x02\x81\xA9\x81\x60", 0x018100: bytes(range(1, 9))}
+    hints = Hints(data_pointer_pairs=[DataPointerPair(0x018000, 0x018003)])
+    assets = [Asset("blob", 0x018100, 8, "graphics")]
+    rom, _, out = _data_pointer_emit(tmp_path, chunks, hints, assets=assets, entry=(0x018000, True, False))
+    text = (out / "bank_01.asm").read_text()
+    assert "ldx.w #data_018100+2&$FFFF" in text
+    assert "lda.b #((data_018100+2)>>16)|$80" in text or "lda.b #(data_018100+2>>16)|$80" in text
     assert assemble(out / "main.asm") == rom

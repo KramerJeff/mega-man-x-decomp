@@ -14,7 +14,7 @@ A stage starts, and restarts after a death, at the checkpoint in `wram_checkpoin
 | +3, +5 | 2, 2 | player X and Y |
 | +7, +9 | 2, 2 | camera X and Y |
 | +$B, +$D | 2, 2 | BG2 X and Y |
-| +$F-+$15 | 2 each | four words for the camera object at $1E56-$1E5C and $1E5E/$1E60/$1E68/$1E6E (area limits, not studied) |
+| +$F-+$15 | 2 each | four words for the camera object at $1E56-$1E5C and $1E5E/$1E60/$1E68/$1E6E (the camera's area limits and the limits it moves toward, `camera.md`) |
 | +$17, +$19 | 2, 2 | two words for the BG2 object at $1E92 and $1E94 |
 | +$1B | 1 | a number passed in Y to `ram_write_list_apply_long` ($01:80E3) |
 | +$1C | 1 | a byte for the player's +$64 |

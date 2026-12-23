@@ -4,7 +4,8 @@ import sys
 from dataclasses import dataclass, replace
 
 from tools.decode import decode, instr_size
-from tools.hints import HALF_LOADS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
+from tools.hints import HALF_LOADS, POINTER_MNEMONICS, Hints, expand_long_record_pointers, expand_record_pointers, load_project_hints, record_pointer_span
+from tools.offset_words import walk
 from tools.rom import canonical, fmt_addr, load_rom, pc_or_none, rom_path
 from tools.symbols import load_symbols
 from tools.structs import load_project_structs
@@ -13,7 +14,6 @@ from tools.trace import track_direct_page, track_index_registers, trace_project
 BAD_MNEMONICS = {"BRK", "COP", "WDM", "STP"}
 ENDS = {"RTS", "RTL", "RTI", "JMP", "JML", "BRA", "BRL"}
 LOOKAHEAD = 6
-POINTER_MNEMONICS = {"LDA", "LDX", "LDY", "ADC", "CMP", "CPX", "CPY", "PEA"}
 IMMEDIATE_MODES = ("immediate_m", "immediate_x")
 
 
@@ -281,6 +281,10 @@ def _data_pointer_problems(rom, hints, cm, placed, inside):
                 continue
             found[part] = instr.operand
         if len(found) == 2:
+            if pair.bank is not None and (found["bank"] ^ pair.bank) & 0x7F:
+                detail = f"the bank byte is ${found['bank']:02X}, not bank ${pair.bank:02X}"
+                problems.append(Problem("data_pointer_bank", canonical(pair.bank_at), detail))
+                continue
             target = canonical(((found["bank"] & 0x7F) << 16) | found["lo"])
             bad = _pointer_target_problem(rom, canonical(pair.lo), target, inside)
             if bad:
@@ -405,6 +409,9 @@ def validate(rom, hints, cm, symbols=None):
             if (at & 0xFFFF) < 0x8000 or pc_or_none(rom, at) is None:
                 problems.append(Problem("bad_offset_table", canonical(table.base), f"{table.note} {part} {fmt_addr(at)} is not in the ROM"))
                 break
+        else:
+            if table.form and walk(rom, canonical(table.base), table.form).end != canonical(table.end):
+                problems.append(Problem("bad_offset_table", canonical(table.base), f"{table.note} does not end at {fmt_addr(canonical(table.end))} when it is walked"))
     for site in hints.data_banks:
         at = canonical(site)
         if at not in cm.instrs:

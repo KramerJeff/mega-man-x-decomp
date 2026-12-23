@@ -4,6 +4,7 @@ import re
 import shutil
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
 from tools.check_build import ROOT, run_asar
@@ -11,6 +12,7 @@ from tools.emit import emit, plan_mark
 from tools.extract_assets import extract, load_assets
 from tools.hints import load_project_hints, record_pointer_sites
 from tools.layout import bank_view, project_layout, write_lines
+from tools.offset_words import walk
 from tools.rom import canonical, fmt_addr, load_rom, parse_snes_addr, rom_path, snes_to_pc
 from tools.spc_trace import load_spc_blocks
 from tools.structs import load_project_structs
@@ -20,15 +22,10 @@ from tools.trace import project_db_trace, trace_project
 MARK = "shift_here"
 MIN_PADDING = 16
 TAIL_LINES = 64
-UNTYPED_POINTER_BANKS = {
-    0x06: "untyped data pointers (Phase 2g)",
-}
-SPRITE_SET_ENTRIES = "untyped bank $05 sprite set entries"
-REFUSED_RANGES = {
-    0x2D: (0x8000, 0xFFFF, SPRITE_SET_ENTRIES),
-    0x2E: (0x8000, 0xFFFF, SPRITE_SET_ENTRIES),
-    0x2F: (0x8000, 0x9FFF, SPRITE_SET_ENTRIES),
-}
+UNTYPED_POINTER_BANKS = {}
+SPRITE_SET_BANK = 0x05
+REFUSED_RANGES = {}
+TILEMAP_RECTS = 0x069AF4
 TARGET_BANK = 0x06
 BANK_MASK = 0x7F
 UNVERIFIED = "holds data read after a task yield whose data bank is not verified by config/db_trace.yaml"
@@ -40,6 +37,13 @@ PAYLOAD_PART = re.compile(r'incbin "\.\./assets/(\w+)_([ab])\.bin"$')
 INCBIN_ASSET = re.compile(r'[ \t]*incbin[ \t]+"(?:\.\./)+assets/([^"]+)\.bin"[ \t]*$')
 BANK_ORG = re.compile(r"org \$([0-9A-Fa-f]{2})8000$")
 ADDRESS_LABEL = re.compile(r"[A-Za-z]\w*_([0-9A-F]{2})([0-9A-F]{4}):$")
+
+
+EVERY_BANK = (
+    0x008000, 0x018000, 0x028000, 0x038000, 0x048000, 0x058000, 0x068000, 0x078000, 0x088000,
+    0x098000, 0x0AB185, 0x0C8229, 0x0D8000, 0x0E8000, 0x0F8000, 0x108000, 0x118000,
+    0x128000, 0x158000, 0x168000, 0x178000, 0x188000, 0x198000, 0x1A8000, 0x2C8000, 0x2D8000, 0x2F8000,
+)
 
 
 @dataclass
@@ -143,7 +147,24 @@ def shift_lines(lines, index, data, protected=()):
     trimmed = _trim_padding(inserted, index, protected)
     if trimmed is None and data:
         trimmed = _trim_chain_filler(inserted, index, protected)
+    if trimmed is None:
+        trimmed = _trim_start_padding(inserted, index)
     return trimmed
+
+
+def _trim_start_padding(lines, index):
+    end = 1
+    while end < index and lines[end].startswith("db "):
+        end += 1
+    run = 0
+    for value in [b for line in lines[1:end] for b in BYTE.findall(line)]:
+        if value != "FF":
+            break
+        run += 1
+    moved = any(not LABEL_LINE.match(line) for line in lines[end:index])
+    if not BANK_ORG.match(lines[0]) or run < MIN_PADDING or not moved:
+        return None
+    return lines[:1] + _drop_last_byte(lines[1:2], 0) + lines[2:]
 
 
 LABEL_LINE = re.compile(r"[A-Za-z_]\w*:$")
@@ -325,7 +346,9 @@ def refused_banks(emitted, db_trace):
 def dma_record_ranges(rom, hints):
     ranges = []
     for rp in hints.record_pointers:
-        if not rp.long or rp.count is not None:
+        rects = canonical(rp.start) == TILEMAP_RECTS
+        frames = canonical(rp.start) >> 16 == SPRITE_SET_BANK
+        if not rp.long or (rp.count is not None and not rects and not frames):
             continue
         for site in record_pointer_sites(rom, rp):
             pc = snes_to_pc(canonical(site))
@@ -333,7 +356,13 @@ def dma_record_ranges(rom, hints):
             if bank >= 0x40:
                 continue
             source = bank << 16 | int.from_bytes(rom[pc:pc + 2], "little")
-            size = int.from_bytes(rom[pc - rp.offset:pc - rp.offset + 2], "little")
+            record = rom[pc - rp.offset:pc]
+            if rects:
+                size = 2 * record[0] * record[1]
+            elif frames:
+                size = 16 * record[0]
+            else:
+                size = int.from_bytes(record[:2], "little")
             ranges.append((source, source + size))
     return sorted(set(ranges))
 
@@ -350,9 +379,11 @@ def range_refusal(at):
     return None
 
 
-def offset_table_refusal(hints, at):
+def offset_table_refusal(hints, at, rom=None):
     for table in hints.offset_tables:
         if canonical(table.base) < canonical(at) <= canonical(table.end):
+            if table.form and rom is not None and canonical(at) in walk(rom, canonical(table.base), table.form).safe:
+                return None
             return f"${at >> 16 & 0x7F:02X}:{at & 0xFFFF:04X} is inside offset table {table.note} ({fmt_addr(canonical(table.base))}-{fmt_addr(canonical(table.end))})"
     return None
 
@@ -363,7 +394,7 @@ def _shift(rom, root, at, work, force=False):
         barred = range_refusal(at)
         if barred:
             return _refusal(bank, barred)
-        inside = offset_table_refusal(load_project_hints(root), at)
+        inside = offset_table_refusal(load_project_hints(root), at, rom)
         if inside:
             return _refusal(bank, inside)
     db_trace = project_db_trace(rom, root)
@@ -390,6 +421,11 @@ def _shift(rom, root, at, work, force=False):
     protected = protected_ranges(rom, load_project_hints(root), assets)
     trimmed = shift_lines(lines, index, emitted.mark_data, protected)
     if trimmed is not None:
+        if not force:
+            inserted = lines[:index] + ["db $00" if emitted.mark_data else "nop"] + lines[index:]
+            inside = tail_table_refusal(load_project_hints(root), bank, inserted, trimmed)
+            if inside:
+                return _refusal(bank, inside)
         return {os.path.basename(path): trimmed}, None
     if any(UPLOAD_LABEL.match(line) for line in lines) and emitted.mark_data:
         detail = "no $FF filler after a chain end header past the insert point"
@@ -454,15 +490,37 @@ def assemble_lines(files, asm_dir, assets=None):
         shutil.rmtree(parent, ignore_errors=True)
 
 
+def merge_shifts(shifts):
+    files = {}
+    assets = {}
+    for shift in shifts:
+        if isinstance(shift, ShiftResult):
+            return shift
+        for name in shift[0]:
+            if name in files:
+                return ShiftResult(False, f"two inserts move {name}; give each bank one insert")
+            files[name] = [line for line in shift[0][name] if line != f"{MARK}:"]
+        assets.update(shift[1] or {})
+    return files, assets
+
+
 def shift_build(rom, root, at, out, force=False):
     parent = tempfile.mkdtemp(prefix="mmx_shift_")
-    work = os.path.join(parent, "asm")
+    addresses = [at] if isinstance(at, int) else list(at)
+    folders = [os.path.join(parent, str(i), "asm") for i in range(len(addresses))]
+    for folder in folders:
+        os.makedirs(os.path.dirname(folder))
     try:
-        shifted = _shift(rom, str(root), at, work, force)
+        jobs = [(rom, str(root), address, folder, force) for address, folder in zip(addresses, folders)]
+        if len(jobs) == 1:
+            shifted = merge_shifts([_shift(*jobs[0])])
+        else:
+            with ProcessPoolExecutor(min(len(jobs), max(1, (os.cpu_count() or 2) - 2))) as pool:
+                shifted = merge_shifts([done.result() for done in [pool.submit(_shift, *job) for job in jobs]])
         if isinstance(shifted, ShiftResult):
             return shifted
         try:
-            data = assemble_lines(shifted[0], work, shifted[1])
+            data = assemble_lines(shifted[0], folders[0], shifted[1])
         except RuntimeError as error:
             return ShiftResult(False, str(error))
         if len(data) != len(rom):
@@ -481,12 +539,14 @@ def parse_address(text):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--at", required=True)
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--at", nargs="+")
+    where.add_argument("--all", action="store_true")
     parser.add_argument("--out", default=os.path.join(ROOT, "build", "shifted.sfc"))
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     rom = load_rom(rom_path())
-    result = shift_build(rom, ROOT, parse_address(args.at), args.out, args.force)
+    result = shift_build(rom, ROOT, EVERY_BANK if args.all else [parse_address(at) for at in args.at], args.out, args.force)
     if not result.ok:
         print(f"FAILED {result.reason}")
         return 1

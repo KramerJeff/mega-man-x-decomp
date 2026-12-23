@@ -4,7 +4,7 @@ import pytest
 
 from tools.build_port import build_and_run
 from tools.rom import rom_path
-from tools.verify_port import CHECKPOINTS, CURSOR_MOVES, MMX, clear_movie, ending_movie, movies, run_movie, stage_movie
+from tools.verify_port import CHECKPOINTS, CURSOR_MOVES, MMX, clear_movie, ending_movie, menu_movie, movies, run_movie, stage_movie
 
 
 def test_stage_movie_picks_the_boss_with_the_cursor():
@@ -40,7 +40,12 @@ def test_movies_cover_every_checkpoint_and_every_boss_clear():
             assert f"stage_{level:02d}_{checkpoint}_0" in names
     for level in CURSOR_MOVES:
         assert f"clear_{level:02d}" in names
-    assert "attract" in names and "ending" in names
+    assert {"attract", "ending", "password_0", "options_0"} <= set(names)
+
+
+def test_menu_movies_pick_a_title_line_and_play_at_random():
+    assert menu_movie(1, 300, 4) == ["wait 700", "press start 2", "wait 400", "press down 2", "wait 30", "press start 2", "wait 200", "random 300 4"]
+    assert menu_movie(2, 300, 4).count("press down 2") == 2
 
 
 def test_clear_and_ending_movies_leave_the_stage():

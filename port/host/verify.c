@@ -5,6 +5,8 @@
 
 #define ROM_WAIT_FRAME 0x80A1u
 #define ROM_CRASHED 0x8097u
+#define WAIT_CODE_BYTES 8u
+#define DMA_START 0x420Bu
 #define MAX_OPCODES 50000000u
 #define SOUND_PORTS 0x2140u
 #define MAX_REPORTED 24u
@@ -20,6 +22,9 @@ static uint8_t read_console(void *mem, uint32_t address) {
         apu_runCycles(apu, APU_CYCLES_PER_READ);
         return apu->outPorts[address & 3u];
     }
+    if (rom_host->facts) {
+        facts_read(rom_host->facts, address);
+    }
     return snes_cpuRead(rom_host->console, address);
 }
 
@@ -28,11 +33,22 @@ static void write_console(void *mem, uint32_t address, uint8_t value) {
     if (rom_host->held) {
         rom_host->console->apuCatchupCycles = 0.0;
     }
+    if (rom_host->facts && (address & 0x40FFFFu) == DMA_START) {
+        facts_dma(rom_host->facts, rom_host->console->dma, value);
+    }
     snes_cpuWrite(rom_host->console, address, value);
 }
 
 static void idle_console(void *mem, bool waiting) {
     snes_cpuIdle(((RomHost *)mem)->console, waiting);
+}
+
+static void run_opcode(RomHost *rom_host) {
+    Cpu *cpu = rom_host->console->cpu;
+    if (rom_host->facts && !cpu->intWanted && !cpu->resetWanted) {
+        facts_op(rom_host->facts, cpu, rom_host->console->ram);
+    }
+    cpu_runOpcode(cpu);
 }
 
 static bool run_until_idle(RomHost *rom_host) {
@@ -44,14 +60,14 @@ static bool run_until_idle(RomHost *rom_host) {
     rom_host->held = true;
     console->apuCatchupCycles = 0.0;
     for (uint32_t i = 0u; i < MAX_OPCODES; i++) {
-        cpu_runOpcode(cpu);
+        run_opcode(rom_host);
         cpu->intWanted = false;
         set_chip_time(console, &held);
-        if (at_bank_0(cpu, ROM_CRASHED)) {
+        if (at_bank_0(cpu, (uint16_t)(rom_host->wait_pc - ROM_WAIT_FRAME + ROM_CRASHED))) {
             fprintf(stderr, "the ROM crashed\n");
             return false;
         }
-        if (at_bank_0(cpu, ROM_WAIT_FRAME) && console->ram[WRAM_GAME_RUN_FLAG] == 0u) {
+        if (at_bank_0(cpu, rom_host->wait_pc) && console->ram[WRAM_GAME_RUN_FLAG] == 0u) {
             set_chip_time(console, &time);
             rom_host->held = false;
             return true;
@@ -61,11 +77,17 @@ static bool run_until_idle(RomHost *rom_host) {
     return false;
 }
 
-bool rom_host_open(RomHost *rom_host, const uint8_t *rom, size_t rom_size) {
+static uint16_t find_wait(const uint8_t *rom, const uint8_t *original) {
+    const uint8_t *code = &original[ROM_WAIT_FRAME - 0x8000u];
+    return memcmp(&rom[ROM_WAIT_FRAME - 0x8000u], code, WAIT_CODE_BYTES) == 0 ? ROM_WAIT_FRAME : ROM_WAIT_FRAME + 1u;
+}
+
+bool rom_host_open(RomHost *rom_host, const uint8_t *rom, size_t rom_size, const uint8_t *original) {
     rom_host->console = open_console(rom, rom_size);
     if (!rom_host->console) {
         return false;
     }
+    rom_host->wait_pc = find_wait(rom, original);
     Cpu *cpu = rom_host->console->cpu;
     cpu->mem = rom_host;
     cpu->read = read_console;
@@ -77,11 +99,11 @@ bool rom_host_open(RomHost *rom_host, const uint8_t *rom, size_t rom_size) {
 bool rom_host_frame(RomHost *rom_host) {
     Snes *console = rom_host->console;
     while (!console->cpu->nmiWanted) {
-        cpu_runOpcode(console->cpu);
+        run_opcode(rom_host);
     }
     console->autoJoyTimer = 0u;
     while (!console->cpu->intWanted) {
-        cpu_runOpcode(console->cpu);
+        run_opcode(rom_host);
     }
     run_sound_chip(console);
     return run_until_idle(rom_host);
@@ -106,6 +128,20 @@ static bool same_bytes(const char *what, const void *expected, const void *actua
         }
     }
     return wrong == 0u;
+}
+
+bool same_screen(const RomHost *first, const RomHost *second, uint32_t frame) {
+    const Ppu *e = first->console->ppu;
+    const Ppu *a = second->console->ppu;
+    bool same = same_bytes("VRAM", e->vram, a->vram, sizeof(e->vram), false);
+    same = same_bytes("CGRAM", e->cgram, a->cgram, sizeof(e->cgram), false) && same;
+    same = same_bytes("OAM", e->oam, a->oam, sizeof(e->oam), false) && same;
+    same = same_bytes("high OAM", e->highOam, a->highOam, sizeof(e->highOam), false) && same;
+    same = same_bytes("sound RAM", first->console->apu->ram, second->console->apu->ram, sizeof(first->console->apu->ram), false) && same;
+    if (!same) {
+        fprintf(stderr, "DIFFERENT at frame %u\n", (unsigned)frame);
+    }
+    return same;
 }
 
 static void copy_saved_stacks(const RomHost *rom_host, GameHost *host) {

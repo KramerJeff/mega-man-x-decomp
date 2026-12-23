@@ -5,8 +5,10 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from tools.decode import decode, instr_size
-from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
+from tools.bank_facts import load_bank_facts
+from tools.hints import CodePointer, CodePointerHalves, CodeTable, DataPointer, DataPointerHalves, DataPointerPair, DataTable, Entry, HALF_LOADS, POINTER_MNEMONICS, Hints, JumpTable, expand_long_record_pointers, expand_record_pointers, load_hints, load_project_hints, parse_addr
 from tools.import_db_trace import load_db_trace
+from tools.offset_words import walk
 from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 from tools.structs import common_struct, load_project_structs, slot_struct
 
@@ -68,14 +70,20 @@ class CodeMap:
     direct_page: dict = field(default_factory=dict)
     index_regs: dict = field(default_factory=dict)
     indexed_bases: dict = field(default_factory=dict)
+    not_routines: set = field(default_factory=set)
+    offset_words: dict = field(default_factory=dict)
+    observed_db: dict = field(default_factory=dict)
+    dropping_callees: set = field(default_factory=set)
 
     def strict_db(self, addr):
         if addr in self.traced_data_bank:
             return self.traced_data_bank[addr]
-        return self.data_bank.get(addr)
+        known = self.data_bank.get(addr)
+        return self.observed_db.get(addr) if known is None else known
 
     def label_db(self, addr):
-        return self.keep_data_bank.get(addr, self.data_bank.get(addr))
+        known = self.keep_data_bank.get(addr, self.data_bank.get(addr))
+        return self.observed_db.get(addr) if known is None else known
 
     def add_table(self, use):
         known = self.tables.get(use.table)
@@ -139,8 +147,13 @@ def _guess_table(rom, instr):
     return JumpTable(instr.addr, bank | base, count, bank >> 16, True)
 
 
-def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
+def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None, bank_facts=None):
     cm = CodeMap.empty()
+    cm.observed_db = dict(bank_facts or {})
+    cm.not_routines = {canonical(a) for a in hints.not_routines}
+    for table in hints.offset_tables:
+        if table.form:
+            cm.offset_words.update(walk(rom, canonical(table.base), table.form).words)
     tables = {canonical(t.at): t for t in hints.jump_tables}
     rejected = {canonical(a) for a in hints.reject}
     pointers = {canonical(p.at): p for p in hints.code_pointers}
@@ -336,14 +349,14 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
                 target(dest, addr, pointer.m8, pointer.x8)
 
             data_pointer = data_pointers.get(addr)
-            if data_pointer is not None and size == 3 and (
+            if data_pointer is not None and size == 3 and instr.mnemonic in POINTER_MNEMONICS and (
                 instr.mode in ("immediate_m", "immediate_x") or instr.mnemonic == "PEA"
             ):
                 used.add(("data_pointer", addr))
                 cm.data_pointer_sites[addr] = canonical((data_pointer.bank << 16) | instr.operand)
 
             pair_site = pair_sites.get(addr)
-            if pair_site is not None and instr.mode in ("immediate_m", "immediate_x") and size == (
+            if pair_site is not None and instr.mnemonic in POINTER_MNEMONICS and instr.mode in ("immediate_m", "immediate_x") and size == (
                 3 if pair_site[1] == "lo" else 2
             ):
                 pair, part = pair_site
@@ -402,6 +415,7 @@ def trace(rom, entries, hints, auto_tables=True, db_trace=None, structs=None):
             addr = next_addr
     cm.unused_hints = _unused_hints(hints, used, cm)
     cm.reset_path = _reset_path(rom, cm)
+    cm.dropping_callees = find_dropping_callees(cm)
     cm.callee_db_exit = summarize_callee_db(cm, hints)
     cm.data_bank = track_data_bank(cm, hints)
     keep = _keep_rule_data_bank(cm, hints)
@@ -539,6 +553,8 @@ def _tag(values, reg):
     return [_Pushed(v, reg, len(values)) for v in values]
 
 
+RETURN_BYTE = _Pushed(None, "return", 1)
+RETURN_BYTES = {"JSR": (RETURN_BYTE,) * 2, "JSL": (RETURN_BYTE,) * 3}
 PUSH_UNKNOWN = {"PHB": 1, "PEI": 2, "PER": 2}
 PULL_FIXED = {"PLB": 1, "PLD": 2}
 PUSH_REG = {"PHD": "D", "PHX": "X", "PHY": "Y", "PHA": "A"}
@@ -662,6 +678,64 @@ def _edge_targets(cm, instr, db):
     return dests
 
 
+STACK_BYTES = {
+    "PHB": 1, "PHK": 1, "PHP": 1, "PHD": 2, "PEA": 2, "PEI": 2, "PER": 2, "PLB": -1, "PLP": -1, "PLD": -2,
+}
+CALL_BYTES = {"JSR": 2, "JSL": 3}
+
+
+def _in_callee(stack):
+    return bool(stack) and stack[-1] == RETURN_BYTE
+
+
+def _stack_change(instr, m8, x8):
+    mn = instr.mnemonic
+    if mn in ("PHA", "PLA", "PHX", "PLX", "PHY", "PLY"):
+        size = 1 if (m8 if mn[2] == "A" else x8) else 2
+        return size if mn[1] == "H" else -size
+    return STACK_BYTES.get(mn, 0)
+
+
+def _dropped_exits(cm, entry, drops, reads):
+    depths = {}
+    work = [(entry, 0)]
+    found = set()
+    while work:
+        addr, depth = work.pop()
+        if addr in depths or addr not in cm.instrs or addr in cm.reset_path:
+            continue
+        depths[addr] = depth
+        instr = cm.instrs[addr]
+        if instr.mnemonic in ("RTS", "RTL"):
+            found.add(depth)
+            continue
+        if instr.mnemonic in ("TCS", "TXS"):
+            continue
+        if instr.mnemonic in CALL_BYTES:
+            for callee in _call_targets(cm, instr):
+                reads.setdefault(callee, set()).add(entry)
+                found.update(depth + CALL_BYTES[instr.mnemonic] + d for d in drops.get(callee, ()))
+        after = depth + _stack_change(instr, *cm.flags[addr])
+        work.extend((dest, after) for dest, is_call in successors(cm, instr) if not is_call)
+    return {depth for depth in found if depth < 0}
+
+
+def find_dropping_callees(cm):
+    callees = {c for i in cm.instrs.values() if i.mnemonic in CALL_BYTES for c in _call_targets(cm, i) if c in cm.instrs}
+    drops = {}
+    readers = {}
+    pending = set(callees)
+    while pending:
+        callee = min(pending)
+        pending.discard(callee)
+        found = _dropped_exits(cm, callee, drops, readers) | drops.get(callee, set())
+        found = {max(depth, -STACK_CAP) for depth in found}
+        if found != drops.get(callee, set()):
+            drops[callee] = found
+            pending |= readers.get(callee, set()) & callees
+    return set(drops)
+
+
 def _call_targets(cm, instr):
     callees = cm.indirect_targets.get(instr.addr)
     if callees is None:
@@ -748,7 +822,8 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             dbs = frozenset({forced[addr]})
         mn = instr.mnemonic
         if mn in ("RTS", "RTL"):
-            exits |= dbs
+            if not _in_callee(stack):
+                exits |= dbs
             continue
         if mn in ("TCS", "TXS"):
             if yields:
@@ -773,6 +848,8 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             if view is not None:
                 values = view.apply(values, after)
             exits |= {(SITE, d) for d in sites}
+            for callee in cm.dropping_callees.intersection(callees):
+                join(callee, (dbs, _push(stack, RETURN_BYTES[mn]), None))
             if values:
                 join(after, (frozenset(values), stack, None))
         elif mn in ("JMP", "JML"):
@@ -783,7 +860,10 @@ def _routine_exit(cm, entry, forced, summaries, callee_set, reads=None, yields=T
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
-                if dest in callee_set:
+                if dest in callee_set and _in_callee(stack):
+                    if dest in cm.dropping_callees:
+                        join(dest, (out_db, out_stack, out_imm))
+                elif dest in callee_set:
                     if reads is not None:
                         reads.add(dest)
                     exits |= _apply_summary(summaries, [dest], dbs)
@@ -1130,6 +1210,8 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
         regs = tracker.enter(cm, addr, regs, forced=False)
         mn = instr.mnemonic
         if mn in ("RTS", "RTL"):
+            if _in_callee(stack):
+                continue
             keeps = tuple(k and regs[i] == tracker.entry[i] for i, k in enumerate(keeps))
             continue
         if mn in ("TCS", "TXS"):
@@ -1140,6 +1222,8 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
         if mn in ("JSR", "JSL"):
             callees = _call_targets(cm, instr)
             reads.update(callees)
+            for callee in cm.dropping_callees.intersection(callees):
+                join(callee, (tracker.call_entry(regs), _push(_clear_stamps(stack), RETURN_BYTES[mn]), None))
             after = instr.addr + instr.size
             after += cm.inline_data.get(after, 0)
             join(after, (tracker.after_call(regs, _keeps(summaries, callees, width)), _clear_stamps(stack), None))
@@ -1151,7 +1235,10 @@ def _routine_keeps(cm, tracker, entry, summaries, callee_set, reads):
             for dest in targets:
                 if dest in cm.reset_path:
                     continue
-                if dest in callee_set:
+                if dest in callee_set and _in_callee(stack):
+                    if dest in cm.dropping_callees:
+                        join(dest, (out_regs, out_stack, out_imm))
+                elif dest in callee_set:
                     reads.add(dest)
                     kept = summaries.get(dest, (False,) * width)
                     keeps = tuple(k and kept[i] and regs[i] == tracker.entry[i] for i, k in enumerate(keeps))
@@ -1259,6 +1346,11 @@ def _unused_hints(hints, used, cm):
         declared.add(("indexed_base", addr))
         if addr in cm.instrs:
             used.add(("indexed_base", addr))
+    called = {jump_target(i) for i in cm.instrs.values() if i.mnemonic in ("JSR", "JSL") and i.mode not in INDIRECT_MODES}
+    for a in hints.not_routines:
+        declared.add(("not_routine", canonical(a)))
+        if canonical(a) in called:
+            used.add(("not_routine", canonical(a)))
     for a in hints.data_banks:
         addr = canonical(a)
         declared.add(("data_bank", addr))
@@ -1316,6 +1408,11 @@ def vector_entries(rom):
     return entries, skipped
 
 
+def project_bank_facts(rom, root):
+    facts = load_bank_facts(os.path.join(root, "config", "db_facts.yaml"))
+    return facts.banks if facts is not None and facts.sha1 == hashlib.sha1(rom).hexdigest() else None
+
+
 def project_db_trace(rom, root):
     db_trace = load_db_trace(os.path.join(root, "config", "db_trace.yaml"))
     return db_trace if db_trace.sha1 == hashlib.sha1(rom).hexdigest() else None
@@ -1324,7 +1421,7 @@ def project_db_trace(rom, root):
 def trace_project(rom, root):
     hints = load_project_hints(root)
     entries, _ = vector_entries(rom)
-    return trace(rom, entries, hints, db_trace=project_db_trace(rom, root), structs=load_project_structs(root))
+    return trace(rom, entries, hints, db_trace=project_db_trace(rom, root), structs=load_project_structs(root), bank_facts=project_bank_facts(rom, root))
 
 
 def summarize(cm):

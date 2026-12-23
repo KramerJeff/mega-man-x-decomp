@@ -223,6 +223,7 @@ if(WIN32)
   set_source_files_properties(${lakesnes_SOURCE_DIR}/snes/snes.c PROPERTIES COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,lakesnes_host>:-Dppu_runLine=draw_line>")
   add_executable(mmx
     host/main.c
+    host/facts.c
     host/game_host.c
     host/movie.c
     host/verify.c

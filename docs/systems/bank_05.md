@@ -117,6 +117,8 @@ The run starts come from the three tables that point at the records: the 30 word
 
 ## Not referenced
 
+Since 2026-12-22 the three ranges that did not parse are split into seven sets that do, each an `offset_tables` entry of its own: $A929-$A943 and $A944-$A956; $AF18-$AF2E, $AF2F-$AF61 and $AF62-$AF86; $AFB9-$B02E (referenced) and $B02F-$B048. The seventh offset of $A929 is negative ($FE8B): it reuses a frame of the set before it, at $A7B4. $B020 is not a start; it is inside the $AFB9 set, whose frames also cover $B000-$B01F. Two palette set records name $05:B000, $05:B100 and $05:B120, which are inside sprite sets; those palette sets would load garbage and are probably leftovers.
+
 These parts of the bank are not reached by any reference found. They move with the bank and need nothing.
 
 - Sprite sets with no store of their address: the data at $05:A929-$05:A956, $05:AAC7-$05:AAF2, $05:AD65-$05:AD89, $05:AF18-$05:AF86, $05:B020-$05:B048 and $05:B075-$05:B0F4 (the starts $A886, $AB50 and $AFB9 are referenced by the half pairs under "What the bank holds"). No immediate, table or data word in banks $00-$08 holds their start, and no handler builds it.

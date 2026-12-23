@@ -34,20 +34,21 @@ def test_check_build_prints_raw_counts(real_check, capsys):
     assert "spc code bytes: 2518" in out and "spc raw branches: 0" in out
     assert "spc upload entries typed: 60, numeric: 13" in out and "spc headers typed: 139" in out
     assert f"yield-dependent refs: {real_check.emitted.yield_dependent_refs}" in out
-    assert "yield-dependent refs by bank: $06 767" in out
-    assert "yield-dependent refs verified: 35\n" in out and "yield-dependent refs unverified: 732\n" in out
+    assert "yield-dependent refs by bank: $06 765" in out
+    assert "yield-dependent refs verified: 765\n" in out and "yield-dependent refs unverified: 0\n" in out
     assert "contradicted" not in out
     assert "db trace sites with several data banks: $00:B58F ($95 $98 $99)\n" in out
-    assert real_check.emitted.raw_data_refs == 22 and real_check.emitted.unplaced == 0
+    assert real_check.emitted.raw_data_refs == 0 and real_check.emitted.unplaced == 0
     for line in (
-        "raw data refs: 22",
+        "raw data refs: 0",
         "raw table words: 0",
         "raw jumps: 0",
         "raw indirect: 0",
         "tables skipped: 0",
-        "data table words: 1100",
-        "long data table words: 4355",
-        "data pointer immediates: 87",
+        "data table words: 1523",
+        "long data table words: 4666",
+        "offset words: 3566",
+        "data pointer immediates: 546",
     ):
         assert f"\n{line}\n" in out, line
 
@@ -123,14 +124,14 @@ def test_check_build_prints_spc_pointer_words(real_check, capsys):
 def test_check_build_prints_operand_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nram operands named: 5735\n" in out
+    assert "\nram operands named: 6044\n" in out
     assert "\nhardware operands named: 370\n" in out
 
 
 def test_check_build_prints_yield_dependent_operand_counts(real_check, capsys):
     assert check(result=real_check.build) == 0
     out = capsys.readouterr().out
-    assert "\nram operands yield-dependent: 4560\n" in out
+    assert "\nram operands yield-dependent: 4847\n" in out
     assert "\nhardware operands yield-dependent: 194\n" in out
     assert out.index("hardware operands named:") < out.index("ram operands yield-dependent:") < out.index("hardware operands yield-dependent:")
 

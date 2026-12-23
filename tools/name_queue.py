@@ -82,7 +82,7 @@ def routines(cm):
 def queue(cm, symbols, bank=None):
     items = [
         r for r in routines(cm).values()
-        if symbols.name_for(r.addr) is None and (bank is None or r.addr >> 16 == bank)
+        if symbols.name_for(r.addr) is None and r.addr not in cm.not_routines and (bank is None or r.addr >> 16 == bank)
     ]
     return sorted(items, key=lambda r: (-r.callers, r.size, r.addr))
 

@@ -7,7 +7,7 @@ from tests.conftest import EARLY, asm_lines
 from tests.helpers import make_rom
 from tools.check_build import ROOT
 from tools.rom import canonical, snes_to_pc
-from tools.shift_build import ShiftResult, offset_table_refusal, shift_build, shift_lines
+from tools.shift_build import EVERY_BANK, ShiftResult, merge_shifts, offset_table_refusal, shift_build, shift_lines
 
 AT = 0x018004
 
@@ -420,7 +420,7 @@ def test_cascade_refused_when_the_next_bank_start_is_inside_an_offset_table(tmp_
 
     seen = []
 
-    def inside(hints, at):
+    def inside(hints, at, rom=None):
         seen.append(at)
         return "inside offset table demo" if at == 0x028000 else None
 
@@ -500,11 +500,11 @@ def test_bank_five_is_not_refused(tmp_path):
     assert out.read_bytes()[0x28000] == 0xEA
 
 
-def test_bank_six_is_refused_before_tracing(tmp_path, monkeypatch):
-    monkeypatch.setattr("tools.shift_build.trace_project", lambda *a: (_ for _ in ()).throw(AssertionError("traced")))
+def test_bank_six_is_not_refused(tmp_path):
     out = tmp_path / "out.sfc"
     result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x068000, str(out))
-    assert not result.ok and "bank $06" in result.reason and "untyped data pointers (Phase 2g)" in result.reason
+    assert result.ok, result.reason
+    assert out.read_bytes()[0x30000] == 0xEA
 
 
 def _emitted(unverified=None, contradicted=None, verified=None, sites=None):
@@ -540,16 +540,15 @@ def test_traced_bank_at_a_site_without_refs_is_not_refused():
     trace = _db_trace({0x008123: ({0x80}, "resume"), 0x008200: ({0x06, 0x86}, "resume")})
     refused = refused_banks(_emitted(sites={0x008200}), trace)
     assert 0x00 not in refused
-    assert set(refused) == {0x06}
+    assert refused == {}
 
 
-def test_empty_trace_refuses_bank_six_and_the_unverified_yield_banks():
+def test_empty_trace_refuses_the_unverified_yield_banks():
     from tools.shift_build import refused_banks
 
     refused = refused_banks(_emitted(unverified={0x06: 767, 0x03: 1}), _db_trace({}))
     assert set(refused) == {0x03, 0x06}
-    assert refused[0x06] == "untyped data pointers (Phase 2g)"
-    assert "yield" in refused[0x03] and "not verified" in refused[0x03]
+    assert all("yield" in why and "not verified" in why for why in refused.values())
 
 
 def test_contradicted_yield_bank_is_refused_and_verified_is_not():
@@ -560,19 +559,11 @@ def test_contradicted_yield_bank_is_refused_and_verified_is_not():
     assert 0x07 not in refused
 
 
-def test_bank_six_stays_refused_when_the_trace_verifies_everything():
+def test_bank_six_is_not_refused_when_the_trace_verifies_everything():
     from tools.shift_build import refused_banks
 
     trace = _db_trace({0x008123: ({0x86}, "resume")})
-    refused = refused_banks(_emitted(verified={0x06: 767}, sites={0x008123}), trace)
-    assert refused[0x06] == "untyped data pointers (Phase 2g)"
-
-
-def test_force_builds_a_refused_bank(tmp_path):
-    out = tmp_path / "out.sfc"
-    result = shift_build(_bank_five_rom(), _bank_five_root(tmp_path), 0x068000, str(out), force=True)
-    assert result.ok, result.reason
-    assert out.read_bytes()[0x30000] == 0xEA
+    assert refused_banks(_emitted(verified={0x06: 767}, sites={0x008123}), trace) == {}
 
 
 def test_bank_with_yield_dependent_refs_is_refused(tmp_path, monkeypatch):
@@ -609,7 +600,6 @@ JUMP_OPCODES = {0x4C, 0x20, 0x7C, 0xFC}
 LONG_MODES = {"long", "long_x"}
 ABSOLUTE_MODES = {"absolute", "absolute_x", "absolute_y", "absolute_x_indirect"}
 SHIFTABLE_BANKS = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0x0C]
-FORCED_BANKS = [0x06]
 BANK_SIX_START_AT = 0x068000
 CHAIN_BANKS = (0x09, 0x0A, 0x0B, 0x0C)
 CASCADE_BANKS = [0x0A]
@@ -619,7 +609,6 @@ LONG_WORDS_INTO = {0x12: 74, 0x15: 78, 0x16: 61, 0x17: 13, 0x18: 38, 0x19: 31}
 BANK_12_ZEROS = (0x12FFCF, 0x12FFFF)
 GRAPHICS_BANKS = [0x0D, 0x0E, 0x0F, 0x10, 0x11] + list(range(0x1A, 0x2B)) + [0x2C, 0x2F]
 SAMPLE_GRAPHICS_BANKS = [0x0D, 0x29, 0x2A, 0x2F]
-BLOCKED_GRAPHICS_BANKS = [0x2D, 0x2E]
 BUILT_GRAPHICS_BANKS = GRAPHICS_BANKS if os.environ.get("MMX_SHIFT_ALL") == "1" else SAMPLE_GRAPHICS_BANKS
 GRAPHICS_CHAIN_END = 0x2A
 GROWN_INTO = {
@@ -1061,7 +1050,7 @@ def build_shifted(real_check, real_asm_lines):
         return assemble_lines({f"bank_{bank:02X}.asm": site(key)}, os.path.join(ROOT, "asm"))
 
     with ThreadPoolExecutor() as pool:
-        keys = SHIFTABLE_BANKS + CASCADE_BANKS + FORCED_BANKS + STAGE_BANKS + BUILT_GRAPHICS_BANKS + [BANK_SIX_START_AT, "layout"]
+        keys = SHIFTABLE_BANKS + [6] + CASCADE_BANKS + STAGE_BANKS + BUILT_GRAPHICS_BANKS + [BANK_SIX_START_AT, "layout"]
         built = dict(zip(keys, pool.map(build, keys)))
     return built.__getitem__
 
@@ -1213,15 +1202,6 @@ def test_classifier_flags_a_word_that_grew_toward_another_bank(rom, real_check, 
 @pytest.mark.parametrize("bank", REFUSED_STAGE_BANKS)
 def test_real_rom_stage_bank_without_free_space_is_refused(real_check, real_asm_lines, bank):
     assert shift_lines(real_asm_lines(bank), 1, True) is None
-
-
-def test_real_rom_bank_six_is_refused_without_force(tmp_path, rom):
-    from tools.check_build import ROOT
-
-    out = tmp_path / "refused.sfc"
-    result = shift_build(rom, ROOT, 0x06E3A0, str(out))
-    assert not result.ok and "--force" in result.reason and "bank $06" in result.reason
-    assert not out.exists()
 
 
 def test_real_rom_shift_bank_0a_cascades_into_0b(rom, real_check, first_placed, shifted):
@@ -1461,13 +1441,12 @@ def test_pair_outcome_covers_the_carry_at_a_bank_boundary():
     assert _pair_outcome(0x8020, 0x85, 0x8021, 0x85, False) == "bad"
 
 
-UNREFERENCED_SET_STARTS = (0xA929, 0xAAC7, 0xAD65, 0xAF18, 0xB020, 0xB075)
+UNREFERENCED_SET_STARTS = (0xA929, 0xA944, 0xAAC7, 0xAD65, 0xAF18, 0xAF2F, 0xAF62, 0xB02F, 0xB075)
 ALLOWED_SET_START_COINCIDENCES = frozenset(
     ("db", a)
     for a in (
-        0x0484B6, 0x048A50, 0x05A671, 0x05A819, 0x05AB2F, 0x05AB34, 0x05ACDB, 0x05ACE0, 0x05ACE5,
-        0x05ACEA, 0x05AD2B, 0x05AD30, 0x05AD35, 0x05AD3A, 0x05C0A5, 0x05C35F, 0x05C43F, 0x05CC25,
-        0x05D8B3, 0x05EEC9, 0x0682EC, 0x06992E, 0x06BBFE, 0x0DC935, 0x0DC9CE, 0x0EB206, 0x0EB20A, 0x0FAD2D, 0x0FADF6,
+        0x0484B6, 0x048A50, 0x05C0A5, 0x05C35F, 0x05C43F, 0x05CC25, 0x05DDFD, 0x05DEBD,
+        0x05E09D, 0x05EEC9, 0x06BBFE, 0x0DC935, 0x0DC9CE, 0x0FAD2D, 0x0FADF6,
     )
 )
 DB_BYTES = re.compile(r"\$([0-9A-Fa-f]{2})")
@@ -1595,7 +1574,7 @@ def sprite_set_starts(real_check):
 
 def test_real_rom_no_untyped_word_equals_a_bank_five_sprite_set_start(sprite_set_starts, untyped_words):
     starts = sprite_set_starts
-    assert len(starts) == 33
+    assert len(starts) == 36
     found = {(kind, a) for kind, a, value in untyped_words if value in starts}
     assert found - ALLOWED_SET_START_COINCIDENCES == set()
     assert ALLOWED_SET_START_COINCIDENCES - found == set()
@@ -1667,48 +1646,20 @@ def _offset_table_set_starts(real_check):
 def test_real_rom_every_bank_five_sprite_set_half_pair_is_typed(real_check, sprite_set_starts):
     typed = {(canonical(h.hi), canonical(h.lo)) for h in real_check.hints.data_pointer_halves if h.bank & 0x7F == 5}
     table_starts = _offset_table_set_starts(real_check)
-    assert len(table_starts) == 32
+    assert len(table_starts) == 36
     found = _half_pairs(real_check, table_starts | sprite_set_starts)
     assert len(found) == 6
     assert found == typed, sorted(f"{hi:06X}/{lo:06X}" for hi, lo in found ^ typed)
 
 
 BANK_SIX_AT = 0x06E3A0
-BANK_SIX_STALE = (0x00B171, 0x00B175, 0x00B275, 0x00B284, 0x00B289, 0x00B395)
-BANK_SIX_BASE_IMMEDIATE = 0x00B175
-RAW_REF_TARGET_BANKS = {
-    site: 0x06
-    for site in (
-        0x00B0AE, 0x00B0B5, 0x00B0BB, 0x00B0CE, 0x00B0D3, 0x00B0DB, 0x00B0DF, 0x00B0E4, 0x00B171, 0x00B275, 0x00B284,
-        0x00B289, 0x00B395, 0x00B44D, 0x00B454, 0x00B458, 0x00B498, 0x00B49E, 0x00B4B1, 0x00B4C8, 0x028021, 0x028026,
-    )
-}
 
 
-def _stale_references(real_check, rom, built, at, banks=RAW_REF_TARGET_BANKS):
-    pc = snes_to_pc(at)
-    end = _run_end(real_check, at >> 16)
-    low = at & 0xFFFF
-    placed = real_check.codemap.placed_instrs()
-
-    def moved(q):
-        return q + 1 if pc <= q < end - 1 else q
-
-    stale = set()
-    for site in real_check.emitted.raw_data_ref_sites:
-        q = snes_to_pc(site) + 1
-        value = int.from_bytes(rom[q:q + 2], "little")
-        if banks.get(site) == at >> 16 and value >= low and built[moved(q):moved(q) + 2] == rom[q:q + 2]:
-            stale.add(site)
-    q = snes_to_pc(BANK_SIX_BASE_IMMEDIATE) + 1
-    assert placed[BANK_SIX_BASE_IMMEDIATE].mode == "immediate_m"
-    assert int.from_bytes(rom[q:q + 2], "little") == 0xF1B7
-    assert built[moved(q):moved(q) + 2] == rom[q:q + 2]
-    stale.add(BANK_SIX_BASE_IMMEDIATE)
-    return stale
+def test_real_rom_no_raw_data_ref_is_left(real_check):
+    assert not real_check.emitted.raw_data_ref_sites
 
 
-def test_real_rom_forced_shift_bank_six(rom, real_check, shifted):
+def test_real_rom_shift_bank_six(rom, real_check, shifted):
     built = shifted(6)
     assert len(built) == len(rom)
     assert built[snes_to_pc(BANK_SIX_AT)] == NOP
@@ -1716,38 +1667,18 @@ def test_real_rom_forced_shift_bank_six(rom, real_check, shifted):
     assert not bad, bad[:10]
     assert not unexplained, [hex(p) for p in unexplained[:20]]
     assert not missed, [(k, hex(q)) for k, q in missed[:10]]
-    assert grown == {"operand": 157, "data_table": 238}
-    assert set(real_check.emitted.raw_data_ref_sites) == set(RAW_REF_TARGET_BANKS)
-    stale = _stale_references(real_check, rom, built, BANK_SIX_AT)
-    assert sorted(stale) == list(BANK_SIX_STALE)
+    assert grown == {"operand": 163, "data_table": 238}
 
 
-def test_real_rom_forced_shift_bank_six_at_its_start(rom, real_check, shifted):
+def test_real_rom_shift_bank_six_at_its_start(rom, real_check, shifted):
     built = shifted(BANK_SIX_START_AT)
     assert len(built) == len(rom)
     assert built[snes_to_pc(BANK_SIX_START_AT)] == 0x00
     grown, bad, unexplained, missed = _classify(real_check, rom, built, BANK_SIX_START_AT, insert=0x00)
     assert not bad, bad[:10]
     assert not unexplained, [hex(p) for p in unexplained[:20]]
-    assert grown == {"operand": 817, "data_table": 369, "data_pointer_halves": 1}
-    assert missed == []
-    stale = _stale_references(real_check, rom, built, BANK_SIX_START_AT)
-    assert stale == set(RAW_REF_TARGET_BANKS) | {BANK_SIX_BASE_IMMEDIATE}
-
-
-def test_stale_references_notice_a_raw_ref_that_followed_the_insert(real_check, rom, shifted):
-    built = bytearray(shifted(6))
-    site = snes_to_pc(0x00B395) + 1
-    built[site:site + 2] = (int.from_bytes(rom[site:site + 2], "little") + 1).to_bytes(2, "little")
-    stale = _stale_references(real_check, rom, bytes(built), BANK_SIX_AT)
-    assert 0x00B395 not in stale
-
-
-def test_stale_references_skip_a_raw_ref_into_another_bank(real_check, rom, shifted):
-    banks = dict(RAW_REF_TARGET_BANKS)
-    banks[0x00B395] = 0x07
-    stale = _stale_references(real_check, rom, shifted(6), BANK_SIX_AT, banks)
-    assert 0x00B395 not in stale and 0x00B171 in stale
+    assert not missed, [(k, hex(q)) for k, q in missed[:10]]
+    assert grown == {"operand": 1240, "data_table": 792, "data_pointer_halves": 30}
 
 
 BANK_SIX_LOW = 0xE3A0
@@ -1767,7 +1698,6 @@ BANK_SIX_ALLOWED_RANGES = (
 BANK_SIX_ALLOWED_WORDS = frozenset(
     ("db", a) for a in (0x068ADF, 0x068B5D, 0x06CCD2, 0x06CD5B, 0x06CFCC)
 )
-BANK_SIX_OPEN_BLOCKERS = frozenset({("imm", 0x00B175)})
 
 
 def _bank_six_starts(real_check, real_asm_lines):
@@ -1796,7 +1726,7 @@ def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, 
     starts = _bank_six_starts(real_check, real_asm_lines)
     assert len(starts) == 59
     found = {(kind, a, value) for kind, a, value in untyped_words if value in starts}
-    assert len(found) == 151
+    assert len(found) == 150
     used = {name: 0 for name, *_ in BANK_SIX_ALLOWED_RANGES}
     used["word"] = 0
     open_words = set()
@@ -1806,7 +1736,7 @@ def test_real_rom_no_untyped_word_equals_a_bank_six_structure_start(real_check, 
             open_words.add((kind, a))
         else:
             used[name] += 1
-    assert open_words == BANK_SIX_OPEN_BLOCKERS
+    assert open_words == set()
     assert all(used.values()), used
     assert used["word"] == len(BANK_SIX_ALLOWED_WORDS)
 
@@ -1904,6 +1834,26 @@ def test_insert_at_base_is_allowed(tmp_path):
 
 def test_insert_after_end_is_allowed(tmp_path):
     result, out = _run_offsets(tmp_path, 0x018006)
+    assert result.ok, result.reason
+
+
+def _run_tail_table(tmp_path, end, force=False):
+    root = _offset_root(tmp_path, f'offset_tables:\n  - {{base: "$01:F000", end: "{end}", note: demo_offsets}}\n')
+    return shift_build(make_rom(_chunks()), root, 0x018000, str(tmp_path / "out.sfc"), force)
+
+
+def test_insert_is_refused_when_a_later_table_spans_the_trimmed_byte(tmp_path):
+    result = _run_tail_table(tmp_path, "$01:FFFF")
+    assert not result.ok and "the trimmed byte $01:FFFF is inside offset table demo_offsets" in result.reason
+
+
+def test_insert_is_allowed_when_a_later_table_stops_before_the_trimmed_byte(tmp_path):
+    result = _run_tail_table(tmp_path, "$01:FFFE")
+    assert result.ok, result.reason
+
+
+def test_force_builds_over_a_table_that_spans_the_trimmed_byte(tmp_path):
+    result = _run_tail_table(tmp_path, "$01:FFFF", force=True)
     assert result.ok, result.reason
 
 
@@ -2035,7 +1985,7 @@ def _bank_five_offset_ends(rom, starts):
         return a + 4
 
     def sprite_set(base):
-        frames = [base + v for v in offsets(base, base)]
+        frames = [0x050000 | (base + v) & 0xFFFF for v in offsets(base, base)]
         if max(frames) > 0x05FFFF:
             return None
         lasts = [frame(f) for f in frames]
@@ -2104,7 +2054,7 @@ def test_real_rom_offset_table_ends_are_walked_from_the_rom(rom, real_check, spr
         | _bank_five_offset_ends(rom, sprite_set_starts)
         | _sprite_animation_offset_ends(rom)
     )
-    assert len(walked) == 196
+    assert len(walked) == 200
     assert hinted == walked
 
 
@@ -2333,24 +2283,10 @@ def test_real_rom_bank_six_hitbox_half_pairs_are_the_listed_29(real_check):
     assert _field_half_pairs(real_check, 0x20) == HITBOX_HALF_PAIRS
 
 
-UNTYPED_SPRITE_SET_AT = [0x2D8000, 0x2EFFFF, 0x2F8400, 0x2F9FFF]
+def test_no_bank_or_range_is_refused_for_untyped_pointers():
+    from tools.shift_build import REFUSED_RANGES, UNTYPED_POINTER_BANKS
 
-
-@pytest.mark.parametrize("at", UNTYPED_SPRITE_SET_AT)
-def test_real_rom_untyped_sprite_set_banks_are_refused_without_force(tmp_path, rom, at):
-    out = tmp_path / "refused.sfc"
-    result = shift_build(rom, ROOT, at, str(out))
-    assert not result.ok and "untyped bank $05 sprite set entries" in result.reason and "--force" in result.reason
-    assert not out.exists()
-
-
-def test_range_refusal_covers_banks_2d_and_2e_and_the_low_half_of_2f():
-    from tools.shift_build import range_refusal
-
-    assert range_refusal(0x2D8000) and range_refusal(0x2DFFFF) and range_refusal(0x2E8000) and range_refusal(0x2EFFFF)
-    assert range_refusal(0x2F8000) and range_refusal(0x2F9FFF) and range_refusal(0xAF9FFF)
-    assert range_refusal(0x2FA000) is None and range_refusal(0x2FE990) is None
-    assert range_refusal(0x2C8000) is None and range_refusal(0x2B8000) is None and range_refusal(0x2A8000) is None
+    assert REFUSED_RANGES == {} and UNTYPED_POINTER_BANKS == {}
 
 
 def test_range_refusal_is_skipped_by_force(tmp_path, monkeypatch):
@@ -2371,6 +2307,36 @@ def test_range_refusal_leaves_an_address_past_the_range_alone(tmp_path, monkeypa
     monkeypatch.setattr(module, "REFUSED_RANGES", {1: (0x8000, 0x8003, "demo ranges")})
     rom, result, out = _run(tmp_path)
     assert result.ok, result.reason
+
+
+LEAD = ["org $2B8000"] + ["db " + ",".join(["$FF"] * 16)] * 2
+
+
+def test_insert_after_the_first_data_uses_free_bytes_at_the_bank_start():
+    lines = LEAD + ["data_2B8020:", "db $01,$02", "data_2B8022:", "db $03,$04"]
+    index = lines.index("data_2B8022:")
+    built = shift_lines(lines, index, True)
+    assert built[1] == "db " + ",".join(["$FF"] * 15)
+    assert built[2:] == lines[2:index] + ["db $00"] + lines[index:]
+
+
+def test_free_bytes_at_the_bank_start_need_a_run_and_moved_data():
+    lines = LEAD + ["data_2B8020:", "db $01,$02", "data_2B8022:", "db $03,$04"]
+    assert shift_lines(lines, lines.index("data_2B8020:"), True) is None
+    short = ["org $2B8000", "db $FF,$FF"] + lines[3:]
+    assert shift_lines(short, short.index("data_2B8022:"), True) is None
+
+
+def test_real_rom_bank_2b_insert_moves_the_tiles_before_it(rom, real_asm_lines):
+    from tools.shift_build import assemble_lines
+
+    lines = real_asm_lines(0x2B)
+    built = assemble_lines({"bank_2B.asm": shift_lines(lines, lines.index("data_2BE0E0:"), True)}, os.path.join(ROOT, "asm"))
+    first, second = snes_to_pc(0x2BAAE0), snes_to_pc(0x2BE0E0)
+    assert built[first - 1:second - 1] == rom[first:second]
+    assert built[second - 1] == 0 and built[second:snes_to_pc(0x2C8000)] == rom[second:snes_to_pc(0x2C8000)]
+    changed = [p for p in range(snes_to_pc(0x068000), snes_to_pc(0x06FFFF)) if built[p] != rom[p]]
+    assert changed and all(built[p] == rom[p] - 1 for p in changed)
 
 
 def test_real_rom_bank_2b_has_no_usable_free_byte(real_asm_lines):
@@ -2497,6 +2463,8 @@ def test_real_rom_dma_record_ranges_cover_the_record_sources(real_check):
     ranges = dma_record_ranges(real_check.rom, real_check.hints)
     assert (0x2BF8E0, 0x2C0000) in ranges
     assert (0x2EFA80, 0x2EFB40) in ranges
+    assert {(0x2CDE98, 0x2CDEE0), (0x2CDCA0, 0x2CDDC0), (0x2CEAF8, 0x2CEC18)} <= set(ranges)
+    assert {(0x2D8140, 0x2D82E0), (0x2EE6C0, 0x2EE780)} <= set(ranges)
     assert all(low < high and low >> 16 < 0x40 for low, high in ranges)
 
 
@@ -2548,17 +2516,9 @@ def test_real_rom_sprite_bank_frames_keep_their_bank(rom, real_check, shifted):
     assert all(new >> 16 == old >> 16 for old, new in words)
 
 
-@pytest.mark.parametrize("bank", BLOCKED_GRAPHICS_BANKS)
-def test_real_rom_blocked_graphics_bank_is_refused_without_force(tmp_path, rom, bank):
-    result = shift_build(rom, ROOT, bank << 16 | 0x8000, str(tmp_path / "refused.sfc"))
-    assert not result.ok and "untyped" in result.reason
-
-
-def test_protected_ranges_hold_the_refused_banks_as_full_ranges(real_check):
-    from tools.shift_build import protected_ranges
-
-    ranges = protected_ranges(real_check.rom, real_check.hints, ())
-    assert (0x2D8000, 0x2E0000) in ranges and (0x2E8000, 0x2F0000) in ranges and (0x2F8000, 0x2FA000) in ranges
+def test_real_rom_bank_2e_has_no_free_byte(tmp_path, rom):
+    result = shift_build(rom, ROOT, 0x2E8000, str(tmp_path / "refused.sfc"))
+    assert not result.ok and "no free byte" in result.reason
 
 
 TAIL_PADDED = ["org $2F8000", "nop"] + ["db " + ",".join(["$FF"] * 16)] * 2 + ["tail_2FFFA4:", "rti"]
@@ -2725,3 +2685,30 @@ def test_incbin_pinning_rewrites_a_file_with_only_loose_incbin_lines(tmp_path):
     _copy_tree(str(asm), str(work), set(), "/src", {})
     assert (work / "bank_00.asm").read_text().splitlines()[1] == '  incbin "/src/x.bin"'
     assert _incbin_names({"bank_00.asm": ['  incbin   "../assets/x.bin"  ']}) == {"x"}
+
+
+def test_merge_shifts_joins_banks_and_refuses_a_bank_that_moves_twice():
+    first = ({"bank_00.asm": ["nop"]}, None)
+    second = ({"bank_09.asm": ["db $00"]}, {"song_a": b"\x01"})
+    assert merge_shifts([first, second]) == ({"bank_00.asm": ["nop"], "bank_09.asm": ["db $00"]}, {"song_a": b"\x01"})
+    refused = merge_shifts([first, first])
+    assert not refused.ok and "bank_00.asm" in refused.reason
+    failed = ShiftResult(False, "no room")
+    assert merge_shifts([first, failed]) is failed
+
+
+def test_every_bank_address_is_in_its_own_bank():
+    banks = [at >> 16 for at in EVERY_BANK]
+    assert banks == sorted(set(banks))
+    assert set(range(9)) <= set(banks)
+
+
+@pytest.mark.real_rom
+def test_real_rom_two_banks_shift_in_one_rom(tmp_path, rom):
+    out = tmp_path / "two.sfc"
+    result = shift_build(rom, ROOT, [0x128000, 0x2C8000], out)
+    assert result.ok, result.reason
+    built = out.read_bytes()
+    for bank in (0x12, 0x2C):
+        start = bank * 0x8000
+        assert built[start] == 0 and built[start + 1:start + 0x400] == rom[start:start + 0x3FF]

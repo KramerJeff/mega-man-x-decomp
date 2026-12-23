@@ -89,6 +89,7 @@ class Emitted(list):
     data_pointer_immediates = 0
     data_table_words = 0
     long_data_table_words = 0
+    offset_words = 0
     raw_data_refs = 0
     raw_indirect = 0
     indirect_labelled = 0
@@ -341,6 +342,12 @@ def _table_entries(rom, use):
             yield at, 3, target, mirror
         else:
             yield at, 2, canonical((use.bank << 16) | raw), 0
+
+
+def _data_text(names, offset_words, target):
+    if target - 1 in offset_words:
+        return f"{names[target - 1]}+1"
+    return names[target]
 
 
 def _entry_line(is_long, name, target, mirror, home_bank):
@@ -813,13 +820,21 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
     for at, target in vectors.items():
         table_lines[at] = (2, f"dw {names[target]}")
     written.vectors_labelled = len(vectors)
-    data_targets = data_targets | data_table_targets | data_table_starts | pointer_labels
+    offset_labels = {a for pair in cm.offset_words.values() for a in pair}
+    data_targets = data_targets | data_table_targets | data_table_starts | pointer_labels | offset_labels
+    data_targets = {a - 1 if a - 1 in cm.offset_words else a for a in data_targets}
     data_names = data_label_names(
-        symbols, data_targets, indirect_only - data_table_targets - data_table_starts - pointer_labels
+        symbols, data_targets, indirect_only - data_table_targets - data_table_starts - pointer_labels - offset_labels
     )
     for at, (use, sz, target, mirror) in tables.items.items():
         if isinstance(use, DataUse):
-            table_lines[at] = (sz, _entry_line(use.long, data_names[target], target, mirror, use.table >> 16))
+            table_lines[at] = (sz, _entry_line(use.long, _data_text(data_names, cm.offset_words, target), target, mirror, use.table >> 16))
+    for at, (target, origin) in cm.offset_words.items():
+        if at in table_lines or at + 1 in table_lines or at in placed.covered or at + 1 in placed.covered:
+            raise ValueError(f"offset word at {_address(at)} overlaps a table or code")
+        text = f"{_data_text(data_names, cm.offset_words, target)}-{data_names[origin]}"
+        table_lines[at] = (2, f"dw {text}" if target >= origin else f"dw ({text})&$FFFF")
+    written.offset_words = len(cm.offset_words)
     if len(rom) >= 0x8000 and HEADER_AT not in placed.covered and HEADER_AT not in tables.items:
         data_names[HEADER_AT] = "rom_header"
     written.data_labels = len(data_names)

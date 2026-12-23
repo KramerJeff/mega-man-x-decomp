@@ -110,6 +110,7 @@ def check(no_emit=False, result=None, root=None):
         print(f"raw table words: {result.emitted.raw_table_words}")
         print(f"data table words: {result.emitted.data_table_words}")
         print(f"long data table words: {result.emitted.long_data_table_words}")
+        print(f"offset words: {result.emitted.offset_words}")
         print(f"ram operands named: {result.emitted.ram_operands}")
         print(f"hardware operands named: {result.emitted.hardware_operands}")
         print(f"ram operands yield-dependent: {result.emitted.ram_operands_yield}")

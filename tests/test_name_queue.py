@@ -116,3 +116,15 @@ def test_fall_through_into_a_routine_start_still_merges():
     found = routines(cm)
     assert found[0x8000].size == 5
     assert found[0x8000].callees == set()
+
+
+def test_queue_skips_starts_listed_as_not_routines():
+    cm = build(many_calls(), Hints(not_routines=[0x8200]))
+    assert 0x8200 not in [r.addr for r in queue(cm, Symbols())]
+    assert 0x8100 in [r.addr for r in queue(cm, Symbols())]
+
+
+def test_not_routines_entry_that_is_no_start_is_unused():
+    cm = build(many_calls(), Hints(not_routines=[0x8200, 0x8301]))
+    assert ("not_routine", "$00:8301") in cm.unused_hints
+    assert ("not_routine", "$00:8200") not in cm.unused_hints

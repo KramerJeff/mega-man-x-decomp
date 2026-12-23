@@ -85,7 +85,7 @@ The player shot list is at $1228 (`objects.md`). Its handlers in bank $01, in `a
 | 6 | `player_shot_type_06` | The dash shot: ±$600, no acceleration. Counted in `PLAYER_DASH_SHOT_COUNT` ($0C0B). |
 | $19, $1A | `player_shot_type_19` | The ride armor's attack box: takes the ride armor's position, attributes and a hitbox picked by bits 4-5 of $0E27, and deletes itself when the ride armor has no health. |
 | $1B | `player_shot_type_1b` | Follows its parent (+$0C) while the parent is a $1928 type $2B object (the block debris of `player.md`). |
-| $1C | `player_shot_type_1c` | Like type 1 at ±$500 with hitbox $C03A. On a hit it clears every enemy shot and sets bit 7 of +$3B in its parent. Spawned by enemy type $0D (bank $08). |
+| $1C | `player_shot_type_1c` | Like type 1 at ±$500 with hitbox $C03A. On a hit it clears every enemy shot and sets bit 7 of +$3B in its parent. Spawned by enemy type $33 (`enemy_33_spawn_buster_shot`, bank $08). |
 
 Shared by them: `player_shot_init` (state 2, attributes from the player's bits 4-6 with palette 4, or 6 for type 1, then `player_shot_place_at_muzzle`), and the common state layout: state 2 flies, state 4 bounces the shot off (X speed reversed, Y speed $300, and +$30 set so it stops hitting), states 6 and 8 end with `shot_spawn_hit_effect`, and leaving the screen deletes the shot. Each delete subtracts one from `PLAYER_SHOT_COUNT` (and from its own counter).
 

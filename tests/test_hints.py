@@ -346,13 +346,13 @@ def test_long_data_tables_clash_between_files(tmp_path):
 
 
 DATA_POINTER = "data_pointers:\n- {at: $05:8000, bank: $05}\n"
-DATA_PAIR = "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8013}\n"
+DATA_PAIR = "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8013, bank: $05}\n"
 
 
 def test_load_hints_reads_data_pointers_and_pairs(tmp_path):
     h = load_hints(write(tmp_path, DATA_POINTER + DATA_PAIR))
     assert h.data_pointers == [hints_module.DataPointer(0x058000, 5)]
-    assert h.data_pointer_pairs == [hints_module.DataPointerPair(0x058010, 0x058013)]
+    assert h.data_pointer_pairs == [hints_module.DataPointerPair(0x058010, 0x058013, 5)]
 
 
 @pytest.mark.parametrize(
@@ -362,8 +362,8 @@ def test_load_hints_reads_data_pointers_and_pairs(tmp_path):
         ("data_pointers:\n- {at: 1, bank: 0, nope: 1}\n", r"data_pointers\[0\].*nope"),
         ("data_pointers:\n- {at: 'zz', bank: 0}\n", r"data_pointers\[0\].*zz.*at"),
         ("data_pointer_pairs:\n- {lo: 1}\n", r"data_pointer_pairs\[0\]: missing bank_at"),
-        ("data_pointer_pairs:\n- {lo: 1, bank_at: 2, nope: 1}\n", r"data_pointer_pairs\[0\].*nope"),
-        ("data_pointer_pairs:\n- {lo: 1, bank_at: 'zz'}\n", r"data_pointer_pairs\[0\].*zz.*bank_at"),
+        ("data_pointer_pairs:\n- {lo: 1, bank_at: 2, bank: 5, nope: 1}\n", r"data_pointer_pairs\[0\].*nope"),
+        ("data_pointer_pairs:\n- {lo: 1, bank_at: 'zz', bank: 5}\n", r"data_pointer_pairs\[0\].*zz.*bank_at"),
     ],
 )
 def test_data_pointer_errors(tmp_path, text, message):
@@ -375,9 +375,9 @@ def test_data_pointer_errors(tmp_path, text, message):
     "text",
     [
         DATA_POINTER + "- {at: $05:8000, bank: $05}\n",
-        DATA_POINTER + "data_pointer_pairs:\n- {lo: $05:8000, bank_at: $05:8003}\n",
-        DATA_PAIR + "- {lo: $05:8020, bank_at: $05:8013}\n",
-        "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8010}\n",
+        DATA_POINTER + "data_pointer_pairs:\n- {lo: $05:8000, bank_at: $05:8003, bank: $05}\n",
+        DATA_PAIR + "- {lo: $05:8020, bank_at: $05:8013, bank: $05}\n",
+        "data_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8010, bank: $05}\n",
         DATA_POINTER + "code_pointers:\n- {at: $05:8000, bank: 5, m8: true, x8: true}\n",
         DATA_PAIR + "code_pointer_halves:\n- {hi: $05:8013, lo: $05:8030, bank: 5, m8: true, x8: true}\n",
     ],
@@ -478,12 +478,12 @@ def test_record_pointer_sites_count_past_bank_refused():
         hints_module.record_pointer_sites(rom, rp)
 
 
-def test_record_pointers_cover_the_same_783_words_on_real_rom(real_check):
+def test_record_pointers_cover_1103_words_on_real_rom(real_check):
     rom = real_check.rom
     sites = set()
     for rp in real_check.hints.record_pointers:
         sites.update(rom_module.canonical(s) for s in hints_module.record_pointer_sites(rom, rp))
-    assert len(sites) == 783
+    assert len(sites) == 1103
     cycle = set()
     for i in range(30):
         pc = rom_module.snes_to_pc(0x058022 + 2 * i)
@@ -514,7 +514,7 @@ def test_record_pointers_cover_the_same_783_words_on_real_rom(real_check):
             rec += 3
     known = cycle | palette | weapon
     assert known <= sites
-    assert len(sites - known) == 233
+    assert len(sites - known) == 553
     assert (len(cycle), len(palette), len(weapon)) == (104, 274, 172)
 
 
@@ -552,7 +552,7 @@ def test_data_pointer_halves_errors(tmp_path, text, message):
         DATA_HALVES + "- {hi: $05:8044, lo: $05:8050, bank: $06}\n",
         "data_pointer_halves:\n- {hi: $05:8040, lo: $05:8040, bank: $06}\n",
         DATA_HALVES + "data_pointers:\n- {at: $05:8040, bank: $05}\n",
-        DATA_HALVES + "data_pointer_pairs:\n- {lo: $05:8000, bank_at: $05:8044}\n",
+        DATA_HALVES + "data_pointer_pairs:\n- {lo: $05:8000, bank_at: $05:8044, bank: $05}\n",
         DATA_HALVES + "code_pointers:\n- {at: $05:8044, bank: 5, m8: true, x8: true}\n",
         DATA_HALVES + "code_pointer_halves:\n- {hi: $05:8040, lo: $05:8030, bank: 5, m8: true, x8: true}\n",
     ],
@@ -849,3 +849,9 @@ def test_hints_reject_an_unknown_variant_name(tmp_path):
     (tmp_path / "config" / "structs.yaml").write_text(VARIANT_STRUCTS, encoding="utf-8")
     with pytest.raises(ValueError, match="enemy_06"):
         hints_module.load_project_hints(str(tmp_path))
+
+
+def test_load_hints_reads_not_routines_and_a_pair_bank(tmp_path):
+    h = load_hints(write(tmp_path, "not_routines: [$01:9F8A]\ndata_pointer_pairs:\n- {lo: $05:8010, bank_at: $05:8013, bank: $05}\n"))
+    assert h.not_routines == [0x019F8A]
+    assert h.data_pointer_pairs == [hints_module.DataPointerPair(0x058010, 0x058013, 5)]

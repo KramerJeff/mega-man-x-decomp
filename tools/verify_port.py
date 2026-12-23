@@ -91,9 +91,18 @@ def ending_movie():
     return [*enter_stage(12), *own_all_weapons(), poke(SIGMA_PROGRESS, SIGMA_BEATEN), poke(STAGE_EXIT, 0x80), "wait 9000"]
 
 
+def menu_movie(line, frames, seed):
+    lines = ["wait 700", *press("start", 400)]
+    for _ in range(line):
+        lines += press("down", 30)
+    return [*lines, *press("start", 200), f"random {frames} {seed}"]
+
+
 def movies(frames, seeds):
     listed = [("attract", ["wait 9000"]), ("ending", ending_movie()), ("all_weapons", all_weapons_movie())]
     listed += [(f"clear_{level:02d}", clear_movie(level)) for level in sorted(CURSOR_MOVES)]
+    for run in range(seeds):
+        listed += [(f"password_{run}", menu_movie(1, frames, run)), (f"options_{run}", menu_movie(2, frames, run))]
     for level, count in enumerate(CHECKPOINTS):
         for checkpoint in range(count):
             for run in range(seeds):

@@ -114,12 +114,17 @@ def plan_data(rom, cm, placed, tables, wanted, written):
             written.data_refs_code_offset += 1
         elif table_cover.get(target, target) != target:
             use = tables.items[table_cover[target]][0]
-            if indirect or not isinstance(use, DataUse):
+            if indirect:
                 sites.append(instr.addr)
                 continue
             targets.add(use.table)
-            direct_targets.add(use.table)
+            if isinstance(use, DataUse):
+                direct_targets.add(use.table)
             plan[instr.addr] = (target, use.table, mirror)
+        elif target - 1 in cm.offset_words:
+            targets.add(target - 1)
+            direct_targets.add(target - 1)
+            plan[instr.addr] = (target, target - 1, mirror)
         else:
             targets.add(target)
             if not indirect:

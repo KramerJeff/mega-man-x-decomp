@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 import yaml
 
+from tools.offset_words import FORMS
 from tools.rom import canonical, fmt_addr, parse_snes_addr, pc_or_none
 from tools.structs import SNAKE_CASE, load_project_structs
 
@@ -50,6 +51,7 @@ class DataPointer:
 class DataPointerPair:
     lo: int
     bank_at: int
+    bank: int | None = None
 
 
 @dataclass
@@ -105,6 +107,7 @@ class OffsetTable:
     base: int
     end: int
     note: str
+    form: str | None = None
 
 
 @dataclass
@@ -148,6 +151,7 @@ class Hints:
     direct_pages: list = field(default_factory=list)
     index_registers: list = field(default_factory=list)
     indexed_bases: list = field(default_factory=list)
+    not_routines: list = field(default_factory=list)
 
 
 def parse_addr(value):
@@ -182,6 +186,7 @@ SECTIONS = {
     "direct_pages",
     "index_registers",
     "indexed_bases",
+    "not_routines",
 }
 
 ITEM_KEYS = {
@@ -192,7 +197,7 @@ ITEM_KEYS = {
     "data_tables": ("table", "count", "bank"),
     "record_pointers": ("start", "stride", "offset"),
     "data_pointers": ("at", "bank"),
-    "data_pointer_pairs": ("lo", "bank_at"),
+    "data_pointer_pairs": ("lo", "bank_at", "bank"),
     "data_pointer_halves": ("hi", "lo", "bank"),
     "code_tables": ("table", "count", "bank", "m8", "x8"),
     "offset_tables": ("base", "end", "note"),
@@ -202,6 +207,7 @@ ITEM_KEYS = {
     "indexed_bases": ("at", "symbol"),
 }
 OPTIONAL_KEYS = {
+    "offset_tables": ("form",),
     "code_tables": ("stride", "long"),
     "record_pointers": ("bank", "count", "end", "end_byte", "long"),
     "direct_pages": ("value", "struct"),
@@ -289,6 +295,7 @@ def _record_pointers(where, r):
     )
 
 
+POINTER_MNEMONICS = {"LDA", "LDX", "LDY", "ADC", "CMP", "CPX", "CPY", "PEA"}
 HALF_LOADS = {("LDA", "immediate_m"), ("LDX", "immediate_x"), ("LDY", "immediate_x")}
 
 
@@ -302,7 +309,10 @@ def _offset_table(where, o):
         raise ValueError(f"{where}: base and end must be in the same bank")
     if canonical(base) >= canonical(end):
         raise ValueError(f"{where}: base {fmt_addr(canonical(base))} must be before end {fmt_addr(canonical(end))}")
-    return OffsetTable(base, end, note)
+    form = o.get("form")
+    if form is not None and form not in FORMS:
+        raise ValueError(f"{where}: form {form!r} is not one of {', '.join(sorted(FORMS))}")
+    return OffsetTable(base, end, note, form)
 
 
 def _direct_page(where, d):
@@ -452,6 +462,13 @@ def _check_unique(section, addresses):
         seen.add(addr)
 
 
+def _addresses(raw, section):
+    listed = raw.get(section) or []
+    if not isinstance(listed, list):
+        raise ValueError(f"{section}: expected a list")
+    return [canonical(_addr(f"{section}[{i}]", "address", a)) for i, a in enumerate(listed)]
+
+
 def load_hints(path):
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
@@ -483,10 +500,8 @@ def load_hints(path):
         )
         for _, where, e in _items(raw, "entries")
     ]
-    rejects = raw.get("reject") or []
-    if not isinstance(rejects, list):
-        raise ValueError("reject: expected a list")
-    reject = [canonical(_addr(f"reject[{i}]", "address", a)) for i, a in enumerate(rejects)]
+    reject = _addresses(raw, "reject")
+    not_routines = _addresses(raw, "not_routines")
     pointers = [
         CodePointer(
             _addr(where, "at", p["at"]),
@@ -538,7 +553,7 @@ def load_hints(path):
         for _, where, p in _items(raw, "data_pointers")
     ]
     data_pointer_pairs = [
-        DataPointerPair(_addr(where, "lo", p["lo"]), _addr(where, "bank_at", p["bank_at"]))
+        DataPointerPair(_addr(where, "lo", p["lo"]), _addr(where, "bank_at", p["bank_at"]), _addr(where, "bank", p["bank"]))
         for _, where, p in _items(raw, "data_pointer_pairs")
     ]
     data_pointer_halves = [
@@ -574,6 +589,7 @@ def load_hints(path):
     _check_unique("direct_pages", (d.at for d in direct_pages))
     _check_unique("indexed_bases", (b.at for b in indexed_bases))
     _check_unique("reject", reject)
+    _check_unique("not_routines", not_routines)
     _check_unique("code_pointers", (p.at for p in pointers))
     _check_unique("code_tables", (t.table for t in code_tables))
     _check_unique(
@@ -601,7 +617,7 @@ def load_hints(path):
     return Hints(
         tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
         record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
-        long_data_tables, direct_pages, index_registers, indexed_bases,
+        long_data_tables, direct_pages, index_registers, indexed_bases, not_routines,
     )
 
 
@@ -640,6 +656,8 @@ def _keyed(hints):
         keyed[("data_banks", canonical(a))] = v
     for a in hints.reject:
         keyed[("reject", canonical(a))] = a
+    for a in hints.not_routines:
+        keyed[("not_routines", canonical(a))] = a
     for i in hints.index_registers:
         keyed[("index_registers", canonical(i.at), i.reg)] = i
     for d in hints.direct_pages:
@@ -678,6 +696,7 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         first.direct_pages + second.direct_pages,
         first.index_registers + second.index_registers,
         first.indexed_bases + second.indexed_bases,
+        first.not_routines + second.not_routines,
     )
 
 

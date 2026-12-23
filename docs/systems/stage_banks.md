@@ -114,6 +114,11 @@ What the loader does with them, read from the code:
 
 They do not change any length: the lengths come from the next structure starts, which match the largest in-range number. Whether the game ever shows or touches these chunks is open (`docs/ISSUES.md`). An insert at the start of bank $15 or $18 moves the reads that land in ROM with their base. The reads that land outside ROM ($98:0EB0-$98:7DB7 and $96:6526-$96:77B6) do not move with it, and a shifted base moves where they land by one byte, into the WRAM mirror, the I/O area or unmapped space; whether that changes anything is unproved (`docs/ISSUES.md`, the open line on the level 2 chunk words).
 
+They are never on screen. The odd chunks sit in the top half of row 0 (Y $00-$7F, columns 19, 27 and 30) and in the first 32 pixels of column 19 in rows 2 to 5 (X $1300-$131F, Y $200 and up). The camera limits come from the checkpoint records and the regions of `camera_region_table`:
+
+- The camera top is never above Y $100 in this level, so the most it draws of row 0 is the line of blocks just above the screen (Y $F0).
+- Column 19 comes into reach only after the player passes X $1240 with Y between $80 and $160. That region sets the lowest camera top to $110, so the screen ends at Y $1F0, above row 2.
+
 ## Map
 
 The last column lists the table entries (decimal) that point at each structure. Entries 13 and 22-26 are never reached (see above). Asset names carry the first entry that uses them, in hex (`stage_0e_...` is entry 14, `stage_1b_...` entry 27, `stage_23_...` and `stage_24_...` entries 35 and 36). Block and collision assets are named by address, because both layers and several entries share them. Rows without a name stay `db`.

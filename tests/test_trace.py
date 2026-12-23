@@ -889,6 +889,36 @@ def test_callee_restores_db_caller_keeps():
     assert run(chunks).data_bank[0x8007] == 0x86
 
 
+DROP_DB = b"\x8B\xA9\x7E\x48\xAB\x20\x40\x80\xAB\x60"
+
+
+def test_callee_that_returns_to_the_callers_caller_passes_its_db_on():
+    chunks = {0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60", 0x8020: DROP_DB, 0x8040: b"\x68\x68\x68\x60"}
+    cm = run(chunks)
+    assert cm.dropping_callees == {0x8040}
+    assert cm.data_bank[0x8007] is None
+
+
+def test_callee_that_returns_to_the_callers_caller_passes_its_d_on():
+    cm = run({
+        0x8000: b"\xF4\xA8\x0B\x2B\x20\x00\x90\xA5\x01\x60",
+        0x9000: b"\x0B\xF4\x00\x10\x2B\x20\x00\x91\x2B\x60",
+        0x9100: b"\x68\x68\x68\x68\x60",
+    })
+    assert cm.dropping_callees == {0x9100}
+    assert 0x8007 not in cm.direct_page
+
+
+def test_callee_that_drops_two_return_addresses_makes_its_caller_drop_one():
+    cm = run({
+        0x8000: b"\x20\x00\x90\x60",
+        0x9000: b"\x20\x00\x91\x60",
+        0x9100: b"\x20\x00\x92\x60",
+        0x9200: b"\x68\x68\x68\x68\x60",
+    })
+    assert cm.dropping_callees == {0x9200, 0x9100}
+
+
 def test_callee_exits_disagree_caller_unknown():
     chunks = {
         0x8000: SET_DB_86 + b"\x20\x20\x80\xEA\x60",
@@ -1995,3 +2025,16 @@ def test_call_that_changes_x_width_clears_stamps():
     callee = bytes.fromhex("E210" "60")
     cm = trace(make_rom({0x8000: caller, 0x9000: callee}), [Entry(0x8000, True, False)], Hints(returns={0x9000: (True, True)}), structs=_index_structs())
     assert 0x800A not in cm.index_regs
+
+
+@pytest.mark.parametrize("code", [b"\x29", b"\x09", b"\x49", b"\xE9", b"\x89"])
+def test_data_pointer_ignores_instructions_that_do_not_hold_a_pointer(code):
+    cm = run({0x8000: code + b"\x23\x81\x60"}, _data_pointer(), m8=False)
+    assert cm.data_pointer_sites == {}
+    assert cm.unused_hints == [("data_pointer", "$00:8000")]
+
+
+def test_data_pointer_pair_ignores_an_and_mask():
+    cm = run({0x8000: b"\x29\x00\x81\xE2\x20\xA9\x85\x60"}, _pair(bank_at=0x8005), m8=False)
+    assert cm.data_pointer_pair_sites == {}
+    assert cm.unused_hints == [("data_pointer_pairs", "$00:8000")]

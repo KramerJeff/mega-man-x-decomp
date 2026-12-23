@@ -962,3 +962,12 @@ def test_main_with_redundant_flag_lists_hints(tmp_path, monkeypatch, capsys):
         vh.main()
     assert exit_info.value.code == 0
     assert capsys.readouterr().out == "redundant_direct_page $00:8004: the tracker already computes 2984 without it\n"
+
+
+def test_data_pointer_pair_with_another_bank_than_expected_is_reported():
+    good = Hints(data_pointer_pairs=[DataPointerPair(0x8000, 0x8003, 0x05)])
+    bad = Hints(data_pointer_pairs=[DataPointerPair(0x8000, 0x8003, 0x06)])
+    assert _pointer_case(PAIR_CHUNKS, good, x8=False) == []
+    problems = _pointer_case(PAIR_CHUNKS, bad, x8=False)
+    assert [p.kind for p in problems] == ["data_pointer_bank"]
+    assert "$85" in problems[0].detail and "$06" in problems[0].detail

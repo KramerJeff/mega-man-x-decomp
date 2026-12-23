@@ -56,6 +56,9 @@ Static tracing stops at pointer tables. Playing the game with Mesen2's code/data
 
 ## Data bank trace
 The tracer cannot tell which data bank a task has when the scheduler resumes it, so 767 data reads in bank $06 rest on the guess that it is $86. A Mesen2 script logs the real value.
+
+This is no longer needed for the game as it is: `python -m tools.rom_facts` logs the same thing from the built-in emulator, and `config/db_facts.yaml` holds the answers (`docs/systems/rom_facts.md`). The steps below still work for a playthrough in Mesen2.
+
 1. Open the ROM in Mesen2 and open Debug > Script Window. In its settings, allow access to I/O and OS functions so the script can write its log.
 2. Open `tools/mesen/db_trace.lua` and press Run. To choose the log file, set `LOG_PATH` at the top of the script first; otherwise the log is `db_trace.log` in Mesen2's script data folder, and the script window prints the path.
 3. Play: boot to the title screen and watch the intro, play the intro stage, go to stage select, play one full stage to the end of the boss, die once and continue, and open the password screen and enter a password.
@@ -140,9 +143,14 @@ Bank $0A has no free byte of its own, so its shift is a cascade: the last byte o
 
 `--at` may also be the start of a data line, a data label, an asset or the head header of a sound upload chain (the address the upload table points at). The tool then inserts a `$00` byte there instead of a `nop`. It refuses an address strictly inside an instruction, a typed table, an asset or the sound driver, and any address after a chain head up to the end of its end header (`inside spc upload chain`). If the bank has no padding to remove, it removes the last `$FF` filler byte that sits between an upload chain end header and the next chain header (bank $09 has no other free byte). If the bank has neither and its last bytes are the `_a` part of a bank-crossing asset (an upload payload piece or a compressed graphics stream) whose `_b` part starts the next bank, the tool cascades: the last byte of the `_a` part moves into the next bank. If that bank has no free byte either but also ends in a bank-crossing asset, the chain goes on, one byte per bank, until a bank removes its own padding or chain filler byte; nothing past that bank changes. An insert in $1A reaches $2A this way. It refuses a chain that reaches a bank ending in anything else (`stops at bank $CC`), a chain that runs out of banks (`found no free byte by bank $CC`), an `_a` part that would become empty, and, unless `--force`, any bank in the chain that is refused or whose start is inside an offset table. It also refuses an insert at the first byte of a `_b` part (`inside bank-crossing asset <X>`), since that byte is the middle of a stream that began in the bank before. Untyped bytes in code banks may be unreached code, so a data insert there is only as safe as the trace.
 
-Some banks are refused unless `--force` is given, and the reason names the rule: bank $06 for its untyped data pointers (Phase 2g); any bank read by a yield-dependent reference that `config/db_trace.yaml` does not verify, or whose traced bank contradicts the keep view; and any bank other than $06 that a traced data bank points into at a resume site that yield-dependent references read after. With the committed empty trace the only refused bank is $06.
+No bank is refused for untyped pointers any more. A bank read by a yield-dependent reference is still refused if neither `config/db_trace.yaml` nor `config/db_facts.yaml` proves its data bank; with the committed files there is none.
 
-More refusals: Banks $2D and $2E, and $2F from $2F:8000 to $2F:9FFF, are refused because the bank $05 sprite set entries name their tiles and are untyped (`docs/systems/graphics_banks.md`); an insert from $2F:A000 up is accepted. An insert inside a metasprite frame in $0D-$11 is refused; a frame start, a list start and the end padding are accepted. Bank $2B has its free bytes at the start of the bank, which `shift_build` cannot use, so every insert there is refused or moves nothing. Under `--force` a trailing `$00` or `$FF` run is still not trimmed if the byte is inside an asset, a DMA record range or a refused range.
+An insert inside an offset table is refused unless it is at the start of a record that only the table's own offsets reach. An insert inside a metasprite frame in $0D-$11 is refused; a frame start, a list start and the end padding are accepted. Bank $2B gives up a free byte at the start of the bank, so only inserts after its first asset build. Bank $2E is full of tiles and has no byte to give up. Under `--force` a trailing `$00` or `$FF` run is still not trimmed if the byte is inside an asset or a DMA record range.
+
+### Checking it without playing by hand
+
+1. `python -m tools.shift_build --all --out build/shifted_all.sfc` puts one extra byte in every bank listed in `EVERY_BANK` and writes one ROM (about 4 minutes). `--at` also takes several addresses.
+2. `python -m tools.play_shifted build/shifted_all.sfc` plays the original and the shifted ROM side by side through the test movies and compares video memory, colours, sprites and sound RAM after every frame (about 15 minutes).
 
 ### What to play
 
