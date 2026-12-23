@@ -469,7 +469,7 @@ void enemy_66_explode_spawn_69(MmxState *s) {
     if (mmx_wram_r8(s, 0x0040u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x08u);
         wram_inc8(s, 0x1F42u);
-        enemy_66_spawn_enemy_69(s);
+        enemy_66_spawn_enemy_vile(s);
     }
 }
 

@@ -34,7 +34,7 @@ void enemy_24_state_follow(MmxState *s) {
     if (s->c) {
         enemy_24_push_player(s);
     }
-    enemy_23_part_follow_trail(s);
+    enemy_utuboros_part_follow_trail(s);
     if (mmx_dp_r8(s, 0x2Cu) != 0u) {
         object_carry_player(s);
     }
@@ -70,7 +70,7 @@ void enemy_24_die_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     mmx_dp_w8(s, 0x36u, 0x3Cu);
     mmx_dp_w8(s, 0x37u, 0x08u);
-    enemy_23_part_follow_trail(s);
+    enemy_utuboros_part_follow_trail(s);
 }
 
 void enemy_24_die_wait_1(MmxState *s) {
@@ -98,11 +98,11 @@ void enemy_24_die_wait_1(MmxState *s) {
         set_a8(s, 0x3Cu);
         camera_shake_y_start(s);
         if (mmx_dp_r8(s, OBJ_TYPE) == 0x25u) {
-            enemy_23_part_drop_items(s);
+            enemy_utuboros_part_drop_items(s);
         }
         object_delete_keep_record(s);
     }
-    enemy_23_part_follow_trail(s);
+    enemy_utuboros_part_follow_trail(s);
 }
 
 void enemy_24_die_wait_2(MmxState *s) {
@@ -111,7 +111,7 @@ void enemy_24_die_wait_2(MmxState *s) {
     if (t == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
     }
-    enemy_23_part_follow_trail(s);
+    enemy_utuboros_part_follow_trail(s);
 }
 
 void enemy_24_die_fall(MmxState *s) {
@@ -135,13 +135,13 @@ void enemy_24_die_fall(MmxState *s) {
         set_a8(s, 0x3Cu);
         camera_shake_y_start(s);
         if (mmx_dp_r8(s, OBJ_TYPE) == 0x25u) {
-            enemy_23_part_drop_items(s);
+            enemy_utuboros_part_drop_items(s);
         }
         object_delete_keep_record(s);
     }
 }
 
-void enemy_23_part_drop_items(MmxState *s) {
+void enemy_utuboros_part_drop_items(MmxState *s) {
     for (int i = 0; i < 6; i++) {
         dp_add16(s, OBJ_X_POS, 2u);
         enemy_drop(s, 0x01u);
@@ -252,7 +252,7 @@ void enemy_24_test_player_x_minus_10(MmxState *s) {
     }
 }
 
-void enemy_23_part_follow_trail(MmxState *s) {
+void enemy_utuboros_part_follow_trail(MmxState *s) {
     uint16_t param = mmx_dp_r8(s, OBJ_PARAM);
     uint16_t parent = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     uint16_t off = (uint16_t)((mmx_wram_r16(s, parent + 0x34u) - mmx_rom_r16(s, 0x86u, (uint16_t)(0xCCF0u + param))) & 0x03FFu);

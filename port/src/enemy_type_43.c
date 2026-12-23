@@ -36,7 +36,7 @@ static void enemy_43_trip(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_PARAM) & 0x20u) == 0u) {
         enemy_43_trigger_enemy_44(s);
     } else if (((enemy_count_type(s, 0x01u) - 0x02u) & 0x80u) != 0u) {
-        enemy_43_spawn_enemy_01(s);
+        enemy_43_spawn_enemy_hoganmer(s);
     }
 }
 
@@ -88,7 +88,7 @@ void enemy_43_state_cooldown(MmxState *s) {
     enemy_43_draw(s);
 }
 
-void enemy_43_spawn_enemy_01(MmxState *s) {
+void enemy_43_spawn_enemy_hoganmer(MmxState *s) {
     enemy_table_find_free(s);
     if (!s->z) {
         return;

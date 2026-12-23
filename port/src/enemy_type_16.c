@@ -45,7 +45,7 @@ void enemy_16_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_GRAVITY, 0x00u);
     enemy_anim_start(s, 0x00u);
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
-    enemy_16_spawn_enemy_17(s);
+    enemy_16_spawn_enemy_turn_cannon(s);
 }
 
 void enemy_16_state_move(MmxState *s) {
@@ -101,7 +101,7 @@ void enemy_16_state_pause(MmxState *s) {
     enemy_16_carry_and_touch(s);
 }
 
-void enemy_16_spawn_enemy_17(MmxState *s) {
+void enemy_16_spawn_enemy_turn_cannon(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_PARAM) & 0x01u) == 0u) {
         return;
     }

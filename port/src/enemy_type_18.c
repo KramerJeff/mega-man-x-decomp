@@ -28,7 +28,7 @@ static bool enemy_18_hits_player(MmxState *s) {
 static void enemy_18_finish_frame(MmxState *s) {
     bool broken = enemy_18_hits_player(s) || enemy_shots_hit(s);
     if (!broken) {
-        enemy_18_test_enemy_34_overlap(s);
+        enemy_18_test_enemy_crag_man_overlap(s);
         broken = get_a8(s) != 0u;
     }
     if (broken) {
@@ -234,7 +234,7 @@ void enemy_18_spawn_block_debris(MmxState *s) {
     }
 }
 
-void enemy_18_test_enemy_34_overlap(MmxState *s) {
+void enemy_18_test_enemy_crag_man_overlap(MmxState *s) {
     mmx_dp_w8(s, OBJ_TYPE, 0x34u);
     enemy_table_collect_same_type(s);
     mmx_dp_w8(s, OBJ_TYPE, 0x18u);

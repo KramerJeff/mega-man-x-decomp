@@ -133,18 +133,18 @@ structs:
     - {name: RIDE_ARMOR_PAD_PRESSED, offset: 0x3A, size: 2}
     - {name: RIDE_ARMOR_DESTROY_STEP, offset: 0x3E, size: 1}
     - {name: RIDE_ARMOR_KNOCKBACK_STEP, offset: 0x40, size: 1}
-  enemy_01:
+  enemy_hoganmer:
     extends: obj
     drop: [OBJ_SPRITE_SET]
     fields:
-    - {name: ENEMY_01_FACING, offset: 0x33, size: 1}
-  enemy_2c:
+    - {name: ENEMY_HOGANMER_FACING, offset: 0x33, size: 1}
+  enemy_mole_borer:
     extends: obj
     drop: [OBJ_SPRITE_SET]
     fields:
-    - {name: ENEMY_2C_CELL_X, offset: 0x31, size: 1}
-    - {name: ENEMY_2C_CELL_Y, offset: 0x32, size: 1}
-    - {name: ENEMY_2C_DEATH_TIMER, offset: 0x33, size: 1}
+    - {name: ENEMY_MOLE_BORER_CELL_X, offset: 0x31, size: 1}
+    - {name: ENEMY_MOLE_BORER_CELL_Y, offset: 0x32, size: 1}
+    - {name: ENEMY_MOLE_BORER_DEATH_TIMER, offset: 0x33, size: 1}
   item_13:
     extends: obj
     drop: [OBJ_GRAVITY, OBJ_X_ACCEL]
@@ -178,25 +178,25 @@ structs:
     fields:
     - {name: BOOMER_KUWANGER_DASH_FRAMES, offset: 0x31, size: 1}
     - {name: BOOMER_KUWANGER_REPEAT_COUNT, offset: 0x32, size: 1}
-  enemy_37:
+  enemy_hotarion:
     extends: obj
     drop: [OBJ_Y_SPEED, OBJ_GRAVITY, OBJ_X_ACCEL, OBJ_TERRAIN_FLAGS, OBJ_WALL_TILE]
     fields:
-    - {name: ENEMY_37_REFUSED, offset: 0x1C, size: 1}
-    - {name: ENEMY_37_WINDOW_X_OFFSET, offset: 0x1E, size: 1}
-    - {name: ENEMY_37_WINDOW_INSET, offset: 0x1F, size: 1}
-    - {name: ENEMY_37_BUFFER, offset: 0x2B, size: 2}
-    - {name: ENEMY_37_WINDOW_BIT, offset: 0x2D, size: 1}
+    - {name: ENEMY_HOTARION_REFUSED, offset: 0x1C, size: 1}
+    - {name: ENEMY_HOTARION_WINDOW_X_OFFSET, offset: 0x1E, size: 1}
+    - {name: ENEMY_HOTARION_WINDOW_INSET, offset: 0x1F, size: 1}
+    - {name: ENEMY_HOTARION_BUFFER, offset: 0x2B, size: 2}
+    - {name: ENEMY_HOTARION_WINDOW_BIT, offset: 0x2D, size: 1}
   item_03:
     extends: obj
     drop: [OBJ_PROBE_X, OBJ_PROBE_Y]
     fields:
     - {name: ITEM_03_PARENT_SLOT, offset: 0x29, size: 2, holds: obj}
-  enemy_1d:
+  enemy_gulpfer:
     extends: obj
     drop: [OBJ_SPRITE_SET]
     fields:
-    - {name: ENEMY_1D_HOME_X, offset: 0x31, size: 2}
+    - {name: ENEMY_GULPFER_HOME_X, offset: 0x31, size: 2}
   enemy_shot_09:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR, OBJ_X_ACCEL, OBJ_SPRITE_SET]
@@ -255,22 +255,22 @@ structs:
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
     - {name: LAUNCH_OCTOPUS_PHASE_TIMER, offset: 0x0C, size: 1}
-  boss_65:
+  sigma:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: BOSS_65_EFFECT_SLOT, offset: 0x0C, size: 2, holds: obj}
-  boss_63:
+    - {name: SIGMA_EFFECT_SLOT, offset: 0x0C, size: 2, holds: obj}
+  bospider:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: BOSS_63_FADE_LEVEL, offset: 0x0C, size: 1}
-    - {name: BOSS_63_LOWERED, offset: 0x0D, size: 1}
-  enemy_69:
+    - {name: BOSPIDER_FADE_LEVEL, offset: 0x0C, size: 1}
+    - {name: BOSPIDER_LOWERED, offset: 0x0D, size: 1}
+  enemy_vile:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: ENEMY_69_TIMER, offset: 0x0C, size: 2}
+    - {name: ENEMY_VILE_TIMER, offset: 0x0C, size: 2}
   enemy_shot_08:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]

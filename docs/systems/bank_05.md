@@ -31,8 +31,8 @@ The fields +$20, +$27 and +$38 are read with DB $86 ([objects.md](objects.md)), 
 | $05:8000-$05:8021 | `tilemap_patch_50a7` (16 bytes), `tilemap_patch_50c6` (18 bytes): tilemap words for VRAM | DMA in `tilemap_patch_upload` |
 | $05:8022-$05:805D | `palette_cycle_table`: 30 pointers to cycle records | `palette_cycle_start`, index A |
 | $05:805E-$05:81F5 | 24 palette cycle records | `palette_cycle_start`, `palette_cycle_update` |
-| $05:81F6-$05:827D | 68 words, added to an object's position by `enemy_11_follow_path_down` ($01:DA96) | $01:DA9C |
-| $05:827E-$05:82C1 | 34 words, the same use in `enemy_11_follow_path_across` ($01:DAC8) | $01:DACE |
+| $05:81F6-$05:827D | 68 words, added to an object's position by `enemy_road_attacker_follow_path_down` ($01:DA96) | $01:DA9C |
+| $05:827E-$05:82C1 | 34 words, the same use in `enemy_road_attacker_follow_path_across` ($01:DAC8) | $01:DACE |
 | $05:82C2-$05:82E1 | `stage_object_list_table`: 16 pointers, one per `wram_level_id` | `stage_object_lists_load` |
 | $05:82E2-$05:A593 | stage object lists | `stage_object_lists_load`, the spawner at $00:DD2F |
 | $05:A594-$05:A596 | three $FF bytes, the targets of table entries 13-15 | nothing in play reaches them |

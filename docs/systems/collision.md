@@ -93,7 +93,7 @@ Floor table `jtbl_04961C`:
 | `enemy_take_shot_hit` | $04:9E15 | Entered with X = the shot slot. Saves X in $1F1E, looks up the damage the shot type does to this enemy in `damage_table_offsets` ($06:EF37, [bank_06.md](bank_06.md)) and applies it, calling `object_hitbox_overlap_center` ($04:A54E) for the hit spark position. Special negative entries dispatch `jtbl_049EEA`: `enemy_shot_hit_deflect` ($04:9EEE) and `enemy_shot_hit_absorb` ($04:9F10). |
 | `object_mark_player_contact_always` | $04:9A02 | If the object overlaps the player, sets bit 7 of `wram_player_contact_flags` ($0BD4) and bit 6 by side. |
 | `object_mark_player_contact` | $04:AB56 | The same, but only when bit 7 is still clear. |
-| `enemy_28_mark_player_contact` | $02:D87C | The same test with hitbox $CD96 swapped in. |
+| `enemy_cruiziler_mark_player_contact` | $02:D87C | The same test with hitbox $CD96 swapped in. |
 | `object_solid_push_player` | $02:D7D7 | A solid object: on overlap pushes the player out (at most 7 pixels a frame), sets bits in $0BD4, and kills a player crushed against a wall (writes $7F to `wram_player_hit_damage` and calls `player_take_damage`). |
 | `object_carry_player` | $02:C715 | Adds the object's movement this frame (position minus +$22/+$24) to the player's position. |
 | `object_platform_collide_player` | $04:AB81 | A moving platform: carry plus push. |

@@ -13,12 +13,12 @@ Bugs of the original Mega Man X (USA) Rev 1 that the disassembly shows. The C po
 
 | Routine | Where | What goes wrong | C port |
 | --- | --- | --- | --- |
-| `enemy_27_drop_fall` | `$02:D29C`, `asm/enemies/type_27.asm` | The fall speed limit loads the constant `lda.w #$001C` instead of the Y speed at direct page `$1C` (`OBJ_Y_SPEED`) before comparing with `$FB00`. The comparison always gives the same result, so the limit is never applied and the Spiky Crawler keeps accelerating as it falls. | has no limit there |
-| `enemy_type_2f` state init | `$03:C61D`, `asm/enemies/type_2f.asm` | When the player is to the right, `cpx` leaves carry set and the following `adc` adds it, so the ride armor appears 31 pixels to the left instead of 32. | same |
-| `enemy_30_spawn_shot_14` | `asm/enemies/type_30.asm` | When all eight enemy shot slots are full, the routine skips the shot but still runs `tdc / sta.w $000C,x`. `X` is then `$1628`, one past the shot table, so the enemy's own slot address is written into `+$0C` of the first item slot (`$1634`). | same |
+| `enemy_ball_de_voux_drop_fall` | `$02:D29C`, `asm/enemies/ball_de_voux.asm` | The fall speed limit loads the constant `lda.w #$001C` instead of the Y speed at direct page `$1C` (`OBJ_Y_SPEED`) before comparing with `$FB00`. The comparison always gives the same result, so the limit is never applied and the Spiky Crawler keeps accelerating as it falls. | has no limit there |
+| `enemy_armor_soldier` state init | `$03:C61D`, `asm/enemies/armor_soldier.asm` | When the player is to the right, `cpx` leaves carry set and the following `adc` adds it, so the ride armor appears 31 pixels to the left instead of 32. | same |
+| `enemy_dig_labour_spawn_shot_14` | `asm/enemies/dig_labour.asm` | When all eight enemy shot slots are full, the routine skips the shot but still runs `tdc / sta.w $000C,x`. `X` is then `$1628`, one past the shot table, so the enemy's own slot address is written into `+$0C` of the first item slot (`$1634`). | same |
 | `enemy_39_state_shake` | `asm/enemies/type_39.asm` | The shake moves the X position with 8-bit maths and drops the carry, so at a 256-pixel boundary the enemy jumps by a whole screen. | same |
 | `enemy_41_spawn_obj_1928_10` | `asm/enemies/type_41.asm` | The window number is kept in `wram_scratch`, but `enemy_41_save_position` overwrites it before the X position is picked, so the right window's X is nearly always used. | same |
-| `enemy_51_state_jump` | `asm/enemies/type_51.asm` | Hitting a wall in mid-jump clears only the low byte of the X speed, so the enemy keeps pushing at the wall. | same |
+| `enemy_ray_bit_state_jump` | `asm/enemies/ray_bit.asm` | Hitting a wall in mid-jump clears only the low byte of the X speed, so the enemy keeps pushing at the wall. | same |
 | `enemy_56_state_init` | `asm/enemies/type_56.asm` | The facing direction is taken from bit 7 of the low byte of the X speed, not from the sign of the 16-bit speed. | same |
 | `enemy_type_59` | `asm/enemies/type_59.asm` | The platform deletes itself when `object_update_visibility_wide` returns with carry set. That means off screen, but carry is also set when sprite list bucket 3 already holds 32 objects, so a crowded screen removes the platform. | same |
 

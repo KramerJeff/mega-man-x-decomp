@@ -228,7 +228,7 @@ Terrain and hitbox routines are in [collision.md](collision.md), animation in [a
 | --- | --- | --- |
 | `object_queue_sprite_tiles` | $04:8FCA | Queues the tiles of the current frame. |
 | `prng_next` | $04:9086 | Steps `wram_prng` and returns the new value. |
-| `object_take_hit_from_fired_shot` | $04:9DCD | In `objects/collision.asm`: spawns a player shot of the type just fired (`wram_shot_fired_type` - 1) at the object with its hitbox, then runs `enemy_take_shot_hit` and `shot_spawn_hit_effect` for that shot. `enemy_type_1d` calls it. With `wram_shot_fired_type` 0 the type would be -1, and the next instruction (`bmi` to itself at $04:9DDC) then loops forever; its one caller tests the byte for 0 first, so the loop is never reached. |
+| `object_take_hit_from_fired_shot` | $04:9DCD | In `objects/collision.asm`: spawns a player shot of the type just fired (`wram_shot_fired_type` - 1) at the object with its hitbox, then runs `enemy_take_shot_hit` and `shot_spawn_hit_effect` for that shot. `enemy_gulpfer` calls it. With `wram_shot_fired_type` 0 the type would be -1, and the next instruction (`bmi` to itself at $04:9DDC) then loops forever; its one caller tests the byte for 0 first, so the loop is never reached. |
 | `player_take_damage` | $04:9F2F | Subtracts `wram_player_hit_damage` ($0BCE) from the player's health (halved when bit 2 of `wram_upgrade_flags` is set) and sets sub-state $0E (hurt) or $0C (dead). The camera passes $7F to kill a player who falls off the bottom. |
 | `player_freeze` | $04:9F8A | Saves the player's sub-state to `wram_player_saved_sub_state` ($0C12) and $0C16 and sets sub-state $18. Used while a boss dies. |
 | `player_unfreeze` | $04:9FB2 | Puts the saved sub-state back and clears $0C16. It also holds a copy check: it reads `reset,x` at a random X from `prng_next`, compares it with `reset|$400000,x` (the bank $40 mirror), and clears `wram_checkpoint` if they differ. |
@@ -302,23 +302,23 @@ Routines that one handler (or one type's family) calls. The type numbers are the
 | Routine | Address | What it does |
 | --- | --- | --- |
 | `enemy_1b_follow_parent` | $02:A178 | Enemy type $1B: copies the X of the parent slot in +$0C and sets Y to the parent's Y - $21 + $35. |
-| `enemy_21_wait_timer` | $02:AFF9 | Enemy type $21: counts +$16 down and clears the state and sub-state at 0. |
-| `enemy_21_test_player_in_view` | $02:B523 | Enemy type $21: when $0C32 is 0, two angle tests to the player against +$38/+$39 and a camera Y test; returns 1 or 0. |
-| `enemy_22_bob_vertical` | $02:BBD8 | Enemy type $22: applies the Y speed and turns it round once Y is $C or more away from +$35. |
-| `enemy_22_spawn_enemy_27` | $02:BC29 | Enemy type $22: spawns enemy type $27 at an offset of (+$1D, +$1B). |
-| `enemy_23_reset_trail` | $02:C30C | Enemy type $23: fills the 5-byte entries at $7F:D200 with its own X and Y. |
-| `enemy_28_set_hitbox` | $02:D978 | Enemy type $28: sets +$20 to $CDA4. |
+| `enemy_anglerge_wait_timer` | $02:AFF9 | Enemy type $21: counts +$16 down and clears the state and sub-state at 0. |
+| `enemy_anglerge_test_player_in_view` | $02:B523 | Enemy type $21: when $0C32 is 0, two angle tests to the player against +$38/+$39 and a camera Y test; returns 1 or 0. |
+| `enemy_bee_blader_bob_vertical` | $02:BBD8 | Enemy type $22: applies the Y speed and turns it round once Y is $C or more away from +$35. |
+| `enemy_bee_blader_spawn_enemy_ball_de_voux` | $02:BC29 | Enemy type $22: spawns enemy type $27 at an offset of (+$1D, +$1B). |
+| `enemy_utuboros_reset_trail` | $02:C30C | Enemy type $23: fills the 5-byte entries at $7F:D200 with its own X and Y. |
+| `enemy_cruiziler_set_hitbox` | $02:D978 | Enemy type $28: sets +$20 to $CDA4. |
 | `item_type_09` | $02:E727 | Item type 9's handler: jumps on the state through its table. |
 | `item_09_test_player_landed` | $02:E9ED | Item type 9: when the player overlaps it, stands on ground (terrain bit 2), is above it (the overlap result in `wram_scratch+2` is negative) and within $10 in X, stops it, sets X accel $30 and +$2F = $1E, and plays sound $22. |
 | `item_09_spawn_obj_1928_22` | $02:EA2E | Item type 9: spawns a $1928 type $22 (parameter 2) at its position, with the attributes from $06:DA4A + Y. |
 | `item_09_spawn_fragments` | $02:EA5C | Item type 9: spawns 8 objects of $1928 type $23. |
 | `obj_1928_type_17_tile_above` | $02:EEE0 | $1928 type $17: reads the collision tile at (X, Y - $12). |
-| `enemy_type_03` | $04:AE47 | Enemy type 3's handler (stub `enemy_type_03_stub`); jumps on its state through three entries. |
-| `enemy_03_build_hdma_table` | $04:B483 | Enemy type 3: builds an HDMA table at $7F:D000. |
-| `enemy_03_aim_x_speed` | $04:B5A9 | Enemy type 3: sets the X speed toward the player, at most $500. |
-| `enemy_03_random_16` | $04:B5DA | Enemy type 3: `prng_next` AND $F. |
-| `enemy_03_set_child_state` | $04:B5E1 | Enemy type 3: writes a value to +$10 of the child slot in +$31 and clears the child's sub-state. |
-| `enemy_03_spawn_debris` | $04:B79B | Enemy type 3: spawns its debris objects. |
+| `enemy_thunder_slimer` | $04:AE47 | Enemy type 3's handler (stub `enemy_thunder_slimer_stub`); jumps on its state through three entries. |
+| `enemy_thunder_slimer_build_hdma_table` | $04:B483 | Enemy type 3: builds an HDMA table at $7F:D000. |
+| `enemy_thunder_slimer_aim_x_speed` | $04:B5A9 | Enemy type 3: sets the X speed toward the player, at most $500. |
+| `enemy_thunder_slimer_random_16` | $04:B5DA | Enemy type 3: `prng_next` AND $F. |
+| `enemy_thunder_slimer_set_child_state` | $04:B5E1 | Enemy type 3: writes a value to +$10 of the child slot in +$31 and clears the child's sub-state. |
+| `enemy_thunder_slimer_spawn_debris` | $04:B79B | Enemy type 3: spawns its debris objects. |
 | `obj_1d08_type_1c` helpers | bank $03 | `obj_1d08_1c_state_init` ($03:FEAC), `obj_1d08_1c_state_spawn` ($03:FEB9), `obj_1d08_1c_test_player_near` ($03:FF36). |
 | `obj_1d08_type_21` helpers | bank $07 | `obj_1d08_21_clear_child_00` ($07:FE3D), `obj_1d08_21_clear_child_04` ($07:FE5F), `obj_1d08_21_spawn_child_00` ($07:FE83), `obj_1d08_21_spawn_child_04` ($07:FEAC). |
 
@@ -341,28 +341,28 @@ A handler is named by its list and type (`item_type_01`, `boss_chill_penguin`, `
 | `chill_penguin_pick_next_action` | $01:C019 | Picks the next sub-state at random from $06:C45B (row = sub-state × 8, column = `prng_next` AND $F). |
 | `chill_penguin_fire_on_frame` | $01:BF16 | When the frame byte has bit 7 set (it clears it) and bit 7 of the animation flags is set, spawns enemy shot type $1A (parameter 0) $1A pixels in front and 2 pixels up. |
 | `chill_penguin_spawn_shot` | $01:BF5C | Spawns enemy shot type $1A (parameter 1) at the X offset in scratch $00, 16 pixels up. |
-| `enemy_type_04` | $01:C034 | Enemy type 4; jumps on its state. `enemy_04_spawn_shot_03` ($01:C20A) starts enemy shot type 3 16 pixels in front and 16 up. |
-| `enemy_06_test_player_near` | $01:C411 | Swaps in hitbox $C5E7, tests it against the player and returns 1 on overlap. |
-| `enemy_06_spawn_fragments` | $01:C3CB | Spawns three $1928 type 1 objects with offsets and speeds from $06:C5EF. |
+| `enemy_flammingle` | $01:C034 | Enemy type 4; jumps on its state. `enemy_flammingle_spawn_shot_03` ($01:C20A) starts enemy shot type 3 16 pixels in front and 16 up. |
+| `enemy_planty_test_player_near` | $01:C411 | Swaps in hitbox $C5E7, tests it against the player and returns 1 on overlap. |
+| `enemy_planty_spawn_fragments` | $01:C3CB | Spawns three $1928 type 1 objects with offsets and speeds from $06:C5EF. |
 | `boss_launch_octopus` | $01:C433 | Enemy type 7, a boss (calls `boss_exit_if_beaten`); it also uses `player_set_sub_state_16` and `player_set_sub_state_8`. |
 | `launch_octopus_anim_start` | $01:CA45 | Starts the animation from $06:C61B + A (+5 when +$36 is set). |
-| `enemy_09_carry_player` | $01:CF84 | Puts the player at the object's position plus an offset from $06:C70F/$06:C717 picked by the animation flags (mirrored by attribute bit 6). |
-| `enemy_0b_spawn_shot` | $01:D200 | Spawns enemy shot type 8 at scratch $00/$02 with scratch $04 in +$0C, its +$3A = this object's +$35 - $10 and +$37 cleared; returns the slot or 0. |
-| `enemy_0b_update_shot_links` | $01:D23A | Checks the two shot links +$37 and +$39: a gone shot's link is cleared, and when +$37 is gone and +$39 is not, +$39 moves to +$37 and that shot goes to state 8. |
+| `enemy_rt_55j_carry_player` | $01:CF84 | Puts the player at the object's position plus an offset from $06:C70F/$06:C717 picked by the animation flags (mirrored by attribute bit 6). |
+| `enemy_axe_max_spawn_shot` | $01:D200 | Spawns enemy shot type 8 at scratch $00/$02 with scratch $04 in +$0C, its +$3A = this object's +$35 - $10 and +$37 cleared; returns the slot or 0. |
+| `enemy_axe_max_update_shot_links` | $01:D23A | Checks the two shot links +$37 and +$39: a gone shot's link is cleared, and when +$37 is gone and +$39 is not, +$39 moves to +$37 and that shot goes to state 8. |
 | `enemy_shot_08_delete` | $01:B35D | When +$3D is set, clears the link to itself in its parent's (+$37) +$37 or +$39; then `object_delete_clear_2c`. |
-| `enemy_11_check_defeated` | $01:DB4A | When the health (+$27) is 0: sound $23, `enemy_11_spawn_pieces`, next state. |
-| `enemy_11_spawn_pieces` | $01:DB66 | By state (2, 4 or 6), spawns six $1928 type $0F pieces with parameters from $06:C8F5, $06:C8FB or the next table, then `object_spawn_effect_here`. |
-| `enemy_11_test_facing_player` | $01:DB02 | Non-zero when attribute bit 6 does not point at the player. |
-| `enemy_11_accelerate` | $01:DB15 | Accelerates the way it faces, up to ±$200 (clearing the gravity at the cap). |
-| `enemy_11_check_wall_ahead` | $01:DC05 | Probes ahead for tiles of $34 or above (walls) and for empty tiles; a wall or a gap ahead sends it to sub-state 6 with +$3A = $3C. |
-| `enemy_11_follow_path_down` | $01:DA96 | A state: takes the parent's (+$0C) X, and its Y plus the next of 68 words at $05:81F6 minus $14 ([bank_05.md](bank_05.md)); after the last word, state $0E and animation 7. |
-| `enemy_11_follow_path_across` | $01:DAC8 | A state: the same along X with the 34 words at $05:827E ([bank_05.md](bank_05.md)). |
+| `enemy_road_attacker_check_defeated` | $01:DB4A | When the health (+$27) is 0: sound $23, `enemy_road_attacker_spawn_pieces`, next state. |
+| `enemy_road_attacker_spawn_pieces` | $01:DB66 | By state (2, 4 or 6), spawns six $1928 type $0F pieces with parameters from $06:C8F5, $06:C8FB or the next table, then `object_spawn_effect_here`. |
+| `enemy_road_attacker_test_facing_player` | $01:DB02 | Non-zero when attribute bit 6 does not point at the player. |
+| `enemy_road_attacker_accelerate` | $01:DB15 | Accelerates the way it faces, up to ±$200 (clearing the gravity at the cap). |
+| `enemy_road_attacker_check_wall_ahead` | $01:DC05 | Probes ahead for tiles of $34 or above (walls) and for empty tiles; a wall or a gap ahead sends it to sub-state 6 with +$3A = $3C. |
+| `enemy_road_attacker_follow_path_down` | $01:DA96 | A state: takes the parent's (+$0C) X, and its Y plus the next of 68 words at $05:81F6 minus $14 ([bank_05.md](bank_05.md)); after the last word, state $0E and animation 7. |
+| `enemy_road_attacker_follow_path_across` | $01:DAC8 | A state: the same along X with the 34 words at $05:827E ([bank_05.md](bank_05.md)). |
 | `enemy_shot_type_00` | $01:A7A3 | Enemy shots 0 and 1: aim from a sine table angle, fly with `object_apply_accel_by_quadrant`, and stop when the parent in +$33 has no health. `enemy_shot_00_spawn_chain` ($01:A979) spawns five $1928 type 5 links 4 pixels in front, keeps their slots in +$29-+$31 and deletes them all again when one is missing. |
 | `object_apply_accel_by_quadrant` | $01:AB0D | Calls one of the four `object_apply_accel_*` helpers by +$0B (0, 2, 4, 6). |
 | `object_place_at_midpoint` | $01:AAF6 | Puts the object at Y halfway (X and Y) between the object at X and the point in $10/$12. |
 | `enemy_shot_type_03`, `enemy_shot_type_05` | $01:AB2E, $01:AC06 | Enemy shot types 3 and 5; jump on their state. |
 | `object_spawn_debris_burst` | $01:BF99 | Spawns four $1928 type 8 pieces with parameters 4 down to 1, each ±8 pixels in X and ±4 in Y from the object. Seven callers. |
-| `obj_1928_type_01`, `obj_1928_type_04`, `obj_1928_type_05`, `obj_1928_type_0d` | $01:EE2B, $01:EF1A, $01:EF7B, $01:F1EB | $1928-list handlers; each jumps on its state. Type 1 is the fragment `enemy_06_spawn_fragments` spawns. |
+| `obj_1928_type_01`, `obj_1928_type_04`, `obj_1928_type_05`, `obj_1928_type_0d` | $01:EE2B, $01:EF1A, $01:EF7B, $01:F1EB | $1928-list handlers; each jumps on its state. Type 1 is the fragment `enemy_planty_spawn_fragments` spawns. |
 | `obj_1928_0c_tile_above` | $01:F1AA | For $1928 type $0C (the splash and bubbles of [player.md](player.md)): the collision byte of the block at (X, Y - $1F2D - 3) ([stage_banks.md](stage_banks.md)). |
 | `obj_1928_16_apply_tile_patches` | $01:F69B | Runs `tile_patch_apply` for four patch numbers from X up. |
 | `obj_1d08_type_00` | $01:F6AB | The camera region object; `obj_1d08_00_load_region` ($01:F6B8) is its first state ([bank_06.md](bank_06.md), "Camera regions"). Each frame `obj_1d08_00_delete_if_region_off_screen` ($01:F722) deletes it when the region rectangle its +$04 points at no longer overlaps the camera view widened by $40 on each side. |
@@ -567,7 +567,7 @@ These routines end with other widths than they start with, which made the code a
 | `$02:82B9` (`item_table_find_free`), `$02:8358` (`enemy_shot_table_find_free`) | 8-bit A, 16-bit X | Like the other finders. Without the second, a caller at $01:D201 decoded a `BRK` at $01:D20E. |
 | `$02:BC29` | 8-bit A, 16-bit X | It calls `enemy_table_find_free` and never restores X. |
 | `$02:EA5C` | 8-bit A and X | One exit, `SEP #$30` / `RTS` at $02:EAC3. |
-| `enemy_36_set_speed_from_angle` ($03:DF35) | 8-bit A | Ends with `SEP #$20` / `RTS`. Without the hint, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM. |
+| `enemy_jamminger_set_speed_from_angle` ($03:DF35) | 8-bit A | Ends with `SEP #$20` / `RTS`. Without the hint, $03:DE48 onwards was read as 16-bit and produced a `JSR` to $03:3485, outside ROM. |
 | `$04:9B43` | 8-bit A and X | Without the hint, an index load at $02:B7B2 was read with the wrong length. |
 | `$04:9C0E` (hitbox overlap test) | 8-bit A, 16-bit X | See below. |
 | `$04:A1D5` | 8-bit A and X | |
@@ -796,65 +796,65 @@ Every stub in `asm/engine/object_types.asm` that is `JSL handler` / `RTS`, in ad
 | `enemy_shot_type_30_stub` | $F8CE | `enemy_shot_type_30` |
 | `enemy_shot_type_31_stub` | $F8D3 | `enemy_shot_type_31` |
 | `enemy_shot_type_32_stub` | $F8D8 | `enemy_shot_type_32` |
-| `enemy_type_01_stub` | $F9B6 | `enemy_type_01` |
+| `enemy_hoganmer_stub` | $F9B6 | `enemy_hoganmer` |
 | `boss_chill_penguin_stub` | $F9BB | `boss_chill_penguin` |
-| `enemy_type_03_stub` | $F9C0 | `enemy_type_03` |
-| `enemy_type_04_stub` | $F9C5 | `enemy_type_04` |
+| `enemy_thunder_slimer_stub` | $F9C0 | `enemy_thunder_slimer` |
+| `enemy_flammingle_stub` | $F9C5 | `enemy_flammingle` |
 | `boss_boomer_kuwanger_stub` | $F9CA | `boss_boomer_kuwanger` |
-| `enemy_type_06_stub` | $F9CF | `enemy_type_06` |
+| `enemy_planty_stub` | $F9CF | `enemy_planty` |
 | `boss_launch_octopus_stub` | $F9D4 | `boss_launch_octopus` |
 | `enemy_type_08_stub` | $F9D9 | `enemy_type_08` |
-| `enemy_type_09_stub` | $F9DE | `enemy_type_09` |
+| `enemy_rt_55j_stub` | $F9DE | `enemy_rt_55j` |
 | `boss_sting_chameleon_stub` | $F9E3 | `boss_sting_chameleon` |
-| `enemy_type_0b_stub` | $F9E8 | `enemy_type_0b` |
+| `enemy_axe_max_stub` | $F9E8 | `enemy_axe_max` |
 | `boss_flame_mammoth_stub` | $F9ED | `boss_flame_mammoth` |
 | `enemy_type_0d_stub` | $F9F2 | `enemy_type_0d` |
 | `enemy_type_0e_stub` | $F9F7 | `enemy_type_0e` |
-| `enemy_type_0f_stub` | $F9FC | `enemy_type_0f` |
-| `enemy_type_10_stub` | $FA01 | `enemy_type_10` |
-| `enemy_type_11_stub` | $FA06 | `enemy_type_11` |
+| `enemy_crusher_stub` | $F9FC | `enemy_crusher` |
+| `enemy_sine_faller_stub` | $FA01 | `enemy_sine_faller` |
+| `enemy_road_attacker_stub` | $FA06 | `enemy_road_attacker` |
 | `enemy_type_12_stub` | $FA0B | `enemy_type_12` |
-| `enemy_type_13_stub` | $FA10 | `enemy_type_13` |
+| `enemy_dodge_blaster_stub` | $FA10 | `enemy_dodge_blaster` |
 | `boss_armored_armadillo_stub` | $FA15 | `boss_armored_armadillo` |
-| `enemy_type_15_stub` | $FA1A | `enemy_type_15` |
+| `enemy_spiky_stub` | $FA1A | `enemy_spiky` |
 | `enemy_type_16_stub` | $FA1F | `enemy_type_16` |
-| `enemy_type_17_stub` | $FA24 | `enemy_type_17` |
+| `enemy_turn_cannon_stub` | $FA24 | `enemy_turn_cannon` |
 | `enemy_type_18_stub` | $FA29 | `enemy_type_18` |
-| `enemy_type_19_stub` | $FA2E | `enemy_type_19` |
-| `enemy_type_1a_stub` | $FA33 | `enemy_type_1a` |
+| `enemy_bomb_been_stub` | $FA2E | `enemy_bomb_been` |
+| `enemy_death_rogumer_stub` | $FA33 | `enemy_death_rogumer` |
 | `enemy_type_1b_stub` | $FA38 | `enemy_type_1b` |
-| `enemy_type_1c_stub` | $FA3D | `enemy_type_1c` |
-| `enemy_type_1d_stub` | $FA42 | `enemy_type_1d` |
-| `enemy_type_1e_stub` | $FA47 | `enemy_type_1e` |
-| `enemy_type_1f_stub` | $FA4C | `enemy_type_1f` |
-| `enemy_type_20_stub` | $FA51 | `enemy_type_20` |
-| `enemy_type_21_stub` | $FA56 | `enemy_type_21` |
-| `enemy_type_22_stub` | $FA5B | `enemy_type_22` |
-| `enemy_type_23_stub` | $FA60 | `enemy_type_23` |
+| `enemy_sea_attacker_stub` | $FA3D | `enemy_sea_attacker` |
+| `enemy_gulpfer_stub` | $FA42 | `enemy_gulpfer` |
+| `enemy_mad_pecker_stub` | $FA47 | `enemy_mad_pecker` |
+| `enemy_creeper_stub` | $FA4C | `enemy_creeper` |
+| `enemy_amenhopper_stub` | $FA51 | `enemy_amenhopper` |
+| `enemy_anglerge_stub` | $FA56 | `enemy_anglerge` |
+| `enemy_bee_blader_stub` | $FA5B | `enemy_bee_blader` |
+| `enemy_utuboros_stub` | $FA60 | `enemy_utuboros` |
 | `enemy_type_24_stub` | $FA65 | `enemy_type_24` |
 | `enemy_type_25_stub` | $FA6A | `enemy_type_25` |
-| `enemy_type_26_stub` | $FA6F | `enemy_type_26` |
-| `enemy_type_27_stub` | $FA74 | `enemy_type_27` |
-| `enemy_type_28_stub` | $FA79 | `enemy_type_28` |
-| `enemy_type_29_stub` | $FA7E | `enemy_type_29` |
-| `enemy_type_2a_stub` | $FA83 | `enemy_type_2a` |
+| `enemy_velguarder_stub` | $FA6F | `enemy_velguarder` |
+| `enemy_ball_de_voux_stub` | $FA74 | `enemy_ball_de_voux` |
+| `enemy_cruiziler_stub` | $FA79 | `enemy_cruiziler` |
+| `enemy_gun_volt_stub` | $FA7E | `enemy_gun_volt` |
+| `enemy_scrap_robo_stub` | $FA83 | `enemy_scrap_robo` |
 | `enemy_type_2b_stub` | $FA88 | `enemy_type_2b` |
-| `enemy_type_2c_stub` | $FA8D | `enemy_type_2c` |
-| `enemy_type_2d_stub` | $FA92 | `enemy_type_2d` |
-| `enemy_type_2e_stub` | $FA97 | `enemy_type_2e` |
-| `enemy_type_2f_stub` | $FA9C | `enemy_type_2f` |
-| `enemy_type_30_stub` | $FAA1 | `enemy_type_30` |
+| `enemy_mole_borer_stub` | $FA8D | `enemy_mole_borer` |
+| `enemy_batton_bone_stub` | $FA92 | `enemy_batton_bone` |
+| `enemy_metall_c15_stub` | $FA97 | `enemy_metall_c15` |
+| `enemy_armor_soldier_stub` | $FA9C | `enemy_armor_soldier` |
+| `enemy_dig_labour_stub` | $FAA1 | `enemy_dig_labour` |
 | `boss_spark_mandrill_stub` | $FAA6 | `boss_spark_mandrill` |
-| `enemy_type_32_stub` | $FAAB | `enemy_type_32` |
+| `enemy_vile_armor_highway_stub` | $FAAB | `enemy_vile_armor_highway` |
 | `enemy_type_33_stub` | $FAB0 | `enemy_type_33` |
-| `enemy_type_34_stub` | $FAB5 | `enemy_type_34` |
-| `enemy_type_35_stub` | $FABA | `enemy_type_35` |
-| `enemy_type_36_stub` | $FABF | `enemy_type_36` |
-| `enemy_type_37_stub` | $FAC4 | `enemy_type_37` |
+| `enemy_crag_man_stub` | $FAB5 | `enemy_crag_man` |
+| `enemy_metal_wing_stub` | $FABA | `enemy_metal_wing` |
+| `enemy_jamminger_stub` | $FABF | `enemy_jamminger` |
+| `enemy_hotarion_stub` | $FAC4 | `enemy_hotarion` |
 | `enemy_type_38_stub` | $FAC9 | `enemy_type_38` |
 | `enemy_type_39_stub` | $FACE | `enemy_type_39` |
-| `enemy_type_3a_stub` | $FAD3 | `enemy_type_3a` |
-| `enemy_type_3b_stub` | $FAD8 | `enemy_type_3b` |
+| `enemy_tombot_stub` | $FAD3 | `enemy_tombot` |
+| `enemy_ladder_yadder_stub` | $FAD8 | `enemy_ladder_yadder` |
 | `enemy_type_3c_stub` | $FADD | `enemy_type_3c` |
 | `enemy_type_3d_stub` | $FAE2 | `enemy_type_3d` |
 | `enemy_type_3e_stub` | $FAE7 | `enemy_type_3e` |
@@ -868,7 +868,7 @@ Every stub in `asm/engine/object_types.asm` that is `JSL handler` / `RTS`, in ad
 | `enemy_type_46_stub` | $FB0F | `enemy_type_46` |
 | `enemy_type_47_stub` | $FB14 | `enemy_type_47` |
 | `enemy_type_48_stub` | $FB19 | `enemy_type_48` |
-| `enemy_type_49_stub` | $FB1E | `enemy_type_49` |
+| `enemy_sky_claw_stub` | $FB1E | `enemy_sky_claw` |
 | `enemy_type_4a_stub` | $FB23 | `enemy_type_4a` |
 | `enemy_type_4b_stub` | $FB28 | `enemy_type_4b` |
 | `enemy_type_4c_stub` | $FB2D | `enemy_type_4c` |
@@ -876,30 +876,30 @@ Every stub in `asm/engine/object_types.asm` that is `JSL handler` / `RTS`, in ad
 | `enemy_type_4e_stub` | $FB37 | `enemy_type_4e` |
 | `enemy_type_4f_stub` | $FB3C | `enemy_type_4f` |
 | `enemy_type_50_stub` | $FB41 | `enemy_type_50` |
-| `enemy_type_51_stub` | $FB46 | `enemy_type_51` |
+| `enemy_ray_bit_stub` | $FB46 | `enemy_ray_bit` |
 | `boss_storm_eagle_stub` | $FB4B | `boss_storm_eagle` |
-| `enemy_type_53_stub` | $FB50 | `enemy_type_53` |
+| `enemy_snow_shooter_stub` | $FB50 | `enemy_snow_shooter` |
 | `enemy_type_54_stub` | $FB55 | `enemy_type_54` |
 | `enemy_type_55_stub` | $FB5A | `enemy_type_55` |
 | `enemy_type_56_stub` | $FB5F | `enemy_type_56` |
 | `enemy_type_57_stub` | $FB64 | `enemy_type_57` |
-| `enemy_type_58_stub` | $FB69 | `enemy_type_58` |
+| `enemy_lift_cannon_stub` | $FB69 | `enemy_lift_cannon` |
 | `enemy_type_59_stub` | $FB6E | `enemy_type_59` |
 | `enemy_type_5a_stub` | $FB73 | `enemy_type_5a` |
-| `enemy_type_5b_stub` | $FB78 | `enemy_type_5b` |
+| `enemy_mega_tortoise_stub` | $FB78 | `enemy_mega_tortoise` |
 | `enemy_type_5c_stub` | $FB7D | `enemy_type_5c` |
-| `boss_5d_stub` | $FB82 | `boss_5d` |
+| `boss_rangda_bangda_stub` | $FB82 | `boss_rangda_bangda` |
 | `enemy_type_5e_stub` | $FB87 | `enemy_type_5e` |
 | `enemy_type_5f_stub` | $FB8C | `enemy_type_5f` |
 | `enemy_type_60_stub` | $FB91 | `enemy_type_60` |
-| `boss_61_stub` | $FB96 | `boss_61` |
+| `boss_d_rex_stub` | $FB96 | `boss_d_rex` |
 | `enemy_type_62_stub` | $FB9B | `enemy_type_62` |
-| `boss_63_stub` | $FBA0 | `boss_63` |
+| `boss_bospider_stub` | $FBA0 | `boss_bospider` |
 | `enemy_type_64_stub` | $FBA5 | `enemy_type_64` |
-| `boss_65_stub` | $FBAA | `boss_65` |
+| `boss_sigma_stub` | $FBAA | `boss_sigma` |
 | `enemy_type_66_stub` | $FBAF | `enemy_type_66` |
-| `enemy_type_67_stub` | $FBB4 | `enemy_type_67` |
+| `enemy_vile_armor_hideout_stub` | $FBB4 | `enemy_vile_armor_hideout` |
 | `enemy_type_68_stub` | $FBB9 | `enemy_type_68` |
-| `enemy_type_69_stub` | $FBBE | `enemy_type_69` |
+| `enemy_vile_stub` | $FBBE | `enemy_vile` |
 | `enemy_type_6a_stub` | $FBC3 | `enemy_type_6a` |
 | `enemy_type_6b_stub` | $FBC8 | `enemy_type_6b` |
