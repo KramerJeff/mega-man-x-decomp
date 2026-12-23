@@ -14,12 +14,14 @@ class RomMismatch(Exception):
     pass
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 def rom_path() -> str:
     env = os.environ.get("MMX_ROM")
     if env:
         return env
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(root, ROM_NAME)
+    return os.path.join(ROOT, ROM_NAME)
 
 
 def load_rom(path: str) -> bytes:

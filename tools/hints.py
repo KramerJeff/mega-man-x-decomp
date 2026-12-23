@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 import yaml
 
@@ -166,28 +166,7 @@ def parse_addr(value):
     return int(text, 0)
 
 
-SECTIONS = {
-    "jump_tables",
-    "returns",
-    "entries",
-    "reject",
-    "code_pointers",
-    "code_tables",
-    "inline_args",
-    "data_banks",
-    "code_pointer_halves",
-    "data_tables",
-    "record_pointers",
-    "data_pointers",
-    "data_pointer_pairs",
-    "data_pointer_halves",
-    "offset_tables",
-    "long_data_tables",
-    "direct_pages",
-    "index_registers",
-    "indexed_bases",
-    "not_routines",
-}
+SECTIONS = {f.name for f in fields(Hints)}
 
 ITEM_KEYS = {
     "jump_tables": ("at", "table", "count", "bank"),
@@ -245,7 +224,7 @@ def _items(raw, section):
         for key in item:
             if key not in allowed:
                 raise ValueError(f"{where}: unknown key {key}")
-        yield index, where, item
+        yield where, item
 
 
 def _positive(where, item, key):
@@ -394,20 +373,16 @@ def record_pointer_span(rom, rp):
     return start, start + rp.stride * len(record_pointer_sites(rom, rp))
 
 
-def expand_record_pointers(rom, hints):
-    tables = []
-    for rp in hints.record_pointers:
-        if not rp.long:
-            tables.extend(DataTable(site, 1, rp.bank) for site in record_pointer_sites(rom, rp))
-    return tables
+def expand_record_pointers(rom, rp):
+    if rp.long:
+        return []
+    return [DataTable(site, 1, rp.bank) for site in record_pointer_sites(rom, rp)]
 
 
-def expand_long_record_pointers(rom, hints):
-    tables = []
-    for rp in hints.record_pointers:
-        if rp.long:
-            tables.extend(LongDataTable(site, 1, record=True) for site in record_pointer_sites(rom, rp))
-    return tables
+def expand_long_record_pointers(rom, rp):
+    if not rp.long:
+        return []
+    return [LongDataTable(site, 1, record=True) for site in record_pointer_sites(rom, rp)]
 
 
 def _return_flags(key, value):
@@ -486,7 +461,7 @@ def load_hints(path):
             _positive(where, t, "count"),
             _addr(where, "bank", t["bank"]),
         )
-        for _, where, t in _items(raw, "jump_tables")
+        for where, t in _items(raw, "jump_tables")
     ]
     returns = {}
     for k, v in _mapping(raw, "returns").items():
@@ -498,7 +473,7 @@ def load_hints(path):
             _flag(where, "m8", e["m8"]),
             _flag(where, "x8", e["x8"]),
         )
-        for _, where, e in _items(raw, "entries")
+        for where, e in _items(raw, "entries")
     ]
     reject = _addresses(raw, "reject")
     not_routines = _addresses(raw, "not_routines")
@@ -509,10 +484,10 @@ def load_hints(path):
             _flag(where, "m8", p["m8"]),
             _flag(where, "x8", p["x8"]),
         )
-        for _, where, p in _items(raw, "code_pointers")
+        for where, p in _items(raw, "code_pointers")
     ]
     code_tables = []
-    for _, where, t in _items(raw, "code_tables"):
+    for where, t in _items(raw, "code_tables"):
         stride = _positive(where, t, "stride") if "stride" in t else None
         code_tables.append(
             CodeTable(
@@ -533,7 +508,7 @@ def load_hints(path):
             _flag(where, "m8", h["m8"]),
             _flag(where, "x8", h["x8"]),
         )
-        for _, where, h in _items(raw, "code_pointer_halves")
+        for where, h in _items(raw, "code_pointer_halves")
     ]
     data_tables = [
         DataTable(
@@ -541,36 +516,36 @@ def load_hints(path):
             _positive(where, t, "count"),
             _addr(where, "bank", t["bank"]),
         )
-        for _, where, t in _items(raw, "data_tables")
+        for where, t in _items(raw, "data_tables")
     ]
     long_data_tables = [
         LongDataTable(_addr(where, "table", t["table"]), _positive(where, t, "count"))
-        for _, where, t in _items(raw, "long_data_tables")
+        for where, t in _items(raw, "long_data_tables")
     ]
-    record_pointers = [_record_pointers(where, r) for _, where, r in _items(raw, "record_pointers")]
+    record_pointers = [_record_pointers(where, r) for where, r in _items(raw, "record_pointers")]
     data_pointers = [
         DataPointer(_addr(where, "at", p["at"]), _addr(where, "bank", p["bank"]))
-        for _, where, p in _items(raw, "data_pointers")
+        for where, p in _items(raw, "data_pointers")
     ]
     data_pointer_pairs = [
         DataPointerPair(_addr(where, "lo", p["lo"]), _addr(where, "bank_at", p["bank_at"]), _addr(where, "bank", p["bank"]))
-        for _, where, p in _items(raw, "data_pointer_pairs")
+        for where, p in _items(raw, "data_pointer_pairs")
     ]
     data_pointer_halves = [
         DataPointerHalves(_addr(where, "hi", h["hi"]), _addr(where, "lo", h["lo"]), _addr(where, "bank", h["bank"]))
-        for _, where, h in _items(raw, "data_pointer_halves")
+        for where, h in _items(raw, "data_pointer_halves")
     ]
-    offset_tables = [_offset_table(where, o) for _, where, o in _items(raw, "offset_tables")]
+    offset_tables = [_offset_table(where, o) for where, o in _items(raw, "offset_tables")]
     check_offset_overlaps(offset_tables)
-    direct_pages = [_direct_page(where, d) for _, where, d in _items(raw, "direct_pages")]
-    index_registers = [_index_register(where, i) for _, where, i in _items(raw, "index_registers")]
+    direct_pages = [_direct_page(where, d) for where, d in _items(raw, "direct_pages")]
+    index_registers = [_index_register(where, i) for where, i in _items(raw, "index_registers")]
     seen_index = set()
     for i in index_registers:
         key = (canonical(i.at), i.reg)
         if key in seen_index:
             raise ValueError(f"index_registers {fmt_addr(key[0])} {i.reg} is listed twice")
         seen_index.add(key)
-    indexed_bases = [_indexed_base(where, b) for _, where, b in _items(raw, "indexed_bases")]
+    indexed_bases = [_indexed_base(where, b) for where, b in _items(raw, "indexed_bases")]
     inline_args = {}
     for key, count in _mapping(raw, "inline_args").items():
         callee = canonical(_addr("inline_args", "address", key))
@@ -615,55 +590,60 @@ def load_hints(path):
         + [a for h in halves for a in (h.hi, h.lo)],
     )
     return Hints(
-        tables, returns, entries, reject, pointers, code_tables, inline_args, data_banks, halves, data_tables,
-        record_pointers, data_pointers, data_pointer_pairs, data_pointer_halves, offset_tables,
-        long_data_tables, direct_pages, index_registers, indexed_bases, not_routines,
+        jump_tables=tables,
+        returns=returns,
+        entries=entries,
+        reject=reject,
+        code_pointers=pointers,
+        code_tables=code_tables,
+        inline_args=inline_args,
+        data_banks=data_banks,
+        code_pointer_halves=halves,
+        data_tables=data_tables,
+        record_pointers=record_pointers,
+        data_pointers=data_pointers,
+        data_pointer_pairs=data_pointer_pairs,
+        data_pointer_halves=data_pointer_halves,
+        offset_tables=offset_tables,
+        long_data_tables=long_data_tables,
+        direct_pages=direct_pages,
+        index_registers=index_registers,
+        indexed_bases=indexed_bases,
+        not_routines=not_routines,
     )
+
+
+SITE_FIELDS = {
+    "jump_tables": ("at",),
+    "entries": ("addr",),
+    "code_pointers": ("at",),
+    "code_tables": ("table",),
+    "data_tables": ("table",),
+    "long_data_tables": ("table",),
+    "record_pointers": ("start",),
+    "code_pointer_halves": ("hi", "lo"),
+    "data_pointers": ("at",),
+    "data_pointer_pairs": ("lo", "bank_at"),
+    "data_pointer_halves": ("hi", "lo"),
+    "direct_pages": ("at",),
+    "indexed_bases": ("at",),
+}
 
 
 def _keyed(hints):
     keyed = {}
-    for t in hints.jump_tables:
-        keyed[("jump_tables", canonical(t.at))] = t
-    for e in hints.entries:
-        keyed[("entries", canonical(e.addr))] = e
-    for p in hints.code_pointers:
-        keyed[("code_pointers", canonical(p.at))] = p
-    for t in hints.code_tables:
-        keyed[("code_tables", canonical(t.table))] = t
-    for t in hints.data_tables:
-        keyed[("data_tables", canonical(t.table))] = t
-    for t in hints.long_data_tables:
-        keyed[("long_data_tables", canonical(t.table))] = t
-    for r in hints.record_pointers:
-        keyed[("record_pointers", canonical(r.start))] = r
-    for h in hints.code_pointer_halves:
-        keyed[("code_pointer_halves", canonical(h.hi))] = h
-        keyed[("code_pointer_halves", canonical(h.lo))] = h
-    for p in hints.data_pointers:
-        keyed[("data_pointers", canonical(p.at))] = p
-    for p in hints.data_pointer_pairs:
-        keyed[("data_pointer_pairs", canonical(p.lo))] = p
-        keyed[("data_pointer_pairs", canonical(p.bank_at))] = p
-    for h in hints.data_pointer_halves:
-        keyed[("data_pointer_halves", canonical(h.hi))] = h
-        keyed[("data_pointer_halves", canonical(h.lo))] = h
-    for a, v in hints.returns.items():
-        keyed[("returns", canonical(a))] = v
-    for a, v in hints.inline_args.items():
-        keyed[("inline_args", canonical(a))] = v
-    for a, v in hints.data_banks.items():
-        keyed[("data_banks", canonical(a))] = v
-    for a in hints.reject:
-        keyed[("reject", canonical(a))] = a
-    for a in hints.not_routines:
-        keyed[("not_routines", canonical(a))] = a
+    for section, site_fields in SITE_FIELDS.items():
+        for hint in getattr(hints, section):
+            for name in site_fields:
+                keyed[(section, canonical(getattr(hint, name)))] = hint
+    for section in ("returns", "inline_args", "data_banks"):
+        for addr, value in getattr(hints, section).items():
+            keyed[(section, canonical(addr))] = value
+    for section in ("reject", "not_routines"):
+        for addr in getattr(hints, section):
+            keyed[(section, canonical(addr))] = addr
     for i in hints.index_registers:
         keyed[("index_registers", canonical(i.at), i.reg)] = i
-    for d in hints.direct_pages:
-        keyed[("direct_pages", canonical(d.at))] = d
-    for b in hints.indexed_bases:
-        keyed[("indexed_bases", canonical(b.at))] = b
     return keyed
 
 
@@ -674,30 +654,12 @@ def merge_hints(first, second, first_name="hints.yaml", second_name="hints_gener
         if len(clash[0]) > 2:
             raise ValueError(f"{section} {fmt_addr(addr)} {clash[0][2]} is in both {first_name} and {second_name}")
         raise ValueError(f"{section} {fmt_addr(addr)} is in both {first_name} and {second_name}")
-    offset_tables = first.offset_tables + second.offset_tables
-    check_offset_overlaps(offset_tables)
-    return Hints(
-        first.jump_tables + second.jump_tables,
-        {**first.returns, **second.returns},
-        first.entries + second.entries,
-        first.reject + second.reject,
-        first.code_pointers + second.code_pointers,
-        first.code_tables + second.code_tables,
-        {**first.inline_args, **second.inline_args},
-        {**first.data_banks, **second.data_banks},
-        first.code_pointer_halves + second.code_pointer_halves,
-        first.data_tables + second.data_tables,
-        first.record_pointers + second.record_pointers,
-        first.data_pointers + second.data_pointers,
-        first.data_pointer_pairs + second.data_pointer_pairs,
-        first.data_pointer_halves + second.data_pointer_halves,
-        offset_tables,
-        first.long_data_tables + second.long_data_tables,
-        first.direct_pages + second.direct_pages,
-        first.index_registers + second.index_registers,
-        first.indexed_bases + second.indexed_bases,
-        first.not_routines + second.not_routines,
-    )
+    check_offset_overlaps(first.offset_tables + second.offset_tables)
+    merged = {}
+    for f in fields(Hints):
+        ours, theirs = getattr(first, f.name), getattr(second, f.name)
+        merged[f.name] = {**ours, **theirs} if isinstance(ours, dict) else ours + theirs
+    return Hints(**merged)
 
 
 def load_project_hints(root):

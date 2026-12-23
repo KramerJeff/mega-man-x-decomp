@@ -1,10 +1,10 @@
 # Stage banks $12-$19
 
-Research wave 10 (Phase 2h Task 5, 2026-12-17). Banks $12-$19 hold the level structures: layouts, screens, chunks, blocks and collision. They have no code. Inside them there are only indices, no addresses, so the only references into them are the 333 long words of nine tables in bank $06. Those are typed with `long_data_tables`, and every structure is a named asset.
+Banks $12-$19 hold the level structures: layouts, screens, chunks, blocks and collision. They have no code and no addresses, only indices. The only references into them are the 333 long words of nine tables in bank $06, read by the level loader `stage_layout_load` ($00:BAC1, [bg_draw.md](bg_draw.md)). The tables are typed with `long_data_tables`, and every structure is a named asset.
 
-## The pointer tables
+## Pointer tables
 
-`code_00BAC1` (the level loader) multiplies `wram_level_id` by 3 and reads one entry from each table with `LDA table,X` and `LDA table+2,X`.
+`stage_layout_load` multiplies `wram_level_id` by 3 and reads one entry from each table with `LDA table,X` and `LDA table+2,X`.
 
 | Table | Address | Copied to | Read by |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Entries per target bank: $12 94, $13 8, $14 10, $15 78, $16 61, $17 13, $18 38, 
 
 ### Which entries are used
 
-`code_00BAC1` has five callers. The entry is `wram_level_id` plus a fixed amount:
+`stage_layout_load` has five callers. The entry is `wram_level_id` plus a fixed amount:
 
 | Caller | Entry | When |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Entries per target bank: $12 94, $13 8, $14 10, $15 78, $16 61, $17 13, $18 38, 
 | $00:A693 | $23 (35) | `opening_scene_run`, state 0 |
 | $00:A884 | $24 (36) | `opening_scene_run`, state 1 step 6 |
 
-The levels are 0 to 12. A new game clears the level ($00:94EA); the stage select stores 1-8 ($00:C023-$00:C043) or 9 + $1F7B for the Sigma stages ($00:C0A5). $1F7B is set to 1, 2, 3 and 4 by the last boss of each Sigma stage: `boss_63` ($02:E0B2), `boss_5d` ($08:ACD4), `boss_61` ($08:BCCE) and `boss_65` ($08:CE74) (`bosses.md`), and when it is 4 the stage clear goes to the ending ($00:9BFD), so a Sigma stage is 9-12. Other writes store 9 ($00:9C0E), 8 ($00:9D28) or the demo's level, which is 3 (byte $8C:E005, copied to $7F:840B; only demo 0 is used because $00:903E loads index 0). The title screen's button check at $00:86BB stores a button mask, which $00:86A6 clears before any stage. The demo recorder at $00:E3D9 restores a level it saved.
+The levels are 0 to 12. A new game clears the level ($00:94EA); the stage select stores 1-8 ($00:C023-$00:C043) or 9 + $1F7B for the Sigma stages ($00:C0A5). $1F7B is set to 1, 2, 3 and 4 by the last boss of each Sigma stage: `boss_63` ($02:E0B2), `boss_5d` ($08:ACD4), `boss_61` ($08:BCCE) and `boss_65` ($08:CE74) ([bosses.md](bosses.md)), and when it is 4 the stage clear goes to the ending ($00:9BFD), so a Sigma stage is 9-12. Other writes store 9 ($00:9C0E), 8 ($00:9D28) or the demo's level, which is 3 (byte $8C:E005, copied to $7F:840B; only demo 0 is used because $00:903E loads index 0). The title screen's button check at $00:86BB stores a button mask, which $00:86A6 clears before any stage. The demo recorder at $00:E3D9 restores a level it saved.
 
 `stage_intro_check` ($00:95A6) runs the boss intro only when the level is not 0 ($00:95AC), `data_0688C0` is not 0 for it, and it is below 9 (`CPX #$09` at $00:95BB). `data_0688C0` is 1 for levels 1-8. So the intro uses entries 14-21. It clears $1FA0 first and sets it to $16 on every other path; $00:9AFA sets it to $0A. The stage clear calls `weapon_get_scene` only when $1FA0 is 0 ($00:9BD5), so the weapon get uses entries 27-34.
 
@@ -52,11 +52,11 @@ The used values:
 
 ## Which stage each level is
 
-Phase 3c wave 18 (2026-12-18) tied the level numbers to stages from the code. Three facts, each read from the ROM:
+Three facts in the ROM tie each level number to a stage:
 
-1. The stage select names each Maverick level. `data_069B93` gives the level of each of the 16 cursor cells (cells 1, 2, 4, 7, 8, 11, 13, 14 hold levels 1, 8, 3, 4, 5, 7, 6, 2; cell 15 holds 9, the Sigma entry; the rest $80), the same levels the confirm entries store (`stage_select_pick_level_1` and the rest, `stage_select.md`). When the cursor stops on a cell, `stage_select_show_boss_info` stores that level minus one in +$17, and `stage_select_type_boss_text` types the ASCII text at entry +$17 of the eight-word table `data_069C17` (bytes $FE end a line, $FF the text). Each text is the Maverick's name, its height and weight, a "-Attacks-" header, then the weapon name (over two lines, except FIRE WAVE on one) and the other attacks (one, or two for level 4).
-2. The weapon of a level is slot = level. `boss_defeat_award_weapon` (a state of `boss_defeat_step`) sets bit 6 of the high byte of the weapon energy word at 2 × (level - 1) when the level is below 9, and `boss_exit_if_beaten` and `weapons_all_owned` read the same word (`weapons.md`).
-3. The player shot code of each slot behaves like the weapon the text names (`weapons.md`, "Player shots in bank $03"): slot 1 homes on the nearest enemy, slot 2 charged makes the player invulnerable, slot 3 rolls along the floor, slot 4 repeats while held and does not work under water, slot 6 splits along walls, slot 8 bursts into five pieces and, charged, is a block the player can stand on.
+1. The stage select names each Maverick level. `data_069B93` gives the level of each of the 16 cursor cells (cells 1, 2, 4, 7, 8, 11, 13, 14 hold levels 1, 8, 3, 4, 5, 7, 6, 2; cell 15 holds 9, the Sigma entry; the rest $80), the same levels the confirm entries store (`stage_select_pick_level_1` and the rest, [stage_select.md](stage_select.md)). When the cursor stops on a cell, `stage_select_show_boss_info` stores that level minus one in +$17, and `stage_select_type_boss_text` types the ASCII text at entry +$17 of the eight-word table `data_069C17` (bytes $FE end a line, $FF the text). Each text is the Maverick's name, its height and weight, a "-Attacks-" header, then the weapon name (over two lines, except FIRE WAVE on one) and the other attacks (one, or two for level 4).
+2. The weapon of a level is slot = level. `boss_defeat_award_weapon` (a state of `boss_defeat_step`) sets bit 6 of the high byte of the weapon energy word at 2 × (level - 1) when the level is below 9, and `boss_exit_if_beaten` and `weapons_all_owned` read the same word ([weapons.md](weapons.md)).
+3. The player shot code of each slot behaves like the weapon the text names ([weapons.md](weapons.md), "Player shots in bank $03"): slot 1 homes on the nearest enemy, slot 2 charged makes the player invulnerable, slot 3 rolls along the floor, slot 4 repeats while held and does not work under water, slot 6 splits along walls, slot 8 bursts into five pieces and, charged, is a block the player can stand on.
 
 | Level | Text at `data_069C17` | Weapon (slot = level) | Boss handler |
 | --- | --- | --- | --- |
@@ -69,9 +69,9 @@ Phase 3c wave 18 (2026-12-18) tied the level numbers to stages from the code. Th
 | 6 | SPARK MANDRILL | ELECTRIC SPARK | `boss_spark_mandrill` |
 | 7 | BOOMER KUWANGER | BOOMERANG CUTTER | `boss_boomer_kuwanger` |
 | 8 | CHILL PENGUIN | SHOTGUN ICE | `boss_chill_penguin` |
-| 9-12 | none (the Sigma stages) | none | `boss_63`, `boss_5d`, `boss_61`, `boss_65` (`bosses.md`) |
+| 9-12 | none (the Sigma stages) | none | `boss_63`, `boss_5d`, `boss_61`, `boss_65` ([bosses.md](bosses.md)) |
 
-Each Maverick level has exactly one handler that calls `boss_exit_if_beaten` and `boss_defeat_step` and spawns there (from the stage object lists, or for level 5 from enemy type $48 and $1D08 type $20), so the boss handler column follows from the level. Seven of the eight bosses also test the shot type in `$1F1D` for one other level's weapon and react to it on their own (`bosses.md`, "Weapon reactions"). The stage names in other notes ("Launch Octopus's stage") mean these levels.
+Each Maverick level has exactly one handler that calls `boss_exit_if_beaten` and `boss_defeat_step` and spawns there (from the stage object lists, or for level 5 from enemy type $48 and $1D08 type $20), so the boss handler column follows from the level. Seven of the eight bosses also test the shot type in `$1F1D` for one other level's weapon and react to it on their own ([bosses.md](bosses.md), "Weapon reactions"). The stage names in other notes ("Launch Octopus's stage") mean these levels.
 
 ## Formats
 
@@ -95,7 +95,7 @@ For each chunk number, $00:BBBB reads four words at chunk × 8 with `LDA [$20],Y
 
 ### Collision (bank $15)
 
-`obj_1928_0c_tile_above` ($01:F1AA), $02:EEE0, `enemy_18_test_break_block` ($03:BE4B) and $04:90D5 load the word at $7E:2000,X (a layer 1 block number) into Y, set `$10-$12` from $0B92-$0B94, and read `LDA [$10],Y` / `AND #$00FF`. One byte per block. Length: the largest block number in any chunk table that draws from the entry's layer 1 block table, plus one, but never past the next structure.
+`obj_1928_0c_tile_above` ($01:F1AA), `obj_1928_type_17_tile_above` ($02:EEE0), `enemy_18_test_break_block` ($03:BE4B) and $04:90D5 load the word at $7E:2000,X (a layer 1 block number) into Y, set `$10-$12` from $0B92-$0B94, and read `LDA [$10],Y` / `AND #$00FF`. One byte per block. Length: the largest block number in any chunk table that draws from the entry's layer 1 block table, plus one, but never past the next structure.
 
 ### Rule for lengths
 
@@ -107,21 +107,21 @@ A structure ends at its largest index or at the next structure start, whichever 
 
 They are not block numbers of this level. Level 2's block table ($98:8000) has 855 blocks up to `stage_blocks_989ab8`, and the largest other word in its chunks is $0356 (854), which ends it exactly there. Its collision table ($95:D800) is also 855 bytes, up to the next one.
 
-What the loader does with them, read from the code:
+What the loader does with them:
 
 - Graphics ($00:B6F7): `ASL` three times on 16 bits drops the top three bits, then $8000 is added with the carry lost. 12 of the 42 high words ($8D26-$8DF6) land at $98:E930-$98:EFB7, inside the level 4 block table; the other 30 land at $98:0EB0-$98:7DB7, which is not ROM. $03EE-$07DE land at $98:9F70-$98:BEF7, inside the level 3 and level 8 block tables.
 - Collision: Y is the whole word. $03EE-$07DE read $95:DBEE-$95:DFDE, inside the level 3 and 4 collision tables. $8D26-$9FB6 read $96:6526-$96:77B6, which is not ROM.
 
-They do not change any length: the lengths come from the next structure starts, which match the largest in-range number. Whether the game ever shows or touches these chunks is open (`docs/ISSUES.md`). An insert at the start of bank $15 or $18 moves the reads that land in ROM with their base. The reads that land outside ROM ($98:0EB0-$98:7DB7 and $96:6526-$96:77B6) do not move with it, and a shifted base moves where they land by one byte, into the WRAM mirror, the I/O area or unmapped space; whether that changes anything is unproved (`docs/ISSUES.md`, the open line on the level 2 chunk words).
+They do not change any length: the lengths come from the next structure starts, which match the largest in-range number. An insert at the start of bank $15 or $18 moves the reads that land in ROM with their base. The reads that land outside ROM ($98:0EB0-$98:7DB7 and $96:6526-$96:77B6) do not move with it: a shifted base moves where they land by one byte, into the WRAM mirror, the I/O area or unmapped space.
 
-They are never on screen. The odd chunks sit in the top half of row 0 (Y $00-$7F, columns 19, 27 and 30) and in the first 32 pixels of column 19 in rows 2 to 5 (X $1300-$131F, Y $200 and up). The camera limits come from the checkpoint records and the regions of `camera_region_table`:
+That does not matter, because these chunks are never on screen. The odd chunks sit in the top half of row 0 (Y $00-$7F, columns 19, 27 and 30) and in the first 32 pixels of column 19 in rows 2 to 5 (X $1300-$131F, Y $200 and up). The camera limits come from the checkpoint records and the regions of `camera_region_table`:
 
 - The camera top is never above Y $100 in this level, so the most it draws of row 0 is the line of blocks just above the screen (Y $F0).
 - Column 19 comes into reach only after the player passes X $1240 with Y between $80 and $160. That region sets the lowest camera top to $110, so the screen ends at Y $1F0, above row 2.
 
 ## Map
 
-The last column lists the table entries (decimal) that point at each structure. Entries 13 and 22-26 are never reached (see above). Asset names carry the first entry that uses them, in hex (`stage_0e_...` is entry 14, `stage_1b_...` entry 27, `stage_23_...` and `stage_24_...` entries 35 and 36). Block and collision assets are named by address, because both layers and several entries share them. Rows without a name stay `db`.
+The last column lists the table entries (decimal) that point at each structure. Entries 13 and 22-26 are never reached (see "Which entries are used"). Asset names carry the first entry that uses them, in hex (`stage_0e_...` is entry 14, `stage_1b_...` entry 27, `stage_23_...` and `stage_24_...` entries 35 and 36). Block and collision assets are named by address, because both layers and several entries share them. Rows without a name stay `db`.
 
 | Start | Length | What | Entries |
 | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ Each possible way to name an address in $12-$19 was checked. None is used beside
 | $01:8EB5 | `LDA #$97` | low byte of sprite set $A597 (`sprite_set_player`), stored to +$31 with `#$A5` to +$32 |
 | $01:986D | `CMP #$96` | compares the counter at +$57 |
 | $03:F84C | `LDA #$96` | message number for `text_box_task_start` |
-| $01:E507, $03:998A, $03:A206, $03:A3C0, $07:82E8 | `LDA #$96`, `#$93`, `#$97`, `#$95`, `#$97` | stored to +$16, the animation number that $04:8F07 looks up in the 176-entry table at $AF:A000 |
+| $01:E507, $03:998A, $03:A206, $03:A3C0, $07:82E8 | `LDA #$96`, `#$93`, `#$97`, `#$95`, `#$97` | stored to +$16, the animation number that `object_anim_start` ($04:8F07) looks up in the 176-entry table at $AF:A000 |
 | $08:A7A2 | `LDA #$92` | stored to +$10, next to +$11 (attributes) and +$12; for it to be a bank byte, a long pointer would have to start at +$0E, which is the on-screen flag |
 
 - Five 16-bit immediates in $0092-$0099 are constants, not pointers: $02:EC30 and $08:BF8B `#$0098` stored to camera $1E90, $08:BF7B `#$0098` stored to object +$14, $04:8134 `ADC #$0098`, and $04:B70A `LDX #$0092`.
@@ -316,7 +316,7 @@ Each possible way to name an address in $12-$19 was checked. None is used beside
 
 ## Shift verdicts
 
-`python -m tools.shift_build --at '$BB:8000'` for each bank. The checks compare each build with the ROM: the bank's bytes from the insert to the removed byte move one later, every table entry into that range grows by exactly one, and the only other changed bytes are the header checksum ($00:FFDC-$00:FFDF).
+The method is in [shift_blockers.md](shift_blockers.md). Each bank is built with `python -m tools.shift_build --at '$BB:8000'` and compared with the ROM: the bank's bytes from the insert to the removed byte move one later, every table entry into that range grows by exactly one, and the only other changed bytes are the header checksum ($00:FFDC-$00:FFDF).
 
 | Bank | Result | Removed byte | Table entries grown | Verdict |
 | --- | --- | --- | --- | --- |
@@ -329,4 +329,6 @@ Each possible way to name an address in $12-$19 was checked. None is used beside
 | $18 | built | $18:FFFF | 38 | shiftable |
 | $19 | built | $19:FFFF | 31 | shiftable |
 
-0 bad and 0 missed entries in every build. Banks $13 and $14 have no free byte. A cascade would push the last byte of a screen table into the next bank, but the screens are read with `LDA [$18],Y` and a 16-bit Y: past $FFFF the read goes to $xx:0000 of the next bank, which is not ROM. So the cascade that works for the sound banks is unsound here. The builds have not been booted. Task 6 proves each shift with the strict classifier in `tests/test_shift_build.py` and keeps the six ROMs as `build/shifted_BB.sfc`.
+0 bad and 0 missed entries in every build. Banks $13 and $14 have no free byte. A cascade would push the last byte of a screen table into the next bank, but the screens are read with `LDA [$18],Y` and a 16-bit Y: past $FFFF the read goes to $xx:0000 of the next bank, which is not ROM. So the cascade that works for the sound banks is unsound here.
+
+`test_real_rom_shift_each_stage_bank` in `tests/test_shift_build.py` proves each shift with the strict classifier. The six ROMs are kept as `build/shifted_BB.sfc`. The all-bank ROM, with an insert in every stage bank that has room, plays the test movies the same as the original ([rom_facts.md](rom_facts.md), "Playing a shifted ROM").

@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 void flame_mammoth_push_oil_pools(MmxState *s) {
     if (mmx_dp_r8(s, 0x36u) == 0u) {
@@ -43,7 +43,7 @@ static void flame_mammoth_pick_attack(MmxState *s) {
                 mmx_dp_w8(s, 0x3Bu, 0x00u);
                 mmx_dp_w8(s, 0x3Cu, 0x01u);
             } else {
-                mmx_dp_w8(s, 0x3Cu, (uint8_t)(mmx_dp_r8(s, 0x3Cu) + 1u));
+                dp_inc8(s, 0x3Cu);
             }
             return;
         }
@@ -134,14 +134,13 @@ void flame_mammoth_state_init(MmxState *s) {
             return;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x0Eu);
         mmx_wram_w16(s, (uint32_t)(slot + OBJ_SPAWN_FLAG_ADDR), s->dp);
-        mmx_dp_w8(s, OBJ_SUB_STATE, (uint8_t)(mmx_dp_r8(s, OBJ_SUB_STATE) + 1u));
+        dp_inc8(s, OBJ_SUB_STATE);
         player_set_sub_state_1e(s);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x2Eu);
-            apu_play_song_long(s);
+            boss_play_song(s, 0x2Eu);
         }
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) - 1u);
@@ -161,12 +160,11 @@ void flame_mammoth_state_init(MmxState *s) {
 
 void flame_mammoth_intro_setup(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x00u);
     mmx_dp_w8(s, 0x37u, 0x06u);
     mmx_dp_w8(s, OBJ_TERRAIN_FLAGS, 0x00u);
     mmx_wram_w16(s, 0x1E60u, (uint16_t)(mmx_wram_r16(s, 0x1E60u) + 0x0070u));
-    mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) + 0x0040u));
+    dp_add16(s, OBJ_X_POS, 0x0040u);
     uint16_t rx = (uint16_t)(mmx_wram_r16(s, WRAM_PLAYER_X_POS) - mmx_wram_r16(s, WRAM_OBJ_CAMERA_X));
     mmx_wram_w16(s, 0x1E74u, rx);
     mmx_wram_w16(s, 0x1E76u, rx);
@@ -176,7 +174,7 @@ void flame_mammoth_intro_wait_player(MmxState *s) {
     object_collide_terrain(s);
     if ((uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - mmx_wram_r16(s, WRAM_PLAYER_X_POS)) < 0x0080u) {
         mmx_wram_w16(s, 0x1F0Eu, s->dp);
-        mmx_wram_w8(s, 0x0C0Cu, (uint8_t)(mmx_wram_r8(s, 0x0C0Cu) + 1u));
+        wram_inc8(s, 0x0C0Cu);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
         s->a = (uint16_t)((s->dp & 0xFF00u) | 0x0Cu);
         object_anim_start(s);
@@ -195,8 +193,7 @@ void flame_mammoth_intro_fill_health(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) + 1u);
     mmx_dp_w8(s, 0x34u, t);
     if (t & 1u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Cu);
-        apu_queue_sound_long(s);
+        boss_sound(s, 0x0Cu);
         uint8_t hp = (uint8_t)((mmx_dp_r8(s, 0x27u) & 0x7Fu) + 1u);
         mmx_dp_w8(s, 0x27u, hp);
         if (hp >= 0x20u) {
@@ -206,7 +203,7 @@ void flame_mammoth_intro_fill_health(MmxState *s) {
             mmx_wram_w16(s, 0x1E54u, 0x0002u);
         }
     }
-    mmx_dp_w8(s, 0x27u, (uint8_t)(mmx_dp_r8(s, 0x27u) | 0x80u));
+    dp_set_bits(s, 0x27u, 0x80u);
 }
 
 void flame_mammoth_intro_wait(MmxState *s) {
@@ -240,8 +237,7 @@ void flame_mammoth_state_intro(MmxState *s) {
 void flame_mammoth_jump_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
     object_face_player(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     mmx_dp_w8(s, 0x37u, 0x07u);
     mmx_dp_w16(s, OBJ_X_SPEED, (uint16_t)((mmx_wram_r16(s, WRAM_PLAYER_X_POS) - mmx_dp_r16(s, OBJ_X_POS)) << 2));
     mmx_dp_w16(s, OBJ_Y_SPEED, 0x0593u);
@@ -264,8 +260,7 @@ void flame_mammoth_jump_rise(MmxState *s) {
     object_collide_terrain(s);
     if (mmx_dp_r8(s, OBJ_Y_SPEED + 1u) & 0x80u) {
         mmx_dp_w8(s, 0x03u, 0x06u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x03u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x03u);
         mmx_dp_w8(s, 0x37u, 0x09u);
     }
 }
@@ -276,14 +271,12 @@ void flame_mammoth_jump_fall(MmxState *s) {
     object_collide_terrain(s);
     if (mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) {
         mmx_dp_w8(s, 0x03u, 0x08u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x04u);
         mmx_dp_w8(s, 0x37u, 0x0Au);
         mmx_dp_w8(s, 0x2Fu, 0x00u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x4Du);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x4Du);
         mmx_dp_w8(s, 0x3Au, 0x1Eu);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x4Bu);
+        set_a8(s, 0x4Bu);
         camera_shake_y_start(s);
     }
 }
@@ -294,8 +287,7 @@ void flame_mammoth_jump_land(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
         mmx_dp_w8(s, 0x03u, 0x0Au);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x37u, 0x06u);
     }
 }
@@ -326,8 +318,7 @@ void flame_mammoth_sub_jump_dispatch(MmxState *s) {
 void flame_mammoth_oil_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
     object_face_player(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Du);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x0Du);
     mmx_dp_w8(s, 0x37u, 0x16u);
     object_collide_terrain(s);
 }
@@ -340,8 +331,7 @@ void flame_mammoth_oil_spit(MmxState *s) {
         return;
     }
     if (fl & 0x80u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x37u, 0x06u);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
         mmx_dp_w8(s, 0x03u, 0x04u);
@@ -350,7 +340,7 @@ void flame_mammoth_oil_spit(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x21u);
         uint8_t dir = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_ATTR), dir);
@@ -383,13 +373,12 @@ void flame_mammoth_sub_oil_dispatch(MmxState *s) {
 
 void flame_mammoth_fire_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x05u);
     mmx_dp_w8(s, 0x37u, 0x0Bu);
     if (mmx_dp_r8(s, 0x35u) == 0u) {
         mmx_dp_w8(s, 0x35u, 0x04u);
         prng_next(s);
-        uint8_t r = (uint8_t)(s->a & 0xFFu);
+        uint8_t r = get_a8(s);
         if (r & 1u) {
             uint8_t hi = (uint8_t)((r >> 1) & 0x0Fu);
             if (hi < 0x03u) {
@@ -415,7 +404,7 @@ void flame_mammoth_fire_spit(MmxState *s) {
         enemy_shot_table_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+            wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
             mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x20u);
             uint8_t dir = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u);
             mmx_wram_w8(s, (uint32_t)(slot + OBJ_ATTR), dir);
@@ -424,14 +413,13 @@ void flame_mammoth_fire_spit(MmxState *s) {
             mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 0x0007u));
             mmx_wram_w16(s, (uint32_t)(slot + OBJ_SPAWN_FLAG_ADDR), s->dp);
         }
-        mmx_dp_w8(s, 0x35u, (uint8_t)(mmx_dp_r8(s, 0x35u) - 1u));
+        dp_dec8(s, 0x35u);
         return;
     }
     if (mmx_dp_r8(s, 0x35u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x04u);
         mmx_dp_w8(s, 0x34u, 0x5Au);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x37u, 0x06u);
     }
     flame_mammoth_push_oil_pools(s);
@@ -459,8 +447,7 @@ void flame_mammoth_sub_fire_dispatch(MmxState *s) {
 
 void flame_mammoth_conveyor_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Cu);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x0Cu);
     mmx_dp_w8(s, 0x37u, 0x13u);
     object_collide_terrain(s);
     object_face_player(s);
@@ -472,8 +459,7 @@ void flame_mammoth_conveyor_windup(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
         mmx_dp_w8(s, 0x34u, 0x3Cu);
         mmx_dp_w8(s, 0x03u, 0x04u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0xA1u);
-        apu_queue_sound_long(s);
+        boss_sound(s, 0xA1u);
     }
 }
 
@@ -486,8 +472,7 @@ void flame_mammoth_conveyor_flip(MmxState *s) {
         mmx_dp_w8(s, 0x38u, patch);
         s->a = (uint16_t)((s->a & 0xFF00u) | patch);
         tile_patch_apply(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x37u, 0x06u);
         mmx_dp_w8(s, 0x03u, 0x06u);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
@@ -540,24 +525,21 @@ void flame_mammoth_state_active(MmxState *s) {
             mmx_wram_w8(s, 0x1F0Cu, 0x01u);
             mmx_wram_w8(s, WRAM_PLAYER_INVULNERABLE, 0x01u);
             if (mmx_wram_r8(s, WRAM_LEVEL_ID) < 0x09u) {
-                s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+                set_a8(s, 0x04u);
                 tile_patch_apply(s);
             }
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x14u);
-            object_anim_start(s);
+            enemy_anim_start(s, 0x14u);
             mmx_dp_w8(s, 0x37u, 0x15u);
             object_face_player(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x13u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
             return;
         }
         if (mmx_dp_r8(s, 0x39u) == 0u) {
             mmx_dp_w8(s, 0x39u, 0x3Cu);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x13u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
             uint8_t hit_w = mmx_wram_r8(s, 0x1F1Du);
             if ((hit_w == 0x0Du || hit_w == 0x16u) && mmx_dp_r8(s, 0x36u) != 0u) {
-                mmx_dp_w8(s, 0x36u, (uint8_t)(mmx_dp_r8(s, 0x36u) - 1u));
+                dp_dec8(s, 0x36u);
             }
         }
     }
@@ -581,9 +563,8 @@ void flame_mammoth_state_defeat(MmxState *s) {
     boss_defeat_step(s);
     if (s->n) {
         if (mmx_wram_r8(s, WRAM_LEVEL_ID) >= 0x09u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x1Cu);
-            apu_play_song_long(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0xF5u);
+            boss_play_song(s, 0x1Cu);
+            set_a8(s, 0xF5u);
             s->y = 0x03u;
             apu_queue_command_long(s);
         }

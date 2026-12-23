@@ -1,6 +1,6 @@
 # Boot and interrupts
 
-All addresses are canonical (bank $00). The CPU actually runs these routines from the FastROM mirror in bank $80.
+The reset path, the NMI and IRQ handlers and the sound command queue. All are in bank $00; addresses are canonical, but the CPU runs these routines from the FastROM mirror in bank $80.
 
 ## Vectors
 
@@ -24,7 +24,7 @@ $8097 is not the idle loop. It is the crash trap for BRK and COP. Normal code ju
 1. Turns off NMI, IRQ, DMA and HDMA. Clears $7E:FFFF. Turns on FastROM (MEMSEL).
 2. Sets the data bank to $86 and walks a register init list at $06:8000. Each record is a count byte (low bit set means two bytes per register), a register address, then the values.
 3. Clears WRAM $0001-$1FA0 with 16-bit stores stepping down from $1F9F. $0000 is not cleared.
-4. Sets the stack to $02FF (the scheduler's own stack, see `task_scheduler.md`).
+4. Sets the stack to $02FF (the scheduler's own stack, see [task_scheduler.md](task_scheduler.md)).
 5. Copies seven task stack tops from $06:8067 into the task slots.
 6. Seeds `wram_prng` with $0D37.
 7. Creates task 0 at `boot_task` ($852C) with `task_create`.
@@ -72,7 +72,7 @@ $8097 is not the idle loop. It is the crash trap for BRK and COP. Normal code ju
 
 ## Sound queue
 
-Game code adds 2-byte commands (command, parameter) to `wram_apu_queue` ($0B72, 16 entries) with `apu_queue_command` ($888F). `apu_queue_sound` ($888B) and `apu_queue_sound_long` ($88CD, JSL entry) do the same with a parameter of 0. `wram_apu_queue_write` ($0BA3) and `wram_apu_queue_read` ($0BA4) are the ring indexes. Each NMI, `apu_send_queued_command` sends one command if the sound CPU has answered the last one (port 2 matches `wram_apu_handshake`, $7E:FFFE).
+Game code adds 2-byte commands (command, parameter) to `wram_apu_queue` ($0B72, 16 entries) with `apu_queue_command` ($888F). `apu_queue_sound` ($888B) and `apu_queue_sound_long` ($88CD, JSL entry) do the same with a parameter of 0. `wram_apu_queue_write` ($0BA3) and `wram_apu_queue_read` ($0BA4) are the ring indexes. Each NMI, `apu_send_queued_command` sends one command if the sound CPU has answered the last one (port 2 matches `wram_apu_handshake`, $7E:FFFE). The commands are in [sound.md](sound.md).
 
 ## RAM
 
@@ -88,14 +88,14 @@ Game code adds 2-byte commands (command, parameter) to `wram_apu_queue` ($0B72, 
 | `wram_screen_brightness` | $B3 | INIDISP value |
 | `wram_main_screen_layers`, `wram_sub_screen_layers` | $C0, $C1 | TM and TS |
 
-Note: the TASVideos list named $A8, $AA and $AC as pad 2. They are the high bytes of pad 1's 16-bit words, now `wram_pad1_held_hi`, `wram_pad1_prev_hi` and `wram_pad1_pressed_hi`. Pad 2 is `wram_pad2_held`, `wram_pad2_prev` and `wram_pad2_pressed` at $AD, $AF and $B1.
+$A8, $AA and $AC are the high bytes of pad 1's 16-bit words (`wram_pad1_held_hi`, `wram_pad1_prev_hi` and `wram_pad1_pressed_hi`), not pad 2 as the TASVideos list says. Pad 2 is `wram_pad2_held`, `wram_pad2_prev` and `wram_pad2_pressed` at $AD, $AF and $B1.
 
 ## Unreached
 
-$83C8-$83D8 writes $0100 to M7A and M7B and returns. Nothing traced calls it yet.
+$83C8-$83D8 writes $0100 to M7A and M7B and returns. Nothing traced calls it.
 
 ## Data bank
 
 Reset sets DB to $86 with `LDA #$86`, `PHA`, `PLB` at $00:801B. NMI and IRQ set DB to $80 with `PHK`, `PLB` and restore the old value on exit. The scheduler never changes DB, so task code runs with DB $86.
 
-The tracer records DB per instruction with bit 7 kept, so $86 means ROM bank $06. Consumers must mask it with `& 0x7F`.
+The tracer records DB per instruction with bit 7 kept, so $86 means ROM bank $06. Consumers must mask it with `& 0x7F`. How the tracer follows the bank is in [data_tables.md](data_tables.md).

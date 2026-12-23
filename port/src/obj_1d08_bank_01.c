@@ -196,7 +196,7 @@ void obj_1d08_03_sub_dispatch(MmxState *s) {
 void obj_1d08_03_set_bg2_parallax_x(MmxState *s) {
     mmx_wram_w8(s, WRAM_BG2_CAMERA_STATE, 0x0Eu);
     mmx_wram_w8(s, 0x1E9Au, 0x00u);
-    mmx_wram_w8(s, 0x1E88u, (uint8_t)(mmx_wram_r8(s, 0x1E88u) + 1u));
+    wram_inc8(s, 0x1E88u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
 }
 
@@ -339,7 +339,7 @@ void obj_1d08_04_param_check_item_0e(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x0Eu);
         uint8_t p = (y >= 6) ? (uint8_t)((uint8_t)y | 0x80u) : (uint8_t)y;
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), p);
@@ -356,7 +356,7 @@ void obj_1d08_04_param_check_item_0f(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x0Fu);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), (uint8_t)y);
     }
@@ -376,7 +376,7 @@ void obj_1d08_04_param_check_item_13(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x13u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), mmx_rom_r8(s, s->db, (uint16_t)(0xE467u + (uint16_t)y)));
     }
@@ -396,7 +396,7 @@ void obj_1d08_04_param_check_item_14(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x14u);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), mmx_rom_r8(s, s->db, (uint16_t)(0xE46Eu + (uint16_t)y)));
     }
@@ -499,7 +499,7 @@ static bool obj_1d08_test_near_80(MmxState *s) {
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     uint16_t dx = (ox >= px) ? (uint16_t)(ox - px) : (uint16_t)(px - ox);
     if (dx >= 0x0080u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+        set_a8(s, 0x01u);
         s->z = false;
         return false;
     }
@@ -507,7 +507,7 @@ static bool obj_1d08_test_near_80(MmxState *s) {
     uint16_t py = mmx_wram_r16(s, WRAM_PLAYER_Y_POS);
     uint16_t dy = (oy >= py) ? (uint16_t)(oy - py) : (uint16_t)(py - oy);
     if (dy >= 0x0080u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+        set_a8(s, 0x01u);
         s->z = false;
         return false;
     }
@@ -538,7 +538,7 @@ void obj_1d08_type_05(MmxState *s) {
                 mmx_wram_w16(s, (uint32_t)(slot + 0x37u), mmx_dp_r16(s, OBJ_X_POS));
                 mmx_wram_w16(s, (uint32_t)(slot + 0x39u), mmx_dp_r16(s, OBJ_Y_POS));
                 mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x10u);
-                mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+                wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
                 mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), mmx_dp_r8(s, OBJ_PARAM));
             }
             mmx_dp_w16(s, 0x0Eu, 0x01A4u);
@@ -575,7 +575,7 @@ void obj_1d08_type_06(MmxState *s) {
                 mmx_wram_w16(s, (uint32_t)(slot + OBJ_X_POS), sx);
                 mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), mmx_dp_r16(s, OBJ_Y_POS));
                 mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x07u);
-                mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+                wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
             }
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x78u);
         }
@@ -609,7 +609,7 @@ void obj_1d08_type_07(MmxState *s) {
                 uint8_t param = (uint8_t)(((side >> 2) & 0xFFu) ^ 0x40u);
                 mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), param);
                 mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x02u);
-                mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+                wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
             }
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x5Au);
         }
@@ -636,7 +636,7 @@ void obj_1d08_type_09(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+        wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x03u);
         prng_next(s);
         mmx_wram_w8(s, (uint32_t)(slot + OBJ_PARAM), (uint8_t)((s->a & 0x3Fu) + 0x10u));
@@ -662,7 +662,7 @@ void obj_1d08_type_09(MmxState *s) {
     uint8_t rem = (uint8_t)(mmx_dp_r8(s, OBJ_PARAM) - 1u);
     mmx_dp_w8(s, OBJ_PARAM, rem);
     if (rem == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x2Fu);
+        set_a8(s, 0x2Fu);
         apu_queue_sound_long(s);
         object_delete_keep_record(s);
         return;

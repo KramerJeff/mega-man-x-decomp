@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 void enemy_type_2c(MmxState *s) {
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | mmx_wram_r8(s, WRAM_GFX_SET_ATTR + 72u)));
@@ -30,7 +30,7 @@ void enemy_type_2c(MmxState *s) {
         }
     }
     if (dec_inv || mmx_dp_r8(s, 0x2Cu) != 0u) {
-        mmx_dp_w8(s, 0x2Cu, (uint8_t)(mmx_dp_r8(s, 0x2Cu) - 1u));
+        dp_dec8(s, 0x2Cu);
     }
 
     uint16_t hb = (uint16_t)((((uint16_t)(mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x7Fu)) << 2) + 0xCE83u);
@@ -45,8 +45,7 @@ void enemy_type_2c(MmxState *s) {
     if (mmx_dp_r8(s, 0x3Eu) == 0u && (mmx_dp_r8(s, 0x27u) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, 0x3Eu, 0x01u);
         mmx_dp_w8(s, OBJ_STATE, (uint8_t)(mmx_dp_r8(s, OBJ_STATE) + 4u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x21u);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x21u);
         mmx_dp_w8(s, 0x33u, 0xB4u);
     }
     mmx_dp_w16(s, OBJ_HITBOX, 0xCE79u);
@@ -55,7 +54,7 @@ void enemy_type_2c(MmxState *s) {
 void enemy_2c_state_init(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0u) {
         enemy_init_common(s);
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+        dp_set_bits(s, OBJ_ATTR, 0x40u);
         mmx_dp_w8(s, 0x3Eu, 0x00u);
         s->a = (uint16_t)(s->a & 0xFF00u);
         object_anim_start(s);
@@ -88,8 +87,7 @@ void enemy_2c_state_dig(MmxState *s) {
         mmx_dp_w8(s, OBJ_FRAME, f);
         enemy_2c_scan_dig_cells(s);
         if (mmx_dp_r8(s, OBJ_FRAME) == 0x03u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x42u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x42u);
         }
     }
     object_apply_speed_x(s);
@@ -167,7 +165,7 @@ void enemy_2c_scan_dig_cells(MmxState *s) {
                     mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)((cy << 4) + mmx_dp_r8(s, 0x36u)));
                     s->x = cell;
                     enemy_2c_mark_cell_solid(s);
-                    val = (uint8_t)(s->a & 0xFFu);
+                    val = get_a8(s);
                 }
                 if ((val & 0x01u) == 0u) {
                     enemy_2c_break_cell_tile(s);
@@ -175,7 +173,7 @@ void enemy_2c_scan_dig_cells(MmxState *s) {
             }
             mmx_dp_w8(s, 0x31u, (uint8_t)(cx - 1u));
         } while (mmx_dp_r8(s, 0x31u) != 0u);
-        mmx_dp_w8(s, 0x32u, (uint8_t)(mmx_dp_r8(s, 0x32u) - 1u));
+        dp_dec8(s, 0x32u);
     } while (mmx_dp_r8(s, 0x32u) != 0u);
 }
 
@@ -189,14 +187,14 @@ void enemy_2c_mark_center_cell(MmxState *s) {
     enemy_2c_mark_cell(s);
     enemy_2c_mark_cell(s);
     mmx_dp_w8(s, 0x31u, 0x02u);
-    mmx_dp_w8(s, 0x32u, (uint8_t)(mmx_dp_r8(s, 0x32u) + 1u));
+    dp_inc8(s, 0x32u);
     mmx_dp_w8(s, OBJ_PROBE_X, (uint8_t)(mmx_dp_r8(s, 0x35u) + 0x20u));
     mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)(mmx_dp_r8(s, OBJ_PROBE_Y) + 0x10u));
     enemy_2c_mark_cell(s);
     enemy_2c_mark_cell(s);
     enemy_2c_mark_cell(s);
     if (mmx_dp_r8(s, 0x3Du) != 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+        set_a8(s, 0x04u);
         s->x = 0x02u;
         s->y = 0x02u;
         camera_shake_y_start_at(s);
@@ -215,10 +213,10 @@ void enemy_2c_mark_cell(MmxState *s) {
         s->wram[0x1F1F8u + cell] |= 0x40u;
         s->wram[0x1F208u + cell] |= 0x40u;
         enemy_2c_spawn_rock_debris(s);
-        mmx_dp_w8(s, 0x3Du, (uint8_t)(mmx_dp_r8(s, 0x3Du) + 1u));
+        dp_inc8(s, 0x3Du);
     }
     mmx_dp_w8(s, OBJ_PROBE_X, (uint8_t)(mmx_dp_r8(s, OBJ_PROBE_X) + 0x10u));
-    mmx_dp_w8(s, 0x31u, (uint8_t)(mmx_dp_r8(s, 0x31u) + 1u));
+    dp_inc8(s, 0x31u);
 }
 
 void enemy_2c_break_cell_tile(MmxState *s) {
@@ -235,7 +233,7 @@ void enemy_2c_break_cell_tile(MmxState *s) {
         mmx_dp_w8(s, OBJ_PROBE_Y, base_y);
         s->x = (uint8_t)(cell - 1u);
         enemy_2c_mark_cell_solid(s);
-        v = (uint8_t)(s->a & 0xFFu);
+        v = get_a8(s);
     }
     mask = (uint8_t)((mask | (v & 0x01u)) << 1);
 
@@ -245,7 +243,7 @@ void enemy_2c_break_cell_tile(MmxState *s) {
         mmx_dp_w8(s, OBJ_PROBE_Y, base_y);
         s->x = (uint8_t)(cell + 1u);
         enemy_2c_mark_cell_solid(s);
-        v = (uint8_t)(s->a & 0xFFu);
+        v = get_a8(s);
     }
     mask = (uint8_t)((mask | (v & 0x01u)) << 1);
 
@@ -255,7 +253,7 @@ void enemy_2c_break_cell_tile(MmxState *s) {
         mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)(base_y - 0x10u));
         s->x = (uint8_t)(cell - 8u);
         enemy_2c_mark_cell_solid(s);
-        v = (uint8_t)(s->a & 0xFFu);
+        v = get_a8(s);
     }
     mask = (uint8_t)((mask | (v & 0x01u)) << 1);
 
@@ -265,7 +263,7 @@ void enemy_2c_break_cell_tile(MmxState *s) {
         mmx_dp_w8(s, OBJ_PROBE_Y, (uint8_t)(base_y + 0x10u));
         s->x = (uint8_t)(cell + 8u);
         enemy_2c_mark_cell_solid(s);
-        v = (uint8_t)(s->a & 0xFFu);
+        v = get_a8(s);
     }
     mask |= (uint8_t)(v & 0x01u);
     mmx_dp_w8(s, 0x34u, mask);
@@ -308,7 +306,7 @@ void enemy_2c_spawn_rock_debris(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x11u, mmx_dp_r8(s, OBJ_ATTR));
         mmx_wram_w8(s, slot + 0x18u, mmx_dp_r8(s, OBJ_TILE_BASE));
         mmx_wram_w8(s, slot + 0x0Au, 0x23u);

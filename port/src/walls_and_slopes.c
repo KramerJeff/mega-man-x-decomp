@@ -126,7 +126,7 @@ void object_floor_slope_class(MmxState *s) {
 void object_floor_slope_index(MmxState *s) {
     uint16_t xspd = mmx_dp_r16(s, OBJ_X_SPEED);
     object_floor_slope_class(s);
-    uint8_t cls = (uint8_t)(s->a & 0xFFu);
+    uint8_t cls = get_a8(s);
     if (xspd != 0u) {
         if (cls == 4u) {
             if (xspd & 0x8000u) {

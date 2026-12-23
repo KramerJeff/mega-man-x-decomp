@@ -110,7 +110,7 @@ void text_box_op_end(MmxState *s) {
 
 void text_box_op_skip_cols(MmxState *s) {
     uint8_t count = text_box_read_byte(s);
-    mmx_dp_w16(s, TEXT_COLUMN, (uint16_t)(mmx_dp_r16(s, TEXT_COLUMN) + count));
+    dp_add16(s, TEXT_COLUMN, count);
 }
 
 static void draw_two_tiles(MmxState *s, uint8_t top) {
@@ -118,7 +118,7 @@ static void draw_two_tiles(MmxState *s, uint8_t top) {
     uint32_t entry = WRAM_VRAM_INLINE_QUEUE + mmx_dp_r8(s, WRAM_VRAM_INLINE_QUEUE_SIZE);
     uint16_t address = bg3_address(print_position(s));
     uint8_t attr = mmx_dp_r8(s, TEXT_ATTR);
-    mmx_dp_w16(s, TEXT_COLUMN, (uint16_t)(mmx_dp_r16(s, TEXT_COLUMN) + 1u));
+    dp_add16(s, TEXT_COLUMN, 1u);
     mmx_wram_w8(s, entry, 0x81u);
     mmx_wram_w16(s, entry + 1u, address);
     mmx_wram_w8(s, entry + 3u, 0x02u);
@@ -217,7 +217,7 @@ static void play_text_sound(MmxState *s) {
         prng_next(s);
         s->a = (uint16_t)((s->a & 0xFF00u) | ((s->a & 0x03u) + 0x81u));
     } else {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Bu);
+        set_a8(s, 0x0Bu);
     }
     apu_queue_sound(s);
     s->y = saved_y;
@@ -225,7 +225,7 @@ static void play_text_sound(MmxState *s) {
 
 static void print_char(MmxState *s, uint8_t tile) {
     queue_tile(s, tile, mmx_dp_r8(s, TEXT_ATTR));
-    mmx_dp_w16(s, TEXT_COLUMN, (uint16_t)(mmx_dp_r16(s, TEXT_COLUMN) + 1u));
+    dp_add16(s, TEXT_COLUMN, 1u);
     uint8_t size = mmx_dp_r8(s, WRAM_VRAM_INLINE_QUEUE_SIZE);
     if (mmx_wram_r8(s, TEXT_CURSOR) != 0u && mmx_wram_r8(s, WRAM_VRAM_INLINE_QUEUE - 2u + size) != SPACE_TILE) {
         queue_tile(s, CURSOR_TILE, mmx_dp_r8(s, TEXT_ATTR));
@@ -267,7 +267,7 @@ void text_box_task(MmxState *s) {
     s->x8 = true;
     vram_dma_load_wait(s);
     task_yield(s);
-    mmx_dp_w8(s, WRAM_MAIN_SCREEN_LAYERS, (uint8_t)(mmx_dp_r8(s, WRAM_MAIN_SCREEN_LAYERS) | 0x04u));
+    dp_set_bits(s, WRAM_MAIN_SCREEN_LAYERS, 0x04u);
     uint8_t message = (uint8_t)(mmx_wram_r8(s, TEXT_MESSAGE) & 0x3Fu);
     mmx_dp_w16(s, TEXT_SCRIPT, mmx_rom_r16(s, 0x84u, (uint16_t)(0xC890u + message * 2u)));
     mmx_dp_w16(s, TEXT_COLUMN, 0u);

@@ -3,7 +3,7 @@ import os
 import re
 import sys
 
-from tools.rom import canonical, is_rom_address
+from tools.rom import ROOT, canonical, fmt_addr, is_rom_address
 from tools.structs import UPPER_SNAKE, load_project_structs
 from tools.symbols import LABEL, SymbolError, load_symbols
 
@@ -95,7 +95,7 @@ def rename(pairs, root, dry_run=False):
         if text and not text.endswith("\n"):
             text += ending
         for old, addr in additions.items():
-            text += f"{mapping[old]} = ${addr >> 16:02X}:{addr & 0xFFFF:04X}{ending}"
+            text += f"{mapping[old]} = {fmt_addr(addr)}{ending}"
         new_texts[path] = text
     word = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(o) for o in mapping) + r")(?![A-Za-z0-9_])")
     fields = {o: n for o, n in mapping.items() if o in _field_owners(structs)}
@@ -151,7 +151,7 @@ def main(argv):
     if not pairs:
         print("usage: python -m tools.rename_symbols old=new [old=new ...] [--dry-run]")
         return 2
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     try:
         changed = rename(pairs, root, dry_run)
     except SymbolError as error:

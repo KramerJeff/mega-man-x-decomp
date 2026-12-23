@@ -102,7 +102,7 @@ void object_platform_collide_player(MmxState *s) {
 void prng_step_signed_count(MmxState *s) {
     uint16_t saved_dp = s->dp;
     s->dp = 0x0000u;
-    uint8_t v = (uint8_t)(s->a & 0xFFu);
+    uint8_t v = get_a8(s);
     uint8_t mask = (uint8_t)(s->y & 0xFFu);
     mmx_dp_w8(s, WRAM_SCRATCH, v);
     mmx_dp_w8(s, WRAM_SCRATCH + 2u, mask);
@@ -112,7 +112,7 @@ void prng_step_signed_count(MmxState *s) {
         mmx_dp_w8(s, WRAM_SCRATCH, v);
     } else {
         prng_next(s);
-        if (((uint8_t)(s->a & 0xFFu) & mask) != 0u) {
+        if ((get_a8(s) & mask) != 0u) {
             if ((v & 0x80u) != 0u) {
                 v = 0u;
             }
@@ -136,7 +136,7 @@ void prng_step_signed_count(MmxState *s) {
     }
 
     s->dp = saved_dp;
-    s->a = (uint16_t)((s->a & 0xFF00u) | mmx_wram_r8(s, WRAM_SCRATCH));
+    set_a8(s, mmx_wram_r8(s, WRAM_SCRATCH));
 }
 
 void item_table_collect_pickups(MmxState *s) {
@@ -182,7 +182,7 @@ void arc_solver_flight_time(MmxState *s) {
             break;
         }
         acc = (uint16_t)next_acc;
-        mmx_dp_w16(s, 0x14u, (uint16_t)(mmx_dp_r16(s, 0x14u) + 1u));
+        dp_add16(s, 0x14u, 1u);
         if (dy_neg != 0u) {
             uint16_t nv = (uint16_t)(vy + 0x0040u);
             if (nv >= 0x2000u) {
@@ -192,7 +192,7 @@ void arc_solver_flight_time(MmxState *s) {
             mmx_dp_w16(s, 0x16u, vy);
         } else {
             if (vy < 0x0040u) {
-                mmx_dp_w16(s, 0x1Au, (uint16_t)(mmx_dp_r16(s, 0x1Au) + 1u));
+                dp_add16(s, 0x1Au, 1u);
                 break;
             }
             vy = (uint16_t)(vy - 0x0040u);
@@ -232,7 +232,7 @@ void object_solve_arc_speed(MmxState *s) {
 
     uint16_t dx = (uint16_t)(mmx_dp_r16(s, WRAM_SCRATCH) - mmx_dp_r16(s, WRAM_SCRATCH + 4u));
     if ((dx & 0x8000u) != 0u) {
-        mmx_dp_w16(s, 0x12u, (uint16_t)(mmx_dp_r16(s, 0x12u) + 1u));
+        dp_add16(s, 0x12u, 1u);
         dx = (uint16_t)(0u - dx);
     }
     mmx_dp_w16(s, WRAM_SCRATCH + 10u, dx);
@@ -242,7 +242,7 @@ void object_solve_arc_speed(MmxState *s) {
         dy = 0x00FFu;
     }
     if ((dy & 0x8000u) != 0u) {
-        mmx_dp_w16(s, 0x13u, (uint16_t)(mmx_dp_r16(s, 0x13u) + 1u));
+        dp_add16(s, 0x13u, 1u);
         dy = (uint16_t)(0u - dy);
     }
     mmx_dp_w16(s, WRAM_SCRATCH + 12u, dy);

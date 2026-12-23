@@ -557,7 +557,7 @@ void tile_patch_flush_run(MmxState *s) {
 void tile_patch_apply_at(MmxState *s) {
     uint16_t saved_dp = s->dp;
     uint8_t saved_db = s->db;
-    uint8_t idx = (uint8_t)(s->a & 0xFFu);
+    uint8_t idx = get_a8(s);
     uint8_t carry = (uint8_t)((idx & 0x80u) != 0u ? 1u : 0u);
     uint8_t y0 = (uint8_t)(idx << 1);
     s->db = 0x84u;
@@ -615,7 +615,7 @@ void tile_patch_apply_at(MmxState *s) {
                 tile_patch_track_visible(s);
                 mmx_dp_w16(s, 0x24u, (uint16_t)(p24 + 2u));
                 uint8_t coff = (uint8_t)mmx_wram_r16(s, WRAM_BG_DRAW_PREV_Y);
-                mmx_dp_w16(s, coff, (uint16_t)(mmx_dp_r16(s, coff) + 0x0010u));
+                dp_add16(s, coff, 0x0010u);
                 uint16_t rem = (uint16_t)(mmx_dp_r16(s, WRAM_SCRATCH + 10u) - 1u);
                 mmx_dp_w16(s, WRAM_SCRATCH + 10u, rem);
                 if (rem == 0u) {

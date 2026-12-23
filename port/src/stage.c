@@ -140,7 +140,7 @@ void stage_objects_spawn_column(MmxState *s) {
                             mmx_wram_w8(s, slot + 0x0Bu, mmx_rom_r8(s, 0x85u, (uint16_t)(rom_ptr + 4u)));
                             mmx_wram_w8(s, slot + 0x05u, mmx_rom_r8(s, 0x85u, (uint16_t)(rom_ptr + 5u)));
                             mmx_wram_w8(s, slot + 0x06u, (uint8_t)(mmx_rom_r8(s, 0x85u, (uint16_t)(rom_ptr + 6u)) & 0x1Fu));
-                            mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+                            wram_inc8(s, slot + 0x00u);
                             mmx_wram_w16(s, slot + 0x0Cu, rec);
                         }
                     }
@@ -198,7 +198,7 @@ void stage_objects_spawn_scroll(MmxState *s) {
         mmx_dp_w16(s, WRAM_SCRATCH + 6u, 0x000Au);
         do {
             stage_objects_spawn_column(s);
-            mmx_dp_w16(s, WRAM_SCRATCH, (uint16_t)(mmx_dp_r16(s, WRAM_SCRATCH) + 0x0020u));
+            dp_add16(s, WRAM_SCRATCH, 0x0020u);
             mmx_dp_w16(s, WRAM_SCRATCH + 6u, (uint16_t)(mmx_dp_r16(s, WRAM_SCRATCH + 6u) - 1u));
         } while (mmx_dp_r16(s, WRAM_SCRATCH + 6u) != 0u);
     }
@@ -365,7 +365,7 @@ void stage_layout_load(MmxState *s) {
     stage_layout_apply_boss_changes(s);
 
     idx = (uint16_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) * 3u);
-    mmx_dp_w16(s, 0xD7u, (uint16_t)(mmx_dp_r16(s, 0xD7u) + 2u));
+    dp_add16(s, 0xD7u, 2u);
     mmx_dp_w16(s, 0x10u, mmx_rom_r16(s, 0x86u, (uint16_t)(0x8F4Fu + idx)));
     mmx_dp_w16(s, 0x12u, mmx_rom_r16(s, 0x86u, (uint16_t)(0x8F51u + idx)));
     mmx_dp_w16(s, 0x18u, mmx_rom_r16(s, 0x86u, (uint16_t)(0x8FBEu + idx)));

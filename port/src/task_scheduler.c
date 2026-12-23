@@ -85,7 +85,7 @@ void task_scheduler(MmxState *s) {
                 return;
             }
         }
-        mmx_wram_w8(s, WRAM_FRAME_COUNTER_LOADING, (uint8_t)(mmx_wram_r8(s, WRAM_FRAME_COUNTER_LOADING) + 1u));
+        wram_inc8(s, WRAM_FRAME_COUNTER_LOADING);
         if (run_frame_tasks(s)) {
             mmx_wram_w8(s, WRAM_GAME_RUN_FLAG, 0u);
             run_background_task(s);
@@ -120,7 +120,7 @@ void task_yield(MmxState *s) {
 }
 
 void task_sleep(MmxState *s) {
-    pause_task(s, (uint8_t)(s->a & 0xFFu), false);
+    pause_task(s, get_a8(s), false);
 }
 
 void task_yield_if_frame_over(MmxState *s) {

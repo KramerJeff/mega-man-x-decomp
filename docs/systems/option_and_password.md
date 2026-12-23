@@ -1,6 +1,6 @@
 # Option mode and password screens
 
-Both run from the title menu (`game_modes.md`). Each has its own loop that points D at $1E48 and jumps on +$01; +$00 non-zero keeps the loop going. The code is in `engine/option_mode.asm` ($EA07-$EE84) and `engine/password.asm` ($EE85-$F31F).
+The option screen and the two password screens (entry and display). Both kinds run from the title menu ([game_modes.md](game_modes.md)). Each has its own loop that points D at $1E48 and jumps on +$01; +$00 non-zero keeps the loop going. The code is in `engine/option_mode.asm` ($00:EA07-$00:EE84), `engine/password.asm` ($00:EE85-$00:F31F) and, for the digit and cursor objects, `asm/objects/password.asm` (bank $07).
 
 ## Option mode (`option_mode_screen`, $EA07)
 
@@ -19,7 +19,7 @@ The screen shows the six button assignments, a music test and a sound test. All 
 | `option_draw_sound_test` | $EDF1 | Draws `wram_sound_test` ($7E:FFC9) the same way at $0AF3. |
 | `option_mode_repeat_up_down` / `option_mode_repeat_idle` / `option_mode_repeat_hold` | $EE33 / $EE3F / $EE52 | Two-state auto-repeat helper in `$7E:FF84`/`$7E:FF85` for holding up or down to step `$7E:FF80`. |
 
-The music test number runs 0-$20 and plays song number + $10; the sound test runs 0-$A2. Both live next to the button configuration, so they keep their values across the attract loop. `wram_demo_index` ($7E:FFC7, which demo plays next, `game_modes.md`) is in the same block.
+The music test and sound test numbers live next to the button configuration, so they keep their values across the attract loop. `wram_demo_index` ($7E:FFC7, which demo plays next, [game_modes.md](game_modes.md)) is in the same block.
 
 ## Password entry (`password_entry_screen`, $EE85)
 
@@ -37,7 +37,7 @@ The music test number runs 0-$20 and plays song number + $10; the sound test run
 
 The password is 12 digits. Each digit holds 3 bits, and `data_06BD24` says which bit positions they take; the decoder checks a parity bit per byte and a checksum nibble before it accepts the password.
 
-### Password encoding and worked example (Wave 21)
+### Password encoding
 
 `password_encode` ($00:F090) packs five bytes (`b0..b4` at `+$18..+$1C`):
 - `b0` = `wram_upgrade_flags` (bits 0-3 armor parts, bits 4-7 sub-tank flags).
@@ -50,7 +50,9 @@ It then forms `mask = (b3 & $F0) | ((b3 & $F0) >> 4)` and XORs `b0`, `b1`, `b2` 
 
 `password_decode` ($00:F18C) reverses this: `password_digits_to_codes` ($00:F2E9) inverts `data_06BD6F`, `password_unpack_digit` ($00:F2CA) distributes the 3 bits per digit back into `+$24..+$28`, `b0..b2` are unmasked with `mask`, and the decoder checks `(b3 & $10) != 0` (or `b0==b1==b2==0`), the 4-bit XOR checksum `b4`, and the three parity bits via `password_parity_check`. On success it populates `wram_upgrade_flags`, `wram_sub_tanks`, `wram_heart_tank_flags`, `wram_max_health` (`$10 + 2 * popcount(b1)`), `wram_weapon_energy` (`$40` for each set bit of `b2`, plus `$1F7C = $40` when `b2 == $FF`), `wram_capsule_visit_count` (kept only when the secret pad chord `$0470` is held), `wram_intro_stage_done`, and `wram_lives = 2`.
 
-Worked example (traced against ROM tables `data_06BD24` and `data_06BD6F`):
+### Worked example
+
+Traced through `data_06BD24` and `data_06BD6F`:
 - Input RAM: `wram_upgrade_flags = $12` (dash boots + 1 sub tank), `wram_heart_tank_flags = $03` (2 heart tanks), beaten bosses `b2 = $81` (2 bosses), `wram_capsule_visit_count = 0`, `wram_intro_stage_done = 1`, `prng & $E0 = $40`.
 - Parity & checksum: `popcount($12)=2 -> 0`, `popcount($03)=2 -> 0`, `popcount($81)=2 -> 0`, so `b3 = $50`. `x = $12 ^ $03 ^ $81 ^ $50 = $C0`, so `b4 = ($C ^ $0) = $0C`.
 - Masking: `mask = $55`; masked bytes are `($47, $56, $D4, $50, $0C)`.
@@ -71,7 +73,7 @@ Worked example (traced against ROM tables `data_06BD24` and `data_06BD6F`):
 
 ## Password screen objects (bank $07)
 
-Both screens draw their digits and cursor as objects, with code at the start of bank $07 (`asm/objects/password.asm`, named in wave 18). The entry and display loops call these each frame.
+Both screens draw their digits and cursor as objects, with code at the start of bank $07 (`asm/objects/password.asm`). The entry and display loops call these each frame.
 
 | Routine | Address | What it does |
 | --- | --- | --- |
@@ -80,9 +82,5 @@ Both screens draw their digits and cursor as objects, with code at the start of 
 | `password_cursor_update` | $07:807E | With D = $0E68: the cursor object. Reads the row in `$1E4F` and the column in `$1E4C`; rows 0-2 use animation 9 and the digit grid positions, row 3 and up animation 8 and a lower position. |
 | `password_cursor_move` | $07:8118 | Moves the cursor bytes +$07 (up and down) and +$04 (left and right) by one from the newly pressed d-pad bits of `wram_pad1_pressed_hi`. Called only by the entry screen. |
 | `password_items_update_all` | $07:813B | Runs `password_item_update` for the 12 48-byte slots from $1628 (Y = 11 down to 0). |
-| `password_item_update` | $07:815C | An animated object at each digit position: state 0 places it and gives it a random flip; state 2 waits until the cursor is on it (or a rare random moment) and starts animation 1; the later states play animations 2 and 3 while the cursor stays and animation 0 when it leaves. |
+| `password_item_update` | $07:815C | An animated object at each digit position: state 0 places it and gives it a random flip; state 2 waits until the cursor is on it (or a rare random moment) and starts animation 1; the later states play animations 2 and 3 while the cursor stays and animation 0 when it leaves. States: `password_item_state_init` ($07:8170), `password_item_state_idle` ($07:81C1), `password_item_state_pop_up` ($07:81E1), `password_item_state_selected` ($07:8204), `password_item_state_pop_down` ($07:8218). |
 | `password_item_test_cursor` | $07:822B | Z set when the cursor cell (`$1E4F` × 4 + `$1E4C`) is this object's number in +$0B. |
-
-## Password item states named in Wave 30
-
-- `password_item_update`: `password_item_state_init` ($07:8170), `password_item_state_idle` ($07:81C1), `password_item_state_pop_up` ($07:81E1), `password_item_state_selected` ($07:8204), `password_item_state_pop_down` ($07:8218).

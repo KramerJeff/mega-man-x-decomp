@@ -1,6 +1,7 @@
 from bisect import bisect_left, bisect_right
 import os
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from tools.emit_data import (
     ABSOLUTE_DATA_MODES,
@@ -16,7 +17,7 @@ from tools.emit_data import (
 from tools.hardware import HARDWARE
 from tools.layout import split_bank, write_lines
 from tools.emit_spc import BIAS_DEFINE, TABLE_SYMBOL, bias_overrides, check_payload_alignment, plan_layouts, plan_spc, plan_uploads
-from tools.rom import canonical, pc_or_none, snes_to_pc
+from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
 from tools.symbols import is_ram_address
 
 METASPRITE_BANKS = range(0x0D, 0x12)
@@ -83,7 +84,6 @@ class Emitted(list):
     raw_table_words = 0
     tables_written = 0
     tables_skipped = 0
-    table_entries_labelled = 0
     code_pointers_labelled = 0
     code_pointer_halves_labelled = 0
     data_pointer_immediates = 0
@@ -92,11 +92,7 @@ class Emitted(list):
     offset_words = 0
     raw_data_refs = 0
     raw_indirect = 0
-    indirect_labelled = 0
-    data_refs_absolute = 0
-    data_refs_long = 0
     data_labels = 0
-    data_refs_code_offset = 0
     raw_data_ref_sites = ()
     yield_dependent_refs = 0
     yield_dependent_ref_banks = {}
@@ -123,7 +119,6 @@ class Emitted(list):
     spc_upload_entries_typed = 0
     spc_upload_entries_numeric = 0
     spc_headers_typed = 0
-    vectors_labelled = 0
     mark_error = None
     mark = None
     mark_data = False
@@ -141,7 +136,6 @@ DIRECT_MODES = (
     "direct_indirect_long_y",
 )
 OPERAND_MODES = ("absolute", "absolute_x", "absolute_y", "long", "long_x")
-LONG_MODES = ("long", "long_x")
 INDEXED_ABSOLUTE = ("absolute_x", "absolute_y")
 PUSH_EFFECTIVE_ADDRESS = 0xF4
 SYSTEM_BANKS = tuple(range(0x00, 0x40)) + tuple(range(0x80, 0xC0))
@@ -167,7 +161,7 @@ class RamNames:
 
 
 def ram_address(addr, db, mode):
-    if mode in LONG_MODES:
+    if mode in LONG_DATA_MODES:
         return addr if is_ram_address(addr) else None
     if mode not in OPERAND_MODES:
         return None
@@ -254,7 +248,7 @@ def direct_operand(ram, structs, offset, d, mode, regs=None):
 
 
 def hardware_operand(addr, db, mode):
-    if mode in LONG_MODES:
+    if mode in LONG_DATA_MODES:
         bank, offset = addr >> 16, addr & 0xFFFF
         if bank not in SYSTEM_BANKS:
             return None
@@ -531,6 +525,12 @@ class BankContext:
     mark: tuple = None
     operands: dict = field(default_factory=dict)
 
+    @cached_property
+    def data_points(self):
+        mark_at = self.mark[0] if self.mark else None
+        points = set(self.table_lines) | set(self.data_names) | set(self.asset_at) | set(self.spc_at) | {mark_at}
+        return sorted(a for a in points if a is not None)
+
 
 def _render_bank(ctx, bank):
     rom = ctx.rom
@@ -542,7 +542,7 @@ def _render_bank(ctx, bank):
     spc_at = ctx.spc_at
 
     mark_at = ctx.mark[0] if ctx.mark else None
-    all_points = sorted(a for a in set(table_lines) | set(data_names) | set(asset_at) | set(spc_at) | {mark_at} if a is not None)
+    all_points = ctx.data_points
 
     def data_lines(start_addr, end_addr):
         cursor = start_addr
@@ -621,10 +621,6 @@ def _check_assets(assets, placed, names, data_names, table_lines, symbols):
             raise ValueError(f"asset {asset.name}: table entry at ${best[1]:06X} inside it")
 
 
-def _address(addr):
-    return f"${addr >> 16:02X}:{addr & 0xFFFF:04X}"
-
-
 @dataclass
 class MarkContext:
     asset_names: frozenset
@@ -653,7 +649,7 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
     if at in placed.starts:
         return None
     if at in placed.covered:
-        return f"inside instruction at {_address(placed.covered[at])}"
+        return f"inside instruction at {fmt_addr(placed.covered[at])}"
     for head, tail, label in upload_chains:
         if head < snes_to_pc(at) < tail:
             return f"inside spc upload chain {label}"
@@ -669,13 +665,13 @@ def _mark_error(at, upload_chains, placed, tables, names, data_names, table_line
             return f"inside bank-crossing asset {asset.name[:-2]}"
     for start, (low, high) in context.spans.items():
         if low < at < high:
-            return f"inside table {data_names.get(start) or names.get(start) or _address(start)}"
+            return f"inside table {data_names.get(start) or names.get(start) or fmt_addr(start)}"
     for entry_at, (size, _) in table_lines.items():
         if entry_at < at < entry_at + size:
-            return f"inside table entry at {_address(entry_at)}"
+            return f"inside table entry at {fmt_addr(entry_at)}"
     for start, (lines, end) in spc_at.items():
         if start < at < end:
-            return f"inside spc upload data at {_address(start)}"
+            return f"inside spc upload data at {fmt_addr(start)}"
     if at >> 16 in METASPRITE_BANKS:
         return _frame_error(at, rom, data_names, context)
     return None
@@ -688,7 +684,7 @@ def _frame_error(at, rom, data_names, context):
     cut = bisect_left(frames, at)
     if not cut or at >= frames[-1] + 1 + 4 * rom[snes_to_pc(frames[-1])]:
         return None
-    return f"inside metasprite frame at {_address(frames[cut - 1])}"
+    return f"inside metasprite frame at {fmt_addr(frames[cut - 1])}"
 
 
 def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
@@ -728,7 +724,7 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
         db = cm.strict_db(addr)
         if db is None:
             db = cm.label_db(addr)
-        from_keep = instr.mode not in LONG_MODES and cm.strict_db(addr) is None and addr in cm.keep_data_bank
+        from_keep = instr.mode not in LONG_DATA_MODES and cm.strict_db(addr) is None and addr in cm.keep_data_bank
         if instr.mode in INDEXED_ABSOLUTE and instr.operand < 0x0100 and db is not None and (db in SYSTEM_BANKS or db == 0x7E):
             found = index_operand(structs, instr.operand, cm.index_regs.get(addr), instr.mode)
             if found is not None:
@@ -758,6 +754,23 @@ def _plan_operands(cm, symbols, structs, placed, data_plan, overrides, written):
             written.hardware_operands_yield += from_keep
         operands[addr] = text
     return operands, ram_defs, hardware_defs, struct_defs
+
+
+@dataclass
+class Plan:
+    written: Emitted
+    placed: Placed
+    names: dict
+    pointer_sites: dict
+    table_lines: dict
+    data_names: dict
+    data_plan: dict
+    asset_at: dict
+    spc_at: dict
+    overrides: dict
+    upload_table: object
+    tables: object
+    drivers: object
 
 
 def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
@@ -814,7 +827,6 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
         if isinstance(use, DataUse):
             continue
         if target in names:
-            written.table_entries_labelled += 1
             table_lines[at] = (sz, _entry_line(use.long, names[target], target, mirror, use.table >> 16))
         else:
             written.raw_table_words += 1
@@ -823,7 +835,6 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
             table_lines[at] = (sz, f"{'dl' if use.long else 'dw'} ${raw:0{2 * sz}X}")
     for at, target in vectors.items():
         table_lines[at] = (2, f"dw {names[target]}")
-    written.vectors_labelled = len(vectors)
     offset_labels = {a for pair in cm.offset_words.values() for a in pair}
     data_targets = data_targets | data_table_targets | data_table_starts | pointer_labels | offset_labels
     data_targets = {a - 1 if a - 1 in cm.offset_words else a for a in data_targets}
@@ -835,7 +846,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
             table_lines[at] = (sz, _entry_line(use.long, _data_text(data_names, cm.offset_words, target), target, mirror, use.table >> 16))
     for at, (target, origin) in cm.offset_words.items():
         if at in table_lines or at + 1 in table_lines or at in placed.covered or at + 1 in placed.covered:
-            raise ValueError(f"offset word at {_address(at)} overlaps a table or code")
+            raise ValueError(f"offset word at {fmt_addr(at)} overlaps a table or code")
         text = f"{_data_text(data_names, cm.offset_words, target)}-{data_names[origin]}"
         table_lines[at] = (2, f"dw {text}" if target >= origin else f"dw ({text})&$FFFF")
     written.offset_words = len(cm.offset_words)
@@ -890,7 +901,7 @@ def _plan(rom, cm, symbols, assets, spc_blocks, mark, structs=None):
     written.ram_defs = ram_defs
     written.hardware_defs = hardware_defs
     written.struct_defs = struct_defs
-    return written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, tables, drivers
+    return Plan(written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, tables, drivers)
 
 
 def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m", structs=None):
@@ -899,9 +910,10 @@ def plan_mark(rom, cm, symbols, assets, spc_blocks, at, label="m", structs=None)
 
 def mark_checker(rom, cm, symbols, assets, spc_blocks, structs=None):
     plan = _plan(rom, cm, symbols, assets, spc_blocks, None, structs)
-    written, placed, names, _, table_lines, data_names, _, _, spc_at, _, _, tables, drivers = plan
-    context = _mark_context(tables, data_names, table_lines, assets)
-    return lambda at: _mark_error(at, written.upload_chains, placed, tables, names, data_names, table_lines, assets, drivers, spc_at, rom, context)
+    context = _mark_context(plan.tables, plan.data_names, plan.table_lines, assets)
+    return lambda at: _mark_error(
+        at, plan.written.upload_chains, plan.placed, plan.tables, plan.names, plan.data_names, plan.table_lines, assets, plan.drivers, plan.spc_at, rom, context
+    )
 
 
 def mark_problem(rom, cm, symbols, assets, spc_blocks, at, structs=None):
@@ -932,7 +944,10 @@ def emit(rom, cm, symbols, out_dir, assets=(), spc_blocks=(), mark=None, plan=No
     out_dir = str(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     banks = len(rom) // 0x8000
-    written, placed, names, pointer_sites, table_lines, data_names, data_plan, asset_at, spc_at, overrides, upload_table, _, _ = plan or _plan(rom, cm, symbols, assets, spc_blocks, mark, structs)
+    plan = plan or _plan(rom, cm, symbols, assets, spc_blocks, mark, structs)
+    written, placed, names, pointer_sites, table_lines = plan.written, plan.placed, plan.names, plan.pointer_sites, plan.table_lines
+    data_names, data_plan, asset_at, spc_at = plan.data_names, plan.data_plan, plan.asset_at, plan.spc_at
+    overrides, upload_table = plan.overrides, plan.upload_table
     mark = written.mark
     data_refs = {}
     for addr, (target, offset_from, mirror) in data_plan.items():

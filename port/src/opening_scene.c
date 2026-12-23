@@ -10,13 +10,9 @@ static bool text_reached(const MmxState *s, uint8_t cue) {
     return mmx_wram_r8(s, TEXT_CUE) == cue;
 }
 
-static void next_step(MmxState *s, uint8_t step) {
-    mmx_dp_w8(s, SCENE_STEP, step);
-}
-
 static void step_with_beep(MmxState *s, uint8_t cue, uint8_t step) {
     if (text_reached(s, cue)) {
-        next_step(s, step);
+        scene_next_step(s, step);
         scene_sound(s, 0x89u);
     }
 }
@@ -38,7 +34,7 @@ static void spawn_window_object(MmxState *s) {
 }
 
 void opening_sub_start_text_8f(MmxState *s) {
-    next_step(s, 0x16u);
+    scene_next_step(s, 0x16u);
     scene_text(s, 0x8Fu);
     spawn_window_object(s);
 }
@@ -58,19 +54,19 @@ void opening_sub_wait_step_4(MmxState *s) {
 void opening_sub_wait_step_5(MmxState *s) {
     if (text_reached(s, 0x05u)) {
         fade_out_on_page_zero(s);
-        next_step(s, 0x10u);
+        scene_next_step(s, 0x10u);
         scene_set_bits(s, WRAM_VRAM_CLEAR_MASK, 0x04u);
     }
 }
 
 void opening_sub_show_screen(MmxState *s) {
-    next_step(s, 0x02u);
+    scene_next_step(s, 0x02u);
     mmx_wram_w8(s, WRAM_SCREEN_BRIGHTNESS, 0x0Fu);
 }
 
 void opening_sub_wait_step_6(MmxState *s) {
     if (text_reached(s, 0x06u)) {
-        next_step(s, 0x04u);
+        scene_next_step(s, 0x04u);
         scene_set_bits(s, WRAM_MAIN_SCREEN_LAYERS, 0x01u);
         mmx_dp_w8(s, PALETTE_TIMER, 0x1Eu);
         mmx_dp_w8(s, PALETTE_STEP, 0x00u);
@@ -87,7 +83,7 @@ void opening_sub_cycle_palettes(MmxState *s) {
     step = (uint8_t)(step + 2u);
     mmx_dp_w8(s, PALETTE_STEP, step);
     if (step >= 0x08u) {
-        next_step(s, 0x06u);
+        scene_next_step(s, 0x06u);
     }
 }
 
@@ -100,7 +96,7 @@ void opening_sub_pan_camera(MmxState *s) {
     uint16_t x = (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_X) - 8u);
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_X, x);
     if (x == 0x0080u) {
-        next_step(s, 0x08u);
+        scene_next_step(s, 0x08u);
     }
 }
 
@@ -108,7 +104,7 @@ void opening_sub_flash_screen(MmxState *s) {
     if (!text_reached(s, 0x0Cu)) {
         return;
     }
-    next_step(s, 0x0Au);
+    scene_next_step(s, 0x0Au);
     mmx_wram_w16(s, WRAM_BG3_VSCROLL, 0x0000u);
     scene_color_math(s, 0x00u, 0x84u);
     scene_color(s, 0x1Fu);
@@ -123,7 +119,7 @@ void opening_sub_fade_coldata(MmxState *s) {
         mmx_wram_w8(s, colors[i], (uint8_t)(mmx_wram_r8(s, colors[i]) - 1u));
     }
     if (mmx_wram_r8(s, WRAM_COLDATA_BLUE) == 0u) {
-        next_step(s, 0x0Cu);
+        scene_next_step(s, 0x0Cu);
     }
 }
 
@@ -137,7 +133,7 @@ void opening_sub_load_room_24(MmxState *s) {
         return;
     }
     fade_out_on_page_zero(s);
-    next_step(s, 0x12u);
+    scene_next_step(s, 0x12u);
     s->dp = 0x0000u;
     scene_palette(s, 0x007Cu);
     scene_graphics_and_yield(s, 0x68u);
@@ -151,7 +147,7 @@ void opening_sub_load_room_24(MmxState *s) {
 }
 
 void opening_sub_start_text_90(MmxState *s) {
-    next_step(s, 0x14u);
+    scene_next_step(s, 0x14u);
     mmx_wram_w8(s, WRAM_SCREEN_BRIGHTNESS, 0x0Fu);
     scene_color_math(s, 0x02u, 0x20u);
     scene_color(s, 0x00u);

@@ -571,8 +571,8 @@ def test_bank_with_yield_dependent_refs_is_refused(tmp_path, monkeypatch):
 
     def plan_with_yield_refs(*args, **kwargs):
         plan = real_plan(*args, **kwargs)
-        plan[0].yield_dependent_ref_banks = {1: 3}
-        plan[0].yield_unverified_ref_banks = {1: 3}
+        plan.written.yield_dependent_ref_banks = {1: 3}
+        plan.written.yield_unverified_ref_banks = {1: 3}
         return plan
 
     monkeypatch.setattr("tools.shift_build.plan_mark", plan_with_yield_refs)

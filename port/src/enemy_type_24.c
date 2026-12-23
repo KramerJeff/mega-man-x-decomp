@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 void enemy_type_24(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
@@ -17,8 +17,7 @@ void enemy_24_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_TILE_BASE, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 46u));
     mmx_dp_w8(s, 0x28u, 0x00u);
     mmx_dp_w8(s, OBJ_ANIM, 0x30u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x06u);
 }
 
 void enemy_24_state_follow(MmxState *s) {
@@ -96,7 +95,7 @@ void enemy_24_die_wait_1(MmxState *s) {
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         object_spawn_effect_here(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x3Cu);
+        set_a8(s, 0x3Cu);
         camera_shake_y_start(s);
         if (mmx_dp_r8(s, OBJ_TYPE) == 0x25u) {
             enemy_23_part_drop_items(s);
@@ -133,7 +132,7 @@ void enemy_24_die_fall(MmxState *s) {
     }
     if (destroy) {
         object_spawn_effect_here(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x3Cu);
+        set_a8(s, 0x3Cu);
         camera_shake_y_start(s);
         if (mmx_dp_r8(s, OBJ_TYPE) == 0x25u) {
             enemy_23_part_drop_items(s);
@@ -144,9 +143,8 @@ void enemy_24_die_fall(MmxState *s) {
 
 void enemy_23_part_drop_items(MmxState *s) {
     for (int i = 0; i < 6; i++) {
-        mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) + 2u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-        enemy_drop_item(s);
+        dp_add16(s, OBJ_X_POS, 2u);
+        enemy_drop(s, 0x01u);
     }
 }
 

@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "mmx_routines.h"
+#include "mmx_scene.h"
 
 #define SCREEN 0x1E48u
 #define SCREEN_ACTIVE 0x00u
@@ -11,15 +11,9 @@
 #define DIGIT_COUNT 12u
 #define ROW_END 0x03u
 
-static uint16_t enter_page_zero(MmxState *s) {
-    uint16_t dp = s->dp;
-    s->dp = 0x0000u;
-    return dp;
-}
-
 static void begin_screen(MmxState *s) {
     object_ram_clear(s);
-    mmx_dp_w8(s, SCREEN_ACTIVE, (uint8_t)(mmx_dp_r8(s, SCREEN_ACTIVE) + 1u));
+    dp_inc8(s, SCREEN_ACTIVE);
     mmx_dp_w8(s, SCREEN_STATE, 0x02u);
     mmx_wram_w8(s, 0x1F12u, 0x04u);
     mmx_wram_w8(s, 0x1F11u, 0x04u);
@@ -29,7 +23,7 @@ static void load_screen(MmxState *s) {
     static const uint8_t lists[] = { 0x48u, 0x4Au, 0x4Cu, 0x56u };
     s->a = 0x0028u;
     apu_play_song_long(s);
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     for (size_t i = 0; i < sizeof(lists); i++) {
         s->y = lists[i];
         gfx_list_load_inline(s);
@@ -44,7 +38,7 @@ static void load_screen(MmxState *s) {
 }
 
 static void fade_in_screen(MmxState *s) {
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     fade_in(s);
     s->dp = saved_dp;
     mmx_dp_w8(s, SCREEN_STATE, 0x04u);
@@ -53,9 +47,9 @@ static void fade_in_screen(MmxState *s) {
 static void fade_out_screen(MmxState *s) {
     s->y = 0x0004u;
     apu_queue_command_f6(s);
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     fade_out(s);
-    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x07u));
+    dp_set_bits(s, WRAM_VRAM_CLEAR_MASK, 0x07u);
     task_yield(s);
     s->dp = saved_dp;
 }
@@ -69,7 +63,7 @@ static void draw_and_yield(MmxState *s) {
 void password_entry_setup(MmxState *s) {
     begin_screen(s);
     load_screen(s);
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     s->a = 0x0035u;
     text_print(s);
     s->dp = saved_dp;

@@ -1,7 +1,7 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 void boomer_kuwanger_anim_start(MmxState *s) {
-    uint8_t idx = (uint8_t)(s->a & 0xFFu);
+    uint8_t idx = get_a8(s);
     if (mmx_dp_r8(s, 0x35u) != 0u) {
         idx = (uint8_t)(idx + 0x07u);
     }
@@ -105,7 +105,7 @@ void boomer_kuwanger_check_thrown_ceiling(MmxState *s) {
         if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
             mmx_dp_w8(s, 0x30u, 0x01u);
         }
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x20u);
+        set_a8(s, 0x20u);
         camera_shake_y_start(s);
         return;
     }
@@ -123,8 +123,7 @@ void boomer_kuwanger_state_init(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x01u);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x2Eu);
-            apu_play_song_long(s);
+            boss_play_song(s, 0x2Eu);
         }
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) - 1u);
@@ -153,7 +152,7 @@ void boomer_kuwanger_intro_setup(MmxState *s) {
     mmx_dp_w16(s, OBJ_HITBOX, 0xC58Du);
     mmx_dp_w8(s, 0x34u, 0x07u);
     mmx_dp_w8(s, 0x35u, 0x07u);
-    mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | 0x40u));
+    dp_set_bits(s, OBJ_ATTR, 0x40u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     s->a = 0xC518u;
     object_anim_start(s);
@@ -234,8 +233,7 @@ void boomer_kuwanger_intro_pose(MmxState *s) {
         return;
     }
     if (mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 1u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x0Cu);
-        apu_queue_sound_long(s);
+        boss_sound(s, 0x0Cu);
         uint8_t hp = (uint8_t)((mmx_dp_r8(s, 0x27u) & 0x7Fu) + 1u);
         mmx_dp_w8(s, 0x27u, hp);
         if (hp >= 0x20u) {
@@ -243,7 +241,7 @@ void boomer_kuwanger_intro_pose(MmxState *s) {
             mmx_dp_w8(s, 0x34u, 0x1Eu);
         }
     }
-    mmx_dp_w8(s, 0x27u, (uint8_t)(mmx_dp_r8(s, 0x27u) | 0x80u));
+    dp_set_bits(s, 0x27u, 0x80u);
 }
 
 void boomer_kuwanger_intro_wait(MmxState *s) {
@@ -258,8 +256,7 @@ void boomer_kuwanger_intro_wait(MmxState *s) {
         mmx_dp_w8(s, 0x37u, 0x00u);
         mmx_dp_w8(s, 0x36u, 0x00u);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x1Eu);
-            apu_play_song_long(s);
+            boss_play_song(s, 0x1Eu);
         }
     }
 }
@@ -280,10 +277,9 @@ void boomer_kuwanger_state_intro(MmxState *s) {
 void boomer_kuwanger_dash_init(MmxState *s) {
     object_face_player(s);
     mmx_dp_w8(s, 0x03u, 0x02u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x53u);
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x53u);
     mmx_dp_w8(s, 0x31u, 0x00u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    set_a8(s, 0x01u);
     boomer_kuwanger_anim_start(s);
     mmx_dp_w16(s, OBJ_X_SPEED, (mmx_dp_r8(s, OBJ_ATTR) & 0x40u) ? 0x0400u : 0xFC00u);
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
@@ -310,9 +306,9 @@ void boomer_kuwanger_dash_windup(MmxState *s) {
         obj_list_1928_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+            wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
             mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x34u);
-            mmx_dp_w8(s, 0x36u, (uint8_t)(mmx_dp_r8(s, 0x36u) + 1u));
+            dp_inc8(s, 0x36u);
             mmx_wram_w16(s, (uint32_t)(slot + OBJ_SPAWN_FLAG_ADDR), s->dp);
         }
     }
@@ -320,7 +316,7 @@ void boomer_kuwanger_dash_windup(MmxState *s) {
 }
 
 void boomer_kuwanger_dash_move(MmxState *s) {
-    mmx_dp_w8(s, 0x31u, (uint8_t)(mmx_dp_r8(s, 0x31u) + 1u));
+    dp_inc8(s, 0x31u);
     object_apply_speed_x(s);
     object_collide_terrain(s);
     bool stop = (mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x03u) != 0u;
@@ -332,7 +328,7 @@ void boomer_kuwanger_dash_move(MmxState *s) {
     if (stop) {
         mmx_dp_w8(s, 0x03u, 0x06u);
         mmx_dp_w8(s, 0x34u, 0x14u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
+        set_a8(s, 0x00u);
         boomer_kuwanger_anim_start(s);
         mmx_dp_w8(s, 0x36u, 0x00u);
     }
@@ -368,7 +364,7 @@ void boomer_kuwanger_sub_dash_dispatch(MmxState *s) {
 
 void boomer_kuwanger_throw_init(MmxState *s) {
     object_face_player(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
+    set_a8(s, 0x05u);
     boomer_kuwanger_anim_start(s);
     mmx_dp_w8(s, 0x03u, 0x02u);
 }
@@ -385,8 +381,8 @@ void boomer_kuwanger_throw_release(MmxState *s) {
         enemy_shot_table_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_dp_w8(s, 0x35u, (uint8_t)(mmx_dp_r8(s, 0x35u) + 1u));
-            mmx_wram_w8(s, (uint32_t)(slot + OBJ_ACTIVE), (uint8_t)(mmx_wram_r8(s, (uint32_t)(slot + OBJ_ACTIVE)) + 1u));
+            dp_inc8(s, 0x35u);
+            wram_inc8(s, (uint32_t)(slot + OBJ_ACTIVE));
             mmx_wram_w8(s, (uint32_t)(slot + OBJ_TYPE), 0x1Bu);
             mmx_wram_w16(s, (uint32_t)(slot + OBJ_X_POS), mmx_dp_r16(s, OBJ_X_POS));
             mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 0x0018u));
@@ -395,7 +391,7 @@ void boomer_kuwanger_throw_release(MmxState *s) {
     }
     if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
         mmx_dp_w8(s, 0x03u, 0x04u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
+        set_a8(s, 0x00u);
         boomer_kuwanger_anim_start(s);
         mmx_dp_w8(s, 0x34u, 0x08u);
     }
@@ -427,8 +423,7 @@ void boomer_kuwanger_teleport_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_SPEED, vx);
     s->a = (uint16_t)((vx & 0xFF00u) | 0x02u);
     boomer_kuwanger_anim_start(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x50u);
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x50u);
 }
 
 void boomer_kuwanger_teleport_vanish(MmxState *s) {
@@ -462,8 +457,7 @@ void boomer_kuwanger_teleport_move(MmxState *s) {
     }
     if (arrived) {
         mmx_dp_w8(s, 0x03u, 0x06u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x50u);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x50u);
         mmx_dp_w8(s, 0x39u, 0x14u);
     }
 }
@@ -471,8 +465,7 @@ void boomer_kuwanger_teleport_move(MmxState *s) {
 void boomer_kuwanger_teleport_appear(MmxState *s) {
     object_face_player(s);
     if (mmx_dp_r8(s, 0x39u) == 0u) {
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x03u, 0x08u);
         mmx_dp_w8(s, 0x34u, 0x08u);
         mmx_dp_w8(s, 0x38u, 0x00u);
@@ -515,7 +508,7 @@ void boomer_kuwanger_sub_teleport_dispatch(MmxState *s) {
 }
 
 void boomer_kuwanger_grab_init(MmxState *s) {
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x06u);
+    set_a8(s, 0x06u);
     boomer_kuwanger_anim_start(s);
     mmx_dp_w8(s, 0x03u, 0x02u);
     object_face_player(s);
@@ -534,8 +527,7 @@ void boomer_kuwanger_grab_check(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x04u);
     player_set_sub_state_16(s);
     mmx_dp_w8(s, 0x3Cu, 0x01u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x52u);
-    apu_queue_sound_long(s);
+    boss_sound(s, 0x52u);
     mmx_dp_w8(s, 0x34u, 0x14u);
     uint16_t dx = (mmx_dp_r8(s, OBJ_ATTR) & 0x40u) ? 0x0020u : 0xFFE0u;
     mmx_wram_w16(s, WRAM_PLAYER_X_POS, (uint16_t)(dx + mmx_dp_r16(s, OBJ_X_POS)));
@@ -560,8 +552,7 @@ void boomer_kuwanger_grab_throw(MmxState *s) {
     object_anim_advance(s);
     if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
         mmx_dp_w8(s, 0x03u, 0x08u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x00u);
         mmx_dp_w8(s, 0x34u, 0x1Eu);
     }
 }
@@ -590,7 +581,7 @@ void boomer_kuwanger_sub_grab_dispatch(MmxState *s) {
 void boomer_kuwanger_hurt_reset(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
     mmx_dp_w8(s, 0x03u, 0x00u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x00u);
+    set_a8(s, 0x00u);
     boomer_kuwanger_anim_start(s);
 }
 
@@ -701,8 +692,7 @@ void boomer_kuwanger_state_active(MmxState *s) {
             }
             s->a = (uint16_t)((s->a & 0xFF00u) | anim);
             boomer_kuwanger_anim_start(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x13u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
         }
     }
     uint8_t inv = mmx_dp_r8(s, 0x3Du);
@@ -719,7 +709,7 @@ void boomer_kuwanger_state_active(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 0x00u);
         mmx_wram_w8(s, 0x1F0Cu, 0x01u);
         mmx_wram_w8(s, WRAM_PLAYER_INVULNERABLE, 0x01u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+        set_a8(s, 0x04u);
         boomer_kuwanger_anim_start(s);
         object_update_visibility(s);
         return;
@@ -746,9 +736,8 @@ void boomer_kuwanger_state_defeat(MmxState *s) {
     boss_defeat_step(s);
     if (s->n) {
         if (mmx_wram_r8(s, WRAM_LEVEL_ID) >= 0x09u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x1Au);
-            apu_play_song_long(s);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0xF5u);
+            boss_play_song(s, 0x1Au);
+            set_a8(s, 0xF5u);
             s->y = 0x03u;
             apu_queue_command_long(s);
         }

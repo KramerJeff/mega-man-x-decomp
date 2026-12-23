@@ -43,12 +43,12 @@ void player_shot_00_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_GRAVITY, 0u);
     object_update_visibility(s);
     mmx_dp_w8(s, OBJ_ANIM, 0x08u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+    set_a8(s, 0x04u);
     object_anim_start(s);
 }
 
 void player_shot_00_hit_delete(MmxState *s) {
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     shot_spawn_hit_effect(s);
     mmx_wram_w8(s, WRAM_PLAYER_SHOT_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_SHOT_COUNT) - 1u));
     object_delete_clear_2c(s);
@@ -84,7 +84,7 @@ void player_shot_00_deflect(MmxState *s) {
     if ((cc & 0x80u) != 0u) {
         mmx_wram_w8(s, WRAM_STAGE_EXIT, cc);
     }
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
 }
 
@@ -100,7 +100,7 @@ void player_shot_type_00(MmxState *s) {
 
 void player_shot_01_init_step(MmxState *s) {
     player_shot_init(s);
-    mmx_wram_w8(s, WRAM_PLAYER_CHARGE_SHOT_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_CHARGE_SHOT_COUNT) + 1u));
+    wram_inc8(s, WRAM_PLAYER_CHARGE_SHOT_COUNT);
     mmx_dp_w8(s, 0x10u, 0xFFu);
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_wram_r16(s, WRAM_PLAYER_Y_POS) + mmx_wram_r16(s, WRAM_SCRATCH + 2u)));
     mmx_dp_w16(s, OBJ_HITBOX, 0xBE21u);
@@ -170,7 +170,7 @@ void player_shot_01_move_spark_init(MmxState *s) {
     uint16_t py = mmx_dp_r16(s, 0x35u);
     mmx_dp_w16(s, OBJ_Y_POS, py);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     s->a = (uint16_t)((py & 0xFF00u) | 0x03u);
     object_anim_start(s);
 }
@@ -197,10 +197,10 @@ void player_shot_01_hit_spark_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_POS, mmx_dp_r16(s, 0x33u));
     uint16_t py = mmx_dp_r16(s, 0x35u);
     mmx_dp_w16(s, OBJ_Y_POS, py);
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     object_update_visibility(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+    set_a8(s, 0x02u);
     object_anim_start(s);
 }
 
@@ -248,12 +248,12 @@ void player_shot_05_state_init(MmxState *s) {
     s->a = 0xBE35u;
     object_update_visibility(s);
     mmx_dp_w8(s, OBJ_ANIM, 0x08u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x05u);
+    set_a8(s, 0x05u);
     object_anim_start(s);
 }
 
 void player_shot_05_state_delete(MmxState *s) {
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     mmx_wram_w8(s, WRAM_PLAYER_SHOT_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_SHOT_COUNT) - 1u));
     object_delete_clear_2c(s);
 }
@@ -299,7 +299,7 @@ void player_shot_05_state_deflect(MmxState *s) {
     mmx_dp_w16(s, 0x38u, (uint16_t)(0u - mmx_dp_r16(s, 0x38u)));
     mmx_dp_w16(s, 0x3Au, 0x0300u);
     object_update_visibility(s);
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     player_shot_05_state_init_anim(s);
 }
 
@@ -316,7 +316,7 @@ void player_shot_type_05(MmxState *s) {
 
 void player_shot_06_state_init(MmxState *s) {
     player_shot_init(s);
-    mmx_wram_w8(s, WRAM_PLAYER_DASH_SHOT_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_DASH_SHOT_COUNT) + 1u));
+    wram_inc8(s, WRAM_PLAYER_DASH_SHOT_COUNT);
     uint16_t vx = ((mmx_dp_r8(s, OBJ_ATTR) & 0x40u) != 0u) ? 0x0600u : 0xFA00u;
     mmx_dp_w16(s, OBJ_X_SPEED, vx);
     mmx_dp_w16(s, OBJ_Y_SPEED, 0u);
@@ -329,12 +329,12 @@ void player_shot_06_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_GRAVITY, 0u);
     object_update_visibility(s);
     mmx_dp_w8(s, OBJ_ANIM, 0x08u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x04u);
+    set_a8(s, 0x04u);
     object_anim_start(s);
 }
 
 void player_shot_06_hit_delete(MmxState *s) {
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     shot_spawn_hit_effect(s);
     mmx_wram_w8(s, WRAM_PLAYER_SHOT_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_SHOT_COUNT) - 1u));
     mmx_wram_w8(s, WRAM_PLAYER_DASH_SHOT_COUNT, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_DASH_SHOT_COUNT) - 1u));
@@ -358,7 +358,7 @@ void player_shot_06_state_deflect(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_SPEED, 0x0300u);
     mmx_dp_w8(s, OBJ_GRAVITY, 0x40u);
     object_update_visibility(s);
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
 }
 
@@ -440,7 +440,7 @@ void player_shot_1c_move_spark_init(MmxState *s) {
     uint16_t py = mmx_dp_r16(s, 0x35u);
     mmx_dp_w16(s, OBJ_Y_POS, py);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     s->a = (uint16_t)((py & 0xFF00u) | 0x03u);
     object_anim_start(s);
 }
@@ -468,10 +468,10 @@ void player_shot_1c_hit_spark_init(MmxState *s) {
     uint16_t py = mmx_dp_r16(s, 0x35u);
     mmx_dp_w16(s, OBJ_Y_POS, py);
     enemy_shot_table_clear(s);
-    mmx_dp_w8(s, 0x30u, (uint8_t)(mmx_dp_r8(s, 0x30u) + 1u));
+    dp_inc8(s, 0x30u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     object_update_visibility(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+    set_a8(s, 0x02u);
     object_anim_start(s);
 }
 
@@ -624,8 +624,8 @@ void player_shot_0d_grab_item(MmxState *s) {
         object_test_hitbox_overlap(s);
         if (s->c) {
             mmx_dp_w16(s, OBJ_SPAWN_FLAG_ADDR, item);
-            mmx_wram_w8(s, (uint32_t)(item + 0x28u), (uint8_t)(mmx_wram_r8(s, (uint32_t)(item + 0x28u)) + 1u));
-            mmx_dp_w8(s, 0x3Au, (uint8_t)(mmx_dp_r8(s, 0x3Au) + 1u));
+            wram_inc8(s, (uint32_t)(item + 0x28u));
+            dp_inc8(s, 0x3Au);
             mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x02u);
             return;
         }
@@ -693,7 +693,7 @@ void player_shot_0d_sub_homing_return(MmxState *s) {
         s->x = 0x0BA8u;
         object_test_hitbox_overlap(s);
         if (s->c) {
-            mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x2001u));
+            dp_add16(s, OBJ_Y_POS, 0x2001u);
             if (mmx_dp_r8(s, 0x39u) == 0u) {
                 uint8_t e = (uint8_t)((mmx_wram_r8(s, WRAM_WEAPON_ENERGY + 13u) + 1u) | 0x80u);
                 mmx_wram_w8(s, WRAM_WEAPON_ENERGY + 13u, e);
@@ -725,7 +725,7 @@ void player_shot_0d_state_active(MmxState *s) {
 void player_shot_0d_state_return_init(MmxState *s) {
     mmx_dp_w8(s, 0x30u, 0x00u);
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
-    mmx_dp_w8(s, 0x39u, (uint8_t)(mmx_dp_r8(s, 0x39u) + 1u));
+    dp_inc8(s, 0x39u);
     player_shot_0d_state_active(s);
 }
 

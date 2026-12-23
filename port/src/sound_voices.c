@@ -12,7 +12,6 @@
 
 #define INSTRUMENT_SIZE 6u
 #define PAN_LEVELS 0x14u
-#define PAN_CENTRE 0x80u
 #define SEMITONES 12u
 #define HIGHEST_NOTE 0x60u
 #define LOWEST_STRAIGHT_NOTE 0x13u
@@ -23,8 +22,6 @@
 #define CHIP_PITCH_LOW 2u
 #define CHIP_PITCH_HIGH 3u
 #define CHIP_SAMPLE 4u
-#define CHIP_ENVELOPE 5u
-#define CHIP_GAIN 7u
 #define RELEASE_GAIN 0x9Eu
 
 #define FLAG_OCTAVE 0x07u

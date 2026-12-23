@@ -24,11 +24,8 @@
 #define CHIP_FLAGS 0x6Cu
 #define CHIP_ECHO_PAGE 0x6Du
 #define CHIP_ECHO_DELAY 0x7Du
-#define CHIP_ENVELOPE 5u
-#define CHIP_GAIN 7u
 #define ECHO_WRITES_OFF 0x20u
 
-#define FIRST_COMMAND 0xF0u
 #define COMMAND_STOP_ALL 0xF0u
 #define COMMAND_STOP_EFFECTS 0xF1u
 #define COMMAND_STOP_MUSIC 0xF2u
@@ -50,7 +47,6 @@
 #define MOVE_UP 0xFFu
 #define MOVE_DOWN 0x01u
 #define TRACK_END 0x17u
-#define PAN_CENTRE 0x80u
 #define NEW_VOICE_MOTION 0x10u
 #define NEW_VOICE_RELEASE 0xB8u
 

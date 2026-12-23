@@ -111,7 +111,6 @@ def plan_data(rom, cm, placed, tables, wanted, written):
             start = placed.covered[target]
             wanted.add(start)
             plan[instr.addr] = (target, start, mirror)
-            written.data_refs_code_offset += 1
         elif table_cover.get(target, target) != target:
             use = tables.items[table_cover[target]][0]
             if indirect:
@@ -130,12 +129,6 @@ def plan_data(rom, cm, placed, tables, wanted, written):
             if not indirect:
                 direct_targets.add(target)
             plan[instr.addr] = (target, None, mirror)
-        if indirect:
-            written.indirect_labelled += 1
-        elif instr.mode in LONG_DATA_MODES:
-            written.data_refs_long += 1
-        else:
-            written.data_refs_absolute += 1
     written.raw_data_refs = len(raw_sites)
     written.yield_dependent_refs = sum(yield_banks.values())
     written.yield_dependent_ref_banks = dict(sorted(yield_banks.items()))

@@ -279,7 +279,7 @@ static void read_pad(MmxState *s, uint16_t reg, uint32_t held) {
 void nmi_handler(MmxState *s) {
     Registers saved = enter_interrupt(s);
     mmx_wram_w8(s, 0x1E08u, 0x00u);
-    mmx_wram_w8(s, WRAM_FRAME_COUNTER_TRUE, (uint8_t)(mmx_wram_r8(s, WRAM_FRAME_COUNTER_TRUE) + 1u));
+    wram_inc8(s, WRAM_FRAME_COUNTER_TRUE);
     (void)mmx_reg_r8(s, HW_RDNMI);
     mmx_reg_w8(s, HW_INIDISP, 0x80u);
     nmi_run_frame_mode(s);

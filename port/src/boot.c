@@ -12,11 +12,6 @@
 #define FULL_COLOR 0x1Fu
 #define ALL_COLORS 0xE0u
 
-static void show_text(MmxState *s, uint8_t text) {
-    s->a = text;
-    text_print(s);
-}
-
 static void sleep_frames(MmxState *s, uint8_t frames) {
     s->a = frames;
     task_sleep(s);
@@ -53,7 +48,7 @@ static void load_sound_driver(MmxState *s) {
         screen_clear_and_yield(s);
         scene_palette(s, 0x0012u);
         task_yield(s);
-        show_text(s, 0x06u);
+        scene_print(s, 0x06u);
         fade_in(s);
         sleep_frames(s, 0x78u);
     }
@@ -125,9 +120,9 @@ static void fade_to_white(MmxState *s) {
 
 static void show_region_warning(MmxState *s) {
     scene_palette(s, 0x0012u);
-    show_text(s, 0x15u);
+    scene_print(s, 0x15u);
     task_yield(s);
-    show_text(s, 0x16u);
+    scene_print(s, 0x16u);
     fade_in(s);
     sleep_frames(s, 0x78u);
     fade_out(s);
@@ -150,7 +145,7 @@ void boot_task(MmxState *s) {
     sleep_frames(s, 0x1Eu);
     scene_solid_tiles(s);
     screen_clear_and_yield(s);
-    show_text(s, 0x05u);
+    scene_print(s, 0x05u);
     check_saved_settings(s);
     s->a = mmx_wram_r8(s, BOOT_SOUND);
     apu_queue_sound(s);

@@ -2,7 +2,7 @@ import os
 import re
 import sys
 
-from tools.rom import canonical, is_rom_address, snes_to_pc
+from tools.rom import ROOT, canonical, is_rom_address, snes_to_pc
 
 LINE = re.compile(
     r"^\s*(\S+)\s*=\s*\$([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s*(?:;\s*0x([0-9A-Fa-f]+))?\s*$"
@@ -109,7 +109,7 @@ def main(argv):
     if argv[:1] != ["export"]:
         print("usage: python -m tools.symbols export")
         return 2
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     sym = load_symbols(os.path.join(root, "symbols"))
     build = os.path.join(root, "build")
     os.makedirs(build, exist_ok=True)

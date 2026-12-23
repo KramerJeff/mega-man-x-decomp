@@ -70,5 +70,5 @@ Run `python -m pytest`, then `python tools/check_build.py`. The second prints `r
 - `tests/`: pytest, one file per tool
 - `assets/`: extracted binary ranges (ignored by git)
 - `asm/`: generated asm (ignored by git): `main.asm`, `bank_XX.asm`, `hardware.asm`, `structs.asm` and the `dir/name.asm` pieces from `config/layout.yaml`; tools read a bank through `tools.layout.bank_view`, which inlines its pieces
-- `docs/`: HISTORY, ISSUES (open and fixed problems), plans, generated COVERAGE.md
+- `docs/`: README (index of every doc), HISTORY, ISSUES (open and fixed problems), generated COVERAGE.md
 - `docs/systems/`: hand-written notes per game system

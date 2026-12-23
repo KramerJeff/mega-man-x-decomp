@@ -3,7 +3,7 @@ import os
 from dataclasses import dataclass
 
 from tools.decode import decode, instr_size
-from tools.rom import canonical, fmt_addr, pc_or_none, snes_to_pc
+from tools.rom import ROOT, canonical, fmt_addr, pc_or_none, snes_to_pc
 
 MAX_SCAN = 64
 MIN_SCORE = 8
@@ -142,7 +142,7 @@ def main():
     parser.add_argument("--bank", type=lambda v: int(v.lstrip("$"), 16))
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     rom = load_rom(rom_path())
     found = suggest(rom, trace_project(rom, root))
     if args.bank is not None:

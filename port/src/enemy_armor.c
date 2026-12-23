@@ -28,7 +28,7 @@ void armor_test_player_shot_ahead(MmxState *s) {
     if (oy >= py) {
         uint16_t diff = (uint16_t)(oy - py);
         if (diff >= 0x0018u) {
-            mmx_dp_w8(s, 0x10u, (uint8_t)(mmx_dp_r8(s, 0x10u) | 0x80u));
+            dp_set_bits(s, 0x10u, 0x80u);
             s->c = true;
             return;
         }

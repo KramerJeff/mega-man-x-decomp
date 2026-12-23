@@ -2,7 +2,7 @@ import os
 import tempfile
 
 from tools.check_build import format_banks
-from tools.rom import fmt_addr
+from tools.rom import ROOT, fmt_addr
 from tools.suggest import suggest
 
 
@@ -148,7 +148,7 @@ def main():
     from tools.symbols import load_symbols
     from tools.trace import trace_project
 
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     rom = load_rom(rom_path())
     cm = trace_project(rom, root)
     symbols = load_symbols(os.path.join(root, "symbols"))

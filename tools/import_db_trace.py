@@ -7,9 +7,8 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from tools.rom import ROM_SHA1, canonical, fmt_addr, load_rom, parse_snes_addr, pc_or_none, rom_path
+from tools.rom import ROM_SHA1, ROOT, canonical, fmt_addr, load_rom, parse_snes_addr, pc_or_none, rom_path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config", "db_trace.yaml")
 HEX6 = re.compile(r"[0-9A-Fa-f]{6}")
 HEX2 = re.compile(r"[0-9A-Fa-f]{2}")

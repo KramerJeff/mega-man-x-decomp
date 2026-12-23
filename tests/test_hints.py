@@ -680,11 +680,11 @@ def test_long_record_pointer_sites_need_three_bytes_inside_the_bank():
 def test_long_record_pointers_expand_to_long_tables_marked_as_records():
     rom = make_rom({0x068000: bytes(range(1, 20))})
     rp = hints_module.RecordPointers(0x068000, 5, 2, None, count=2, long=True)
-    assert hints_module.expand_long_record_pointers(rom, hints_module.Hints(record_pointers=[rp])) == [
+    assert hints_module.expand_long_record_pointers(rom, rp) == [
         hints_module.LongDataTable(0x068002, 1, record=True),
         hints_module.LongDataTable(0x068007, 1, record=True),
     ]
-    assert hints_module.expand_record_pointers(rom, hints_module.Hints(record_pointers=[rp])) == []
+    assert hints_module.expand_record_pointers(rom, rp) == []
 
 
 def test_direct_pages_hint_loads(tmp_path):

@@ -32,27 +32,13 @@ static void set_state(MmxState *s, uint8_t substate, uint8_t step) {
     mmx_wram_w8(s, WRAM_PLAY_SUBSTEP, 0x00u);
 }
 
-static void queue_sound(MmxState *s, uint8_t sound) {
-    s->a = sound;
-    apu_queue_sound(s);
-}
-
 static void play_song(MmxState *s, uint8_t song) {
     s->a = song;
     apu_play_song(s);
 }
 
-static void fade_music(MmxState *s, uint8_t speed) {
-    s->y = speed;
-    apu_queue_command_f6(s);
-}
-
 static uint8_t level_data(const MmxState *s, uint16_t table) {
     return mmx_rom_r8(s, s->db, (uint16_t)(table + mmx_wram_r8(s, WRAM_LEVEL_ID)));
-}
-
-static void shift_level(MmxState *s, uint8_t amount) {
-    mmx_wram_w8(s, WRAM_LEVEL_ID, (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) + amount));
 }
 
 static void level_graphics(MmxState *s, uint8_t first) {
@@ -226,11 +212,11 @@ void stage_check_pause(MmxState *s) {
         (mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 5u) & 0x10u) == 0u) {
         return;
     }
-    queue_sound(s, 0xF1u);
+    scene_queue_sound(s, 0xF1u);
     mmx_wram_w8(s, WRAM_PAUSE_REQUEST, 0x01u);
     sprite_state_save(s);
     oam_build(s);
-    queue_sound(s, 0xF1u);
+    scene_queue_sound(s, 0xF1u);
     s->x = 0x0001u;
     s->y = 0x0002u;
     fade_out_steps(s);
@@ -289,9 +275,9 @@ void stage_intro_check(MmxState *s) {
     scene_palette(s, 0x00A2u);
     level_graphics(s, 0x2Eu);
     task_yield(s);
-    shift_level(s, BOSS_INTRO_LEVEL);
+    scene_shift_level(s, BOSS_INTRO_LEVEL);
     stage_layout_load(s);
-    shift_level(s, (uint8_t)(0u - BOSS_INTRO_LEVEL));
+    scene_shift_level(s, (uint8_t)(0u - BOSS_INTRO_LEVEL));
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_X, 0x0000u);
     mmx_wram_w16(s, WRAM_OBJ_CAMERA_Y, 0x0000u);
     mmx_wram_w16(s, WRAM_BG2_CAMERA_X, 0x0000u);
@@ -304,10 +290,10 @@ void stage_intro_check(MmxState *s) {
     scene_color_math(s, 0x00u, 0x00u);
     scene_color(s, 0x00u);
     mmx_wram_w8(s, WRAM_STAGE_GFX_VARIANT, 0x00u);
-    shift_level(s, BOSS_INTRO_LEVEL);
+    scene_shift_level(s, BOSS_INTRO_LEVEL);
     stage_gfx_load_task_start(s);
     scene_wait_clear(s, SCENE_GFX_TASK);
-    shift_level(s, (uint8_t)(0u - BOSS_INTRO_LEVEL));
+    scene_shift_level(s, (uint8_t)(0u - BOSS_INTRO_LEVEL));
     boss_intro_palette_backup(s);
     scene_palette_at(s, 0x50u, 0x0154u);
     place_intro_objects(s);
@@ -324,13 +310,13 @@ void boss_intro_step_2_wait_flash(MmxState *s) {
     uint8_t cue = mmx_wram_r8(s, INTRO_STEP);
     if (mmx_rom_r8(s, s->db, (uint16_t)(0x88BDu + cue)) == mmx_wram_r8(s, INTRO_TIMER)) {
         wram_inc8(s, INTRO_STEP);
-        queue_sound(s, 0x1Fu);
+        scene_queue_sound(s, 0x1Fu);
     }
     uint8_t timer = (uint8_t)(mmx_wram_r8(s, INTRO_TIMER) - 1u);
     mmx_wram_w8(s, INTRO_TIMER, timer);
     if (timer == 0u) {
         set_step(s, 0x04u);
-        queue_sound(s, 0x1Fu);
+        scene_queue_sound(s, 0x1Fu);
         mmx_wram_w8(s, INTRO_TIMER, 0xE0u);
         mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x37u);
     }
@@ -418,7 +404,7 @@ void boss_intro_step_e_show_name(MmxState *s) {
         uint32_t name = OBJ_LIST + 0xA0u;
         mmx_wram_w16(s, WRAM_OBJ_CAMERA_Y, 0x0100u);
         mmx_wram_w16(s, WRAM_BG2_CAMERA_Y, 0x0100u);
-        queue_sound(s, 0x20u);
+        scene_queue_sound(s, 0x20u);
         s->a = (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) + 0x37u);
         text_print(s);
         set_step(s, 0x10u);
@@ -661,8 +647,8 @@ void stage_player_dead(MmxState *s) {
     if (mmx_wram_r8(s, PLAYER_GONE) == 0u) {
         return;
     }
-    fade_music(s, 0x04u);
-    queue_sound(s, 0xF1u);
+    scene_fade_music_f6(s, 0x04u);
+    scene_queue_sound(s, 0xF1u);
     uint8_t lives = mmx_wram_r8(s, WRAM_LIVES);
     if (lives == 0u) {
         set_state(s, 0x0Au, 0x00u);
@@ -692,7 +678,7 @@ void stage_clear_wait(MmxState *s) {
 void stage_clear_fade_music(MmxState *s) {
     mmx_wram_w8(s, CONTINUE_FLAG, 0x00u);
     mmx_wram_w8(s, WRAM_PLAY_SUBSTEP, 0x02u);
-    fade_music(s, 0x02u);
+    scene_fade_music_f6(s, 0x02u);
     mmx_wram_w8(s, GOAL_Y, 0x3Cu);
 }
 
@@ -779,7 +765,7 @@ void stage_clear_scene_play(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_STAGE_EXIT) & 0x80u) == 0u) {
         return;
     }
-    fade_music(s, 0x02u);
+    scene_fade_music_f6(s, 0x02u);
     fade_out(s);
     mmx_wram_w8(s, WRAM_NMI_FRAME_MODE, 0x00u);
     mmx_wram_w8(s, WRAM_LEVEL_ID, 0x08u);

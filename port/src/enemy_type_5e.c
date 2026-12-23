@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 static void enemy_5e_negate_speed(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_SPEED, (uint16_t)(0u - mmx_dp_r16(s, OBJ_X_SPEED)));
@@ -52,8 +52,7 @@ void enemy_5e_state_active(MmxState *s) {
                 object_spawn_effect_here(s);
             }
             mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x0Eu));
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x13u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x13u);
             mmx_dp_w8(s, 0x28u, 0x05u);
             mmx_dp_w8(s, 0x3Cu, 0x3Cu);
         }
@@ -75,7 +74,7 @@ void enemy_5e_sub_idle(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x06u);
         mmx_wram_w8(s, (uint16_t)(0x1F3Fu + mmx_dp_r8(s, OBJ_PARAM)), 0x00u);
-        mmx_dp_w8(s, 0x33u, (uint8_t)(mmx_dp_r8(s, 0x33u) | 0x40u));
+        dp_set_bits(s, 0x33u, 0x40u);
         s->a = (uint16_t)(s->a & 0xFF00u);
         object_anim_start(s);
     }
@@ -99,8 +98,7 @@ void enemy_5e_swoop_init(MmxState *s) {
     uint8_t attr = (uint8_t)((mmx_dp_r8(s, OBJ_ATTR) & 0xF1u) | 0x0Au);
     mmx_dp_w8(s, OBJ_ATTR, attr);
     mmx_dp_w8(s, 0x3Bu, attr);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     enemy_5e_mark_active_slot(s);
 }
 
@@ -148,10 +146,9 @@ void enemy_5e_swoop_return(MmxState *s) {
     mmx_dp_w16(s, 0x36u, rem);
     if (rem == 0u) {
         mmx_dp_w8(s, 0x03u, 0x0Au);
-        mmx_dp_w8(s, 0x33u, (uint8_t)(mmx_dp_r8(s, 0x33u) | 0x40u));
+        dp_set_bits(s, 0x33u, 0x40u);
         enemy_5e_place_from_param(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x10u);
         return;
     }
     object_apply_speed(s);
@@ -182,8 +179,7 @@ void enemy_5e_shot_a_init(MmxState *s) {
     uint8_t attr = (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0xF9u);
     mmx_dp_w8(s, OBJ_ATTR, attr);
     mmx_dp_w8(s, 0x3Bu, attr);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     enemy_5e_mark_active_slot(s);
 }
 
@@ -212,9 +208,8 @@ void enemy_5e_shot_a_recover(MmxState *s) {
     mmx_dp_w8(s, 0x38u, t);
     if (t == 0u) {
         mmx_dp_w8(s, 0x03u, 0x08u);
-        mmx_dp_w8(s, 0x33u, (uint8_t)(mmx_dp_r8(s, 0x33u) | 0x40u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
-        object_anim_start(s);
+        dp_set_bits(s, 0x33u, 0x40u);
+        enemy_anim_start(s, 0x10u);
     }
 }
 
@@ -245,8 +240,7 @@ void enemy_5e_shot_b_init(MmxState *s) {
     uint8_t attr = (uint8_t)((mmx_dp_r8(s, OBJ_ATTR) & 0xF1u) | 0x0Cu);
     mmx_dp_w8(s, OBJ_ATTR, attr);
     mmx_dp_w8(s, 0x3Bu, attr);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     enemy_5e_mark_active_slot(s);
 }
 
@@ -270,9 +264,9 @@ void enemy_5e_shot_b_fire(MmxState *s) {
     uint8_t x = (uint8_t)(s->a & 0x1Cu);
     mmx_dp_w8(s, 0x34u, mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Bu + x)));
     mmx_dp_w8(s, 0x38u, mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Cu + x)));
-    s->a = (uint16_t)((s->a & 0xFF00u) | mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Du + x)));
+    set_a8(s, mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Du + x)));
     enemy_5e_spawn_shot_26(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | mmx_dp_r8(s, 0x38u));
+    set_a8(s, mmx_dp_r8(s, 0x38u));
     enemy_5e_spawn_shot_26(s);
     mmx_dp_w8(s, 0x39u, mmx_dp_r8(s, 0x34u));
     enemy_5e_angle_to_player(s);
@@ -308,10 +302,9 @@ void enemy_5e_shot_b_return(MmxState *s) {
     mmx_dp_w8(s, 0x38u, t);
     if (t == 0u) {
         mmx_dp_w8(s, 0x03u, 0x0Cu);
-        mmx_dp_w8(s, 0x33u, (uint8_t)(mmx_dp_r8(s, 0x33u) | 0x40u));
+        dp_set_bits(s, 0x33u, 0x40u);
         enemy_5e_place_from_param(s);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x10u);
         return;
     }
     object_apply_speed(s);
@@ -342,8 +335,7 @@ void enemy_5e_hide_init(MmxState *s) {
     uint8_t attr = (uint8_t)((mmx_dp_r8(s, OBJ_ATTR) & 0xF1u) | 0x0Cu);
     mmx_dp_w8(s, OBJ_ATTR, attr);
     mmx_dp_w8(s, 0x3Bu, attr);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     enemy_5e_mark_active_slot(s);
 }
 
@@ -366,18 +358,17 @@ void enemy_5e_hide_reappear(MmxState *s) {
     mmx_dp_w8(s, 0x3Au, rem);
     if (rem == 0u) {
         mmx_dp_w8(s, 0x03u, 0x08u);
-        mmx_dp_w8(s, 0x33u, (uint8_t)(mmx_dp_r8(s, 0x33u) | 0x40u));
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
-        object_anim_start(s);
+        dp_set_bits(s, 0x33u, 0x40u);
+        enemy_anim_start(s, 0x10u);
         return;
     }
     mmx_dp_w8(s, 0x03u, 0x06u);
     mmx_dp_w8(s, 0x38u, 0x5Au);
     s->a = (uint16_t)(s->a & 0xFF00u);
     enemy_5e_spawn_shot_26(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
+    set_a8(s, 0x02u);
     enemy_5e_spawn_shot_26(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xFEu);
+    set_a8(s, 0xFEu);
     enemy_5e_spawn_shot_26(s);
 }
 
@@ -424,11 +415,11 @@ void enemy_5e_place_from_param(MmxState *s) {
 }
 
 void enemy_5e_spawn_shot_26(MmxState *s) {
-    mmx_wram_w8(s, WRAM_SCRATCH, (uint8_t)(s->a & 0xFFu));
+    mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     enemy_shot_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Au, 0x26u);
         mmx_wram_w8(s, slot + 0x11u, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & 0xF9u));
         mmx_wram_w8(s, slot + 0x18u, mmx_dp_r8(s, OBJ_TILE_BASE));
@@ -450,7 +441,7 @@ void enemy_5e_spawn_effect(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Au, 0x2Bu);
         uint8_t attr = mmx_dp_r8(s, OBJ_ATTR);
         mmx_wram_w8(s, slot + 0x11u, attr);

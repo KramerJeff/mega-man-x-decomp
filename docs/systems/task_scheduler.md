@@ -1,6 +1,6 @@
 # Task scheduler
 
-The game runs its logic as up to seven cooperative tasks. Each task has its own small stack. A task runs until it calls a yield routine, which saves its stack pointer and hands control back to the scheduler. All routines here are in bank $00.
+The game runs its logic as up to seven cooperative tasks, each with its own small stack. A task runs until it calls a yield routine, which saves its stack pointer and hands control back to the scheduler. All routines are in bank $00 (`task_scheduler`, $00:8099, to `task_kill_mask`, $00:814E). The C port's version is described in [c_port.md](c_port.md).
 
 ## Task slots
 
@@ -56,7 +56,7 @@ The saved P, Y and X are pushed with the task's own register widths, and `task_s
 | Slot | Start | Created by | Notes |
 | --- | --- | --- | --- |
 | 0 | `boot_task` $852C | `reset_init` | Start-up screens and setup, then jumps to `main_task_loop` |
-| 1 | `stage_gfx_load_task` $B091 | `stage_gfx_load_task_start` $B075 (JSL wrapper $B071) | Loads a stage's graphics sets. See `game_modes.md` |
+| 1 | `stage_gfx_load_task` $B091 | `stage_gfx_load_task_start` $B075 (JSL wrapper $B071) | Loads a stage's graphics sets. See [game_modes.md](game_modes.md) |
 | 1 | `gfx_list_load_task` $B38D | `gfx_list_load_task_start` $B374 (JSL wrapper $B370) | Loads a list of graphics sets |
 | 2 | `stage_vram_upload_task` $B436 | `stage_vram_upload_task_start` $B41A (JSL wrapper $B416) | DMAs stage data to VRAM, $400 bytes a frame |
 | 3 | `text_box_task` $E6B1 | `text_box_task_start` $E9D8 (JSL) | Prints a message to BG3 |
@@ -64,13 +64,13 @@ The saved P, Y and X are pushed with the task's own register widths, and `task_s
 | 4 | `fade_out_task` $89DB | `fade_out_task_start` $89CF | Runs `fade_out` then exits |
 | 6 | `decompress_task` $B25B | `decompress_task_start` $B23C | Decompresses data into $7F:0000 in the background |
 
-`main_task_loop` ($8C4E) clears $38-$3C, then each frame calls the routine for `wram_game_mode` from the table at $8C60 and yields. The modes, and the second loop `play_loop` that runs a game, are in `game_modes.md`.
+`main_task_loop` ($8C4E) clears $38-$3C, then each frame calls the routine for `wram_game_mode` from the table at $8C60 and yields. The modes, and the second loop `play_loop` that runs a game, are in [game_modes.md](game_modes.md).
 
 `fade_in` ($8973) and `fade_out` ($8995) step `wram_screen_brightness` by one every two frames using `task_sleep`.
 
 `decompress_task` reads a 6-byte header from a table at $00:F6F7 picked by $98. The data is groups of a control byte, a fill byte and up to eight literal bytes; each control bit chooses a literal or the fill byte. It calls `task_yield_if_frame_over` every 32 groups, clears `wram_decompress_busy` ($F4) and exits when done. `decompress_task_start` sets that flag.
 
-## Creating and switching, in short
+## Creating and switching
 
 - Create: put the slot offset in X and the start address in A, call `task_create`. The task starts on the scheduler's next pass.
 - Switch: the task calls `task_yield` or `task_sleep`. Its registers go on its own stack, S goes into the slot, and the scheduler moves on. Later the scheduler puts S back, pulls the registers and returns into the task.
@@ -78,4 +78,4 @@ The saved P, Y and X are pushed with the task's own register widths, and `task_s
 
 ## Data bank across a switch
 
-The yield routines save X, Y and P, and the scheduler never sets the data bank, so a task resumes with the bank of the task that yielded before it. `task_scheduler_resume_tail` ($80F5) is the `PLY`/`PLX`/`RTS` tail right after the `PLP` in `task_scheduler_resume_task` ($80E9). `$00:B58C` yields with the stage bank ($92-$99, from $1FAF) and several other tasks yield with a bank the tracer cannot know, so the strict view treats the bank after any yield as unknown (`CodeMap.yield_db` is `None`). Data labels still come from the keep view, which assumes the bank survives a yield, until a Mesen trace of DB at `task_scheduler_resume_task` ($80E9) verifies it; `tools/mesen/db_trace.lua` records that trace and `tools.import_db_trace` loads it. Details and counts are in `data_tables.md`, "Data bank after a yield".
+The yield routines save X, Y and P, and the scheduler never sets the data bank, so a task resumes with the bank of the task that yielded before it. `task_scheduler_resume_tail` ($80F5) is the `PLY`/`PLX`/`RTS` tail right after the `PLP` in `task_scheduler_resume_task` ($80E9). `$00:B58C` yields with the stage bank ($92-$99, from $1FAF), so the tracer alone treats the bank after any yield as unknown (`CodeMap.yield_db` is `None`). The bank logged from the real game settles it: `tools/mesen/db_trace.lua` and `tools.import_db_trace` record the bank at each resume, and `tools.rom_facts` logs it at every read. Details and counts are in [data_tables.md](data_tables.md), "Data bank after a yield", and [rom_facts.md](rom_facts.md).

@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 static void enemy_1a_spawn_enemies_3c(MmxState *s) {
     for (int y = 1; y >= 0; y--) {
@@ -7,7 +7,7 @@ static void enemy_1a_spawn_enemies_3c(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Au, 0x3Cu);
         mmx_wram_w8(s, slot + 0x0Bu, mmx_rom_r8(s, 0x86u, (uint16_t)(0xCB0Eu + y)));
     }
@@ -33,10 +33,9 @@ void enemy_1a_state_intro_dispatch(MmxState *s) {
 
 void enemy_1a_intro_setup(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xFAu);
+    set_a8(s, 0xFAu);
     camera_shake_x_start(s);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x18u);
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x11u);
     mmx_dp_w8(s, OBJ_SCREEN_FLAGS, 0x00u);
     mmx_dp_w8(s, 0x39u, 0x1Eu);
@@ -69,7 +68,7 @@ void enemy_1a_intro_wait_slide_2(MmxState *s) {
     mmx_wram_w16(s, 0x1E8Du, (uint16_t)(mmx_wram_r16(s, 0x1E8Du) + 0xFF00u));
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
     bg2_scroll_stop_long(s);
-    mmx_wram_w8(s, 0x1E88u, (uint8_t)(mmx_wram_r8(s, 0x1E88u) + 1u));
+    wram_inc8(s, 0x1E88u);
 }
 
 void enemy_1a_state_active(MmxState *s) {
@@ -78,8 +77,7 @@ void enemy_1a_state_active(MmxState *s) {
     if (t == 0u) {
         mmx_dp_w8(s, 0x39u, 0x1Eu);
         if (mmx_dp_r16(s, OBJ_Y_POS) >= 0x0100u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x19u);
-            apu_queue_sound_at_object_long(s);
+            enemy_sound(s, 0x19u);
         }
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
@@ -100,7 +98,7 @@ void enemy_1a_state_active(MmxState *s) {
     enemy_1a_clamp_offset(s);
     if ((mmx_wram_r16(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x0001u) == 0u) {
         uint16_t d = mmx_dp_r16(s, 0x37u);
-        mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + d));
+        dp_add16(s, OBJ_Y_POS, d);
         mmx_dp_w16(s, 0x37u, (uint16_t)(0u - d));
     }
     mmx_wram_w16(s, 0x1EAAu, mmx_wram_r16(s, 0x1E8Du));
@@ -159,7 +157,7 @@ void enemy_1a_sub_sync_parts(MmxState *s) {
         enemy_table_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+            wram_inc8(s, slot);
             mmx_wram_w8(s, slot + 0x0Au, 0x11u);
             mmx_wram_w8(s, slot + 0x0Bu, 0x80u);
             mmx_wram_w16(s, slot + 0x0Cu, s->dp);
@@ -209,14 +207,14 @@ void enemy_1a_phase_clear_charge(MmxState *s) {
     mmx_dp_w8(s, 0x3Au, 0x04u);
     mmx_wram_w8(s, 0x0C00u, 0x00u);
     mmx_wram_w8(s, 0x0C03u, 0x00u);
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x17u);
+    set_a8(s, 0x17u);
     apu_queue_sound_long(s);
     s->y = (uint16_t)(0x0100u + mmx_wram_r8(s, 0x0BDBu));
     palette_load_set(s);
     mmx_wram_w8(s, 0x0C11u, 0x40u);
     player_set_sub_state_1e(s);
     s->y = 0x02u;
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0xF6u);
+    set_a8(s, 0xF6u);
     apu_queue_command_long(s);
     mmx_dp_w8(s, 0x33u, 0x3Cu);
 }
@@ -227,7 +225,7 @@ void enemy_1a_phase_play_music(MmxState *s) {
     if (t == 0u) {
         mmx_dp_w8(s, 0x03u, 0x06u);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x23u);
+            set_a8(s, 0x23u);
             apu_play_song_long(s);
         }
     }
@@ -294,8 +292,7 @@ void enemy_1a_phase_sfx(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 0x12u);
         mmx_dp_w8(s, OBJ_Y_SPEED, 0x00u);
         mmx_dp_w8(s, OBJ_Y_SPEED + 1u, 0xFFu);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x18u);
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x18u);
         mmx_dp_w8(s, 0x33u, 0x5Au);
     }
 }
@@ -369,7 +366,7 @@ void enemy_1a_spawn_obj_1928_2d(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Au, 0x2Du);
         mmx_wram_w16(s, WRAM_SCRATCH, slot);
         mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFE0u));
@@ -381,7 +378,7 @@ void enemy_1a_spawn_part(MmxState *s) {
     enemy_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, slot + 0x0Au, 0x32u);
         mmx_dp_w16(s, 0x3Bu, slot);
         mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFC0u));

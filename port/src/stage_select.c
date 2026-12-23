@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "mmx_enemy.h"
+#include "mmx_scene.h"
 
 #define SELECT_CURSOR_SLOT 0x0E68u
 #define SELECT_MARKER_SLOT 0x1428u
@@ -140,19 +140,6 @@ static void draw_rect(MmxState *s, uint8_t rect) {
     vram_tilemap_rect_queue_long(s);
 }
 
-static void load_palette(MmxState *s, uint16_t set) {
-    s->x8 = false;
-    s->y = set;
-    palette_load_set(s);
-    s->m8 = true;
-    s->x8 = true;
-}
-
-static void play_sound(MmxState *s, uint8_t sound) {
-    s->a = sound;
-    apu_queue_sound_long(s);
-}
-
 static void draw_picture(MmxState *s, uint8_t picture) {
     if (picture == 0x0Fu && (mmx_wram_r8(s, WRAM_WEAPON_ENERGY + 9u) & 0x40u) != 0u) {
         picture = 0x13u;
@@ -161,9 +148,7 @@ static void draw_picture(MmxState *s, uint8_t picture) {
 }
 
 static bool timer_done(MmxState *s) {
-    uint8_t timer = (uint8_t)(mmx_dp_r8(s, SCREEN_TIMER) - 1u);
-    mmx_dp_w8(s, SCREEN_TIMER, timer);
-    return timer == 0u;
+    return dp_dec8(s, SCREEN_TIMER) == 0u;
 }
 
 static void next_step(MmxState *s, uint8_t field) {
@@ -247,7 +232,7 @@ void stage_select_init_beaten_hdma(MmxState *s) {
     }
     mmx_wram_w8(s, WRAM_HDMA_TABLE_NEXT, 0x00u);
     if (beaten == 0xFFu) {
-        mmx_dp_w8(s, SIGMA_OPEN, (uint8_t)(mmx_dp_r8(s, SIGMA_OPEN) + 1u));
+        dp_inc8(s, SIGMA_OPEN);
     }
 }
 
@@ -284,11 +269,6 @@ void stage_select_redraw_cursor(MmxState *s) {
     mmx_dp_w8(s, TEXT_STATE, 0x00u);
 }
 
-static void load_graphics(MmxState *s, uint8_t list) {
-    s->y = list;
-    gfx_list_load_inline(s);
-}
-
 static void load_screen_graphics(MmxState *s) {
     static const uint8_t lists[] = { 0x2Eu, 0x40u, 0x42u, 0x20u };
     uint16_t saved_dp = s->dp;
@@ -296,10 +276,10 @@ static void load_screen_graphics(MmxState *s) {
     s->a = mmx_wram_r8(s, SCREEN + SIGMA_OPEN) != 0u ? 0x29u : 0x20u;
     apu_play_song_long(s);
     for (size_t i = 0; i < sizeof(lists); i++) {
-        load_graphics(s, lists[i]);
+        scene_graphics(s, lists[i]);
         task_yield(s);
     }
-    load_graphics(s, 0x24u);
+    scene_graphics(s, 0x24u);
     s->y = 0x0068u;
     vram_dma_list_queue_long(s);
     task_yield(s);
@@ -328,7 +308,7 @@ void stage_select_init(MmxState *s) {
     s->x = 0x0040u;
     s->y = 0x00CAu;
     palette_load_set_at(s);
-    load_palette(s, 0x0018u);
+    scene_palette(s, 0x0018u);
     mmx_wram_w8(s, 0x1F11u, 0x04u);
     mmx_wram_w8(s, 0x1F12u, 0x04u);
     mmx_dp_w16(s, 0x05u, 0x0000u);
@@ -336,7 +316,7 @@ void stage_select_init(MmxState *s) {
     mmx_wram_w16(s, WRAM_CAMERA_Y, 0x0000u);
     mmx_wram_w16(s, WRAM_CAMERA_X, 0x0000u);
     load_screen_graphics(s);
-    load_palette(s, 0x00CEu);
+    scene_palette(s, 0x00CEu);
     draw_rect(s, 0x00u);
     draw_rect(s, 0x06u);
     task_yield(s);
@@ -347,12 +327,12 @@ void stage_select_init(MmxState *s) {
     task_yield(s);
     stage_select_update_center_mask(s);
     if (sigma_open) {
-        load_palette(s, 0x000Au);
+        scene_palette(s, 0x000Au);
         draw_rect(s, 0x0Cu);
         task_yield(s);
     }
     draw_picture(s, select_data_r8(s, 0x9BD7u, cursor_cell(s)));
-    load_palette(s, (uint8_t)(select_data_r8(s, 0x9C07u, cursor_cell(s)) << 1));
+    scene_palette(s, (uint8_t)(select_data_r8(s, 0x9C07u, cursor_cell(s)) << 1));
     mmx_wram_w8(s, WRAM_SCREEN_BRIGHTNESS, 0x0Fu);
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x07u);
     mmx_dp_w8(s, SCREEN_TIMER, 0x03u);
@@ -402,8 +382,8 @@ void stage_select_move_cursor(MmxState *s) {
         mmx_dp_w8(s, ROW, row);
     }
     if (column != mmx_dp_r8(s, OLD_COLUMN) || row != mmx_dp_r8(s, OLD_ROW)) {
-        play_sound(s, 0x2Cu);
-        mmx_dp_w8(s, CURSOR_MOVED, (uint8_t)(mmx_dp_r8(s, CURSOR_MOVED) + 1u));
+        scene_sound(s, 0x2Cu);
+        dp_inc8(s, CURSOR_MOVED);
         uint8_t level = select_data_r8(s, 0x9B93u, cursor_cell(s));
         bool hidden = level == SIGMA_LEVEL && mmx_dp_r8(s, SIGMA_OPEN) == 0u;
         if ((level & 0x80u) == 0u && !hidden) {
@@ -418,7 +398,7 @@ void stage_select_set_level(MmxState *s) {
     mmx_wram_w8(s, WRAM_LEVEL_ID, (uint8_t)s->a);
     next_step(s, SCREEN_STATE);
     mmx_dp_w8(s, CHOSEN_STEP, 0x00u);
-    mmx_dp_w8(s, LEVEL_CHOSEN, (uint8_t)(mmx_dp_r8(s, LEVEL_CHOSEN) + 1u));
+    dp_inc8(s, LEVEL_CHOSEN);
 }
 
 static bool open_page(MmxState *s, uint8_t page) {
@@ -432,14 +412,14 @@ static bool open_page(MmxState *s, uint8_t page) {
 }
 
 static void finish_page(MmxState *s) {
-    play_sound(s, 0x27u);
-    mmx_dp_w8(s, TEXT_CLEAR, (uint8_t)(mmx_dp_r8(s, TEXT_CLEAR) + 1u));
+    scene_sound(s, 0x27u);
+    dp_inc8(s, TEXT_CLEAR);
 }
 
 void stage_select_cell_0(MmxState *s) {
     if (open_page(s, PAGE_BOSSES)) {
         draw_rect(s, 0x14u);
-        load_palette(s, 0x00CEu);
+        scene_palette(s, 0x00CEu);
         finish_page(s);
         mmx_dp_w8(s, SHOWN_LEVEL, 0x01u);
     }
@@ -448,7 +428,7 @@ void stage_select_cell_0(MmxState *s) {
 void stage_select_cell_3(MmxState *s) {
     if (open_page(s, PAGE_2)) {
         draw_rect(s, 0x10u);
-        load_palette(s, 0x0190u);
+        scene_palette(s, 0x0190u);
         finish_page(s);
     }
 }
@@ -499,7 +479,7 @@ void stage_select_confirm(MmxState *s) {
 }
 
 static void start_boss_text(MmxState *s) {
-    mmx_dp_w8(s, TEXT_CLEAR, (uint8_t)(mmx_dp_r8(s, TEXT_CLEAR) + 1u));
+    dp_inc8(s, TEXT_CLEAR);
     mmx_dp_w8(s, TEXT_STATE, 0x00u);
     uint8_t level = select_data_r8(s, 0x9B93u, cursor_cell(s));
     if ((level & 0x80u) == 0u && level != SIGMA_LEVEL) {
@@ -526,7 +506,7 @@ void stage_select_show_boss_info(MmxState *s) {
     if (page == PAGE_BOSSES) {
         uint8_t palette = select_data_r8(s, 0x9C07u, cursor_cell(s));
         if (palette != 0u) {
-            load_palette(s, (uint8_t)(palette << 1));
+            scene_palette(s, (uint8_t)(palette << 1));
         }
     }
 }
@@ -543,7 +523,7 @@ void stage_select_state_input(MmxState *s) {
 
 void stage_select_chosen_init(MmxState *s) {
     mmx_dp_w8(s, CHOSEN_STEP, 0x02u);
-    play_sound(s, 0x2Du);
+    scene_sound(s, 0x2Du);
     s->y = 0x0004u;
     apu_queue_command_f6(s);
     mmx_dp_w8(s, SCREEN_TIMER, 0x04u);
@@ -669,7 +649,7 @@ void stage_select_type_boss_text(MmxState *s) {
     }
     mmx_dp_w16(s, TEXT_POINTER, (uint16_t)(pointer + 1u));
     if (character == 0xFEu) {
-        mmx_dp_w8(s, TEXT_ROW, (uint8_t)(mmx_dp_r8(s, TEXT_ROW) + 1u));
+        dp_inc8(s, TEXT_ROW);
         mmx_dp_w8(s, TEXT_COLUMN, 0x0Bu);
         mmx_dp_w8(s, TEXT_TIMER, 0x02u);
         return;

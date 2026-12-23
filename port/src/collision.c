@@ -116,7 +116,7 @@ void enemy_test_other_enemies(MmxState *s) {
         s->x = x;
         object_test_hitbox_overlap(s);
         if (s->c) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)));
+            set_a8(s, mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)));
             s->z = (s->a & 0xFFu) == 0u;
             mmx_wram_w16(s, WRAM_SCRATCH, x);
             s->x8 = true;
@@ -148,7 +148,7 @@ void object_test_enemy_shots(MmxState *s) {
                 mmx_wram_w16(s, (uint32_t)(x + OBJ_SUB_STATE), 0u);
                 mmx_wram_w16(s, (uint32_t)(x + OBJ_SCREEN_FLAGS), 0u);
                 mmx_wram_w16(s, (uint32_t)(x + 0x2Cu), 0u);
-                s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+                set_a8(s, 0x01u);
                 s->m8 = true;
                 s->x8 = true;
                 return;
@@ -236,8 +236,8 @@ void enemy_contact_hit_player(MmxState *s) {
 
     uint8_t dmg = mmx_dp_r8(s, 0x26u);
     if (dmg != 0u && !(dmg & 0x80u)) {
-        mmx_wram_w8(s, WRAM_PLAYER_INVULNERABLE, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_INVULNERABLE) + 1u));
-        mmx_wram_w8(s, WRAM_PLAYER_HIT_IMMUNE, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_HIT_IMMUNE) + 1u));
+        wram_inc8(s, WRAM_PLAYER_INVULNERABLE);
+        wram_inc8(s, WRAM_PLAYER_HIT_IMMUNE);
         mmx_wram_w8(s, WRAM_PLAYER_SUB_STATE, 0x0Eu);
         mmx_wram_w8(s, WRAM_PLAYER_STEP, 0x00u);
         uint8_t amt = dmg;
@@ -257,7 +257,7 @@ void enemy_contact_hit_player(MmxState *s) {
         mmx_wram_w8(s, WRAM_PLAYER_FACING, facing);
     }
     s->x8 = true;
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    set_a8(s, 0x01u);
     s->z = false;
     s->n = false;
 }
@@ -269,7 +269,7 @@ void enemy_contact_hit_ride_armor(MmxState *s) {
         s->x8 = true;
         return;
     }
-    mmx_wram_w8(s, 0x0E48u, (uint8_t)(mmx_wram_r8(s, 0x0E48u) + 1u));
+    wram_inc8(s, 0x0E48u);
     mmx_wram_w8(s, 0x0E3Eu, 0x79u);
     uint8_t heading = (mmx_dp_r16(s, OBJ_X_POS) >= mmx_wram_r16(s, WRAM_RIDE_ARMOR_X_POS)) ? 0x40u : 0x00u;
     mmx_wram_w8(s, WRAM_RIDE_ARMOR_HEADING, heading);
@@ -284,7 +284,7 @@ void enemy_contact_hit_ride_armor(MmxState *s) {
     }
     mmx_wram_w8(s, 0x0E3Fu, (uint8_t)(hp | 0x80u));
     s->x8 = true;
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x01u);
+    set_a8(s, 0x01u);
     s->z = false;
     s->n = false;
 }
@@ -326,11 +326,11 @@ void enemy_shot_hit_deflect(MmxState *s) {
     mmx_wram_w8(s, (uint32_t)(shot + OBJ_STATE), 0x04u);
     mmx_wram_w8(s, (uint32_t)(shot + OBJ_SUB_STATE), 0x00u);
     if (mmx_wram_r8(s, (uint32_t)(shot + OBJ_TYPE)) != 0x1Du) {
-        mmx_wram_w8(s, (uint32_t)(shot + 0x30u), (uint8_t)(mmx_wram_r8(s, (uint32_t)(shot + 0x30u)) + 1u));
+        wram_inc8(s, (uint32_t)(shot + 0x30u));
     }
     mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x00u);
-    mmx_wram_w8(s, WRAM_SCRATCH + 5u, (uint8_t)(mmx_wram_r8(s, WRAM_SCRATCH + 5u) + 1u));
-    s->a = (uint16_t)((s->a & 0xFF00u) | 0x10u);
+    wram_inc8(s, WRAM_SCRATCH + 5u);
+    set_a8(s, 0x10u);
     apu_queue_sound_at_object_long(s);
 }
 
@@ -364,7 +364,7 @@ void enemy_take_shot_hit(MmxState *s) {
             mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x00u);
         }
         if (shot_type == 0x19u || shot_type == 0x1Au) {
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x3Cu);
+            set_a8(s, 0x3Cu);
             apu_queue_sound_at_object_long(s);
         }
         uint8_t hp = (uint8_t)((mmx_dp_r8(s, 0x27u) & 0x7Fu) - dmg);
@@ -374,16 +374,16 @@ void enemy_take_shot_hit(MmxState *s) {
             mmx_wram_w8(s, (uint32_t)(shot + OBJ_STATE), 0x06u);
         } else {
             mmx_dp_w8(s, 0x27u, hp);
-            s->a = (uint16_t)((s->a & 0xFF00u) | 0x11u);
+            set_a8(s, 0x11u);
             apu_queue_sound_at_object_long(s);
             mmx_wram_w8(s, (uint32_t)(shot + OBJ_STATE), 0x08u);
             mmx_wram_w8(s, (uint32_t)(shot + OBJ_SUB_STATE), 0x00u);
             mmx_wram_w8(s, (uint32_t)(shot + 0x03u), 0x00u);
             if (mmx_wram_r8(s, (uint32_t)(shot + OBJ_TYPE)) != 0x1Du) {
-                mmx_wram_w8(s, (uint32_t)(shot + 0x30u), (uint8_t)(mmx_wram_r8(s, (uint32_t)(shot + 0x30u)) + 1u));
+                wram_inc8(s, (uint32_t)(shot + 0x30u));
             }
         }
-        mmx_dp_w8(s, 0x27u, (uint8_t)(mmx_dp_r8(s, 0x27u) | 0x80u));
+        dp_set_bits(s, 0x27u, 0x80u);
     }
 
     uint16_t shot_xspd = mmx_wram_r16(s, (uint32_t)(shot + OBJ_X_SPEED));

@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "mmx_routines.h"
+#include "mmx_scene.h"
 
 #define PAUSE_MENU 0x1EC8u
 #define MENU_STATE 0x01u
@@ -34,35 +34,10 @@
 
 static const uint8_t saved_objects_0c38[] = { 0x0Eu, 0x2Eu, 0x4Eu };
 
-static uint16_t enter_page_zero(MmxState *s) {
-    uint16_t dp = s->dp;
-    s->dp = 0x0000u;
-    return dp;
-}
-
-static void load_palette(MmxState *s, uint16_t set) {
-    s->x8 = false;
-    s->y = set;
-    palette_load_set(s);
-    s->m8 = true;
-    s->x8 = true;
-}
-
 static void load_palette_at(MmxState *s, uint8_t color, uint8_t set) {
     s->x = color;
     s->y = set;
     palette_load_set_at(s);
-}
-
-static void play_sound(MmxState *s, uint8_t sound) {
-    s->a = sound;
-    apu_queue_sound_long(s);
-}
-
-static void load_graphics(MmxState *s, uint8_t list) {
-    s->y = list;
-    gfx_list_load_inline(s);
-    task_yield(s);
 }
 
 static bool weapon_owned(const MmxState *s, uint8_t row) {
@@ -269,7 +244,7 @@ void pause_menu_can_escape_stage(MmxState *s) {
         s->z = false;
         return;
     }
-    play_sound(s, 0x74u);
+    scene_sound(s, 0x74u);
     s->z = true;
 }
 
@@ -562,25 +537,25 @@ void pause_menu_apply_weapon(MmxState *s) {
             mmx_wram_w8(s, WRAM_PAUSE_REQUEST, (uint8_t)(mmx_wram_r8(s, WRAM_PAUSE_REQUEST) | 0x40u));
         }
     }
-    load_palette(s, (uint16_t)(PAUSE_PALETTES + mmx_wram_r8(s, WRAM_PLAYER_WEAPON)));
+    scene_palette(s, (uint16_t)(PAUSE_PALETTES + mmx_wram_r8(s, WRAM_PLAYER_WEAPON)));
 }
 
 void pause_menu_load_screen(MmxState *s) {
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     mmx_reg_w8(s, HW_INIDISP, 0x80u);
     pause_menu_backup_vram_5800(s);
-    mmx_dp_w8(s, WRAM_VRAM_CLEAR_MASK, (uint8_t)(mmx_dp_r8(s, WRAM_VRAM_CLEAR_MASK) | 0x03u));
+    dp_set_bits(s, WRAM_VRAM_CLEAR_MASK, 0x03u);
     mmx_dp_w8(s, WRAM_SCREEN_BRIGHTNESS, 0x00u);
     task_yield(s);
-    load_graphics(s, 0x48u);
-    load_graphics(s, 0x52u);
+    scene_graphics_and_yield(s, 0x48u);
+    scene_graphics_and_yield(s, 0x52u);
     uint16_t list = mmx_rom_r16(s, s->db, (uint16_t)(0xF56Fu + 4u + mmx_wram_r8(s, WRAM_LEVEL_ID) * 2u));
     mmx_dp_w16(s, 0x10u, list);
     mmx_dp_w8(s, WRAM_DECOMPRESS_SET, mmx_rom_r8(s, s->db, list));
     mmx_dp_w16(s, WRAM_DECOMPRESS_DEST, 0x0000u);
     decompress_task_start(s);
-    load_palette(s, 0x00F8u);
-    load_palette(s, (uint16_t)(PAUSE_PALETTES + mmx_wram_r8(s, WRAM_PLAYER_WEAPON)));
+    scene_palette(s, 0x00F8u);
+    scene_palette(s, (uint16_t)(PAUSE_PALETTES + mmx_wram_r8(s, WRAM_PLAYER_WEAPON)));
     task_yield(s);
     mmx_reg_w8(s, HW_INIDISP, 0x80u);
     pause_draw_sub_tanks(s);
@@ -599,7 +574,7 @@ static void wait_until_clear(MmxState *s, uint32_t flag) {
 }
 
 void pause_menu_restore_stage(MmxState *s) {
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     mmx_reg_w8(s, HW_INIDISP, 0x80u);
     pause_menu_restore_vram_5800(s);
     mmx_wram_w8(s, WRAM_SCREEN_BRIGHTNESS, 0x00u);
@@ -609,7 +584,7 @@ void pause_menu_restore_stage(MmxState *s) {
     s->y = 0x0000u;
     vram_dma_list_queue(s);
     task_yield(s);
-    load_palette(s, (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) * 2u + 0x60u));
+    scene_palette(s, (uint8_t)(mmx_wram_r8(s, WRAM_LEVEL_ID) * 2u + 0x60u));
     stage_gfx_load_task_start(s);
     wait_until_clear(s, WRAM_TASK_STATE + 0x10u);
     stage_vram_upload_task_start(s);
@@ -617,7 +592,7 @@ void pause_menu_restore_stage(MmxState *s) {
     memcpy(&s->wram[WRAM_PALETTE_BUFFER], &s->wram[SAVED_PALETTE], 0x100u);
     load_palette_at(s, 0x10u, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_WEAPON) + 0x40u));
     load_palette_at(s, 0x20u, 0x1Cu);
-    load_palette(s, 0x00A0u);
+    scene_palette(s, 0x00A0u);
     s->dp = saved_dp;
 }
 
@@ -636,7 +611,7 @@ void pause_menu_state_setup(MmxState *s) {
     mmx_wram_w8(s, 0x1F10u, 0x06u);
     pause_menu_load_screen(s);
     mmx_dp_w8(s, MENU_ROW, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_WEAPON) >> 1));
-    mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE, (uint8_t)(mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE) + 1u));
+    wram_inc8(s, WRAM_HDMA_CHANNEL_TABLE);
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + 1u, 0x01u);
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + 2u, 0x26u);
     pause_weapon_hdma_set(s);
@@ -651,7 +626,7 @@ void pause_menu_state_setup(MmxState *s) {
 }
 
 void pause_menu_state_fade_in(MmxState *s) {
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     s->x = 0x0001u;
     s->y = 0x0002u;
     fade_in_steps(s);
@@ -687,9 +662,9 @@ static void move_cursor(MmxState *s) {
     }
     mmx_dp_w8(s, MENU_ROW, next);
     if (next < ROW_ESCAPE) {
-        load_palette(s, (uint16_t)(PAUSE_PALETTES + next * 2u));
+        scene_palette(s, (uint16_t)(PAUSE_PALETTES + next * 2u));
     }
-    play_sound(s, 0x2Cu);
+    scene_sound(s, 0x2Cu);
 }
 
 void pause_menu_handle_input(MmxState *s) {
@@ -710,9 +685,9 @@ void pause_menu_handle_input(MmxState *s) {
         if (s->z) {
             return;
         }
-        mmx_dp_w8(s, MENU_ESCAPE, (uint8_t)(mmx_dp_r8(s, MENU_ESCAPE) + 1u));
-        play_sound(s, 0x2Du);
-        uint16_t saved_dp = enter_page_zero(s);
+        dp_inc8(s, MENU_ESCAPE);
+        scene_sound(s, 0x2Du);
+        uint16_t saved_dp = scene_page_zero(s);
         s->a = 0x003Cu;
         task_sleep(s);
         s->dp = saved_dp;
@@ -733,7 +708,7 @@ void pause_menu_sub_use_sub_tank(MmxState *s) {
         return;
     }
     mmx_dp_w8(s, MENU_REFILL_TIMER, 0x04u);
-    play_sound(s, 0x0Cu);
+    scene_sound(s, 0x0Cu);
     uint8_t tank = (uint8_t)(mmx_dp_r8(s, MENU_ROW) - ROW_SUB_TANKS);
     uint8_t health = (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu);
     uint8_t max = mmx_wram_r8(s, WRAM_MAX_HEALTH);
@@ -768,7 +743,7 @@ void pause_menu_close(MmxState *s) {
     s->y = 0x00FFu;
     apu_queue_command_long(s);
     bool escape = mmx_dp_r8(s, MENU_ESCAPE) != 0u;
-    uint16_t saved_dp = enter_page_zero(s);
+    uint16_t saved_dp = scene_page_zero(s);
     if (escape) {
         fade_out(s);
     } else {

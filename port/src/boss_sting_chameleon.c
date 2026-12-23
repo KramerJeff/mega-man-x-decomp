@@ -1,8 +1,7 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 static void sting_chameleon_jump_launch(MmxState *s) {
-    s->a = (s->a & 0xFF00u) | 0x01u;
-    object_anim_start(s);
+    enemy_anim_start(s, 0x01u);
     mmx_dp_w8(s, 0x2Fu, 0xFFu);
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x40u));
     uint8_t dir = 0x00u;
@@ -24,7 +23,7 @@ static void sting_chameleon_jump_launch(MmxState *s) {
         mmx_dp_w16(s, OBJ_Y_SPEED, 0x0593u);
         s->a = 0x0530u;
         mmx_dp_w8(s, OBJ_GRAVITY, 0x30u);
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | dir));
+        dp_set_bits(s, OBJ_ATTR, dir);
         mmx_dp_w8(s, 0x03u, 0x06u);
     } else {
         uint16_t mid = (uint16_t)(cam_x + 0x0080u);
@@ -40,7 +39,7 @@ static void sting_chameleon_jump_launch(MmxState *s) {
         mmx_dp_w16(s, OBJ_Y_SPEED, 0x070Du);
         s->a = 0x0740u;
         mmx_dp_w8(s, OBJ_Y_SPEED, 0x40u);
-        mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | dir));
+        dp_set_bits(s, OBJ_ATTR, dir);
         mmx_dp_w8(s, 0x03u, 0x08u);
     }
 }
@@ -84,15 +83,14 @@ static void sting_chameleon_fire_stings(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x11u);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, (uint8_t)((uint8_t)i + mmx_wram_r8(s, WRAM_SCRATCH)));
         mmx_wram_w16(s, (uint32_t)slot + 0x05u, mmx_dp_r16(s, OBJ_X_POS));
         mmx_wram_w16(s, (uint32_t)slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0030u));
         mmx_wram_w16(s, (uint32_t)slot + 0x0Cu, s->dp);
     }
-    s->a = (s->a & 0xFF00u) | 0x79u;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x79u);
 }
 
 void sting_chameleon_build_hdma_table(MmxState *s) {
@@ -126,7 +124,7 @@ void sting_chameleon_advance_hdma_wave(MmxState *s) {
     while (mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE + x) != 0u) {
         x = (uint8_t)(x + 7u);
     }
-    mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + x, (uint8_t)(mmx_wram_r8(s, WRAM_HDMA_CHANNEL_TABLE + x) + 1u));
+    wram_inc8(s, WRAM_HDMA_CHANNEL_TABLE + x);
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + x + 1u, 0x42u);
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + x + 2u, 0x0Fu);
     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + x + 3u, 0xD2u);
@@ -195,7 +193,7 @@ void sting_chameleon_player_zone(MmxState *s) {
         s->x = 0x0BA8u;
         object_test_hitbox_overlap(s);
         if (s->c) {
-            s->a = (s->a & 0xFF00u) | (uint8_t)(i + 1u);
+            set_a8(s, (uint8_t)(i + 1u));
             s->z = false;
             s->n = false;
             return;
@@ -221,7 +219,7 @@ void sting_chameleon_state_init(MmxState *s) {
             return;
         }
         player_set_sub_state_1e(s);
-        mmx_dp_w8(s, OBJ_SUB_STATE, (uint8_t)(mmx_dp_r8(s, OBJ_SUB_STATE) + 1u));
+        dp_inc8(s, OBJ_SUB_STATE);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
         mmx_dp_w8(s, 0x2Fu, 0xFFu);
         mmx_dp_w8(s, 0x3Bu, mmx_wram_r8(s, WRAM_BG2_CAMERA_STATE));
@@ -233,8 +231,7 @@ void sting_chameleon_state_init(MmxState *s) {
         s->a = bg2_y;
         bg2_scroll_slide_in_long(s);
         if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-            s->a = (s->a & 0xFF00u) | 0x2Eu;
-            apu_play_song_long(s);
+            boss_play_song(s, 0x2Eu);
         }
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) - 1u);
@@ -251,10 +248,9 @@ void sting_chameleon_state_init(MmxState *s) {
     for (int x = 0x1F; x >= 0; x--) {
         mmx_wram_w8(s, WRAM_PALETTE_BUFFER + 416u + (uint32_t)x, 0x00u);
     }
-    mmx_wram_w8(s, WRAM_PALETTE_UPLOAD_FLAG, (uint8_t)(mmx_wram_r8(s, WRAM_PALETTE_UPLOAD_FLAG) + 1u));
+    wram_inc8(s, WRAM_PALETTE_UPLOAD_FLAG);
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x04u);
-    s->a = (s->a & 0xFF00u) | 0x03u;
-    object_anim_start(s);
+    enemy_anim_start(s, 0x03u);
     mmx_dp_w8(s, 0x36u, 0x00u);
     mmx_dp_w8(s, 0x35u, 0x00u);
     sting_chameleon_advance_hdma_wave(s);
@@ -286,8 +282,7 @@ void sting_chameleon_intro_descend(MmxState *s) {
     if (t == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
         mmx_dp_w8(s, 0x34u, 0x5Au);
-        s->a = (s->a & 0xFF00u) | 0x76u;
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x76u);
     }
 }
 
@@ -315,8 +310,7 @@ void sting_chameleon_intro_fall(MmxState *s) {
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x08u);
-        s->a = (s->a & 0xFF00u) | 0x06u;
-        object_anim_start(s);
+        enemy_anim_start(s, 0x06u);
         mmx_dp_w8(s, 0x2Fu, 0x00u);
         mmx_wram_w16(s, 0x1F0Eu, s->dp);
         mmx_dp_w8(s, 0x27u, 0x80u);
@@ -327,8 +321,7 @@ void sting_chameleon_intro_land(MmxState *s) {
     object_anim_advance(s);
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x0Au);
-        s->a = (s->a & 0xFF00u) | 0x05u;
-        object_anim_start(s);
+        enemy_anim_start(s, 0x05u);
     }
 }
 
@@ -343,15 +336,14 @@ void sting_chameleon_intro_fill_bar(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) + 1u);
     mmx_dp_w8(s, 0x34u, t);
     if ((t & 0x01u) != 0u) {
-        s->a = (s->a & 0xFF00u) | 0x0Cu;
-        apu_queue_sound_long(s);
+        boss_sound(s, 0x0Cu);
         uint8_t hp = (uint8_t)((mmx_dp_r8(s, 0x27u) & 0x7Fu) + 1u);
         mmx_dp_w8(s, 0x27u, hp);
         if (hp >= 0x20u) {
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x0Eu);
         }
     }
-    mmx_dp_w8(s, 0x27u, (uint8_t)(mmx_dp_r8(s, 0x27u) | 0x80u));
+    dp_set_bits(s, 0x27u, 0x80u);
 }
 
 void sting_chameleon_intro_start_fight(MmxState *s) {
@@ -360,8 +352,7 @@ void sting_chameleon_intro_start_fight(MmxState *s) {
         if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
             mmx_dp_w8(s, 0x34u, 0x1Eu);
             if (mmx_wram_r8(s, 0x1F26u) != 0u) {
-                s->a = (s->a & 0xFF00u) | 0x1Eu;
-                apu_play_song_long(s);
+                boss_play_song(s, 0x1Eu);
             }
         }
         return;
@@ -398,8 +389,7 @@ void sting_chameleon_state_intro_dispatch(MmxState *s) {
 void sting_chameleon_jump_init(MmxState *s) {
     if (mmx_dp_r8(s, 0x2Fu) != 0u) {
         mmx_dp_w8(s, 0x03u, 0x02u);
-        s->a = (s->a & 0xFF00u) | 0x01u;
-        object_anim_start(s);
+        enemy_anim_start(s, 0x01u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
         mmx_dp_w16(s, OBJ_Y_SPEED, 0x0000u);
         mmx_dp_w8(s, OBJ_GRAVITY, 0x40u);
@@ -415,8 +405,7 @@ void sting_chameleon_jump_air(MmxState *s) {
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x2Fu, 0x00u);
-        s->a = (s->a & 0xFF00u) | 0x06u;
-        object_anim_start(s);
+        enemy_anim_start(s, 0x06u);
         mmx_dp_w8(s, 0x03u, 0x04u);
     }
 }
@@ -452,8 +441,7 @@ void sting_chameleon_jump_drop(MmxState *s) {
     object_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_Y_SPEED + 1u) & 0x80u) != 0u) {
         mmx_dp_w8(s, 0x03u, 0x0Au);
-        s->a = (s->a & 0xFF00u) | 0x12u;
-        object_anim_start(s);
+        enemy_anim_start(s, 0x12u);
     }
 }
 
@@ -481,9 +469,8 @@ void sting_chameleon_cloak_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
     mmx_dp_w8(s, 0x34u, 0x20u);
     mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x02u);
-    mmx_dp_w8(s, 0x37u, (uint8_t)(mmx_dp_r8(s, 0x37u) + 1u));
-    s->a = (s->a & 0xFF00u) | 0x76u;
-    apu_queue_sound_at_object_long(s);
+    dp_inc8(s, 0x37u);
+    enemy_sound(s, 0x76u);
 }
 
 void sting_chameleon_cloak_wait(MmxState *s) {
@@ -513,8 +500,7 @@ void sting_chameleon_cloak_end(MmxState *s) {
     if (t == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
         mmx_dp_w8(s, 0x03u, 0x00u);
-        s->a = (s->a & 0xFF00u) | 0x03u;
-        object_anim_start(s);
+        enemy_anim_start(s, 0x03u);
     }
 }
 
@@ -531,8 +517,7 @@ void sting_chameleon_sub_cloak_dispatch(MmxState *s) {
 
 void sting_chameleon_stealth_init(MmxState *s) {
     mmx_dp_w8(s, 0x38u, 0x00u);
-    s->a = (s->a & 0xFF00u) | 0x03u;
-    object_anim_start(s);
+    enemy_anim_start(s, 0x03u);
     prng_next(s);
     if ((s->a & 0x0Fu) < 0x06u) {
         mmx_dp_w8(s, 0x03u, 0x02u);
@@ -576,8 +561,7 @@ void sting_chameleon_stealth_move(MmxState *s) {
     if (done) {
         mmx_dp_w8(s, 0x03u, 0x04u);
         mmx_dp_w8(s, 0x34u, 0x20u);
-        s->a = (s->a & 0xFF00u) | 0x76u;
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x76u);
     }
 }
 
@@ -620,11 +604,10 @@ void sting_chameleon_stealth_stalk(MmxState *s) {
     object_collide_terrain(s);
     sting_chameleon_player_zone(s);
     if ((s->a & 0xFFu) != 0u) {
-        mmx_dp_w8(s, 0x39u, (uint8_t)(s->a & 0xFFu));
+        mmx_dp_w8(s, 0x39u, get_a8(s));
         mmx_dp_w8(s, 0x03u, 0x0Cu);
         mmx_dp_w8(s, 0x34u, 0x20u);
-        s->a = (s->a & 0xFF00u) | 0x76u;
-        apu_queue_sound_at_object_long(s);
+        enemy_sound(s, 0x76u);
         return;
     }
     object_anim_advance(s);
@@ -641,8 +624,7 @@ void sting_chameleon_stealth_stalk(MmxState *s) {
     }
     mmx_dp_w8(s, 0x03u, 0x0Eu);
     mmx_dp_w8(s, 0x34u, 0x20u);
-    s->a = (s->a & 0xFF00u) | 0x76u;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x76u);
 }
 
 void sting_chameleon_stealth_uncloak_2(MmxState *s) {
@@ -653,7 +635,7 @@ void sting_chameleon_stealth_uncloak_2(MmxState *s) {
     if (t == 0u) {
         sting_chameleon_player_zone(s);
         if ((s->a & 0xFFu) != 0u) {
-            mmx_dp_w8(s, 0x39u, (uint8_t)(s->a & 0xFFu));
+            mmx_dp_w8(s, 0x39u, get_a8(s));
         }
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x0Au);
         mmx_dp_w8(s, 0x03u, 0x00u);
@@ -687,8 +669,7 @@ void sting_chameleon_sub_stealth_dispatch(MmxState *s) {
 
 void sting_chameleon_hang_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
-    s->a = (s->a & 0xFF00u) | 0x04u;
-    object_anim_start(s);
+    enemy_anim_start(s, 0x04u);
     mmx_dp_w8(s, 0x34u, 0x20u);
 }
 
@@ -719,7 +700,7 @@ void sting_chameleon_hang_shake(MmxState *s) {
         enemy_shot_table_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
-            mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+            wram_inc8(s, slot);
             mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x11u);
             mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, 0x00u);
             mmx_wram_w16(s, (uint32_t)slot + 0x0Cu, s->dp);
@@ -749,8 +730,7 @@ void sting_chameleon_sub_hang_dispatch(MmxState *s) {
 void sting_chameleon_sting_init(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x02u);
     mmx_dp_w8(s, 0x38u, 0x00u);
-    s->a = (s->a & 0xFF00u) | 0x08u;
-    object_anim_start(s);
+    enemy_anim_start(s, 0x08u);
     object_face_player(s);
 }
 
@@ -783,8 +763,7 @@ void sting_chameleon_sting_fire(MmxState *s) {
         uint8_t c = (uint8_t)(mmx_dp_r8(s, 0x38u) + 1u);
         mmx_dp_w8(s, 0x38u, c);
         if (c < 0x03u) {
-            s->a = (s->a & 0xFF00u) | 0x08u;
-            object_anim_start(s);
+            enemy_anim_start(s, 0x08u);
             mmx_dp_w8(s, 0x03u, 0x02u);
             return;
         }
@@ -809,10 +788,8 @@ void sting_chameleon_sub_sting_dispatch(MmxState *s) {
 void sting_chameleon_tongue_init(MmxState *s) {
     mmx_dp_w8(s, 0x38u, 0x00u);
     if (mmx_dp_r8(s, 0x2Fu) == 0u) {
-        s->a = (s->a & 0xFF00u) | 0x07u;
-        object_anim_start(s);
-        s->a = (s->a & 0xFF00u) | 0x7Cu;
-        apu_queue_sound_at_object_long(s);
+        enemy_anim_start(s, 0x07u);
+        enemy_sound(s, 0x7Cu);
         object_face_player(s);
         mmx_dp_w8(s, 0x03u, 0x04u);
         return;
@@ -820,8 +797,7 @@ void sting_chameleon_tongue_init(MmxState *s) {
     uint8_t anim = (uint8_t)(mmx_dp_r8(s, 0x39u) + 0x0Bu);
     s->a = (s->a & 0xFF00u) | anim;
     object_anim_start(s);
-    s->a = (s->a & 0xFF00u) | 0x7Cu;
-    apu_queue_sound_at_object_long(s);
+    enemy_sound(s, 0x7Cu);
     mmx_dp_w8(s, 0x03u, 0x02u);
 }
 
@@ -837,10 +813,8 @@ void sting_chameleon_tongue_extend(MmxState *s) {
         if (c < 0x03u) {
             sting_chameleon_player_zone(s);
             if ((s->a & 0xFFu) != 0u) {
-                s->a = (s->a & 0xFF00u) | (uint8_t)((s->a & 0xFFu) + 0x0Bu);
-                object_anim_start(s);
-                s->a = (s->a & 0xFF00u) | 0x7Cu;
-                apu_queue_sound_at_object_long(s);
+                enemy_anim_start(s, (uint8_t)((s->a & 0xFFu) + 0x0Bu));
+                enemy_sound(s, 0x7Cu);
                 return;
             }
         }
@@ -867,10 +841,8 @@ void sting_chameleon_tongue_retract(MmxState *s) {
         if (c < 0x03u) {
             sting_chameleon_test_player_near(s);
             if (s->c) {
-                s->a = (s->a & 0xFF00u) | 0x07u;
-                object_anim_start(s);
-                s->a = (s->a & 0xFF00u) | 0x7Cu;
-                apu_queue_sound_at_object_long(s);
+                enemy_anim_start(s, 0x07u);
+                enemy_sound(s, 0x7Cu);
                 return;
             }
         }
@@ -959,22 +931,19 @@ void sting_chameleon_state_active(MmxState *s) {
                     mmx_dp_w8(s, OBJ_STATE, 0x06u);
                     mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
                     mmx_dp_w8(s, 0x03u, 0x00u);
-                    s->a = (s->a & 0xFF00u) | 0x15u;
-                    object_anim_start(s);
+                    enemy_anim_start(s, 0x15u);
                     mmx_dp_w8(s, 0x37u, 0x00u);
                     mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x00u);
                     mmx_dp_w8(s, OBJ_ATTR, 0x29u);
                     mmx_wram_w8(s, WRAM_BG2_CAMERA_STATE, mmx_dp_r8(s, 0x3Bu));
                     mmx_wram_w8(s, WRAM_HDMA_CHANNEL_TABLE + mmx_dp_r8(s, 0x35u), 0x00u);
-                    s->a = (s->a & 0xFF00u) | 0x13u;
-                    apu_queue_sound_at_object_long(s);
+                    enemy_sound(s, 0x13u);
                     object_face_player(s);
                     object_update_visibility(s);
                     return;
                 }
                 if (mmx_dp_r8(s, 0x33u) == 0u) {
-                    s->a = (s->a & 0xFF00u) | 0x13u;
-                    apu_queue_sound_at_object_long(s);
+                    enemy_sound(s, 0x13u);
                     mmx_dp_w8(s, 0x33u, 0x3Cu);
                     uint8_t w = mmx_wram_r8(s, 0x1F1Du);
                     if (w == 0x0Du || w == 0x16u) {
@@ -1007,9 +976,8 @@ void sting_chameleon_state_defeat(MmxState *s) {
     boss_defeat_step(s);
     if (s->n) {
         if (mmx_wram_r8(s, WRAM_LEVEL_ID) >= 0x09u) {
-            s->a = (s->a & 0xFF00u) | 0x1Cu;
-            apu_play_song_long(s);
-            s->a = (s->a & 0xFF00u) | 0xF5u;
+            boss_play_song(s, 0x1Cu);
+            set_a8(s, 0xF5u);
             s->y = 0x03u;
             apu_queue_command_long(s);
             mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x17u);

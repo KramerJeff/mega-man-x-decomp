@@ -1,4 +1,4 @@
-#include "mmx_routines.h"
+#include "mmx_boss.h"
 
 void table_7fd000_spread_from_middle(MmxState *s) {
     for (uint32_t i = 0u; i < 0x70u; i++) {
@@ -37,7 +37,7 @@ static void boss_5d_spawn_walls(MmxState *s, uint8_t sub_state) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x60u);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, (uint8_t)i);
         mmx_wram_w8(s, (uint32_t)slot + 0x02u, mmx_wram_r8(s, WRAM_SCRATCH));
@@ -52,7 +52,7 @@ void boss_5d_spawn_part_a(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x5Eu);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Bu, (uint8_t)i);
         if (i != 0) {
@@ -70,7 +70,7 @@ void boss_5d_spawn_part_b(MmxState *s) {
     enemy_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot, (uint8_t)(mmx_wram_r8(s, slot) + 1u));
+        wram_inc8(s, slot);
         mmx_wram_w8(s, (uint32_t)slot + 0x0Au, 0x5Fu);
         mmx_dp_w16(s, 0x37u, slot);
         mmx_wram_w16(s, (uint32_t)slot + 0x05u, 0x1480u);
@@ -100,8 +100,7 @@ void boss_5d_intro_setup(MmxState *s) {
     palette_load_set(s);
     mmx_wram_w8(s, 0x1F08u, 0x08u);
     player_set_sub_state_1e(s);
-    s->a = (s->a & 0xFF00u) | 0x23u;
-    apu_play_song_long(s);
+    boss_play_song(s, 0x23u);
 }
 
 void boss_5d_intro_wait_player(MmxState *s) {
@@ -155,15 +154,13 @@ void boss_5d_intro_finish(MmxState *s) {
     uint8_t hp = (uint8_t)(mmx_dp_r8(s, 0x27u) & 0x7Fu);
     if (hp != 0x20u) {
         mmx_dp_w8(s, 0x27u, (uint8_t)((hp + 1u) | 0x80u));
-        s->a = (s->a & 0xFF00u) | 0x0Cu;
-        apu_queue_sound_long(s);
+        boss_sound(s, 0x0Cu);
         return;
     }
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
     player_clear_sub_state(s);
-    s->a = (s->a & 0xFF00u) | 0x24u;
-    apu_play_song_long(s);
+    boss_play_song(s, 0x24u);
 }
 
 void boss_5d_state_intro_dispatch(MmxState *s) {
@@ -330,7 +327,7 @@ void boss_5d_state_active(MmxState *s) {
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
             mmx_dp_w8(s, 0x03u, 0x00u);
             mmx_wram_w8(s, WRAM_PLAYER_INVULNERABLE, 0x04u);
-            s->a = (s->a & 0xFF00u) | 0x02u;
+            set_a8(s, 0x02u);
             tile_patch_apply(s);
             return;
         }
@@ -348,7 +345,7 @@ void boss_5d_defeat_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
     mmx_dp_w8(s, 0x3Bu, 0xFFu);
     s->y = 0x02u;
-    s->a = (s->a & 0xFF00u) | 0xF6u;
+    set_a8(s, 0xF6u);
     apu_queue_command_long(s);
     mmx_dp_w16(s, OBJ_X_POS, 0x1480u);
     mmx_dp_w16(s, OBJ_Y_POS, 0x0080u);
@@ -356,7 +353,7 @@ void boss_5d_defeat_init(MmxState *s) {
 
 void boss_5d_defeat_shake(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x1Fu) == 0u) {
-        s->a = (s->a & 0xFF00u) | 0x20u;
+        set_a8(s, 0x20u);
         camera_shake_y_start(s);
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x3Bu) - 1u);
@@ -396,8 +393,7 @@ void boss_5d_defeat_explode(MmxState *s) {
         }
     }
     if (mmx_dp_r8(s, 0x3Bu) == 0xB0u) {
-        s->a = (s->a & 0xFF00u) | 0x21u;
-        apu_queue_sound_long(s);
+        boss_sound(s, 0x21u);
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x3Bu) - 1u);
     mmx_dp_w8(s, 0x3Bu, t);

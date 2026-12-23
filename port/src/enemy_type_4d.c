@@ -1,10 +1,10 @@
-#include "mmx_routines.h"
+#include "mmx_enemy.h"
 
 static void enemy_4d_spawn_enemy_5c(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x5Cu);
         mmx_wram_w8(s, slot + 0x11u, mmx_dp_r8(s, OBJ_ATTR));
         mmx_wram_w8(s, slot + 0x0Bu, 0x00u);
@@ -14,7 +14,7 @@ static void enemy_4d_spawn_enemy_5c(MmxState *s) {
 }
 
 void enemy_4d_next_hitbox(MmxState *s) {
-    mmx_dp_w16(s, OBJ_HITBOX, (uint16_t)(mmx_dp_r16(s, OBJ_HITBOX) + 0x0010u));
+    dp_add16(s, OBJ_HITBOX, 0x0010u);
 }
 
 void enemy_4d_inc_beam_speed(MmxState *s) {
@@ -34,7 +34,7 @@ void enemy_4d_dec_beam_speed(MmxState *s) {
 }
 
 void enemy_4d_spawn_obj_1928_37(MmxState *s) {
-    uint8_t mode = (uint8_t)(s->a & 0xFFu);
+    uint8_t mode = get_a8(s);
     mmx_wram_w8(s, WRAM_SCRATCH, mode);
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x35u) - 1u);
     mmx_dp_w8(s, 0x35u, t);
@@ -57,7 +57,7 @@ void enemy_4d_spawn_obj_1928_37(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x37u);
         mmx_wram_w8(s, slot + 0x0Bu, mmx_dp_r8(s, 0x34u));
         mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFE8u));
@@ -69,12 +69,12 @@ void enemy_4d_spawn_obj_1928_37(MmxState *s) {
 }
 
 void enemy_4d_spawn_enemy_4e(MmxState *s) {
-    uint8_t mode = (uint8_t)(s->a & 0xFFu);
+    uint8_t mode = get_a8(s);
     mmx_wram_w8(s, WRAM_SCRATCH, mode);
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x4Eu);
         mmx_wram_w8(s, slot + 0x03u, mode);
         uint8_t lv = mmx_wram_r8(s, WRAM_LEVEL_ID);
@@ -123,7 +123,7 @@ void enemy_4d_spawn_flash(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x10u);
         mmx_wram_w8(s, slot + 0x0Bu, 0x1Du);
         mmx_wram_w8(s, slot + 0x11u, 0x00u);
@@ -152,7 +152,7 @@ void enemy_4d_spawn_ring_sparks(MmxState *s) {
             break;
         }
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x2Bu);
         mmx_wram_w8(s, slot + 0x0Bu, (uint8_t)(((uint8_t)y + 0x2Au) | 0x80u));
         mmx_wram_w8(s, slot + 0x11u, 0x30u);
@@ -167,7 +167,7 @@ void enemy_4d_spawn_obj_1928_31(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
-        mmx_wram_w8(s, slot + 0x00u, (uint8_t)(mmx_wram_r8(s, slot + 0x00u) + 1u));
+        wram_inc8(s, slot + 0x00u);
         mmx_wram_w8(s, slot + 0x0Au, 0x31u);
         mmx_wram_w8(s, slot + 0x0Bu, 0x00u);
         mmx_wram_w8(s, slot + 0x11u, 0x30u);
@@ -327,8 +327,7 @@ void enemy_4d_sub_open_dispatch(MmxState *s) {
 void enemy_4d_sub_wait_enter(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
-        s->a = (uint16_t)((s->a & 0xFF00u) | 0x02u);
-        object_anim_start(s);
+        enemy_anim_start(s, 0x02u);
     }
     mmx_dp_w16(s, OBJ_HITBOX, 0xD33Au);
     enemy_contact_damage(s);
@@ -516,7 +515,7 @@ void enemy_4d_state_active(MmxState *s) {
         object_delete(s);
         return;
     }
-    mmx_dp_w8(s, 0x2Cu, (uint8_t)(mmx_dp_r8(s, 0x2Cu) | 0x80u));
+    dp_set_bits(s, 0x2Cu, 0x80u);
     mmx_dp_w16(s, OBJ_HITBOX, (uint16_t)((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x0Fu) + 0xD316u));
     object_solid_push_player(s);
     enemy_4d_next_hitbox(s);

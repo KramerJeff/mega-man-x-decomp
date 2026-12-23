@@ -183,7 +183,7 @@ static void load_gfx_list(MmxState *s, uint8_t list, bool move_dest) {
             mmx_wram_w8(s, WRAM_VRAM_QUEUE + x + 7u, 0x7Fu);
             mmx_dp_w16(s, 0x04u, vram);
             mmx_dp_w16(s, 0x08u, size);
-            mmx_dp_w16(s, 0x02u, (uint16_t)(mmx_dp_r16(s, 0x02u) + size));
+            dp_add16(s, 0x02u, size);
             x = (uint8_t)(x + 8u);
         } while ((vram & 0x8000u) == 0u);
     }

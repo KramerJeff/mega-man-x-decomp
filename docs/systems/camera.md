@@ -1,6 +1,6 @@
 # Camera and BG2 scroll
 
-Two objects outside the slot lists move the screen. Both use the object layout of `objects.md` (+$01 state, +$05 X, +$08 Y, +$22/+$24 position last frame), and `objects_update_all` runs them every frame unless `wram_obj_skip_player` is set. The code is in `engine/camera.asm` ($DDDB-$E2BB).
+The camera object scrolls BG1 and a second object scrolls BG2. Both sit outside the slot lists. Both use the object layout of [objects.md](objects.md) (+$01 state, +$05 X, +$08 Y, +$22/+$24 position last frame), and `objects_update_all` runs them every frame unless `wram_obj_skip_player` is set. The code is in `engine/camera.asm` ($00:DDDB-$00:E2BB).
 
 | Object | Base | Update | Scroll it feeds |
 | --- | --- | --- | --- |
@@ -18,10 +18,10 @@ The stage select, the password screens and the final scene also point D at $1E48
 1. Runs the state from the table at $DE13 (state 4 is `camera_state_frozen`, $DE3F, a lone `RTS`).
    - `camera_state_init` ($DE19), state 0: saves the position in +$22/+$24, copies the area limits +$0E, +$10, +$12, +$14 to +$16, +$18, +$20, +$26, sets +$0A to 2 and the step limit +$0C to 8, and goes to state 2.
    - `camera_state_follow` ($DE40), state 2: saves the position, then `camera_follow_player_y` ($DEBC) and `camera_follow_player_x` ($DE9D) move the camera so the player stays inside a dead zone (+$28-+$2A below the camera top, +$2C-+$2E right of its left edge). `camera_limit_step_x` ($DE7E) and `camera_limit_step_y` ($DE5F) cap the move at +$0C pixels a frame either way, and `camera_clamp_to_area` ($E0DE) ends the state.
-   - `camera_clamp_to_area` keeps X between +$0E and +$10 and Y between +$12 and +$14. At the left or right limit it also pushes the player back inside the screen (8 pixels from the edge). When the camera sits at the bottom limit and the player, still alive, is more than $100 pixels below the camera top, it writes $7F to $0BCE and calls `player_take_damage` ($04:9F2F, `objects.md`), which kills the player.
+   - `camera_clamp_to_area` keeps X between +$0E and +$10 and Y between +$12 and +$14. At the left or right limit it also pushes the player back inside the screen (8 pixels from the edge). When the camera sits at the bottom limit and the player, still alive, is more than $100 pixels below the camera top, it writes $7F to $0BCE and calls `player_take_damage` ($04:9F2F, [objects.md](objects.md)), which kills the player.
 2. If bit 0 of +$30 is set, `camera_shake_x` ($E153); if bit 1, `camera_shake_y` ($E184). Each counts +$31 (or +$32) down to the end of the shake, flips a sign bit every +$36 (+$37) frames and adds +$3A (+$3B) to the position on alternate halves. At the end it clears its bit of +$30.
 3. Runs `camera_approach_target_bounds` ($E1B5), stepping active area limits +$0E/+$10/+$12/+$14 toward target bounds +$16/+$18/+$20/+$26 by +$0A pixels a frame while keeping the player inside the dead zone.
-4. If +$00 is set, `bg1_draw_scroll_edges` (`bg_draw.md`).
+4. If +$00 is set, `bg1_draw_scroll_edges` ([bg_draw.md](bg_draw.md)).
 5. Copies X and Y to the BG1 scroll shadows.
 
 ## BG2 scroll
@@ -50,4 +50,4 @@ Entry points used by other banks:
 
 `bg2_scroll_sync_object` ($D547) runs between the two updates. If `wram_bg2_anchor_object` ($1F2E) holds an object address, it sets the BG2 position so that the layer keeps the offset at the object's +$12/+$14 from the object, then clears $1F2E. Some object handler stores its own address there to drag BG2 along.
 
-`boss_intro_scroll_y` (`game_modes.md`) moves both objects' Y directly during a boss intro.
+`boss_intro_scroll_y` ([game_modes.md](game_modes.md)) moves both objects' Y directly during a boss intro.
