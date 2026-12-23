@@ -1,5 +1,7 @@
-from tools.progress import progress
-from tools.symbols import Symbols
+import os
+
+from tools.progress import load_merged, progress, table
+from tools.symbols import Symbols, load_symbols
 from tools.trace import CodeMap
 from types import SimpleNamespace
 
@@ -31,14 +33,49 @@ def test_progress_counts(tmp_path):
     }
 
 
-def test_progress_ported(tmp_path):
+def make_port(tmp_path, names, merged=None):
     (tmp_path / "docs").mkdir()
     port = tmp_path / "port" / "src"
     port.mkdir(parents=True)
-    (port / "a.c").write_text("void boot_entry(void) {}\n")
-    sym = Symbols(rom={0x8000: "boot_entry", 0x8004: "boot_two"})
-    result = progress(bytearray(10), make_cm(), sym, str(tmp_path / "docs"))
-    assert result["ported"] == 1
+    (port / "a.c").write_text("".join(f"void {n}(void) {{}}\n" for n in names))
+    if merged is not None:
+        (tmp_path / "config").mkdir()
+        (tmp_path / "config" / "port_merged.yaml").write_text(merged)
+    cm = CodeMap()
+    cm.instrs = {a: SimpleNamespace(addr=a, size=1, mnemonic="RTS", mode="implied", operand=None) for a in range(0x8000, 0x8004)}
+    cm.labels = {0x8000, 0x8001, 0x8002, 0x8003, 0x9000}
+    cm.seeds = {0x8000, 0x8001, 0x8002, 0x8003}
+    return cm
+
+
+def test_progress_ported_counts_routines_only(tmp_path):
+    cm = make_port(tmp_path, ["routine_a", "inner_label"])
+    sym = Symbols(rom={0x8000: "routine_a", 0x8001: "routine_b", 0x9000: "inner_label"})
+    assert progress(bytearray(10), cm, sym, str(tmp_path / "docs"))["ported"] == 1
+
+
+def test_progress_ported_counts_stubs_of_ported_routines(tmp_path):
+    cm = make_port(tmp_path, ["routine_a"])
+    sym = Symbols(rom={0x8000: "routine_a", 0x8001: "routine_a_stub", 0x8002: "routine_b", 0x8003: "routine_b_stub"})
+    assert progress(bytearray(10), cm, sym, str(tmp_path / "docs"))["ported"] == 2
+
+
+def test_progress_ported_counts_merged_routines(tmp_path):
+    cm = make_port(tmp_path, ["routine_a"], "merged:\n- routine_b\n")
+    sym = Symbols(rom={0x8000: "routine_a", 0x8001: "routine_b", 0x8002: "routine_c"})
+    assert progress(bytearray(10), cm, sym, str(tmp_path / "docs"))["ported"] == 2
+
+
+def test_merged_names_exist_in_symbols():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    names = load_merged(root)
+    assert len(names) == len(set(names)) > 0
+    assert set(names) <= set(load_symbols(os.path.join(root, "symbols")).rom.values())
+
+
+def test_table_shows_ported_as_share_of_routines():
+    result = dict.fromkeys(("rom_bytes", "code_bytes", "labels", "named_labels", "documented", "ram_names", "named_routines", "documented_routines"), 100)
+    assert "| Ported to C | 3 | 75.0% |" in table(dict(result, routines=4, ported=3))
 
 
 def test_progress_counts_routines(tmp_path):
