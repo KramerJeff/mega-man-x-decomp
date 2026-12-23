@@ -80,70 +80,70 @@ add_library(mmx_port STATIC
   src/boss_spark_mandrill.c
   src/boss_sting_chameleon.c
   src/boss_armored_armadillo.c
-  src/boss_5d.c
-  src/boss_61.c
-  src/boss_65.c
-  src/enemy_type_03.c
-  src/enemy_type_21.c
-  src/enemy_type_26.c
+  src/boss_rangda_bangda.c
+  src/boss_d_rex.c
+  src/boss_sigma.c
+  src/enemy_thunder_slimer.c
+  src/enemy_anglerge.c
+  src/enemy_velguarder.c
   src/enemy_armor.c
-  src/enemy_type_32.c
-  src/enemy_type_67.c
-  src/enemy_type_69.c
+  src/enemy_vile_armor_highway.c
+  src/enemy_vile_armor_hideout.c
+  src/enemy_vile.c
   src/enemy_type_66.c
-  src/enemy_type_11.c
-  src/enemy_type_23.c
-  src/enemy_type_2f.c
+  src/enemy_road_attacker.c
+  src/enemy_utuboros.c
+  src/enemy_armor_soldier.c
   src/enemy_type_4d.c
-  src/enemy_type_37.c
-  src/enemy_type_28.c
+  src/enemy_hotarion.c
+  src/enemy_cruiziler.c
   src/enemy_type_0d.c
-  src/enemy_type_1d.c
-  src/enemy_type_22.c
+  src/enemy_gulpfer.c
+  src/enemy_bee_blader.c
   src/enemy_type_62.c
   src/enemy_type_33.c
   src/enemy_type_5e.c
-  src/enemy_type_09.c
+  src/enemy_rt_55j.c
   src/enemy_type_2b.c
-  src/enemy_type_1a.c
-  src/enemy_type_2c.c
-  src/enemy_type_3a.c
-  src/enemy_type_49.c
+  src/enemy_death_rogumer.c
+  src/enemy_mole_borer.c
+  src/enemy_tombot.c
+  src/enemy_sky_claw.c
   src/enemy_type_6b.c
-  src/enemy_type_15.c
+  src/enemy_spiky.c
   src/enemy_type_24.c
-  src/enemy_type_2d.c
-  src/enemy_type_27.c
-  src/enemy_type_2a.c
-  src/enemy_type_20.c
-  src/enemy_type_01.c
-  src/enemy_type_04.c
-  src/enemy_type_06.c
+  src/enemy_batton_bone.c
+  src/enemy_ball_de_voux.c
+  src/enemy_scrap_robo.c
+  src/enemy_amenhopper.c
+  src/enemy_hoganmer.c
+  src/enemy_flammingle.c
+  src/enemy_planty.c
   src/enemy_type_08.c
-  src/enemy_type_0b.c
+  src/enemy_axe_max.c
   src/enemy_type_0e.c
-  src/enemy_type_0f.c
-  src/enemy_type_10.c
+  src/enemy_crusher.c
+  src/enemy_sine_faller.c
   src/enemy_type_12.c
-  src/enemy_type_13.c
+  src/enemy_dodge_blaster.c
   src/enemy_type_16.c
-  src/enemy_type_17.c
+  src/enemy_turn_cannon.c
   src/enemy_type_18.c
-  src/enemy_type_19.c
+  src/enemy_bomb_been.c
   src/enemy_type_1b.c
-  src/enemy_type_1c.c
-  src/enemy_type_1e.c
-  src/enemy_type_1f.c
+  src/enemy_sea_attacker.c
+  src/enemy_mad_pecker.c
+  src/enemy_creeper.c
   src/enemy_type_25.c
-  src/enemy_type_29.c
-  src/enemy_type_2e.c
-  src/enemy_type_30.c
-  src/enemy_type_34.c
-  src/enemy_type_35.c
-  src/enemy_type_36.c
+  src/enemy_gun_volt.c
+  src/enemy_metall_c15.c
+  src/enemy_dig_labour.c
+  src/enemy_crag_man.c
+  src/enemy_metal_wing.c
+  src/enemy_jamminger.c
   src/enemy_type_38.c
   src/enemy_type_39.c
-  src/enemy_type_3b.c
+  src/enemy_ladder_yadder.c
   src/enemy_type_3c.c
   src/enemy_type_3d.c
   src/enemy_type_3e.c
@@ -163,16 +163,16 @@ add_library(mmx_port STATIC
   src/enemy_type_4e.c
   src/enemy_type_4f.c
   src/enemy_type_50.c
-  src/enemy_type_51.c
-  src/enemy_type_53.c
+  src/enemy_ray_bit.c
+  src/enemy_snow_shooter.c
   src/enemy_type_54.c
   src/enemy_type_55.c
   src/enemy_type_56.c
   src/enemy_type_57.c
-  src/enemy_type_58.c
+  src/enemy_lift_cannon.c
   src/enemy_type_59.c
   src/enemy_type_5a.c
-  src/enemy_type_5b.c
+  src/enemy_mega_tortoise.c
   src/enemy_type_5c.c
   src/enemy_type_5f.c
   src/enemy_type_60.c
@@ -181,7 +181,7 @@ add_library(mmx_port STATIC
   src/enemy_type_6a.c
   src/boss_chill_penguin.c
   src/boss_launch_octopus.c
-  src/boss_63.c
+  src/boss_bospider.c
   src/player_overlays.c
   src/obj_1928_bank_06.c
   src/obj_1d08_leftovers.c

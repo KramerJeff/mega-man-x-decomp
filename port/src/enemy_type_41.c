@@ -55,7 +55,7 @@ void enemy_type_41(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w16(s, 0x38u, 0x0000u);
-        enemy_41_spawn_enemy_29(s);
+        enemy_41_spawn_enemy_gun_volt(s);
         return;
     }
     if (mmx_dp_r16(s, 0x33u) != 0u && enemy_left_area(s)) {
@@ -135,7 +135,7 @@ void enemy_41_sub_explode_nop(MmxState *s) {
     (void)s;
 }
 
-void enemy_41_spawn_enemy_29(MmxState *s) {
+void enemy_41_spawn_enemy_gun_volt(MmxState *s) {
     enemy_table_find_free(s);
     if (!s->z) {
         return;

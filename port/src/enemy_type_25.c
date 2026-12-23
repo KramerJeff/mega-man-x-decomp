@@ -42,7 +42,7 @@ void enemy_25_state_follow(MmxState *s) {
     case 0x02u: enemy_25_sub_explode(s); break;
     default: break;
     }
-    enemy_23_part_follow_trail(s);
+    enemy_utuboros_part_follow_trail(s);
     mmx_dp_w16(s, OBJ_HITBOX, (uint16_t)(0xCD09u + (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x0Fu)));
     if (enemy_shots_hit(s)) {
         if (enemy_out_of_hp(s)) {

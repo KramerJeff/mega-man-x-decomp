@@ -152,7 +152,7 @@ static void nudge_enemy_08(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_01(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_hoganmer(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 60u)) {
         mmx_dp_w8(in, 0x36u, 0x01u);
     }
@@ -161,7 +161,7 @@ static void nudge_enemy_01(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_01(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_hoganmer(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 6u)) {
         for (uint32_t slot = 0x1628u; slot < 0x1928u; slot += 0x30u) {
             mmx_wram_w8(in, slot, 0x01u);
@@ -169,7 +169,7 @@ static void prepare_enemy_01(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_04(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_flammingle(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 60u)) {
         mmx_dp_w8(in, 0x35u, 0x01u);
     }
@@ -190,7 +190,7 @@ static void add_same_type(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_0b(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_axe_max(MmxState *in, uint32_t *seed) {
     uint16_t shot = mmx_dp_r16(in, 0x39u);
     if (sweep_chance(seed, 90u)) {
         mmx_dp_w8(in, 0x3Du, 0x01u);
@@ -203,7 +203,7 @@ static void nudge_enemy_0b(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_0b(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_axe_max(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 8u)) {
         for (uint32_t slot = 0x1428u; slot < 0x1628u; slot += 0x40u) {
             mmx_wram_w8(in, slot, 0x01u);
@@ -231,7 +231,7 @@ static void prepare_enemy_0e(MmxState *in, uint32_t *seed) {
     mmx_wram_w8(in, 0x0EA8u + 0x36u, 0x01u);
 }
 
-static void nudge_enemy_0f(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_crusher(MmxState *in, uint32_t *seed) {
     static const uint8_t signals[] = { 0x00u, 0x01u, 0xFFu };
     uint16_t part = mmx_dp_r16(in, 0x34u);
     if (mmx_dp_r8(in, OBJ_SUB_STATE) == 0x04u && mmx_dp_r8(in, 0x03u) >= 0x04u && sweep_chance(seed, 5u)) {
@@ -248,7 +248,7 @@ static void nudge_enemy_0f(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_10(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_sine_faller(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 200u)) {
         mmx_dp_w16(in, 0x37u, 0x0800u);
     }
@@ -260,7 +260,7 @@ static void nudge_enemy_10(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_10(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_sine_faller(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 4u)) {
         add_same_type(in, seed);
     }
@@ -294,7 +294,7 @@ static void prepare_enemy_12(MmxState *in, uint32_t *seed) {
     mmx_wram_w16(in, 0x0EA8u + 0x08u, mmx_dp_r16(in, OBJ_Y_POS));
 }
 
-static void nudge_enemy_13(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_dodge_blaster(MmxState *in, uint32_t *seed) {
     mmx_wram_w8(in, WRAM_SHOT_FIRED_TYPE, sweep_chance(seed, 6u) ? 0x01u : 0x00u);
 }
 
@@ -329,7 +329,7 @@ static void prepare_spawned_child(MmxState *in, uint32_t *seed) {
     mmx_wram_w16(in, 0x0EA8u + 0x08u, (uint16_t)(0x0150u + sweep_next(seed) % 0x40u));
 }
 
-static void nudge_enemy_17(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_turn_cannon(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x39u, 8u);
     if (sweep_chance(seed, 30u)) {
         mmx_dp_w8(in, 0x27u, 0x05u);
@@ -400,7 +400,7 @@ static void nudge_enemy_18(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_19(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_bomb_been(MmxState *in, uint32_t *seed) {
     uint16_t right = mmx_rom_r16(in, 0x86u, 0xCAFEu);
     mmx_wram_w8(in, WRAM_LEVEL_ID, 0x00u);
     if (sweep_chance(seed, 3u)) {
@@ -411,16 +411,16 @@ static void prepare_enemy_19(MmxState *in, uint32_t *seed) {
     run_move_player(in, seed);
 }
 
-static void nudge_enemy_19(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_bomb_been(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x38u, 12u);
     run_shorten_timer(in, seed, 0x35u, 6u);
 }
 
-static void prepare_enemy_1c(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_sea_attacker(MmxState *in, uint32_t *seed) {
     mmx_dp_w8(in, 0x33u, (uint8_t)((sweep_next(seed) % 2u) * 2u));
 }
 
-static void nudge_enemy_1c(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_sea_attacker(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 300u) && mmx_dp_r8(in, OBJ_STATE) == 0x04u) {
         mmx_dp_w8(in, 0x27u, 0x00u);
     }
@@ -429,7 +429,7 @@ static void nudge_enemy_1c(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_1e(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_mad_pecker(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 6u)) {
         for (uint32_t slot = 0x0EA8u; slot < 0x1228u; slot += 0x40u) {
             mmx_wram_w8(in, slot, 0x01u);
@@ -438,13 +438,13 @@ static void prepare_enemy_1e(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_1e(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_mad_pecker(MmxState *in, uint32_t *seed) {
     if (mmx_dp_r8(in, OBJ_STATE) != 0x04u || mmx_dp_r8(in, OBJ_SUB_STATE) == 0x00u) {
         run_shorten_timer(in, seed, 0x33u, 20u);
     }
 }
 
-static void nudge_enemy_1f(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_creeper(MmxState *in, uint32_t *seed) {
     if (mmx_dp_r8(in, OBJ_STATE) == 0x02u && sweep_chance(seed, 4u)) {
         mmx_dp_w8(in, OBJ_STATE, 0x04u);
     }
@@ -472,21 +472,21 @@ static void nudge_enemy_25(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_29(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_gun_volt(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x34u, 10u);
     if (sweep_chance(seed, 30u)) {
         mmx_dp_w8(in, 0x27u, sweep_chance(seed, 4u) ? 0x01u : 0x10u);
     }
 }
 
-static void nudge_enemy_2e(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_metall_c15(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x34u, 20u);
     if (sweep_chance(seed, 20u)) {
         mmx_wram_w8(in, 0x0BB9u, (uint8_t)(sweep_next(seed) & 0x40u));
     }
 }
 
-static void nudge_enemy_30(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_dig_labour(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x33u, 20u);
     run_shorten_timer(in, seed, 0x35u, 20u);
     if (sweep_chance(seed, 80u)) {
@@ -497,7 +497,7 @@ static void nudge_enemy_30(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_34(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_crag_man(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x35u, 6u);
     if (mmx_dp_r8(in, OBJ_STATE) == 0x0Cu && sweep_chance(seed, 10u)) {
         mmx_dp_w8(in, OBJ_PARAM, sweep_chance(seed, 3u) ? 0xFFu : 0x01u);
@@ -508,14 +508,14 @@ static void nudge_enemy_34(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_35(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_metal_wing(MmxState *in, uint32_t *seed) {
     mmx_wram_w8(in, 0x0C26u, sweep_chance(seed, 10u) ? 0x00u : 0x20u);
     if (!sweep_chance(seed, 8u)) {
         mmx_wram_w16(in, WRAM_PLAYER_X_POS, 0x0100u);
     }
 }
 
-static void nudge_enemy_35(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_metal_wing(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 30u)) {
         mmx_dp_w8(in, 0x27u, 0x10u);
     }
@@ -526,7 +526,7 @@ static void nudge_enemy_35(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_36(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_jamminger(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 200u)) {
         mmx_dp_w16(in, 0x37u, 0x0600u);
     }
@@ -575,7 +575,7 @@ static void nudge_enemy_39(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_3b(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_ladder_yadder(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 80u) && mmx_dp_r8(in, OBJ_STATE) == 0x02u) {
         mmx_dp_w8(in, OBJ_SUB_STATE, (uint8_t)((sweep_next(seed) % 4u) * 2u));
         mmx_dp_w8(in, 0x03u, 0x00u);
@@ -851,7 +851,7 @@ static void nudge_enemy_50(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_51(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_ray_bit(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x33u, 40u);
     if (sweep_chance(seed, 60u)) {
         mmx_dp_w16(in, 0x39u, (uint16_t)(mmx_dp_r16(in, OBJ_X_POS) + (sweep_chance(seed, 2u) ? 0x90u : 0xFF70u)));
@@ -861,7 +861,7 @@ static void nudge_enemy_51(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_53(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_snow_shooter(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 20u) && mmx_dp_r8(in, OBJ_STATE) == 0x02u) {
         mmx_dp_w8(in, 0x33u, sweep_chance(seed, 2u) ? 0x14u : 0x02u);
     }
@@ -923,7 +923,7 @@ static void nudge_enemy_57(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void prepare_enemy_58(MmxState *in, uint32_t *seed) {
+static void prepare_enemy_lift_cannon(MmxState *in, uint32_t *seed) {
     mmx_dp_w16(in, 0x3Au, 0x0EA8u);
     mmx_dp_w8(in, 0x3Cu, 0x00u);
     mmx_wram_w8(in, 0x0EA8u, 0x01u);
@@ -941,7 +941,7 @@ static void nudge_platform(MmxState *in, uint32_t *seed) {
     mmx_wram_w16(in, platform + OBJ_Y_POS, (uint16_t)(mmx_wram_r16(in, platform + OBJ_Y_POS) - sweep_next(seed) % 3u));
 }
 
-static void nudge_enemy_58(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_lift_cannon(MmxState *in, uint32_t *seed) {
     nudge_platform(in, seed);
     if (sweep_chance(seed, 12u)) {
         mmx_dp_w8(in, 0x3Cu, 0x01u);
@@ -988,7 +988,7 @@ static void nudge_enemy_59(MmxState *in, uint32_t *seed) {
 }
 
 static void prepare_enemy_5a(MmxState *in, uint32_t *seed) {
-    prepare_enemy_58(in, seed);
+    prepare_enemy_lift_cannon(in, seed);
     uint8_t lower = (uint8_t)(sweep_next(seed) & 0x01u);
     mmx_dp_w8(in, 0x35u, lower);
     mmx_dp_w8(in, 0x36u, lower);
@@ -1002,7 +1002,7 @@ static void nudge_enemy_5a(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_enemy_5b(MmxState *in, uint32_t *seed) {
+static void nudge_enemy_mega_tortoise(MmxState *in, uint32_t *seed) {
     run_shorten_timer(in, seed, 0x34u, 20u);
     if (sweep_chance(seed, 40u)) {
         mmx_dp_w8(in, 0x27u, sweep_chance(seed, 2u) ? 0x01u : 0x20u);
@@ -1247,7 +1247,7 @@ static void nudge_boss_launch_octopus(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_boss_63(MmxState *in, uint32_t *seed) {
+static void nudge_boss_bospider(MmxState *in, uint32_t *seed) {
     static const uint8_t subs[] = { 0x00u, 0x02u, 0x04u, 0x06u, 0x08u, 0x0Au, 0x0Cu, 0x10u };
     static const uint8_t hps[] = { 0x84u, 0x8Au, 0xA0u, 0x81u };
     static const uint8_t rails[] = { 0x14u, 0x15u, 0x16u, 0x35u };
@@ -1454,34 +1454,34 @@ static void nudge_opening_window(MmxState *in, uint32_t *seed) {
 }
 
 static const EnemyRun enemy_runs[] = {
-    { 0x01u, 0x83AE81u, enemy_type_01, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_01, nudge_enemy_01 },
-    { 0x04u, 0x81C034u, enemy_type_04, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_04 },
-    { 0x06u, 0x81C24Bu, enemy_type_06, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, NULL },
+    { 0x01u, 0x83AE81u, enemy_hoganmer, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_hoganmer, nudge_enemy_hoganmer },
+    { 0x04u, 0x81C034u, enemy_flammingle, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_flammingle },
+    { 0x06u, 0x81C24Bu, enemy_planty, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, NULL },
     { 0x08u, 0x81CB06u, enemy_type_08, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_enemy_08, nudge_enemy_08 },
-    { 0x0Bu, 0x81D033u, enemy_type_0b, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_0b, nudge_enemy_0b },
+    { 0x0Bu, 0x81D033u, enemy_axe_max, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_axe_max, nudge_enemy_axe_max },
     { 0x0Eu, 0x8295A4u, enemy_type_0e, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_0e, nudge_enemy_0e },
-    { 0x0Fu, 0x829689u, enemy_type_0f, { 0x00u, 0x00u, 0x00u, 0x00u }, add_same_type, nudge_enemy_0f },
-    { 0x10u, 0x81D2DFu, enemy_type_10, { 0x00u, 0x01u, 0x00u, 0x01u }, prepare_enemy_10, nudge_enemy_10 },
+    { 0x0Fu, 0x829689u, enemy_crusher, { 0x00u, 0x00u, 0x00u, 0x00u }, add_same_type, nudge_enemy_crusher },
+    { 0x10u, 0x81D2DFu, enemy_sine_faller, { 0x00u, 0x01u, 0x00u, 0x01u }, prepare_enemy_sine_faller, nudge_enemy_sine_faller },
     { 0x12u, 0x81DCD0u, enemy_type_12, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_12, nudge_enemy_12 },
-    { 0x13u, 0x8299A6u, enemy_type_13, { 0x00u, 0x40u, 0x00u, 0x40u }, NULL, nudge_enemy_13 },
+    { 0x13u, 0x8299A6u, enemy_dodge_blaster, { 0x00u, 0x40u, 0x00u, 0x40u }, NULL, nudge_enemy_dodge_blaster },
     { 0x16u, 0x879794u, enemy_type_16, { 0x00u, 0x01u, 0x80u, 0x81u }, prepare_enemy_16, nudge_enemy_16 },
-    { 0x17u, 0x879944u, enemy_type_17, { 0x00u, 0x01u, 0x80u, 0x81u }, prepare_child, nudge_enemy_17 },
+    { 0x17u, 0x879944u, enemy_turn_cannon, { 0x00u, 0x01u, 0x80u, 0x81u }, prepare_child, nudge_enemy_turn_cannon },
     { 0x18u, 0x83BBD2u, enemy_type_18, { 0x00u, 0x01u, 0x00u, 0x00u }, prepare_enemy_18, nudge_enemy_18, 240u },
-    { 0x19u, 0x829F52u, enemy_type_19, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_19, nudge_enemy_19 },
+    { 0x19u, 0x829F52u, enemy_bomb_been, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_bomb_been, nudge_enemy_bomb_been },
     { 0x1Bu, 0x82A0E5u, enemy_type_1b, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_spawned_child, NULL },
-    { 0x1Cu, 0x82A190u, enemy_type_1c, { 0x00u, 0x01u, 0x00u, 0x01u }, prepare_enemy_1c, nudge_enemy_1c },
-    { 0x1Eu, 0x82A7DBu, enemy_type_1e, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_1e, nudge_enemy_1e, 80u },
-    { 0x1Fu, 0x82A990u, enemy_type_1f, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, nudge_enemy_1f },
+    { 0x1Cu, 0x82A190u, enemy_sea_attacker, { 0x00u, 0x01u, 0x00u, 0x01u }, prepare_enemy_sea_attacker, nudge_enemy_sea_attacker },
+    { 0x1Eu, 0x82A7DBu, enemy_mad_pecker, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_mad_pecker, nudge_enemy_mad_pecker, 80u },
+    { 0x1Fu, 0x82A990u, enemy_creeper, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, nudge_enemy_creeper },
     { 0x25u, 0x82C734u, enemy_type_25, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_25, nudge_enemy_25, 0u },
-    { 0x29u, 0x82D9EFu, enemy_type_29, { 0x00u, 0x80u, 0x00u, 0x80u }, NULL, nudge_enemy_29, 0u },
-    { 0x2Eu, 0x83C387u, enemy_type_2e, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_2e, 80u },
-    { 0x30u, 0x83CE03u, enemy_type_30, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_30, 0u },
-    { 0x34u, 0x83D85Cu, enemy_type_34, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_34, 80u },
-    { 0x35u, 0x83DB9Bu, enemy_type_35, { 0x00u, 0x80u, 0x00u, 0x80u }, prepare_enemy_35, nudge_enemy_35, 80u },
-    { 0x36u, 0x83DD67u, enemy_type_36, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_36, 0u },
+    { 0x29u, 0x82D9EFu, enemy_gun_volt, { 0x00u, 0x80u, 0x00u, 0x80u }, NULL, nudge_enemy_gun_volt, 0u },
+    { 0x2Eu, 0x83C387u, enemy_metall_c15, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_metall_c15, 80u },
+    { 0x30u, 0x83CE03u, enemy_dig_labour, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_dig_labour, 0u },
+    { 0x34u, 0x83D85Cu, enemy_crag_man, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_crag_man, 80u },
+    { 0x35u, 0x83DB9Bu, enemy_metal_wing, { 0x00u, 0x80u, 0x00u, 0x80u }, prepare_enemy_metal_wing, nudge_enemy_metal_wing, 80u },
+    { 0x36u, 0x83DD67u, enemy_jamminger, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_jamminger, 0u },
     { 0x38u, 0x83DF7Fu, enemy_type_38, { 0x00u, 0x01u, 0x80u, 0x02u }, prepare_enemy_38, nudge_enemy_38, 80u },
     { 0x39u, 0x83E1BCu, enemy_type_39, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_39, 80u },
-    { 0x3Bu, 0x87A9DFu, enemy_type_3b, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_3b, 0u },
+    { 0x3Bu, 0x87A9DFu, enemy_ladder_yadder, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_ladder_yadder, 0u },
     { 0x3Cu, 0x87ABA3u, enemy_type_3c, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_3c, nudge_enemy_3c, 80u },
     { 0x3Du, 0x87ADD8u, enemy_type_3d, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_3d, nudge_enemy_3d, 0u },
     { 0x3Eu, 0x87AF5Du, enemy_type_3e, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_enemy_3e, nudge_enemy_3e, 80u },
@@ -1501,16 +1501,16 @@ static const EnemyRun enemy_runs[] = {
     { 0x4Eu, 0x87D012u, enemy_type_4e, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_enemy_4e, NULL, 0u },
     { 0x4Fu, 0x87D119u, enemy_type_4f, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_4f, 0u },
     { 0x50u, 0x87D3AFu, enemy_type_50, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_50, 0u },
-    { 0x51u, 0x87D607u, enemy_type_51, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_51, 80u },
-    { 0x53u, 0x87DE93u, enemy_type_53, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_53, 0u },
+    { 0x51u, 0x87D607u, enemy_ray_bit, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_ray_bit, 80u },
+    { 0x53u, 0x87DE93u, enemy_snow_shooter, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_snow_shooter, 0u },
     { 0x54u, 0x87E037u, enemy_type_54, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_54, nudge_enemy_54, 80u },
     { 0x55u, 0x87E23Au, enemy_type_55, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_55, NULL, 0u },
     { 0x56u, 0x87E2B9u, enemy_type_56, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, NULL, 0u },
     { 0x57u, 0x87E354u, enemy_type_57, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_57, 0u },
-    { 0x58u, 0x87E547u, enemy_type_58, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_58, nudge_enemy_58, 0u },
+    { 0x58u, 0x87E547u, enemy_lift_cannon, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_lift_cannon, nudge_enemy_lift_cannon, 0u },
     { 0x59u, 0x87E7D4u, enemy_type_59, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_59, 80u },
     { 0x5Au, 0x87EB09u, enemy_type_5a, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_enemy_5a, nudge_enemy_5a, 0u },
-    { 0x5Bu, 0x87EBFEu, enemy_type_5b, { 0x00u, 0x01u, 0x40u, 0x41u }, NULL, nudge_enemy_5b, 0u },
+    { 0x5Bu, 0x87EBFEu, enemy_mega_tortoise, { 0x00u, 0x01u, 0x40u, 0x41u }, NULL, nudge_enemy_mega_tortoise, 0u },
     { 0x5Cu, 0x88A793u, enemy_type_5c, { 0x00u, 0x00u, 0x00u, 0x01u }, prepare_enemy_5c, nudge_enemy_5c, 120u },
     { 0x5Fu, 0x88B216u, enemy_type_5f, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_5f, 80u },
     { 0x60u, 0x88B452u, enemy_type_60, { 0x00u, 0x01u, 0x00u, 0x01u }, prepare_enemy_60, nudge_enemy_60, 80u },
@@ -1522,7 +1522,7 @@ static const EnemyRun enemy_runs[] = {
     { 0x1Au, 0x81BC85u, enemy_shot_type_1a, { 0x00u, 0x01u, 0x01u, 0x01u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
     { 0x08u, 0x81BE1Bu, obj_1928_type_08, { 0x00u, 0x00u, 0x00u, 0x01u }, prepare_penguin_shot, nudge_player_ice, 80u, "boss_chill_penguin", 0x1928u },
     { 0x07u, 0x81C433u, boss_launch_octopus, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_launch_octopus, 300u, "boss_launch_octopus", 0u },
-    { 0x63u, 0x82DB7Du, boss_63, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_63, 160u, "boss_63", 0u },
+    { 0x63u, 0x82DB7Du, boss_bospider, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_bospider, 160u, "boss_bospider", 0u },
     { 0x00u, 0x81A13Du, armor_part_overlay_update, { 0x00u, 0x01u, 0x02u, 0x01u }, NULL, NULL, 0u, "player_overlays", 0x0C38u },
     { 0x01u, 0x81A16Du, obj_0c98_type_00, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_trail, nudge_trail, 0u, "player_overlays", 0x0C98u },
     { 0x02u, 0x81A1BFu, charge_effect_update, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_charge_effect, 0u, "player_overlays", 0x0C98u },

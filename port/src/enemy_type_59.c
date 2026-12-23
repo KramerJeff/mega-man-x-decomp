@@ -92,7 +92,7 @@ void enemy_59_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STEP, 0x00u);
     mmx_dp_w16(s, OBJ_HITBOX, 0xD4C9u);
     mmx_dp_w16(s, TOP_Y, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 0x0090u));
-    enemy_59_spawn_enemy_58(s);
+    enemy_59_spawn_enemy_lift_cannon(s);
     enemy_59_spawn_enemy_5a(s);
 }
 
@@ -195,7 +195,7 @@ void enemy_59_enter_state_8(MmxState *s) {
     mmx_dp_w8(s, OBJ_STEP, (mmx_wram_r8(s, gunner + OBJ_ANIM_FLAGS) == 0x01u) ? 0x01u : 0x00u);
 }
 
-void enemy_59_spawn_enemy_58(MmxState *s) {
+void enemy_59_spawn_enemy_lift_cannon(MmxState *s) {
     enemy_table_find_free(s);
     if (!s->z) {
         return;

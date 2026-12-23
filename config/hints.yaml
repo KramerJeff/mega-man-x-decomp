@@ -1412,17 +1412,17 @@ direct_pages:
   - {at: "$03:C5AB", struct: armor}
   - {at: "$03:CF70", struct: armor}
   - {at: "$03:E7E1", struct: armor}
-  - {at: "$03:AE81", struct: enemy_01}
-  - {at: "$03:BF44", struct: enemy_2c}
+  - {at: "$03:AE81", struct: enemy_hoganmer}
+  - {at: "$03:BF44", struct: enemy_mole_borer}
   - {at: "$03:F27D", struct: item_13}
   - {at: "$01:FC57", struct: obj_1d08_05}
   - {at: "$02:FE7B", struct: obj_1d08_1e}
   - {at: "$02:F7C8", struct: obj_1928_27}
   - {at: "$02:EF14", struct: obj_1928_18}
   - {at: "$07:8A7E", struct: boomer_kuwanger}
-  - {at: "$07:A45F", struct: enemy_37}
+  - {at: "$07:A45F", struct: enemy_hotarion}
   - {at: "$01:E16B", struct: item_03}
-  - {at: "$02:A341", struct: enemy_1d}
+  - {at: "$02:A341", struct: enemy_gulpfer}
   - {at: "$02:85A2", struct: enemy_shot_09}
   - {at: "$02:EBC8", struct: item_0c}
   - {at: "$01:F091", struct: obj_1928_0a}
@@ -1480,9 +1480,9 @@ direct_pages:
   - {at: "$02:83B0", struct: child}
   - {at: "$01:B516", struct: chill_penguin}
   - {at: "$01:C433", struct: launch_octopus}
-  - {at: "$08:C3B2", struct: boss_65}
-  - {at: "$02:DB7D", struct: boss_63}
-  - {at: "$08:DADA", struct: enemy_69}
+  - {at: "$08:C3B2", struct: sigma}
+  - {at: "$02:DB7D", struct: bospider}
+  - {at: "$08:DADA", struct: enemy_vile}
   - {at: "$01:B191", struct: enemy_shot_08}
   - {at: "$01:F001", struct: obj_1928_09}
   - {at: "$07:F56F", struct: obj_1928_39}

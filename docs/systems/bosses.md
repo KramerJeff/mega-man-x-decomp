@@ -5,8 +5,8 @@ A boss is an enemy handler that calls `boss_defeat_step` or sets `wram_sigma_pro
 ## Names
 
 - The eight Mavericks get the Maverick's name, from the level they run in and the weapon that level awards ([stage_banks.md](stage_banks.md), "Which stage each level is").
-- The four last bosses of the Sigma stages keep `boss_NN` by enemy type, because no text or table in the ROM that the code reads names them.
-- Helpers that one boss uses carry its prefix (`storm_eagle_pick_next_action`, `boss_65_shake_timer`).
+- The four last bosses of the Sigma stages are named from what the code does, since nothing the ROM reads names them: `boss_bospider` (type $63, level 9) follows a rail down, opens its core on landing and keeps four small spiders alive; `boss_rangda_bangda` (type $5D, level 10) has no body and runs its eyes ($5E), nose ($5F) and closing walls ($60); `boss_d_rex` (type $61, level 11) is the upper half and enemy type $62 the lower half; `boss_sigma` (type $65, level 12) spawns Velguarder (`enemy_velguarder`), fights in his first form, then as Wolf Sigma with two hands (enemy type $6B). The rematch levels (9, 10, 11) match Sigma stages 1 to 3.
+- Helpers that one boss uses carry its prefix (`storm_eagle_pick_next_action`, `sigma_shake_timer`).
 
 ## Boss list
 
@@ -20,10 +20,10 @@ A boss is an enemy handler that calls `boss_defeat_step` or sets `wram_sigma_pro
 | $31 | `boss_spark_mandrill` | 6, 11 | slot 6 (Electric Spark) | `asm/bosses/spark_mandrill.asm` |
 | $05 | `boss_boomer_kuwanger` | 7, 9 | slot 7 (Boomerang Cutter) | `asm/bosses/boomer_kuwanger.asm` |
 | $02 | `boss_chill_penguin` | 8, 10 | slot 8 (Shotgun Ice) | `asm/bank_01.asm` |
-| $63 | `boss_63` | 9 | none; sets `wram_sigma_progress` to 1 | `asm/bank_02.asm` |
-| $5D | `boss_5d` | 10 | none; sets it to 2 | `asm/bosses/boss_5d.asm` |
-| $61 | `boss_61` | 11 (spawned by enemy type $62) | none; sets it to 3 | `asm/bosses/boss_61.asm` |
-| $65 | `boss_65` | 12 | none; sets it to 4, which leads to the ending | `asm/bosses/boss_65.asm` |
+| $63 | `boss_bospider` | 9 | none; sets `wram_sigma_progress` to 1 | `asm/bank_02.asm` |
+| $5D | `boss_rangda_bangda` | 10 | none; sets it to 2 | `asm/bosses/rangda_bangda.asm` |
+| $61 | `boss_d_rex` | 11 (spawned by enemy type $62) | none; sets it to 3 | `asm/bosses/d_rex.asm` |
+| $65 | `boss_sigma` | 12 | none; sets it to 4, which leads to the ending | `asm/bosses/sigma.asm` |
 
 A Maverick in a Sigma stage (levels 9-11) is a rematch: `boss_exit_if_beaten` only acts below level 9, and `boss_defeat_award_weapon` awards nothing from level 9 up. When a bank $03, $07 or $08 Maverick dies there it plays a song and sends sound command $F5: song $1A for `boss_boomer_kuwanger` (level 9), $1B for `boss_storm_eagle` (level 10) and $1C for the others (level 11).
 
@@ -164,7 +164,7 @@ Handlers embedded in its code: `enemy_shot_06_fall_bounce` ($01:BC60), `enemy_sh
 
 ## The Sigma stage bosses
 
-### `boss_63` (type $63)
+### `boss_bospider` (type $63)
 
 Level 9 (one), in `asm/bank_02.asm` ($02:DB7D-$02:E291).
 
@@ -174,50 +174,50 @@ Level 9 (one), in `asm/bank_02.asm` ($02:DB7D-$02:E291).
 
 | Helper | What it does |
 | --- | --- |
-| `boss_63_follow_rail` | Probes the tile 16 pixels up and 8 pixels to the side (-8 for a positive X speed, +8 for a negative one, 0 when still). On tile class $14 or $16 (not the class it saw last, kept in +$3D) it turns from climbing (sub-state 4) to moving in X (sub-state 6, X speed from $06:D6A2 + +$3E, negated for class $16), and from any other sub-state back to climbing (Y speed the negated table value). |
-| `boss_63_test_attack` | Counts the boss's enemy shots $2B with `enemy_shot_table_collect_same_type` (it sets its own type to $2B for the count). With fewer than four alive, Y below $017A and the player within $20 in Y, it saves the sub-state in +$03 and goes to sub-state $0A with +$35 = $20. |
-| `boss_63_spawn_obj_1928_3c` | Places a $1928 type $3C at the point from $06:D68C and $06:D692 picked by +$3A and +$3B, with the boss's animation, attributes and tile base. |
-| `boss_63_table_7fd000_clear` | On death, clears $7F:D000-$7F:D0DF. |
-| `boss_63_spread_from_middle`, `boss_63_spread_from_middle_by_8` | Move the two halves of that table apart by one and eight bytes, filling the middle with +$0C ORed with $E0. The same fade as `enemy_69_spread_from_middle`. |
+| `bospider_follow_rail` | Probes the tile 16 pixels up and 8 pixels to the side (-8 for a positive X speed, +8 for a negative one, 0 when still). On tile class $14 or $16 (not the class it saw last, kept in +$3D) it turns from climbing (sub-state 4) to moving in X (sub-state 6, X speed from $06:D6A2 + +$3E, negated for class $16), and from any other sub-state back to climbing (Y speed the negated table value). |
+| `bospider_test_attack` | Counts the boss's enemy shots $2B with `enemy_shot_table_collect_same_type` (it sets its own type to $2B for the count). With fewer than four alive, Y below $017A and the player within $20 in Y, it saves the sub-state in +$03 and goes to sub-state $0A with +$35 = $20. |
+| `bospider_spawn_obj_1928_3c` | Places a $1928 type $3C at the point from $06:D68C and $06:D692 picked by +$3A and +$3B, with the boss's animation, attributes and tile base. |
+| `bospider_table_7fd000_clear` | On death, clears $7F:D000-$7F:D0DF. |
+| `bospider_spread_from_middle`, `bospider_spread_from_middle_by_8` | Move the two halves of that table apart by one and eight bytes, filling the middle with +$0C ORed with $E0. The same fade as `enemy_vile_spread_from_middle`. |
 | `enemy_shot_table_collect_same_type` ($02:E184) | The enemy-shot member of the bank $04 `*_collect_same_type` family: writes the slot addresses of enemy shots whose type equals this object's type from $0000 and returns twice the count in Y. |
 
-States and steps: `boss_63_state_init` ($02:DB8A), `boss_63_state_intro` ($02:DBEF), `boss_63_intro_setup` ($02:DBFB), `boss_63_intro_fill_health` ($02:DC0A), `boss_63_intro_wait` ($02:DC48), `boss_63_state_active` ($02:DC6A), `boss_63_sub_choose_phase` ($02:DCF1), `boss_63_sub_aim_attack` ($02:DD38), `boss_63_sub_wait_timer` ($02:DDB1), `boss_63_sub_descend` ($02:DDBF), `boss_63_sub_move_rail` ($02:DE05), `boss_63_sub_lower_to_y100` ($02:DE24), `boss_63_sub_attack_hold` ($02:DE94), `boss_63_sub_rise_to_y0e0` ($02:DF39), `boss_63_sub_open_core` ($02:DF56), `boss_63_state_defeat` ($02:DF86), `boss_63_defeat_hold` ($02:DF97), `boss_63_defeat_shake` ($02:DFCB), `boss_63_defeat_fade_setup` ($02:E003), `boss_63_defeat_fade_white` ($02:E03F), `boss_63_defeat_fade_out` ($02:E085), `boss_63_defeat_finish` ($02:E0A1).
+States and steps: `bospider_state_init` ($02:DB8A), `bospider_state_intro` ($02:DBEF), `bospider_intro_setup` ($02:DBFB), `bospider_intro_fill_health` ($02:DC0A), `bospider_intro_wait` ($02:DC48), `bospider_state_active` ($02:DC6A), `bospider_sub_choose_phase` ($02:DCF1), `bospider_sub_aim_attack` ($02:DD38), `bospider_sub_wait_timer` ($02:DDB1), `bospider_sub_descend` ($02:DDBF), `bospider_sub_move_rail` ($02:DE05), `bospider_sub_lower_to_y100` ($02:DE24), `bospider_sub_attack_hold` ($02:DE94), `bospider_sub_rise_to_y0e0` ($02:DF39), `bospider_sub_open_core` ($02:DF56), `bospider_state_defeat` ($02:DF86), `bospider_defeat_hold` ($02:DF97), `bospider_defeat_shake` ($02:DFCB), `bospider_defeat_fade_setup` ($02:E003), `bospider_defeat_fade_white` ($02:E03F), `bospider_defeat_fade_out` ($02:E085), `bospider_defeat_finish` ($02:E0A1).
 
-### `boss_5d` (type $5D)
+### `boss_rangda_bangda` (type $5D)
 
-Level 10 (one). In `asm/bosses/boss_5d.asm`. It is the controller of a fight against three parts.
+Level 10 (one). In `asm/bosses/rangda_bangda.asm`. It is the controller of a fight against three parts.
 
 - State 0 loads palette set $112, sets `wram_stage_gfx_variant` to 8, holds the player and plays song $23. Once the player is past X $1400 it locks the camera there and spawns the parts, enemy types $5E, $5F and $60 (`enemy_type_5e` fires enemy shot $26 with `enemy_5e_spawn_shot_26`; `enemy_type_60` applies tile patches). Then it steps through palette sets $B8-$BE, fills its health with sound $0C, frees the player and plays song $24.
 - State 2 waits until `$1F3F`, `$1F40` and `$1F41` (one byte per part, written by the parts) ANDed together are $80, then applies tile patch 2.
 - State 4 freezes the player, shakes the camera with random explosions (`object_spawn_effect_random`), and works the 224-byte table at $7F:D000 with `table_7fd000_clear`, `table_7fd000_spread_from_middle` and `table_7fd000_spread_8_from_middle`. The two spread routines move the bytes outward from the middle with block moves and write +$3D ORed with $E0 into the one or eight middle bytes. Then it counts `wram_coldata_red`, `_green` and `_blue` down every second frame, and at 0 sets `wram_stage_exit` and `wram_sigma_progress` = 2.
 
-States and steps: `boss_5d_state_intro_dispatch`, `boss_5d_intro_setup`, `boss_5d_intro_wait_player`, `boss_5d_intro_spawn_parts`, `boss_5d_intro_palette_step`, `boss_5d_intro_wait_start`, `boss_5d_intro_finish`, `boss_5d_state_active`, `boss_5d_sub_freeze_start`, `boss_5d_sub_attack_dispatch`, `boss_5d_attack_pick`, `boss_5d_attack_spawn_wave`, `boss_5d_attack_end`, `boss_5d_sub_phase_dispatch`, `boss_5d_phase_reset`, `boss_5d_phase_step_1`, `boss_5d_phase_step_2`, `boss_5d_phase_finish`, `boss_5d_state_defeat_dispatch`, `boss_5d_defeat_init`, `boss_5d_defeat_shake`, `boss_5d_defeat_clear_table`, `boss_5d_defeat_explode`, `boss_5d_defeat_fade_exit`, `boss_5d_defeat_done`, `boss_5d_spawn_part_a`, `boss_5d_spawn_part_b`, `boss_5d_update_part_coords`.
+States and steps: `rangda_bangda_state_intro_dispatch`, `rangda_bangda_intro_setup`, `rangda_bangda_intro_wait_player`, `rangda_bangda_intro_spawn_parts`, `rangda_bangda_intro_palette_step`, `rangda_bangda_intro_wait_start`, `rangda_bangda_intro_finish`, `rangda_bangda_state_active`, `rangda_bangda_sub_freeze_start`, `rangda_bangda_sub_attack_dispatch`, `rangda_bangda_attack_pick`, `rangda_bangda_attack_spawn_wave`, `rangda_bangda_attack_end`, `rangda_bangda_sub_phase_dispatch`, `rangda_bangda_phase_reset`, `rangda_bangda_phase_step_1`, `rangda_bangda_phase_step_2`, `rangda_bangda_phase_finish`, `rangda_bangda_state_defeat_dispatch`, `rangda_bangda_defeat_init`, `rangda_bangda_defeat_shake`, `rangda_bangda_defeat_clear_table`, `rangda_bangda_defeat_explode`, `rangda_bangda_defeat_fade_exit`, `rangda_bangda_defeat_done`, `rangda_bangda_spawn_part_a`, `rangda_bangda_spawn_part_b`, `rangda_bangda_update_part_coords`.
 
-### `boss_61` (type $61)
+### `boss_d_rex` (type $61)
 
-Level 11. In `asm/bosses/boss_61.asm`, with `enemy_shot_type_2a`, which it fires.
+Level 11. In `asm/bosses/d_rex.asm`, with `enemy_shot_type_2a`, which it fires.
 
 - Enemy type $62 (one in level 11) spawns it. That enemy slides BG2 in (`enemy_62_anchor_bg2` makes itself the BG2 anchor object) and watches the sub-state of the slot in its +$35 (`enemy_62_test_link_sub_state_0c`, `enemy_62_test_link_sub_state_0e`, `enemy_62_test_link_sub_state_10`).
-- `boss_61_hit_flash_step` runs the hit flash on +$3C: step 2 sets +$28 to 5, plays sound $13 and starts a $3C-frame timer; step 4 blinks until the timer or the player's health runs out and restores the palette with `boss_61_load_palette` (palette set $19C while the player has health).
-- `boss_61_test_near_link` is Z clear when the slot in +$37 is within 2 pixels in X.
-- Its defeat is the same table fill and colour fade as `boss_5d`'s, ending with `wram_stage_exit` and `wram_sigma_progress` = 3.
+- `d_rex_hit_flash_step` runs the hit flash on +$3C: step 2 sets +$28 to 5, plays sound $13 and starts a $3C-frame timer; step 4 blinks until the timer or the player's health runs out and restores the palette with `d_rex_load_palette` (palette set $19C while the player has health).
+- `d_rex_test_near_link` is Z clear when the slot in +$37 is within 2 pixels in X.
+- Its defeat is the same table fill and colour fade as `boss_rangda_bangda`'s, ending with `wram_stage_exit` and `wram_sigma_progress` = 3.
 
-States and steps: `boss_61_state_init`, `boss_61_state_active`, `boss_61_sub_intro_freeze`, `boss_61_sub_intro_roar`, `boss_61_sub_nop`, `boss_61_sub_idle`, `boss_61_sub_decide`, `boss_61_sub_attack_a_dispatch`, `boss_61_attack_a_init`, `boss_61_attack_a_step`, `boss_61_attack_a_end`, `boss_61_sub_attack_b_dispatch`, `boss_61_attack_b_init`, `boss_61_attack_b_anim`, `boss_61_attack_b_move`, `boss_61_sub_recover`, `boss_61_sub_reposition`, `boss_61_sub_attack_c_dispatch`, `boss_61_attack_c_init`, `boss_61_attack_c_move`, `boss_61_attack_c_end`, `boss_61_sub_dash_dispatch`, `boss_61_dash_init`, `boss_61_dash_move`, `boss_61_dash_slam`, `boss_61_dash_anim`, `boss_61_dash_end`, `boss_61_sub_barrage_dispatch`, `boss_61_barrage_init`, `boss_61_barrage_aim`, `boss_61_barrage_wait`, `boss_61_barrage_prep`, `boss_61_barrage_fire_1`, `boss_61_barrage_fire_2`, `boss_61_barrage_cooldown`, `boss_61_barrage_end`, `boss_61_state_defeat_dispatch`, `boss_61_defeat_init`, `boss_61_defeat_shake`, `boss_61_defeat_clear_table`, `boss_61_defeat_explode`, `boss_61_defeat_fade_exit`, `boss_61_defeat_done`, `boss_61_aim_at_player`.
+States and steps: `d_rex_state_init`, `d_rex_state_active`, `d_rex_sub_intro_freeze`, `d_rex_sub_intro_roar`, `d_rex_sub_nop`, `d_rex_sub_idle`, `d_rex_sub_decide`, `d_rex_sub_attack_a_dispatch`, `d_rex_attack_a_init`, `d_rex_attack_a_step`, `d_rex_attack_a_end`, `d_rex_sub_attack_b_dispatch`, `d_rex_attack_b_init`, `d_rex_attack_b_anim`, `d_rex_attack_b_move`, `d_rex_sub_recover`, `d_rex_sub_reposition`, `d_rex_sub_attack_c_dispatch`, `d_rex_attack_c_init`, `d_rex_attack_c_move`, `d_rex_attack_c_end`, `d_rex_sub_dash_dispatch`, `d_rex_dash_init`, `d_rex_dash_move`, `d_rex_dash_slam`, `d_rex_dash_anim`, `d_rex_dash_end`, `d_rex_sub_barrage_dispatch`, `d_rex_barrage_init`, `d_rex_barrage_aim`, `d_rex_barrage_wait`, `d_rex_barrage_prep`, `d_rex_barrage_fire_1`, `d_rex_barrage_fire_2`, `d_rex_barrage_cooldown`, `d_rex_barrage_end`, `d_rex_state_defeat_dispatch`, `d_rex_defeat_init`, `d_rex_defeat_shake`, `d_rex_defeat_clear_table`, `d_rex_defeat_explode`, `d_rex_defeat_fade_exit`, `d_rex_defeat_done`, `d_rex_aim_at_player`.
 
 Enemy shot $2A: `enemy_shot_2a_state_init`, `enemy_shot_2a_state_active`, `enemy_shot_2a_sub_0`, `enemy_shot_2a_sub_1`, `enemy_shot_2a_sub_2`, `enemy_shot_2a_sub_3`, `enemy_shot_2a_sub_4`, `enemy_shot_2a_sub_5`, `enemy_shot_2a_sub_aim_y`, `enemy_shot_2a_sub_finish`, `enemy_shot_2a_state_delete`.
 
-### `boss_65` (type $65)
+### `boss_sigma` (type $65)
 
-Level 12 (one). In `asm/bosses/boss_65.asm`, with `obj_1928_type_43`. Ten states:
+Level 12 (one). In `asm/bosses/sigma.asm`, with `obj_1928_type_43`. Ten states:
 
 - It freezes the player and sends a sound command, runs an intro, puts the player into sub-state $3A, and fights in state $0A.
 - When that health runs out it runs `boss_defeat_step`, loads new graphics (`stage_gfx_load_task_start_long`), spawns $1928 type $43 and two enemy type $6B objects, and fights again in states $0E-$12. The player can stand on the type $6B objects: `enemy_type_6b` calls `object_platform_collide_player` and fires enemy shot $30.
 - Over the fight it fires enemy shots $2C, $2D, $31 and $32, spawns enemy type $26 and $1928 type $3E, starts the screen effect of `obj_1928_type_2a_spawn_long`, and uses player sub-states $1E, $34 and $3A.
-- `boss_65_shake_timer` counts +$39 down and starts a horizontal camera shake every $F0 frames.
-- `boss_65_spawn_effect_random` spawns an explosion at a random point in a 64 × 64 box around it.
+- `sigma_shake_timer` counts +$39 down and starts a horizontal camera shake every $F0 frames.
+- `sigma_spawn_effect_random` spawns an explosion at a random point in a 64 × 64 box around it.
 - At the end it stores 4 in `wram_sigma_progress`.
 
-States and steps: `boss_65_state_wait_trigger`, `boss_65_state_door_dispatch`, `boss_65_door_wait_camera`, `boss_65_door_patch_1`, `boss_65_door_patch_2`, `boss_65_door_spawn_effect`, `boss_65_state_velguarder_dispatch`, `boss_65_velguarder_spawn`, `boss_65_velguarder_wait`, `boss_65_velguarder_ascend_init`, `boss_65_velguarder_ascend`, `boss_65_state_phase1_prep`, `boss_65_state_phase1_intro_dispatch`, `boss_65_phase1_load_gfx`, `boss_65_phase1_wait_gfx`, `boss_65_phase1_appear`, `boss_65_phase1_cloak_init`, `boss_65_phase1_cloak_anim`, `boss_65_phase1_fill_bar`, `boss_65_phase1_start_fight`, `boss_65_state_phase1_active`, `boss_65_p1_sub_slash_dispatch`, `boss_65_p1_slash_init`, `boss_65_p1_slash_windup`, `boss_65_p1_slash_dash`, `boss_65_p1_sub_jump_dispatch`, `boss_65_p1_jump_init`, `boss_65_p1_jump_windup`, `boss_65_p1_jump_air`, `boss_65_p1_sub_guard`, `boss_65_p1_sub_recover`, `boss_65_p1_sub_turn_idle`, `boss_65_p1_sub_wall_jump_dispatch`, `boss_65_p1_wall_jump_init`, `boss_65_p1_wall_jump_windup`, `boss_65_p1_wall_jump_air`, `boss_65_p1_sub_dive_dispatch`, `boss_65_p1_dive_init`, `boss_65_p1_dive_windup`, `boss_65_p1_dive_air`, `boss_65_p1_sub_beam_fire`, `boss_65_state_phase1_defeat`, `boss_65_state_phase2_intro_dispatch`, `boss_65_p2_intro_music`, `boss_65_p2_intro_spawn_1`, `boss_65_p2_intro_spawn_2`, `boss_65_p2_intro_wait`, `boss_65_p2_intro_fill_bar`, `boss_65_p2_intro_start`, `boss_65_state_phase2_active`, `boss_65_p2_sub_pick_attack`, `boss_65_p2_sub_idle`, `boss_65_p2_sub_fire_left`, `boss_65_p2_sub_fire_right`, `boss_65_state_phase2_defeat_dispatch`, `boss_65_p2_defeat_freeze`, `boss_65_p2_defeat_unfreeze`, `boss_65_p2_defeat_wait`, `boss_65_p2_defeat_fall_1`, `boss_65_p2_defeat_fall_2`, `boss_65_p2_defeat_explode`, `boss_65_p2_defeat_spawn_flash`, `boss_65_p2_defeat_set_progress`, `boss_65_p2_defeat_fade_out`.
+States and steps: `sigma_state_wait_trigger`, `sigma_state_door_dispatch`, `sigma_door_wait_camera`, `sigma_door_patch_1`, `sigma_door_patch_2`, `sigma_door_spawn_effect`, `sigma_state_velguarder_dispatch`, `sigma_velguarder_spawn`, `sigma_velguarder_wait`, `sigma_velguarder_ascend_init`, `sigma_velguarder_ascend`, `sigma_state_phase1_prep`, `sigma_state_phase1_intro_dispatch`, `sigma_phase1_load_gfx`, `sigma_phase1_wait_gfx`, `sigma_phase1_appear`, `sigma_phase1_cloak_init`, `sigma_phase1_cloak_anim`, `sigma_phase1_fill_bar`, `sigma_phase1_start_fight`, `sigma_state_phase1_active`, `sigma_p1_sub_slash_dispatch`, `sigma_p1_slash_init`, `sigma_p1_slash_windup`, `sigma_p1_slash_dash`, `sigma_p1_sub_jump_dispatch`, `sigma_p1_jump_init`, `sigma_p1_jump_windup`, `sigma_p1_jump_air`, `sigma_p1_sub_guard`, `sigma_p1_sub_recover`, `sigma_p1_sub_turn_idle`, `sigma_p1_sub_wall_jump_dispatch`, `sigma_p1_wall_jump_init`, `sigma_p1_wall_jump_windup`, `sigma_p1_wall_jump_air`, `sigma_p1_sub_dive_dispatch`, `sigma_p1_dive_init`, `sigma_p1_dive_windup`, `sigma_p1_dive_air`, `sigma_p1_sub_beam_fire`, `sigma_state_phase1_defeat`, `sigma_state_phase2_intro_dispatch`, `sigma_p2_intro_music`, `sigma_p2_intro_spawn_1`, `sigma_p2_intro_spawn_2`, `sigma_p2_intro_wait`, `sigma_p2_intro_fill_bar`, `sigma_p2_intro_start`, `sigma_state_phase2_active`, `sigma_p2_sub_pick_attack`, `sigma_p2_sub_idle`, `sigma_p2_sub_fire_left`, `sigma_p2_sub_fire_right`, `sigma_state_phase2_defeat_dispatch`, `sigma_p2_defeat_freeze`, `sigma_p2_defeat_unfreeze`, `sigma_p2_defeat_wait`, `sigma_p2_defeat_fall_1`, `sigma_p2_defeat_fall_2`, `sigma_p2_defeat_explode`, `sigma_p2_defeat_spawn_flash`, `sigma_p2_defeat_set_progress`, `sigma_p2_defeat_fade_out`.
 
 ## Variant
 
@@ -228,4 +228,4 @@ States and steps: `boss_65_state_wait_trigger`, `boss_65_state_door_dispatch`, `
 | `BOOMER_KUWANGER_DASH_FRAMES` | +$31 | Cleared when a dash starts and counted up every frame of it; read to pick the next move. |
 | `BOOMER_KUWANGER_REPEAT_COUNT` | +$32 | Cleared at the start, set to 6-13 in sub-state 8 when the health is low, and counted down by one at a time in sub-state 4, which repeats until it is 0. |
 
-The other bosses keep their own bytes above +$32 (no `obj` field there) or use `obj` fields with their normal meaning. The exceptions are `boss_65` and `obj_1928_type_43`, which keep another slot in +$0C (`OBJ_SPAWN_FLAG_ADDR`) and read it as `(+$0C),y`. They get no variant, by the same rule as the other code-spawned objects that do this ([enemies.md](enemies.md), "Variants").
+The other bosses keep their own bytes above +$32 (no `obj` field there) or use `obj` fields with their normal meaning. The exceptions are `boss_sigma` and `obj_1928_type_43`, which keep another slot in +$0C (`OBJ_SPAWN_FLAG_ADDR`) and read it as `(+$0C),y`. They get no variant, by the same rule as the other code-spawned objects that do this ([enemies.md](enemies.md), "Variants").
