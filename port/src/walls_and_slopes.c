@@ -10,13 +10,15 @@ void object_mark_player_contact_always(MmxState *s) {
     object_test_hitbox_overlap(s);
     if (s->c) {
         uint8_t flags = (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_CONTACT_FLAGS) | 0xC0u);
-        if (!(mmx_wram_r16(s, WRAM_SCRATCH) & 0x8000u)) {
+        s->y = mmx_wram_r16(s, WRAM_SCRATCH);
+        if (s->y & 0x8000u) {
             flags &= (uint8_t)(~0x40u);
         }
         mmx_wram_w8(s, WRAM_PLAYER_CONTACT_FLAGS, flags);
     }
 
     s->x = saved_x;
+    s->y &= saved_x8 ? 0x00FFu : 0xFFFFu;
     s->c = saved_c;
     s->m8 = saved_m8;
     s->x8 = saved_x8;

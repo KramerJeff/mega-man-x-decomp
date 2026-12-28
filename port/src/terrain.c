@@ -63,6 +63,7 @@ void terrain_probe_tile(MmxState *s) {
 
     uint8_t tile = mmx_bus_r8(s, col_bank, (uint16_t)(col_lo + block_id));
     s->a = (uint16_t)tile;
+    s->y = saved_x8 ? (uint8_t)block_id : block_id;
 
     s->dp = saved_dp;
     s->x = saved_x;

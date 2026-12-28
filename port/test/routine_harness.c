@@ -1080,7 +1080,7 @@ static bool test_terrain_probe(Snes *snes, const uint8_t *rom, size_t rom_size) 
         }
         actual = in;
         object_probe_tile_long(&actual);
-        if (!compare_states("object_probe_tile_long", &expected, &actual, REG_A | REG_DP | REG_DB | REG_FLAGS, in.sp)) {
+        if (!compare_states("object_probe_tile_long", &expected, &actual, REG_A | REG_Y | REG_DP | REG_DB | REG_FLAGS, in.sp)) {
             return false;
         }
     }
@@ -1139,6 +1139,38 @@ static bool test_walls_and_slopes(Snes *snes, const uint8_t *rom, size_t rom_siz
     object_mark_player_contact_always(&actual);
     if (!compare_states("object_mark_player_contact_always", &expected, &actual, REG_DP | REG_DB | REG_FLAGS, in.sp)) {
         return false;
+    }
+
+    static const struct {
+        const char *name;
+        uint32_t addr;
+        void (*fn)(MmxState *);
+    } touches[] = {
+        { "object_mark_player_contact_always_y", 0x049A02u, object_mark_player_contact_always },
+        { "object_solid_push_player_y", 0x02D7D7u, object_solid_push_player },
+    };
+    static const int16_t gaps[] = { -0x18, -0x10, -8, -2, 0, 2, 8, 0x10, 0x18 };
+    for (size_t i = 0u; i < 2u * 2u * 9u * 9u; i++) {
+        init_state(&in, rom, rom_size);
+        in.dp = 0x0E68u;
+        in.db = 0x86u;
+        in.x8 = i % 2u == 0u;
+        in.y = in.x8 ? 0x0042u : 0x1742u;
+        mmx_dp_w16(&in, OBJ_X_POS, 0x0100u);
+        mmx_dp_w16(&in, OBJ_Y_POS, 0x0100u);
+        mmx_dp_w16(&in, OBJ_HITBOX, 0x8000u);
+        mmx_wram_w8(&in, WRAM_PLAYER_HEALTH, 0x10u);
+        mmx_wram_w16(&in, WRAM_PLAYER_X_POS, (uint16_t)(0x0100 + gaps[i / 4u % 9u]));
+        mmx_wram_w16(&in, WRAM_PLAYER_Y_POS, (uint16_t)(0x0100 + gaps[i / 36u]));
+        mmx_wram_w16(&in, 0x0BA8u + OBJ_HITBOX, 0x8000u);
+        if (!run_rom_routine(snes, &in, touches[i / 2u % 2u].addr, true, &expected)) {
+            return false;
+        }
+        actual = in;
+        touches[i / 2u % 2u].fn(&actual);
+        if (!compare_states(touches[i / 2u % 2u].name, &expected, &actual, REG_Y | REG_DP | REG_DB, in.sp)) {
+            return false;
+        }
     }
 
     static const uint8_t tile_vals[] = {0x00, 0x35, 0x36, 0x3C};

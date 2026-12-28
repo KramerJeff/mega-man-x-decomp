@@ -99,3 +99,54 @@ def test_recording_refuses_a_broken_tape(tmp_path):
     movie.write_text("wait 5\n")
     assert play("--movie", movie, "--record", tape).returncode != 0
     assert tape.read_text() == "wait 5\njump 3\n"
+
+
+@pytest.mark.xdist_group("port_build")
+@pytest.mark.real_rom
+def test_lagged_and_dropped_frames_run_the_interrupt_without_the_logic(tmp_path):
+    assert build_and_run(run_tests=False) == 0
+    movie = tmp_path / "movie.txt"
+    movie.write_text("wait 100\nlag b 3\ndrop none 2\nwait 5\nexpect 0B9B 69\nexpect 0B9E 6E\nwait 1\n")
+    done = play("--movie", movie, "--verify")
+    assert done.returncode == 0, done.stderr
+    assert "VERIFIED 111 frames" in done.stdout
+
+
+@pytest.mark.xdist_group("port_build")
+@pytest.mark.real_rom
+def test_an_expected_byte_that_differs_stops_the_movie(tmp_path):
+    assert build_and_run(run_tests=False) == 0
+    movie = tmp_path / "movie.txt"
+    movie.write_text("wait 100\nexpect 0B9E 63\nwait 1\n")
+    done = play("--movie", movie)
+    assert done.returncode != 0
+    assert "$00B9E expected=$63 actual=$64" in done.stderr
+
+
+@pytest.mark.xdist_group("port_build")
+@pytest.mark.real_rom
+def test_a_cut_background_task_goes_on_in_the_next_frame(tmp_path):
+    assert build_and_run(run_tests=False) == 0
+    movie = tmp_path / "movie.txt"
+    for load, busy in (("wait 5\n", "00"), ("cut 1\nwait 1\n" * 5, "01")):
+        movie.write_text(f"{load}expect 00F4 {busy}\nwait 1\n")
+        done = play("--movie", movie, "--verify")
+        assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.xdist_group("port_build")
+@pytest.mark.real_rom
+def test_a_tape_keeps_lagged_dropped_and_cut_frames(tmp_path):
+    assert build_and_run(run_tests=False) == 0
+    movie, tape = tmp_path / "movie.txt", tmp_path / "tape.txt"
+    lines = "wait 100\nlag b+up 3\ndrop none 2\ncut 4\npress a 5\n"
+    movie.write_text(lines)
+    assert play("--movie", movie, "--record", tape).returncode == 0
+    assert tape.read_text() == lines
+
+
+def test_the_full_run_uses_only_the_pad():
+    lines = dict(movies(100, 1))["full_run"]
+    kinds = {line.split()[0] for line in lines}
+    assert kinds == {"wait", "press", "lag", "drop", "cut", "expect"}
+    assert lines[-1] == "wait 26000"

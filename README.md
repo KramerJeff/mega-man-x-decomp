@@ -72,6 +72,20 @@ Windows only. Build with `python -m tools.build_port --build-only`, then run `bu
 
 `--record run.txt` saves every button press. Started again with the same file, it replays the file at about 500 frames a second, then lets you go on from that point. Check a recorded playthrough against the ROM with `build/port/mmx.exe ROM --verify --movie run.txt`.
 
+## Import a TAS
+
+A TAS made in Snes9x 1.43 (`.smv`) on the Rev 1 ROM can play in the C port. The C game never lags, so the TAS is first played in its own emulator, which logs the frames that lagged.
+
+1. Get Snes9x 1.43 rerecording v18.1 from the TASEmulators `snes9x-rr` releases. Start it once, close it, and set `PauseWhenInactive = FALSE` in `snes9x14.cfg`.
+2. Open the ROM, then drop `tools/snes9x/tas_log.lua` on the window, then the `.smv`. Order matters. The picture freezes while it logs.
+3. Wait until `tas_log.txt` stops growing (about 4 minutes for a 30 minute run), then close the emulator.
+4. Run `python -m tools.import_tas tas_log.txt movie.txt --ending 26000`. `--ending` adds frames with no buttons after the last press, for the credits.
+5. Check it with `build/port/mmx.exe ROM --verify --movie movie.txt`.
+
+`port/movies/full_run.txt` was made this way from [FractalFusion's any% run](https://tasvideos.org/725M) on TASVideos (submission by FractalFusion, CC BY 2.0). Play it with `python -m tools.verify_port --only full_run` (about 30 minutes).
+
+The emulator stopped logging at frame 107,678 of 107,873; why is not known. The last 195 frames were copied from the `.smv` with no lag assumed. Everything after the 102-frame Start hold is not part of the TAS: eight taps of Start close Sigma's last text boxes so the ending plays.
+
 ## File layout
 
 `python tools/check_build.py` writes one `asm/bank_XX.asm` per bank. `config/layout.yaml` moves named stretches of a bank into their own files, so the source reads by system:

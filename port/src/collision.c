@@ -499,6 +499,7 @@ void object_solid_push_player(MmxState *s) {
             mmx_wram_w16(s, WRAM_SCRATCH + 8u, dx);
             uint16_t ov_y = mmx_wram_r16(s, WRAM_SCRATCH + 6u);
             if (ov_y >= 0x0008u) {
+                s->y = (uint16_t)(mmx_wram_r16(s, WRAM_SCRATCH) & (saved_x8 ? 0x00FFu : 0xFFFFu));
                 uint16_t flag = 0x0002u;
                 uint16_t ov_x = mmx_wram_r16(s, WRAM_SCRATCH + 4u);
                 if (ov_x >= 0x0008u) {
@@ -512,6 +513,7 @@ void object_solid_push_player(MmxState *s) {
                 mmx_wram_w16(s, WRAM_PLAYER_X_POS, (uint16_t)(push + mmx_wram_r16(s, WRAM_PLAYER_X_POS)));
                 mmx_wram_w16(s, WRAM_PLAYER_CONTACT_FLAGS, (uint16_t)(mmx_wram_r16(s, WRAM_PLAYER_CONTACT_FLAGS) | flag));
             } else {
+                s->y = (uint16_t)(mmx_wram_r16(s, WRAM_SCRATCH + 2u) & (saved_x8 ? 0x00FFu : 0xFFFFu));
                 uint16_t flag = 0x0008u;
                 uint16_t push;
                 if ((mmx_wram_r16(s, WRAM_SCRATCH + 2u) & 0x8000u) != 0u) {

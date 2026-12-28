@@ -57,10 +57,10 @@ static bool replay_tape(const char *path) {
     fprintf(stderr, "replaying %s\n", path);
     draw_lines = false;
     bool ok = true;
-    while (ok && movie_next(&tape)) {
+    while (ok && movie_next(&tape) && movie_matches(&tape, game.state.wram)) {
         movie_poke(&tape, game.state.wram);
         game.chips->input1->currentState = tape.buttons;
-        ok = game_host_frame(&game);
+        ok = game_host_frame(&game, tape.timing);
     }
     fclose(tape.file);
     draw_lines = true;
@@ -78,19 +78,19 @@ static int play_movie(const uint8_t *rom, size_t rom_size, const char *movie_pat
         return 1;
     }
     bool ok = !verify || same_frame(&original, &game, frame);
-    while (ok && movie_next(&movie)) {
+    while (ok && movie_next(&movie) && movie_matches(&movie, game.state.wram)) {
         frame++;
         draw_lines = picture && movie.left < 2u;
         movie_poke(&movie, game.state.wram);
         game.chips->input1->currentState = movie.buttons;
-        recorder_add(recorder, movie.buttons);
+        recorder_add(recorder, movie.buttons, movie.timing);
         if (verify) {
             movie_poke(&movie, original.console->ram);
             original.console->input1->currentState = movie.buttons;
-            ok = rom_host_frame(&original);
+            ok = rom_host_frame(&original, movie.timing);
             game.sound.command_limit = original.commands_answered;
         }
-        ok = game_host_frame(&game) && ok && (!verify || same_frame(&original, &game, frame));
+        ok = game_host_frame(&game, movie.timing) && ok && (!verify || same_frame(&original, &game, frame));
     }
     if (picture) {
         ok = save_picture(game.chips, picture) && ok;
@@ -118,15 +118,15 @@ static int play_original(const uint8_t *rom, size_t rom_size, const char *movie_
         return 1;
     }
     bool ok = !other_rom || same_screen(&original, &other, frame);
-    while (ok && movie_next(&movie)) {
+    while (ok && movie_next(&movie) && movie_matches(&movie, original.console->ram)) {
         frame++;
         movie_poke(&movie, original.console->ram);
         original.console->input1->currentState = movie.buttons;
-        ok = rom_host_frame(&original);
+        ok = rom_host_frame(&original, movie.timing);
         if (other_rom) {
             movie_poke(&movie, other.console->ram);
             other.console->input1->currentState = movie.buttons;
-            ok = rom_host_frame(&other) && ok && same_screen(&original, &other, frame);
+            ok = rom_host_frame(&other, movie.timing) && ok && same_screen(&original, &other, frame);
         }
     }
     ok = (!original.facts || facts_close(original.facts)) && ok && !movie.failed;

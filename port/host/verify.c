@@ -5,6 +5,8 @@
 
 #define ROM_WAIT_FRAME 0x80A1u
 #define ROM_CRASHED 0x8097u
+#define ROM_WAIT_BRANCH 0x80A4u
+#define ROM_FRAME_OVER_CHECK 0x8121u
 #define WAIT_CODE_BYTES 8u
 #define DMA_START 0x420Bu
 #define MAX_OPCODES 50000000u
@@ -12,6 +14,8 @@
 #define MAX_REPORTED 24u
 #define SOUND_DATA_START 0x02C0u
 #define ECHO_BUFFER_START 0xE800u
+#define UNTRACKED_SCRATCH 0x000Fu
+#define UNTRACKED_SCRATCH_COPY 0x1B70Fu
 
 static bool at_bank_0(const Cpu *cpu, uint16_t pc) {
     return (cpu->k & 0x7Fu) == 0u && cpu->pc == pc;
@@ -57,7 +61,11 @@ static void run_opcode(RomHost *rom_host) {
     cpu_runOpcode(cpu);
 }
 
-static bool run_until_idle(RomHost *rom_host) {
+static uint16_t rom_pc(const RomHost *rom_host, uint16_t original) {
+    return (uint16_t)(rom_host->wait_pc - ROM_WAIT_FRAME + original);
+}
+
+static bool run_until_idle(RomHost *rom_host, FrameTiming timing) {
     Snes *console = rom_host->console;
     Cpu *cpu = console->cpu;
     ChipTime time = chip_time(console);
@@ -65,13 +73,26 @@ static bool run_until_idle(RomHost *rom_host) {
     held.apu_cycles = 0.0;
     rom_host->held = true;
     console->apuCatchupCycles = 0.0;
+    uint32_t checks_left = timing.cut;
+    bool cut = false;
+    if (timing.kind == FRAME_LAGGED) {
+        console->ram[WRAM_GAME_RUN_FLAG] = 0xFFu;
+    }
     for (uint32_t i = 0u; i < MAX_OPCODES; i++) {
+        if (checks_left != 0u && at_bank_0(cpu, rom_pc(rom_host, ROM_FRAME_OVER_CHECK)) && --checks_left == 0u) {
+            console->ram[WRAM_GAME_RUN_FLAG] = 0xFFu;
+            cut = true;
+        }
         run_opcode(rom_host);
         cpu->intWanted = false;
         set_chip_time(console, &held);
-        if (at_bank_0(cpu, (uint16_t)(rom_host->wait_pc - ROM_WAIT_FRAME + ROM_CRASHED))) {
+        if (at_bank_0(cpu, rom_pc(rom_host, ROM_CRASHED))) {
             fprintf(stderr, "the ROM crashed\n");
             return false;
+        }
+        bool waiting = at_bank_0(cpu, rom_host->wait_pc) || at_bank_0(cpu, rom_pc(rom_host, ROM_WAIT_BRANCH));
+        if (waiting && (cut || timing.kind != FRAME_PLAYED)) {
+            console->ram[WRAM_GAME_RUN_FLAG] = 0u;
         }
         if (at_bank_0(cpu, rom_host->wait_pc) && console->ram[WRAM_GAME_RUN_FLAG] == 0u) {
             set_chip_time(console, &time);
@@ -102,10 +123,10 @@ bool rom_host_open(RomHost *rom_host, const uint8_t *rom, size_t rom_size, const
     cpu->read = read_console;
     cpu->write = write_console;
     cpu->idle = idle_console;
-    return run_until_idle(rom_host);
+    return run_until_idle(rom_host, (FrameTiming){ FRAME_PLAYED, 0u });
 }
 
-bool rom_host_frame(RomHost *rom_host) {
+bool rom_host_frame(RomHost *rom_host, FrameTiming timing) {
     Snes *console = rom_host->console;
     while (!console->cpu->nmiWanted) {
         run_opcode(rom_host);
@@ -117,13 +138,13 @@ bool rom_host_frame(RomHost *rom_host) {
     run_sound_chip(console);
     rom_host->commands_answered = rom_host->sound.answered;
     rom_host->port_read = false;
-    return run_until_idle(rom_host);
+    return run_until_idle(rom_host, timing);
 }
 
 static bool compared_byte(uint32_t at) {
     bool stack = at >= 0x0100u && at < 0x0300u;
     bool saved_sp = at >= 0x0030u && at < 0x00A0u && ((at & 0x0Fu) == 4u || (at & 0x0Fu) == 5u);
-    return !stack && !saved_sp && at != 0x000Fu;
+    return !stack && !saved_sp && at != UNTRACKED_SCRATCH && at != UNTRACKED_SCRATCH_COPY;
 }
 
 static bool same_bytes(const char *what, const void *expected, const void *actual, size_t size, bool work_ram) {

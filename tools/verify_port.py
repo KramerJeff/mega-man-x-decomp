@@ -10,6 +10,7 @@ from tools.rom import rom_path
 
 ROOT = Path(__file__).resolve().parent.parent
 MMX = ROOT / "build" / "port" / "mmx.exe"
+FULL_RUN = ROOT / "port" / "movies" / "full_run.txt"
 CHECKPOINTS = [4, 3, 3, 3, 3, 3, 3, 3, 3, 5, 4, 6, 1]
 CURSOR_MOVES = {
     1: [],
@@ -99,7 +100,8 @@ def menu_movie(line, frames, seed):
 
 
 def movies(frames, seeds):
-    listed = [("attract", ["wait 9000"]), ("ending", ending_movie()), ("all_weapons", all_weapons_movie())]
+    listed = [("attract", ["wait 9000"]), ("ending", ending_movie()), ("all_weapons", all_weapons_movie()),
+              ("full_run", FULL_RUN.read_text(encoding="ascii").splitlines())]
     listed += [(f"clear_{level:02d}", clear_movie(level)) for level in sorted(CURSOR_MOVES)]
     for run in range(seeds):
         listed += [(f"password_{run}", menu_movie(1, frames, run)), (f"options_{run}", menu_movie(2, frames, run))]

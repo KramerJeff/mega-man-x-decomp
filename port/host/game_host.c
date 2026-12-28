@@ -115,14 +115,25 @@ static void resume_task(void *ctx, MmxState *s, uint8_t slot) {
 }
 
 static void pause_task(void *ctx, MmxState *s) {
-    (void)s;
-    SwitchToFiber(((GameHost *)ctx)->scheduler);
+    GameHost *host = (GameHost *)ctx;
+    if (host->cut) {
+        host->cut = false;
+        mmx_wram_w8(s, WRAM_GAME_RUN_FLAG, 0u);
+    }
+    SwitchToFiber(host->scheduler);
 }
 
 static bool wait_frame(void *ctx, MmxState *s) {
     (void)s;
     SwitchToFiber(((GameHost *)ctx)->main);
     return true;
+}
+
+static bool frame_over(void *ctx, MmxState *s) {
+    GameHost *host = (GameHost *)ctx;
+    (void)s;
+    host->cut = host->checks_left != 0u && --host->checks_left == 0u;
+    return host->cut;
 }
 
 static void __stdcall game_entry(void *param) {
@@ -143,7 +154,7 @@ bool game_host_open(GameHost *host, const uint8_t *rom, size_t rom_size) {
     sound_host_open(&host->sound, host->chips->apu);
     host->apu = (MmxApu){ host, read_sound_port, write_sound_port };
     host->bus = (MmxBus){ host, read_register, write_register };
-    host->tasks = (MmxTaskHost){ host, start_task, resume_task, pause_task, wait_frame };
+    host->tasks = (MmxTaskHost){ host, start_task, resume_task, pause_task, wait_frame, frame_over };
     host->state.rom = rom;
     host->state.rom_size = rom_size;
     host->state.apu = &host->apu;
@@ -157,7 +168,7 @@ bool game_host_open(GameHost *host, const uint8_t *rom, size_t rom_size) {
     return !host->failed;
 }
 
-bool game_host_frame(GameHost *host) {
+bool game_host_frame(GameHost *host, FrameTiming timing) {
     Snes *chips = host->chips;
     Cpu *cpu = chips->cpu;
     memcpy(chips->ram, host->state.wram, MMX_WRAM_SIZE);
@@ -172,8 +183,16 @@ bool game_host_frame(GameHost *host) {
     ChipTime time = chip_time(chips);
     cpu->nmiWanted = false;
     chips->autoJoyTimer = 0u;
+    if (timing.kind == FRAME_LAGGED) {
+        mmx_wram_w8(&host->state, WRAM_GAME_RUN_FLAG, 0xFFu);
+    }
     nmi_handler(&host->state);
-    SwitchToFiber(host->game);
+    if (timing.kind == FRAME_PLAYED) {
+        host->checks_left = timing.cut;
+        SwitchToFiber(host->game);
+    } else {
+        mmx_wram_w8(&host->state, WRAM_GAME_RUN_FLAG, 0u);
+    }
     set_chip_time(chips, &time);
     return !host->failed;
 }
