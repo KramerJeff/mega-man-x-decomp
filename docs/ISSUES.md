@@ -6,7 +6,6 @@ Add a new problem under "Open" as `- DATE area: what is wrong (file)`. When it i
 
 These were found on 2026-12-23 by checking the finished phase plans against the repo.
 
-- 2026-12-23 port: no full run of the game, played from start to finish, has been recorded with `mmx.exe --record` and checked with `--verify`. The 99 movies that match use pokes to pick stages, refill health and end stages. This is the last step of Phase 4 (`docs/systems/c_port.md`, "Whole game").
 - 2026-12-23 trace: the plan asked for zero stops and zero conflicts. `docs/COVERAGE.md` lists 4 stops ($00:80E6 indirect, $00:80F4 `plp_unknown`, $01:A274 and $01:A290 overlap) and 560 conflicts. All are explained (the scheduler, and stale calls in $1D08 type $0A; the conflicts are joins that decode the same), but none is modelled away (tools/trace.py).
 - 2026-12-23 names: 49 enemy types keep `enemy_type_NN`, and enemy shots, items and the $1928, $1D08 and $0C98 objects keep type names. 46 enemies and the four Sigma-stage bosses have real names. The rest are parts, hazards or scripted objects, or matched an official name only loosely; graphics were never compared (`docs/systems/enemies.md`, "Names").
 - 2026-12-23 names: 4,367 of 12,068 labels are named. The rest are branch targets and data labels with generated names. Every real routine is named (README, "Status").
@@ -94,6 +93,13 @@ All answered by `rom_facts.md`, "Settled with the log", unless another note is n
 - 2026-12-17 The 165 sound effect pointers and 384 music track pointers stayed bytes. Typed with the `tracks` and `sequences` layout kinds, with no extra asset.
 - 2026-12-17 The 1,320 channel pointers in sound effect headers and the addresses in track opcodes were untyped. Typed, with 1,014 addresses inside tracks (`tools/spc_track.py`).
 - 2026-12-17 The driver table at $0C51 and commands $F5, $F6 and $FC-$FF were not explained. Written up in `sound.md`, "Fades" and "Volume and pan tables".
+
+### C port
+
+- 2026-12-23 No full run of the game had been checked against the ROM. `port/movies/full_run.txt`, imported from a TAS, plays from power-on to the last screen with button presses only; all 136,572 frames match under `--verify`.
+- 2026-12-28 `terrain_probe_tile` did not leave the block id in Y, so a sound parameter (`$0B8B`) came out wrong. It sets Y; harness group 14 compares it.
+- 2026-12-28 `object_solid_push_player` did not leave the overlap in Y. It sets Y; harness group 15 compares it.
+- 2026-12-28 `object_mark_player_contact_always` did not set Y, and tested the sign for contact flag `$40` the wrong way round. Both are fixed; harness group 15 compares them.
 
 ### Tools, tests and docs
 

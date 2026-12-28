@@ -1,0 +1,12776 @@
+expect 0BA6 37
+expect 0BA7 0D
+cut 7
+wait 1
+cut 5
+wait 158
+lag none 75
+wait 124
+press start 1
+expect 0BA6 37
+expect 0BA7 0D
+wait 34
+expect 0BA6 37
+expect 0BA7 0D
+press start 1
+wait 2
+cut 4
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 4
+cut 7
+wait 32
+press start 1
+wait 1
+press start 1
+wait 39
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 4
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 8
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 5
+wait 3
+cut 7
+wait 5
+cut 6
+wait 5
+cut 6
+wait 31
+lag none 18
+wait 166
+press y 4
+press y+right 8
+press right 12
+press b+right 5
+press right 209
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+cut 2
+press y+right 1
+cut 2
+press right 1
+cut 3
+press right 1
+cut 2
+press right 5
+cut 3
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 2
+press right 1
+cut 3
+press right 126
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 75
+press b+right 7
+press right 46
+press y+right 6
+cut 4
+press y+right 1
+cut 4
+press y+right 5
+cut 5
+press y+right 71
+expect 0BA6 23
+expect 0BA7 31
+press y+right 18
+press right 1
+press y+right 48
+press right 7
+press b+right 7
+press right 1
+press y+right 1
+press right 1
+press y+right 32
+press right 54
+press b+right 5
+press y+right 1
+press right 1
+press y+right 1
+press right 34
+press b+right 7
+press y+right 1
+press right 1
+press y+right 1
+press right 50
+cut 5
+press right 3
+cut 5
+press right 1
+cut 4
+press right 1
+cut 4
+press right 35
+press y+right 31
+press right 36
+press b+right 9
+press y+right 1
+press right 1
+press y+right 1
+press right 89
+press y+right 27
+press b+y+right 6
+press right 55
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press b+y+right 7
+press b+right 6
+press y+right 1
+press right 1
+press y+right 1
+press right 5
+press y+right 1
+press right 1
+press y+right 1
+press right 117
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 142
+press b+right 7
+press right 52
+cut 4
+press right 1
+cut 4
+press right 1
+cut 4
+press right 1
+cut 5
+press right 1
+cut 4
+press right 8
+cut 4
+press right 1
+cut 4
+press right 5
+cut 5
+press right 14
+expect 0BA6 2D
+expect 0BA7 35
+press right 29
+press y+right 101
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 22
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 3
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press right 1
+press y+right 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+press b 1
+press b+y 1
+press b 1
+press b+y 1
+press b 1
+press b+y 1
+press b+left 1
+press b+y+right 1
+press right 2
+press b+right 19
+press right 5
+lag right 1
+press right 4
+lag right 1
+press right 34
+press b+right 1
+press right 97
+press b+right 3
+press right 95
+press b+y+right 1
+press b+right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+wait 1
+press right 80
+press y+right 101
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 20
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b 1
+press b+y 1
+press b 1
+press b+y 1
+press b 1
+press b+y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press b+y 1
+press b 1
+press b+y 1
+press b 1
+press b+y 1
+press b 1
+press b+y 1
+press b 1
+press b+y+right 1
+press right 2
+press b+right 24
+lag b+right 1
+press b+right 21
+press right 2
+press b+right 27
+lag right 1
+press right 96
+cut 4
+press right 3
+cut 5
+press right 3
+cut 4
+press right 1
+cut 5
+press right 5
+cut 5
+press right 1
+cut 4
+press right 77
+expect 0BA6 94
+expect 0BA7 E7
+press right 14
+press b+right 14
+press right 59
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 118
+press b+right 14
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 119
+press b+right 5
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 5
+press right 25
+press b+right 19
+press right 38
+press b+right 29
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 4
+press right 8
+press b+right 41
+press y+right 1
+press right 1
+press y+right 1
+press b+right 36
+press right 7
+press b+right 12
+press right 30
+press b+right 4
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 32
+press right 5
+press b+right 30
+lag b+right 1
+press b+right 3
+press right 12
+press y+right 1
+press right 1
+press y+right 1
+press right 5
+press b+right 10
+press right 25
+press b+right 40
+press right 113
+cut 5
+press right 1
+cut 4
+press right 1
+cut 4
+press right 1
+cut 4
+press right 1
+cut 4
+press right 87
+press b+right 9
+expect 0BA6 4B
+expect 0BA7 04
+press b+right 2
+press right 2
+press y+right 1
+press right 1
+press y+right 1
+press right 80
+press b+right 12
+press right 15
+press b+right 16
+press y+right 1
+press right 1
+press y+right 1
+press right 31
+press b+right 7
+press y+right 1
+press right 1
+press y+right 1
+press right 20
+press b+right 13
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 2
+press right 34
+press b+right 2
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 38
+press right 27
+press b+right 18
+press right 33
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 16
+press y+right 1
+press right 31
+press b+right 11
+press right 15
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 17
+press y+right 1
+press right 37
+press b+right 11
+press right 158
+press b+right 16
+press right 210
+press b+y+right 1
+press b+right 1
+press right 45
+press left 12
+press right 17
+press left 8
+cut 2
+press left 1
+cut 1
+press left 1
+cut 1
+press left 1
+cut 2
+press left 1
+cut 2
+press left 1
+cut 1
+press left 1
+cut 1
+press left 1
+cut 2
+press left 1
+cut 2
+press left 1
+cut 2
+press left 1
+cut 1
+press left 1
+cut 1
+press left 1
+cut 2
+press left 1
+cut 2
+press left 1
+cut 2
+press left 2
+expect 0BA6 77
+expect 0BA7 37
+press left 7
+cut 3
+press left 1
+cut 1
+press left 84
+press right 1
+press b+y+right 1
+press right 36
+press left 27
+press right 30
+press left 17
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+press right 56
+press y+left 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+press right 37
+press left 10
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+press left 43
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+press left 12
+press right 104
+press y+right 101
+press left 1
+press y+left 1
+press right 134
+press y+right 31
+press y+left 51
+press b+y+left 5
+press b+y+right 15
+wait 1
+press y 1
+press left 21
+press right 1
+wait 66
+lag none 9
+wait 4
+cut 5
+wait 3
+cut 6
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 7
+cut 4
+wait 5
+drop none 1
+wait 1
+cut 5
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 5
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 2
+drop none 1
+wait 39
+expect 0BA6 5F
+expect 0BA7 CA
+wait 333
+press right 48
+lag right 9
+press right 24
+press b+right 6
+press b+y+right 1
+press b+right 8
+press right 50
+wait 228
+press start 294
+expect 0BA6 F1
+expect 0BA7 CB
+press start 109
+lag start 16
+press start 578
+lag start 3
+press start 295
+expect 0BA6 22
+expect 0BA7 42
+press start 216
+wait 262
+cut 3
+wait 1
+lag none 9
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 6
+wait 5
+press start 1
+drop start 1
+press start 50
+wait 19
+cut 5
+wait 1
+lag none 13
+expect 0BA6 0D
+expect 0BA7 45
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press b+right 1
+expect 0BA6 0D
+expect 0BA7 45
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 0D
+expect 0BA7 45
+wait 4
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 11
+lag none 4
+expect 0BA6 0D
+expect 0BA7 45
+wait 276
+lag none 1
+wait 60
+press start 97
+cut 6
+press start 1
+cut 6
+press start 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 10
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 4
+drop none 1
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 1
+cut 5
+wait 17
+lag none 17
+wait 193
+press right 3
+press b+right 4
+press right 25
+press y+right 1
+press right 1
+press y+right 1
+press right 113
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 17
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 11
+press y+right 1
+press right 1
+press y+right 1
+press right 15
+press b+right 11
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 6
+press right 5
+press b+right 6
+press right 30
+expect 0BA6 AF
+expect 0BA7 6C
+press right 6
+press y+right 1
+press right 1
+press y+right 1
+press right 68
+press b+right 39
+press right 8
+press y+right 1
+press right 1
+press y+right 1
+press right 4
+press b+right 12
+press b+y+right 1
+press right 1
+press y+right 1
+press right 46
+press b+right 18
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 17
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 16
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 22
+press b+right 4
+press right 16
+press y+right 1
+press right 1
+press y+right 8
+press b+y+right 1
+press y+right 85
+press right 16
+press b+right 51
+press right 170
+cut 5
+press right 6
+press y+right 54
+press right 56
+press b+right 3
+press right 20
+press y+right 1
+press right 18
+press y+right 1
+press right 17
+press b+right 1
+press right 18
+press y+right 1
+press right 7
+press y+right 1
+press right 1
+press y+right 1
+press right 6
+press b+right 7
+press right 78
+cut 4
+press right 4
+drop right 1
+press right 2
+drop right 1
+press right 3
+cut 5
+press right 3
+cut 4
+press right 1
+cut 4
+press right 56
+expect 0BA6 73
+expect 0BA7 42
+press right 96
+press b+right 20
+press b+y+right 1
+press b+right 7
+press right 8
+press y+right 1
+press right 1
+press y+right 1
+press right 53
+press b+right 7
+press right 49
+press b+right 44
+press right 3
+press left 2
+press b+right 37
+press right 2
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 7
+press b+right 6
+press right 79
+press b+right 7
+press right 5
+press b+left 8
+press left 1
+press b+left 17
+press b+y+left 1
+press b+left 1
+press b+y+left 1
+press b+left 1
+press left 12
+press b+left 9
+press left 99
+press right 2
+press b+left 13
+press b+y+left 1
+press b+left 1
+press b+y+left 1
+press b+left 30
+press left 22
+press right 2
+press b+left 15
+press b 7
+wait 1
+press b+right 18
+press b+y+right 1
+press right 1
+press y+right 1
+press right 38
+press b+right 6
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press right 60
+press left 2
+press b+right 12
+wait 1
+press b 1
+press b+left 18
+press left 44
+press b+left 4
+press left 27
+press right 2
+press b+left 14
+press left 13
+press y+left 1
+press left 1
+press y+left 1
+press left 23
+press b+left 11
+press left 4
+press b+left 7
+expect 0BA6 CC
+expect 0BA7 22
+press b 2
+press b+right 3
+press right 1
+press b+right 19
+press right 1
+press b+right 19
+press right 1
+press b+right 24
+press right 16
+press left 2
+press b+right 25
+press right 31
+wait 143
+press start 556
+wait 75
+press right 31
+press b+right 3
+press right 10
+wait 39
+expect 0BA6 6A
+expect 0BA7 25
+wait 623
+press right+a 33
+press b+right+a 8
+cut 5
+press b+right+a 1
+press b+right 4
+press b+y+right 1
+press b+right 1
+cut 4
+press b+right 1
+cut 3
+press b+right 27
+press right 2
+press right+a 17
+press b+right+a 19
+press b+y+right 19
+press y+right 3
+press right 1
+press right+a 11
+press b+right+a 5
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 4
+press b+right 6
+press right 3
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press right+a 3
+press y+right+a 1
+press right+a 16
+press b+right+a 17
+press right 21
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 3
+press right+a 9
+press b+right+a 7
+press right 16
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right+a 1
+press y+right+a 1
+press right+a 11
+press b+right+a 7
+press right 24
+press y+right 1
+press right 6
+press right+a 11
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 7
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press b+right+a 6
+press b+right 1
+expect 0BA6 04
+expect 0BA7 DE
+press right 26
+press right+a 33
+press b+right+a 37
+cut 5
+press b+right+a 3
+cut 4
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 4
+press right 1
+cut 4
+press right 1
+cut 4
+press right 1
+cut 3
+press right+a 7
+press b+right 5
+drop b+right 1
+press b+right 16
+press right 20
+press left 2
+press b+right 16
+press right 4
+press right+a 33
+press right 12
+wait 38
+press right 1
+press right+a 5
+press b+right+a 23
+press right 4
+press right+a 31
+press b+right+a 3
+press b+right 13
+press right 1
+press b+up+right 7
+press b+right 13
+press right 1
+press b+right+a 5
+press b+right 32
+press right 2
+press right+a 7
+press b+right+a 33
+press right 3
+press right+a 32
+press b+right 5
+press right 18
+press right+a 30
+press b+right+a 13
+press b+right 12
+press right 4
+press right+a 36
+press right 17
+press right+a 31
+press b+right 4
+press right 26
+press b+right+a 20
+press right 11
+press left 2
+press b+right 11
+cut 4
+press b+right 3
+cut 4
+press b+right 1
+cut 3
+press b+right 2
+drop b+right 1
+press b+right 5
+press right 2
+press right+a 13
+press b+right+a 7
+press b+right 21
+press right 28
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press right+a 31
+press b+right+a 6
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 14
+press right 3
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press right+a 23
+press right 9
+press right+a 29
+press b+right+a 5
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press y+right 1
+press right 4
+press right+a 32
+press b+right+a 3
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press right 1
+press y+right 1
+press right 8
+press right+a 3
+press b+right+a 4
+expect 0BA6 EA
+expect 0BA7 2F
+press b+right+a 4
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 1
+press b+y+right 7
+press y+right 2
+press y+right+a 11
+press b+y+right+a 10
+press b+y+right 4
+press b+right 5
+press b+y+right 1
+press right 10
+press y+right 1
+press right 4
+press y+right 1
+press right 1
+press y+right+a 4
+press b+y+right+a 4
+press b+y+right 26
+press y+right 9
+press y+a 8
+wait 247
+press y+right 4
+press y+right+a 33
+press y+right 1
+press y+right+a 24
+press y+a 5
+wait 250
+cut 1
+wait 1
+lag none 4
+cut 4
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 3
+wait 9
+cut 5
+wait 182
+lag none 3
+lag y+right 3
+press y+right 1
+press b+y+right+a 1
+press b+right+a 3
+press b+right 21
+press left 20
+press left+a 8
+press left 6
+press right 1
+press a 1
+press b+a 1
+press b+left+a 2
+press b+y+right+a 3
+press y+left 19
+press b+y+right+a 12
+press y+right 13
+expect 0BA6 E1
+expect 0BA7 D1
+press y+right 7
+press b+y+right+a 28
+press b+y+right 2
+press y 18
+press b+a 7
+press b 2
+press b+right 9
+press b 5
+press left 22
+press left+a 13
+press b+right+a 1
+press b+y+right+a 1
+press b+left 17
+press left 10
+press right 1
+wait 24
+press b+a 1
+press b+left+a 1
+press b+y+right 1
+press b+y+right+a 7
+press y+right 66
+press y 30
+press b+left+a 7
+press left 16
+press left+a 22
+press b+right+a 1
+press b+y+right+a 31
+press y+right 13
+press b+y+right+a 11
+press b+y+right 2
+press y+right 1
+press b+y+right+a 1
+press b+y+a 2
+press b+y 12
+press b+y+left 3
+press b+y+right 1
+press b+y 1
+press y 23
+wait 1
+press left 4
+press left+a 33
+press b+left+a 3
+press left 6
+press y+right 4
+press y+right+a 23
+press b+y+right+a 26
+press b+y+right 1
+press y+right 1
+press b+y+a 14
+press b+y 7
+press y+left 4
+press y 11
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press right 1
+press left 2
+press b+left+a 2
+press b+right+a 13
+press b+right 1
+press b 4
+press left 22
+press left+a 13
+press b+right+a 2
+press b+y+a 1
+press left 10
+press b+left+a 5
+press b+left 3
+press left 27
+press right 4
+wait 3
+press b+a 1
+press b+left+a 1
+press b+y+right+a 1
+press b+y+left 9
+press y+left 26
+press b+y+left 20
+press y+left 1
+press b+y+left 4
+press b+y+right 6
+press y+right 1
+press b+y+right+a 26
+press b+y+right 7
+press right 2
+wait 213
+expect 0BA6 83
+expect 0BA7 8F
+wait 295
+lag none 17
+wait 499
+press start 42
+cut 5
+press start 1
+lag start 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 FB
+expect 0BA7 69
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 FB
+expect 0BA7 69
+press start 61
+cut 6
+press start 1
+lag start 10
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 62
+wait 7
+cut 3
+wait 1
+lag none 12
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press down+right 1
+wait 1
+press y+down 1
+expect 0BA6 45
+expect 0BA7 51
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 45
+expect 0BA7 51
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 9
+lag none 4
+expect 0BA6 45
+expect 0BA7 51
+wait 276
+lag none 2
+wait 75
+press start 81
+wait 6
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 3
+cut 3
+wait 1
+cut 5
+wait 1
+cut 5
+wait 6
+lag none 8
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 3
+cut 6
+wait 1
+cut 6
+wait 27
+lag none 15
+wait 195
+press right 1
+press b+right+a 13
+press b+up+right+a 13
+press up+right 1
+press up 7
+press b 1
+wait 1
+press b 14
+press b+left 1
+wait 1
+press left 1
+press left+a 17
+press b+left+a 27
+press left 1
+press b+left 4
+press b 16
+wait 1
+press b 15
+press right 2
+press right+a 19
+press b+right+a 7
+press right 5
+press right+a 5
+press b+right+a 8
+press b 1
+wait 1
+press b+a 7
+press b 8
+press right 1
+press b+right 11
+press right 1
+press b+right+a 10
+press b+a 1
+press b+left+a 2
+press b+a 2
+press b+left+a 2
+press b+a 2
+wait 1
+press b+left+a 25
+wait 1
+press right 1
+press b+right+a 1
+expect 0BA6 7D
+expect 0BA7 86
+press b+right+a 6
+wait 1
+press left 1
+press b+left+a 17
+press left 1
+press b+left+a 6
+press b+y+left+a 1
+press b+left+a 4
+press b+y+left 1
+press b+left 1
+press b+y+left 1
+press b+left 1
+press b+y+left 1
+lag b+left 1
+press b+left 1
+press left 5
+press y+left 1
+press left 2
+press y+left 1
+press left 2
+press b+left+a 8
+press b+y+left+a 1
+press b+left+a 1
+press b+y+left+a 1
+press b+left+a 6
+press left 1
+press b+left 19
+press left 1
+press b+left 20
+press left 2
+press b+left+a 5
+press b+right+a 10
+press b 1
+wait 1
+press b+a 14
+press b 1
+press b+right 20
+press right 3
+press right+a 33
+press b+right 7
+press right 2
+cut 5
+press right 1
+cut 3
+press right 1
+cut 3
+press right 15
+cut 5
+press right 4
+press right+a 20
+press b+right+a 9
+press b+right 4
+press right 31
+press right+a 9
+press b+right+a 13
+press b+right 2
+press right 1
+press b+right+a 33
+press b+y+right+a 1
+press right 13
+press right+a 40
+press right 13
+press right+a 4
+press b+right+a 13
+press b+right 6
+press right 12
+press right+a 8
+cut 3
+press right+a 1
+cut 2
+press right+a 4
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 2
+drop right+a 1
+press right+a 3
+drop right+a 1
+press right+a 2
+drop right+a 1
+press right+a 1
+cut 4
+press right+a 2
+drop right+a 1
+press right+a 7
+press b+right+a 29
+press b+up+right+a 14
+press up+right 10
+press up 8
+press b 1
+wait 1
+press b 14
+press b+left 1
+wait 1
+press left 1
+press b+left+a 12
+press left 2
+press b+left+a 30
+press left 4
+press b+left 5
+press b 14
+wait 1
+press b 15
+press right 2
+press right+a 8
+press b+right+a 7
+press right 2
+press right+a 13
+press b+right+a 14
+press b 2
+wait 1
+press b 10
+wait 5
+press left 1
+press left+a 3
+press b+left+a 7
+press left 2
+press left+a 13
+press b+left+a 14
+press b 2
+wait 1
+press b 10
+press right 6
+press right+a 11
+press b+right+a 29
+press right 1
+press b+right 5
+press b 10
+drop b 1
+press b 1
+cut 3
+wait 1
+press b 1
+drop b 1
+press b 2
+cut 3
+press b 1
+cut 3
+press b 3
+cut 3
+press b 1
+cut 2
+press b 3
+press left 1
+cut 2
+press left 4
+press left+a 13
+press b+left+a 29
+press left 4
+press b+left 5
+press b 9
+press b+right 1
+press b 3
+wait 1
+press b 1
+press b+right+a 35
+press right 2
+press right+a 27
+press b+right 7
+press right 9
+expect 0BA6 E1
+expect 0BA7 CB
+press right 73
+press right+a 10
+press b+right+a 9
+press right 1
+press b+right 1
+press b 23
+press left 27
+wait 19
+press right 1
+wait 11
+press left 1
+wait 23
+press a 16
+wait 1
+press a 31
+press left 18
+wait 27
+press b 17
+wait 1
+press b 19
+press right 46
+wait 46
+press b+left+a 17
+press left 1
+press b+left 14
+press b 8
+wait 2
+press right 72
+press right+a 33
+press right 12
+wait 2
+press left 31
+press right 2
+press b+right+a 11
+press right 1
+press b+right 25
+press left 8
+press left+a 5
+wait 13
+press a 15
+press left 3
+press left+a 25
+press b+left+a 14
+press left 1
+press b+left 35
+press right 94
+press right+a 4
+press b+right+a 3
+press right 1
+press b+right 1
+press b 17
+press left 3
+press b+left+a 7
+press left 2
+press left+a 21
+wait 10
+press right 2
+press left 2
+press right 2
+press left 2
+press right 2
+press left 2
+wait 5
+press right 2
+press left 2
+press right 2
+press left 2
+wait 42
+expect 0BA6 AE
+expect 0BA7 F8
+press b+left 19
+press left 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+press b+left+a 1
+press left 23
+press left+a 14
+press a 2
+press b+right+a 35
+press right 37
+wait 45
+press b 12
+wait 1
+press b 15
+press right 17
+press b+right+a 7
+press right 1
+press b+right 24
+wait 1
+press b+left 6
+press b+right 12
+press right 36
+press right+a 1
+press b+right+a 4
+press b+right 2
+press right 5
+cut 3
+press right 2
+drop right 1
+press right 6
+cut 4
+press right 1
+cut 3
+press right 1
+cut 2
+press b+right+a 13
+press b+up+right 12
+press up 12
+press b 1
+wait 1
+press b 10
+press b+left 3
+cut 5
+press left 1
+cut 2
+press left 2
+drop b+left+a 1
+press b+left+a 13
+press b+left 9
+press left 5
+press b+left 4
+press b 11
+wait 1
+press b 11
+wait 4
+press b+left 7
+press b 10
+wait 1
+press b+a 4
+press b+right+a 13
+press b+up+right+a 20
+press up 3
+press b 1
+wait 1
+press b 15
+press right 2
+press b+right+a 16
+press b+y+up+right+a 1
+press b+up+right+a 1
+press b+y+up+right+a 1
+press b+up+right+a 6
+press up 22
+press b 1
+wait 1
+press b 15
+press left 2
+press left+a 18
+press b+left+a 13
+press left 10
+press b+left+a 4
+press b+right+a 15
+press b+right 1
+press b 1
+wait 1
+press b+a 5
+press b+left+a 14
+press left 3
+wait 1
+press b+right+a 9
+press b+up+right+a 5
+press b+y+up+right+a 1
+press b+up+right+a 1
+press b+y+up+right+a 1
+press b+up+right+a 7
+press up+right 2
+press up 8
+press b 1
+wait 1
+press b 15
+press left 2
+press left+a 13
+press b+left+a 14
+press left 5
+press b+left 19
+press left 2
+press b+right+a 5
+press b+right 10
+press b 2
+cut 2
+press b 2
+wait 1
+press b 1
+cut 3
+press b 1
+cut 3
+press b 1
+cut 3
+press b 1
+press right 12
+press right+a 5
+press b+right 16
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+up+right 8
+press up 46
+press b 1
+wait 1
+press b 4
+press b+left 12
+press left 2
+press b+left+a 8
+press b+left 1
+press left 17
+press b+left+a 10
+press b+left 9
+press left 1
+press b+left 7
+lag b+left 1
+press b+left 3
+press left 1
+press b+left 3
+expect 0BA6 D6
+expect 0BA7 B5
+press b+left 4
+lag b+left 1
+press b+left 13
+press left 1
+press b+left+a 5
+press b+right+a 15
+press b+right 3
+press right 2
+press up+right 1
+press y+up+right 1
+press up+right 1
+press y+up+right 1
+press up+right 3
+press up 9
+press b 1
+wait 1
+press b 14
+press b+left 2
+wait 1
+press left 1
+press left+a 6
+press b+left+a 16
+press b+left 4
+press left 1
+press b+left 9
+cut 2
+press b+left 6
+cut 2
+press b+left 4
+press left 1
+press b+left 2
+drop b+left 1
+press b+left 5
+press b 14
+wait 1
+press b 3
+press b+right+a 18
+press b+right 1
+press right 7
+press b+right+a 18
+press b+up+right 6
+press up 22
+press b 1
+wait 1
+press b 16
+press left 2
+press left+a 18
+press b+left+a 21
+press b+left 1
+press left 1
+press b+left 20
+press left 1
+press b+left+a 22
+press b+left 2
+press left 2
+press left+a 18
+drop left+a 1
+press left+a 11
+press b+left+a 7
+press b+y+left+a 1
+press b+left+a 1
+press b+y+left+a 1
+press b+left+a 1
+press b+y+left+a 1
+press b+left+a 2
+press b+left 2
+press b+y+left 1
+press b+left 6
+press left 1
+press right 1
+press b+right+a 10
+press b+right 1
+lag b+right 1
+press b+right 3
+wait 1
+press left 1
+press b+left+a 1
+press b+left 6
+wait 1
+press right 1
+press b+right+a 7
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 5
+press left 1
+press b+left+a 10
+press b+left 6
+press left 4
+press b+left 16
+press left 1
+press b+left 20
+press left 1
+press b+right+a 14
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 5
+wait 1
+press b+left 16
+wait 1
+press right 1
+press b+right+a 5
+cut 2
+press b+y+right+a 1
+press b+right+a 1
+lag b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+lag b+right+a 1
+press b+y+right+a 1
+lag b+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+lag b+a 1
+press b+a 1
+press b+y+a 1
+press b+left 1
+lag b+left 1
+cut 1
+press b+left 2
+drop up+left 1
+press up+left 2
+cut 2
+press up+left 1
+cut 1
+press up+left 2
+drop up 1
+press up 14
+press b 1
+wait 1
+press b 15
+press left 2
+press b+left+a 2
+drop b+left+a 1
+press b+left+a 2
+drop b+left+a 1
+press b+left+a 2
+drop b+left+a 1
+press b+left+a 1
+cut 2
+press b+left+a 1
+press b+left 1
+lag b+left 1
+press b+left 4
+press b 3
+wait 1
+press b+a 11
+press b+left+a 5
+press b+y+a 1
+press b+a 1
+press b+y+a 1
+press b+left 1
+lag b+left 1
+press b+left 3
+press left 1
+press b+left 24
+press left 1
+press b+left 9
+press left 1
+press b+left 4
+press b 13
+wait 1
+press b+y+right+a 1
+press b+y+right 33
+press y+right 5
+press y+right+a 5
+press y+a 25
+wait 238
+expect 0BA6 CA
+expect 0BA7 FD
+wait 3
+press right 8
+press y+right 2
+press y+right+a 33
+press y+right 1
+press y+right+a 32
+press y 69
+wait 178
+cut 4
+wait 1
+lag none 4
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 4
+wait 299
+lag right+a 6
+press right+a 9
+press left 26
+press right 1
+wait 17
+press b+left+a 2
+press b+a 1
+press b+y+right+a 5
+press b+y+left+a 4
+press y+left 1
+press b+y+left 17
+press y+left 1
+press b+y+right+a 45
+press y+right 3
+press y 25
+press b+left+a 41
+press y+right 5
+press y+right+a 22
+press b+y+right+a 5
+press y+right+a 2
+press y+right 10
+press y 3
+press b+y+left+a 2
+press b+y+left 2
+press y+left 2
+press y+right 1
+press y 47
+press b+left+a 34
+press left 5
+wait 1
+press y+right 5
+press b+y+left+a 11
+press y+left 1
+press b+y+left 5
+expect 0BA6 C6
+expect 0BA7 AF
+press b+y+left 12
+press y+left 1
+press b+y+right+a 43
+press b+y+right 1
+press y+right 7
+press y 8
+press y+right 1
+press y 6
+press b+left+a 1
+press b+right+a 12
+press right 1
+press b+left+a 16
+press b+left 2
+press left 22
+press y+right 1
+wait 17
+press b+left+a 10
+press b+left 1
+press left 17
+press y+right 1
+press b+y+left 14
+press y+left 18
+press y+right 18
+press b+y+right+a 11
+press b+y+right 1
+press y+right 19
+press y 19
+press b+left+a 14
+press b+left 4
+press left 18
+wait 1
+press y+right 42
+press b+y+right 34
+press y+left 25
+press left 1
+press right 5
+press b+right 11
+press b+left 3
+press left 10
+press right 1
+wait 30
+press b+y+a 1
+wait 193
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 237
+expect 0BA6 9B
+expect 0BA7 EE
+wait 18
+lag none 16
+wait 527
+press start 14
+cut 5
+press start 1
+lag start 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 96
+expect 0BA7 9A
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 96
+expect 0BA7 9A
+press start 61
+cut 2
+press start 1
+lag start 9
+cut 6
+press start 1
+cut 5
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 61
+wait 8
+cut 3
+wait 1
+lag none 12
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press b+down+left 1
+expect 0BA6 6A
+expect 0BA7 8A
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 6A
+expect 0BA7 8A
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 6
+wait 9
+lag none 4
+expect 0BA6 6A
+expect 0BA7 8A
+wait 276
+lag none 2
+wait 169
+press start 93
+wait 8
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 3
+cut 2
+wait 1
+cut 6
+wait 1
+cut 5
+wait 6
+lag none 10
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 5
+wait 3
+cut 7
+wait 3
+cut 6
+wait 1
+cut 5
+wait 5
+cut 7
+wait 19
+lag none 10
+wait 195
+press right 1
+press right+a 33
+press b+y+right+a 1
+press b+right+a 39
+press right 2
+press b+right+a 39
+press right 6
+press right+a 28
+press right 3
+expect 0BA6 1D
+expect 0BA7 09
+press right 2
+press y+right 1
+press right 9
+press right+a 18
+press b+right+a 6
+press b+right 1
+press right 2
+press b+right+a 11
+press b+right 5
+press right 21
+press b+right+a 38
+press right 7
+press right+a 10
+press b+right+a 9
+press b+y+right+a 1
+press b+right+a 17
+press right 4
+press b+right+a 42
+press right 3
+cut 3
+press right 1
+cut 4
+press right 1
+press right+a 5
+cut 4
+press right+a 6
+cut 5
+press right+a 1
+cut 3
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 8
+cut 4
+press b+right+a 41
+press right+a 2
+press right 6
+press right+a 33
+press b+right 20
+press right 14
+press left 1
+press b+left+a 3
+press b+left 2
+press b+right+a 7
+press b+right 31
+press right 7
+press right+a 16
+press b+right+a 5
+press b+right 8
+press b 9
+press b+right 16
+cut 3
+press b+right 2
+drop right 1
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 2
+press right 1
+cut 2
+press right 2
+press right+a 2
+press b+right+a 6
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 6
+cut 4
+press b+right+a 1
+press right 6
+press right+a 22
+press b+right+a 13
+press b+right 1
+press right 21
+press right+a 23
+press b+right+a 10
+press b+right 1
+press b 10
+press b+right 14
+press right 10
+press b+right+a 11
+press b+right 2
+press right 6
+press b+right+a 3
+press b+right 10
+press y+right 26
+press b+y+right+a 7
+press b+y+right 2
+press b+y 8
+press b+y+right 3
+press b+right 24
+press right 4
+press right+a 2
+press b+right+a 36
+press right 1
+press right+a 33
+press b+right+a 10
+press b+right 3
+press b+y+right 1
+press b+right 8
+drop b+right 1
+press b+right 1
+cut 5
+press b+right 1
+cut 3
+press b+right 2
+drop b+right 1
+press b+right 1
+press right 5
+cut 4
+press right 1
+cut 4
+press right 1
+cut 3
+press right 1
+cut 2
+press y+right 1
+press right 10
+cut 4
+press right 1
+cut 3
+press right 3
+press right+a 33
+press b+right+a 12
+press b+right 2
+press b+right+l 1
+press b+y+right 1
+press b+right 13
+press right 9
+press right+r 1
+press right 8
+press right+a 18
+press b+right+a 14
+press b+right 3
+press right 2
+press right+a 18
+expect 0BA6 81
+expect 0BA7 BF
+press right+a 15
+press b+right+a 14
+press b+right 2
+press right 25
+press right+a 33
+press b+right+a 18
+press b+right 2
+press right 1
+press b+right+a 5
+press b+right 13
+press right 6
+press right+a 10
+press b+right+a 6
+press b+right 5
+press right 1
+press b+right+a 20
+press b+right 2
+press right 2
+press right+a 7
+press b+right+a 1
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right 9
+press right 1
+press b+right+a 19
+press b+right 3
+press right 2
+press right+a 14
+press right+a+l 1
+press right+a 18
+press b+right+a 23
+cut 5
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 4
+press b+right+a 14
+press right 7
+press right+a 33
+press b+right+a 1
+press b+right 21
+press right 32
+cut 4
+press right 1
+cut 3
+press right 4
+cut 4
+press right 1
+cut 3
+press right 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 27
+press right 1
+press right+a 33
+press b+right+a 16
+press b+y+right+a 1
+press b+right+a 16
+press right 4
+press y+right+a 1
+press right+a 32
+press b+right+a 14
+press b+right 2
+press right 24
+press y+right+a 4
+press right+a 29
+press b+right+a 6
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 26
+press right 3
+press right+a 10
+press b+right+a 10
+press b+right 2
+press right 23
+press y+right+a 1
+press right+a 27
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 30
+press right 7
+press right+a 23
+press b+right+a 25
+press b+right 10
+press right 10
+press right+r 1
+press y+right 1
+press right 1
+press right+a 24
+press b+right+a 15
+press b+right 2
+press right 18
+press y+right 1
+press right 1
+press right+a 33
+press b+right+a 29
+press y+right 1
+press right 9
+press right+a 33
+press b+right+a 2
+expect 0BA6 FE
+expect 0BA7 BE
+press b+right+a 16
+press b+right 15
+press right+l 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 2
+press right 2
+press right+a 5
+cut 3
+press right+a 1
+cut 2
+press right+a 1
+cut 1
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 1
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 1
+press right+a 1
+cut 2
+press right+a 2
+drop right+a 1
+press right+a 7
+press b+right+a 42
+press right 3
+press right+a 33
+press right 1
+press right+a 15
+press y+right+a 16
+press b+y+right 41
+press y+right 6
+press y 1
+wait 247
+press y+right 3
+press y+right+a 33
+press y+right 1
+press y+right+a 43
+press y+a 3
+press y 3
+wait 229
+cut 3
+wait 1
+lag none 4
+cut 3
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 4
+wait 206
+expect 0BA6 FB
+expect 0BA7 B4
+wait 318
+press right 1
+lag right 6
+press y+right 1
+press b+y+right+a 4
+press b+y+right 1
+press b+right 1
+press right 15
+press b+left+a 17
+press b+left 2
+press left 1
+press b+left+a 5
+press b+a 13
+press b+right 1
+press b 14
+press b+left+r 1
+press b+y+right 1
+press left 11
+press b+right+a 37
+press right 2
+wait 6
+press right 3
+press y+right 1
+press right 1
+press left 13
+press b+left+a 23
+press left 1
+press b+left+a 5
+press b+right 8
+press b 1
+press right 1
+wait 3
+press y 1
+wait 3
+press left 8
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+right+a 15
+press b+y+right 11
+press b+right 3
+press right 27
+press b+right+a 1
+press b+a 16
+press b+left+a 4
+press b+y+left+a 1
+press left 21
+press right 1
+wait 8
+press y 1
+press left 19
+press right 22
+press left 1
+wait 14
+press y 1
+wait 14
+press right 1
+press right+a 10
+press b+a 6
+press b+left+a 13
+press right 11
+press y+right 1
+press right 10
+press b+right+a 9
+press b+right 5
+press b+left 21
+press left 3
+press y+left 1
+press left 6
+press left+a 9
+press b+left+a 8
+press b+right+a 13
+press right 12
+wait 1
+press left 8
+press right 13
+press y+right+a 2
+press right+a 19
+press b+right+a 3
+press b+left+a 2
+wait 1
+press y+left 1
+press left 11
+press left+a 9
+press a 7
+wait 59
+expect 0BA6 DF
+expect 0BA7 F5
+wait 134
+lag none 1
+wait 2
+lag none 1
+wait 313
+lag none 17
+wait 528
+press start 5
+expect 0BA6 B7
+expect 0BA7 2E
+press start 6
+cut 4
+press start 1
+lag start 4
+cut 6
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 B7
+expect 0BA7 2E
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 B7
+expect 0BA7 2E
+press start 61
+cut 5
+press start 1
+lag start 10
+cut 5
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 2
+drop start 1
+press start 1
+cut 6
+press start 6
+drop start 1
+press start 52
+wait 17
+cut 5
+wait 1
+lag none 13
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press up 1
+press y+left 1
+expect 0BA6 77
+expect 0BA7 BB
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 77
+expect 0BA7 BB
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 11
+lag none 4
+expect 0BA6 77
+expect 0BA7 BB
+wait 276
+lag none 2
+wait 84
+press start 77
+wait 1
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 9
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 5
+cut 6
+wait 1
+cut 6
+wait 10
+drop none 1
+wait 21
+lag none 17
+wait 184
+press right 10
+press right+a 33
+press b+right+a 33
+press right 1
+press y+right 1
+press right 31
+press b+right 3
+press right 28
+press left 28
+press right 28
+press left 28
+press right 4
+press b+right 12
+press right 1
+press b+right+a 20
+press b+right 2
+expect 0BA6 F0
+expect 0BA7 6E
+press b+right 3
+press right 26
+press left 28
+press right 28
+press b+right 16
+press right 1
+press b+right 5
+press b+right+a 7
+press right 10
+wait 31
+press b+left 29
+press left 18
+press right 28
+press left 1
+press b+a 13
+press y+right 2
+press left 8
+press right 1
+wait 40
+press b+right+a 13
+press b+right 4
+press right 1
+press b+right+a 4
+press b+right 11
+press right 1
+press b+right 19
+press right 1
+press b+right+a 3
+press b+left+a 13
+press b+left 3
+press right 1
+press b+right+a 36
+press right 3
+press right+a 33
+press b+right+a 33
+press right 1
+cut 4
+press right 3
+cut 4
+press right 1
+cut 2
+press right 1
+cut 3
+press right 1
+cut 3
+press right 5
+press right+a 5
+cut 3
+press right+a 4
+cut 4
+press right+a 10
+press y+right+a 1
+press right+a 13
+press right 1
+press right+a 22
+press b+right+a 12
+press b+right 31
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 3
+press right+a 19
+press y+right+a 1
+press right+a 10
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 6
+press b+right 17
+press right 13
+press right+a 33
+press b+right+a 25
+press b+right 6
+press right 3
+press y+right 1
+press right 10
+press b+right+a 2
+press b+y+right+a 1
+press right 5
+press y+right 1
+press right 2
+press y+right 1
+press right 1
+press a 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 7
+press right+a 24
+press b+right+a 18
+press b+right 5
+press right 1
+press b+right+a 15
+press b+right 9
+press right 1
+press b+right+a 17
+press b+right 1
+press right 7
+press right+a 17
+press b+right 9
+press right 22
+press y+right 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 6
+press b+right 11
+press right 4
+cut 2
+press right 1
+cut 3
+press right 4
+cut 3
+press right 4
+cut 2
+press right 1
+cut 2
+press right 2
+drop right 1
+press right 1
+cut 2
+press right 1
+cut 1
+press right 2
+drop right 1
+press y+right 2
+cut 2
+press y+right+a 10
+press b+y+right 3
+press y+right 16
+press b+y+right+a 3
+expect 0BA6 C9
+expect 0BA7 AC
+press b+y+right+a 17
+press b+y+right 4
+press y+right 1
+press b+y+right+a 4
+press b+y+right 14
+press y+right 6
+press y+right+a 18
+press b+y+right+a 2
+press b+y+right 12
+press y+right 27
+press b+y+right+a 1
+press b+y+right 1
+press y+right 11
+press right 1
+press y+right+a 1
+lag right+a 1
+press right+a 2
+press b+right+a 4
+press b+right 1
+press right 12
+press right+a 17
+press b+right+a 2
+press b+right 29
+press right 25
+press right+a 33
+press b+right+a 14
+press b+right 4
+press right 1
+press b+right+a 5
+press b+right 20
+press right 2
+press right+a 5
+press b+right 9
+cut 3
+press b+right 2
+drop b+right 1
+press b+right 2
+drop b+right 1
+press b+right 1
+cut 3
+press b+right 1
+cut 2
+press b+right 4
+drop b+right 1
+press b+right 1
+press right 1
+press b+right 20
+press right 1
+press b+right 20
+press right 1
+press b+right 20
+press right 1
+press b+right 21
+press right 1
+press b+right 10
+press right 1
+press b+right+a 15
+press b+right 7
+press right 3
+press right+a 12
+press b+right+a 3
+press b+right 32
+press right 2
+press b+right+a 9
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 3
+cut 2
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 2
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 3
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 9
+press right 3
+press right+a 33
+press b+right+a 1
+press b+right 19
+press right 13
+press y+right 9
+press y+right+a 19
+press y+right 13
+press right+a 7
+press b+right+a 14
+lag b+right+a 1
+press b+right+a 12
+press b+right 17
+press right 2
+press right+a 33
+press b+right+a 3
+press b+right+a+l 1
+press b+right+a 1
+press b+right+a+l 1
+press b+y+right+a 1
+press b+right+a 19
+press b+right 1
+press right 6
+press b+right+a 6
+press b+right 16
+press right 3
+press right+a 33
+press b+right+a 9
+cut 3
+press b+right+a 1
+cut 1
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 2
+cut 3
+press b+right+a 25
+press right 6
+press right+a 7
+press b+right+a 35
+press right 10
+press right+a 5
+cut 4
+press right+a 4
+cut 4
+press right+a 1
+cut 2
+press right+a 8
+drop right+a 1
+press right+a 15
+press b+right+a 1
+press b+right+a+l 1
+press b+right+a 1
+press b+right+a+l 1
+press b+right 27
+press right 14
+press right+a 11
+expect 0BA6 2E
+expect 0BA7 A5
+press right+a 12
+press b+right+a 9
+press b+right 2
+press right 27
+press right+a 16
+press b+right+a 13
+press b+right 3
+press right 12
+press right+a 33
+press b+right+a 12
+press b+right 19
+press right 3
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 6
+press right+a 24
+press y+right+a 1
+press right+a 1
+press y+right+a 7
+press y+right 1
+press y+right+a 23
+press b+y+right+a 16
+press b+y+right 12
+press y+right 17
+press b+y+right+a 6
+press b+y+right 6
+press y+right 30
+press y+left 1
+press y 11
+press y+left 5
+press y 1
+press y+left 2
+press y+left+a 26
+press y+left 2
+wait 290
+press l 1
+press r 1
+wait 4
+lag none 1
+wait 6
+lag none 1
+wait 6
+lag none 1
+wait 6
+lag none 1
+wait 6
+lag none 1
+wait 6
+lag none 1
+wait 4
+lag none 1
+wait 2
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 2
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 2
+lag none 1
+wait 59
+cut 5
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 10
+cut 4
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 5
+lag none 4
+press r 1
+wait 176
+expect 0BA6 8F
+expect 0BA7 49
+wait 80
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 2
+lag none 7
+wait 6
+press right 23
+press right+l 1
+press y+right+a 1
+press b+right 43
+press right 23
+press right+r 1
+press y+right 1
+press right 49
+press right+a 10
+press y+right+a 1
+press right+a 3
+press b+left+a 24
+press b+left 4
+press left 1
+press y+right 1
+press right 15
+press right+a 24
+press b+right+a 21
+press b+right 4
+wait 1
+press y+left 1
+press left 18
+press b+right+a 32
+press right 1
+wait 1
+press y+left 1
+press left 12
+press b+left+a 43
+press left 3
+press left+a 6
+press b+left+a 12
+press b+left 6
+press b+y+right 1
+press b+right 8
+press right+l 1
+press right 9
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+wait 4
+press y 1
+wait 1
+press y 1
+wait 22
+press b+right+a 10
+press b+right 1
+press b+right+r 1
+press b+y+left 1
+press right 11
+wait 8
+press right 1
+press b+right+a 12
+press b 1
+press b+y+left 1
+press left 45
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press b+left+a 3
+press b+y+left+a 1
+press b+left+a 38
+press left 14
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press y+left 1
+press b+left+a 19
+press b+left 4
+press b+right 39
+press b 3
+wait 151
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+expect 0BA6 48
+expect 0BA7 4F
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 255
+lag none 16
+wait 540
+cut 5
+wait 1
+lag none 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 86
+expect 0BA7 65
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 86
+expect 0BA7 65
+press start 61
+cut 5
+press start 1
+lag start 10
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 61
+wait 8
+cut 2
+wait 1
+lag none 12
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press b+down+right 1
+expect 0BA6 42
+expect 0BA7 99
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 42
+expect 0BA7 99
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 11
+lag none 4
+expect 0BA6 42
+expect 0BA7 99
+wait 257
+press start 19
+lag start 2
+press start 136
+cut 6
+press start 1
+cut 6
+press start 3
+cut 6
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 4
+wait 1
+cut 5
+wait 1
+cut 5
+wait 6
+lag none 10
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 5
+cut 6
+wait 1
+cut 5
+wait 19
+lag none 19
+wait 192
+press right 2
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 21
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 2
+press right 1
+press right+a 2
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 5
+press b+right+a 12
+press b+up+right 12
+press up 24
+press b 1
+wait 1
+press b+right+a 11
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 19
+press right 3
+press right+a 4
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 7
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press b+right+a 10
+press b+right 3
+press right 3
+press b+right+a 3
+press b+left+a 10
+press b+left 2
+press b 2
+wait 1
+press b+right+a 9
+press b+y+right+a 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press right+a 5
+press y+right+a 1
+press right+a 2
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press right 8
+press down 5
+wait 6
+press b 1
+wait 11
+press right 20
+press b+right+a 7
+expect 0BA6 56
+expect 0BA7 0F
+press b+right+a 10
+press b+up+right 9
+press up 23
+press b 1
+wait 1
+press b+right+a 35
+press right 3
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 7
+press right+a 20
+press b+right+a 7
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 6
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 29
+press right 1
+press right+a 29
+cut 4
+press right+a 4
+cut 4
+press right 1
+cut 4
+press right+a 2
+drop right+a 1
+press right+a 25
+press b+right+a 21
+press right 1
+press b+right+a 46
+lag b+right+a 1
+press b+right+a 14
+press right 3
+press b+right+a 8
+press b+y+right+a 1
+press b+right+a 1
+press b+right 1
+lag b+right 1
+press b+right 7
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 5
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 3
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 34
+press right 2
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 3
+press right+a 13
+press b+right+a 31
+press right 6
+press right+a 30
+press b+right+a 12
+press b+y+right+a 1
+press b+right 5
+press right 16
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 19
+press b+right+a 4
+press b+y+right+a 1
+press b+right+a 6
+press b+right 2
+press right 12
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 18
+press b+right+a 6
+press b+right 5
+press right 4
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 14
+press right+a 23
+press b+right+a 2
+press b+right 2
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 7
+press b+right+a 18
+press b+right 1
+press right 15
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press right+a 11
+press b+right+a 2
+press right 25
+press down 5
+wait 6
+press b 1
+wait 11
+press left 28
+press b+left+a 8
+press b+left 1
+press left 22
+cut 3
+press y+right 1
+cut 4
+press right 1
+cut 3
+press right 1
+cut 4
+press right 1
+cut 4
+press right 6
+press right+a 33
+press right 1
+press right+a 21
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press y+right+a 1
+press right+a 5
+wait 68
+press b+left+r 1
+press b+left 1
+press b+left+r 1
+press b+left 1
+press b 8
+wait 1
+press b 3
+press b+right 7
+press right 1
+press b+right+a 3
+expect 0BA6 B3
+expect 0BA7 AB
+press b+right+a 11
+press b+y+right 1
+press b+right 4
+press b+right+l 1
+press b+right 1
+press b+right+l 1
+press b+y 1
+press b 7
+press b+y 1
+press b 4
+press l 1
+wait 1
+press l 1
+wait 2
+press y 1
+wait 2
+press r 1
+press y 1
+wait 1
+lag none 1
+wait 1
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 5
+press right 1
+lag right 1
+press right 2
+lag right 1
+press right 40
+press b+right+a 6
+lag b+right+a 1
+press b+right+a 6
+press b+a 4
+press b+left 1
+press b 16
+wait 3
+press l 1
+press y 1
+wait 3
+press l 1
+wait 4
+press y+a 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 1
+press y 1
+wait 3
+press l 1
+wait 1
+press l 1
+wait 2
+press y 1
+wait 2
+press l 1
+wait 5
+press y+a 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 1
+press y 1
+wait 3
+press l 1
+wait 1
+press l 1
+wait 2
+press y 1
+wait 2
+press l 1
+wait 5
+press y+a 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 2
+press y 1
+wait 2
+press l 1
+wait 1
+press l 1
+wait 2
+press y 1
+wait 2
+press l 1
+wait 5
+press b+y+a 1
+press b 1
+press b+l 1
+press b 1
+press b+l 1
+press b 2
+press b+y 1
+press b 2
+press b+l 1
+press b 1
+press l 1
+wait 2
+press y 1
+wait 2
+press l 1
+wait 5
+press y 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 2
+press b+y+a 1
+press b+a 1
+press b 1
+press b+r 1
+press b 2
+press b+y 1
+press b 2
+press b+left 11
+press b 23
+wait 2
+press r 1
+wait 23
+press left 80
+press b+left 5
+press left 1
+press b+left 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 2
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 2
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 2
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 2
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+press b+right+a 52
+press right 16
+press right+a 18
+press b+right+a 3
+press b+right 1
+press b+right+a 1
+press b+right 15
+press right 1
+press b+right+a 22
+press b+right 1
+press right 2
+press right+a 10
+cut 5
+press right+a 1
+cut 4
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 3
+press right 17
+press left 1
+wait 4
+press right 12
+press right+a 15
+press b+right+a 19
+press b+right 1
+press right 1
+press b+right+a 21
+press b+right 2
+press right 2
+press right+a 22
+press b+right 3
+press right 19
+press right+l 1
+cut 3
+press y+right 1
+cut 2
+press right 1
+cut 3
+press right 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 4
+drop right+a 1
+press right+a 1
+cut 3
+press right+a 11
+press right+a+r 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 11
+press right 9
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 6
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 7
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right+a 2
+press b+right+a+l 1
+press b+right 8
+press right 64
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 9
+press y+right+a 1
+press right+a 12
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press b+right+a 27
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 7
+press b+y+right+a 1
+press right 7
+press right+a 20
+expect 0BA6 BA
+expect 0BA7 3F
+press right+a 8
+press b+right+a 11
+press b+right 1
+press right 2
+press right+a 5
+press b+right+a 2
+press b+right+a+l 1
+press b+right+a 1
+press b+right+a+l 1
+press b+right+a 5
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press b+right 2
+press right 1
+press b+right+a 4
+press right 24
+press b+right+a 18
+press b+right 3
+press right 1
+press b+right+a 3
+press b+left+a 7
+press b+left 5
+press b+right 1
+wait 1
+press b+right+a 16
+press b+right 15
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 8
+press y+right+a 1
+press right+a 15
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press b+y+right+a 2
+press b+right+a 2
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+press b+right 2
+cut 2
+press b+right 1
+cut 3
+press b+right 2
+press right 2
+cut 3
+press right 1
+cut 4
+press right 7
+drop right 1
+press right 5
+press b+right+a 4
+press b+right 4
+press right 16
+press right+r 1
+press right 1
+press right+r 1
+press y+right 1
+press right 6
+press b+right+a 38
+press right 11
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press b+right+a 5
+press b+right 1
+press right 15
+press down 5
+wait 6
+press b 1
+wait 11
+press left 9
+press left+l 1
+press y+left 1
+press left 3
+press b+left+a 7
+press b+left 2
+press left 12
+press left+r 1
+press left 5
+press down 5
+wait 6
+press b 1
+wait 11
+press right 14
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 2
+press y+right+a 1
+press right+a 25
+press b+right+a 16
+press b+right 2
+press right 10
+press right+a 14
+press b+right+a 6
+press b+right 2
+press right 18
+press right+a 13
+press b+right+a 3
+press b+right 1
+press right 12
+press right+a 14
+press b+right+a 20
+press b+up+right 8
+press up 12
+press b 1
+wait 1
+press b 2
+press b+left 7
+press b 6
+press left 2
+press b+left+a 7
+press b+left 3
+press left 8
+press b+left 4
+press b 7
+press b+right 4
+press b 2
+wait 1
+press b+right 14
+press right 2
+press right+a 25
+cut 3
+press right+a 1
+cut 3
+press right+a 1
+cut 3
+press right+a 6
+press b+right+a 5
+cut 4
+press b+right+a 9
+press b+right 5
+press right 27
+press y+right 1
+press right 2
+press right+a 17
+press b+right+a 1
+press b+right 2
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right+a 15
+press b+right 1
+press right 1
+press b+right+a 21
+press b+right 2
+press right 2
+press right+a 16
+press right+a+l 1
+press right+a 10
+press y+right 1
+press right 2
+lag right 1
+press right 13
+press right+a 4
+press b+right+a 5
+press b+right 2
+press right 4
+press b+right+a 2
+press b+right 1
+press b+y+right 1
+press b+right 3
+press right 4
+press right+a 23
+press b+right+a 3
+press b+y+right 1
+press b+right 13
+lag b+right 1
+press b+right 2
+press y+right 1
+press right 14
+press right+a 34
+press right 5
+press b+right+a 10
+press b+right 1
+press right 1
+expect 0BA6 DE
+expect 0BA7 AD
+press b+right+a 17
+press b+right 9
+press right 23
+press right+a 35
+press a 3
+wait 227
+press right+a 33
+press right 1
+press right+a 39
+press a 5
+wait 234
+cut 5
+wait 1
+lag none 5
+cut 3
+press l 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 328
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 2
+expect 0BA6 7B
+expect 0BA7 09
+wait 1
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 28
+lag y+right+a 6
+press y+right+a 4
+press right+a 22
+press a 6
+press b 38
+wait 1
+press y 1
+wait 37
+press left 1
+press left+a 20
+press b+left+a 1
+press b+y+right+a 1
+press b+right 6
+press b 7
+press b+right 15
+press right 2
+press left 1
+wait 28
+press y 1
+press b+right+a 22
+press b+right 1
+press right 1
+press b+right+a 5
+press left 23
+wait 7
+press y 1
+wait 5
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 31
+press y 1
+press b+right+a 20
+press b+right 1
+press right 1
+press b+right+a 3
+press b+left+a 16
+press b+y+right+a 1
+press b+left 20
+press left 20
+press b+left+a 5
+press b+left 7
+press left 1
+press b+left 7
+press b+y+left 1
+press b+left 26
+press left 10
+wait 16
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press y+left 1
+press b+right+a 40
+press right 1
+press y+right 1
+press right 16
+press b+right+a 5
+press b+right 1
+press right 1
+press b+right+a 5
+press left 31
+press b+left+a 7
+press b+right 6
+press b 1
+wait 14
+press r 1
+press y+left 1
+press right 44
+wait 149
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 98
+expect 0BA6 73
+expect 0BA7 37
+wait 195
+lag none 17
+wait 539
+press start 2
+cut 5
+press start 1
+lag start 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 24
+expect 0BA7 51
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 24
+expect 0BA7 51
+press start 61
+cut 3
+press start 1
+lag start 9
+cut 5
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 58
+wait 11
+cut 3
+wait 1
+lag none 12
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press up+left 1
+wait 1
+press b+up 1
+expect 0BA6 D2
+expect 0BA7 D1
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 D2
+expect 0BA7 D1
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 11
+lag none 4
+expect 0BA6 D2
+expect 0BA7 D1
+wait 276
+lag none 3
+wait 51
+press start 129
+cut 6
+press start 1
+cut 6
+press start 3
+cut 6
+press start 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 3
+cut 2
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 13
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 4
+drop none 1
+wait 3
+cut 6
+wait 19
+lag none 9
+wait 189
+press right 1
+press b+right+a 37
+press right 3
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 31
+wait 12
+press y 1
+wait 61
+press right+a 4
+lag right+a 1
+press right+a 18
+press right 11
+press b+right+a 26
+wait 11
+press left 1
+press right 1
+press y+right 23
+expect 0BA6 FC
+expect 0BA7 97
+press y+right 108
+press y 5
+press b+y+right+a 4
+press b+y+right 1
+press y+right 3
+press y+left 10
+press y+right 1
+press b+y+right+a 8
+press b+right+a 5
+cut 2
+press b+right+a 2
+lag b+right+a 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 1
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 16
+press right 6
+press b+right+a 5
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 2
+press right 2
+press right+a 5
+press b+right+a 14
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 3
+press b+right 11
+press right 5
+press y+right 1
+press right 1
+press y+right 1
+press right 14
+press right+a 9
+press b+right 25
+cut 5
+press b+right 3
+cut 5
+press right 1
+cut 3
+press right 1
+cut 4
+press right 1
+cut 2
+press right 6
+cut 5
+press right 16
+press left 10
+press right 7
+press left 1
+wait 1
+press right 12
+press right+a 4
+press b+right+a 1
+press b+right 3
+lag b+right 1
+press b+right 3
+press right 23
+press right+a 4
+lag right+a 1
+press right+a 16
+press b+right+a 4
+press b+right 1
+press right 13
+press right+a 33
+press b+right+a 8
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right 3
+press right 4
+press right+l 1
+press right 21
+press right+a 2
+press b+right+a 2
+press b+right 3
+press right 13
+press right+a 28
+press b+right+a 7
+press b+right 2
+press right 1
+press b+right+a 23
+press b+right 14
+press right 7
+press right+a 2
+lag right+a 1
+press right+a 31
+press right 12
+press left 1
+press right 9
+press y+right+a 5
+press right+a 28
+press b+right+a 17
+press b+y+right+a 1
+press b+right 7
+press right+r 1
+press y+right 1
+press right 18
+press right+a 14
+press b+right+a 3
+press right 1
+press b+right+a 19
+press b+right 2
+press right 2
+press b+right+a+l 1
+press b+right+a 12
+press b+y+right+a 1
+cut 4
+press b+right+a 1
+cut 2
+press b+right+a 3
+cut 3
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 2
+cut 4
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 6
+cut 3
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 11
+press right 6
+press right+a 29
+press b+right+a 7
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 6
+press b+right 4
+press right 20
+press y+right 1
+press right 12
+press right+r 1
+press right 1
+press right+r 1
+press right 1
+press right+r 1
+press y+right 1
+press right 17
+press right+r 1
+press right 1
+press right+r 1
+press right 1
+press right+r 1
+press right 3
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 26
+press b+right+a 31
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+expect 0BA6 EF
+expect 0BA7 9D
+press right 6
+press right+a 33
+press b+right+a 33
+lag b+right+a 1
+press right 11
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press right+a 10
+lag right+a 1
+press right+a 5
+lag right+a 1
+press right+a 18
+press b+right+a 3
+press b+y+right+a 1
+press b+right 33
+press right 4
+press b+right+a 1
+lag b+right+a 1
+press b+right+a 31
+press right 10
+press right+a 33
+press b+right+a 6
+lag b+right+a 1
+press b+right+a 17
+press b+right 3
+press right 1
+press b+right 17
+press b+y+right 1
+press right 5
+press right+a 6
+lag right+a 1
+press right+a 1
+lag right+a 1
+press right+a 4
+lag right+a 1
+press right+a 3
+lag right+a 1
+press b+right+a 3
+lag right 1
+press right 4
+lag right 1
+press right 20
+lag right 1
+press right 7
+press right+r 1
+press y+right 1
+press right 20
+press left 33
+press b+right+a 2
+press right 3
+cut 3
+press right 1
+cut 1
+press right 1
+cut 2
+press right 3
+cut 3
+press right 1
+cut 2
+press right 3
+cut 3
+press right 1
+cut 2
+press right 1
+cut 2
+press right 1
+cut 3
+press right 1
+press left 4
+cut 3
+press left 1
+cut 3
+press left 1
+cut 2
+press left 2
+press left+l 1
+press left 3
+cut 3
+press left 1
+cut 2
+press left 3
+cut 4
+press right 2
+cut 4
+press right 1
+cut 2
+press right 3
+cut 2
+press right 1
+cut 2
+press right 2
+drop right 1
+press right 1
+cut 4
+press right 1
+cut 2
+press right 1
+cut 2
+press right 1
+cut 2
+press right 2
+press left 4
+cut 2
+press left 1
+cut 2
+press left 1
+cut 3
+press left 2
+drop left 1
+press left 3
+press right 10
+press left 10
+press right 4
+lag right 1
+press right 6
+press left 13
+wait 12
+press y+right 1
+wait 3
+press right 14
+press b+right+a 29
+press right 3
+wait 3
+press y 1
+wait 1
+press y 1
+wait 2
+press right 2
+press b+right+a 33
+press right 7
+press l 1
+press y 1
+wait 77
+press l 1
+wait 30
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+wait 19
+press b+y+right+a 2
+press b+right 1
+press right 3
+wait 3
+press right 5
+press b+right+a 14
+press b+right 10
+cut 2
+press b+right 2
+lag b+right 1
+press b+right 2
+cut 3
+press b+right 1
+cut 1
+press b+right 1
+cut 1
+press b+right 2
+drop b+right 1
+press b+right 2
+drop right 1
+press right 2
+cut 3
+press right 1
+cut 3
+press b+right+a 1
+cut 3
+press right 1
+cut 3
+press right 1
+cut 3
+press right 13
+wait 25
+press left 6
+wait 24
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 31
+expect 0BA6 45
+expect 0BA7 63
+press right 10
+press right+a 33
+press right 1
+press right+a 8
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 22
+press right 1
+press right+a+r 1
+press right+a 32
+press right 1
+press right+a+r 1
+press right+a 32
+press right 1
+press right+a+r 1
+press right+a 32
+press right 1
+press right+a+r 1
+press right+a 20
+lag right+a 1
+press right+a 12
+press right 1
+press right+a+r 1
+press right+a 11
+lag right+a 1
+press right+a 21
+press right 1
+press right+a+r 1
+press right+a 7
+lag right+a 1
+press right+a 10
+press b+right+a 15
+press b+right 4
+press right+r 1
+press y+right 1
+press right 13
+press right+a 12
+press b+right+a 4
+lag b+right+a 1
+press b+right+a 4
+cut 1
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 4
+cut 4
+press b+right+a 4
+cut 3
+press b+right+a 1
+cut 3
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 1
+cut 4
+press right 1
+cut 2
+press b+right+a 1
+cut 4
+press b+right+a 13
+press b+right+a+l 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 23
+press right 3
+press b+right+a 1
+lag b+right+a 1
+press b+right+a 2
+press b+right 2
+press right 21
+lag right 1
+press right 26
+press b+right+a 9
+lag b+right+a 1
+press b+right+a 15
+press left 57
+press b+left+a 6
+press b+y+right+a 1
+press b+left+a 8
+press b+y+right 1
+press b+left 2
+lag left 1
+press left 4
+press right 1
+lag right 1
+press right 25
+lag right 1
+press right 12
+wait 22
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+press y 1
+wait 8
+press b+right 5
+wait 7
+lag none 1
+wait 30
+lag none 1
+wait 15
+press b+right 2
+press y 1
+wait 7
+lag none 1
+wait 35
+lag none 1
+wait 5
+press b+right 2
+wait 54
+press y 1
+wait 35
+press b+right+a 2
+press b+left+a 12
+press b+y+left+a 1
+press b+left+a 4
+press right 2
+lag right 1
+press right 25
+press right+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 1
+press b+a+r 1
+press b 3
+wait 9
+press right 7
+wait 15
+press b+right+a 16
+press b+right 13
+press b+right+l 1
+press b+y+right 1
+press b+right 22
+cut 3
+press right 2
+lag right 1
+press right 1
+cut 3
+press right 1
+cut 1
+press right 3
+cut 3
+press right 2
+press right+r 1
+press right 2
+cut 3
+press right 1
+cut 3
+press right 6
+cut 4
+press right 1
+cut 2
+press right 1
+cut 3
+press right 2
+drop right 1
+press right 11
+press right+a 3
+expect 0BA6 5A
+expect 0BA7 6D
+press right+a 34
+press right 2
+wait 231
+press right 5
+press right+a 33
+press right 1
+press right+a 42
+press right 1
+wait 236
+cut 4
+wait 1
+lag none 4
+cut 3
+press r 1
+cut 4
+wait 1
+cut 3
+press r 1
+cut 4
+wait 1
+cut 4
+press r 1
+cut 4
+wait 1
+cut 4
+wait 9
+cut 4
+wait 2
+drop none 1
+wait 194
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 8
+lag none 1
+lag b+right+a 5
+press b+right+a 4
+press b+y+right+a 1
+press b+left+a 4
+press b+left 2
+press left 10
+press b+right+a 25
+press right 10
+press left 10
+press right 8
+press b+left+a 4
+press b+left+a+r 1
+press b+left+a 1
+press b+left+a+r 1
+press b+left+a 1
+press b+left+a+r 1
+press b+y+left+a 1
+press b+left 3
+press right 20
+press b+right+a 13
+expect 0BA6 7E
+expect 0BA7 34
+press b+right+a 13
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press right 1
+press b+right 1
+press b+left+a 1
+press left 34
+press right 25
+press left 1
+press y+left 1
+wait 41
+press a 4
+wait 15
+press y 1
+wait 22
+press b 11
+wait 26
+press y 1
+wait 31
+press a 4
+wait 29
+press y 1
+wait 13
+press b 11
+wait 35
+press y 1
+wait 21
+press a 4
+press b+a 14
+press b+y+a 1
+wait 51
+press left 23
+wait 20
+press y 1
+wait 3
+press b+a 7
+press b+left+a 11
+press b+left 2
+press left 1
+press b+left+a 5
+press b+right+a 6
+press b+y+right+a 17
+press b+right+a 16
+press right 17
+press y+left 1
+press left 7
+press left+a 17
+press a 3
+press b 2
+wait 199
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 92
+expect 0BA6 FF
+expect 0BA7 FE
+wait 163
+lag none 16
+wait 531
+press start 8
+cut 5
+press start 1
+lag start 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 F2
+expect 0BA7 DC
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 F2
+expect 0BA7 DC
+press start 61
+cut 7
+press start 1
+lag start 10
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 54
+wait 15
+cut 3
+wait 1
+lag none 12
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press b+up+right 1
+expect 0BA6 5D
+expect 0BA7 86
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 5D
+expect 0BA7 86
+wait 4
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 11
+lag none 4
+expect 0BA6 5D
+expect 0BA7 86
+wait 276
+lag none 3
+wait 38
+press start 124
+wait 6
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 10
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 5
+cut 7
+wait 6
+drop none 1
+wait 1
+cut 6
+wait 22
+lag none 10
+wait 194
+press right 2
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 16
+press y+right+a 1
+press right+a 11
+press b+right+a 10
+press right 7
+press right+r 1
+press right 1
+press right+r 1
+press right 1
+press right+r 1
+press right 3
+press y+right 1
+press right 7
+press b+right+a 8
+press b+right 1
+press right 16
+press right+a 27
+press b+right+a 3
+press b+y+right+a 1
+press b+right+a 8
+press b+right 2
+press right 6
+press right+a 2
+press b+right+a 13
+press b+right 3
+press right 21
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 8
+press b+right+a 43
+press right 10
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 7
+expect 0BA6 D4
+expect 0BA7 C9
+press b+right+a 25
+press right 3
+press right+a 8
+press b+right+a 10
+press b+right 2
+press right 2
+press right+a 30
+press b+right+a 62
+press right 7
+cut 4
+press right 2
+drop right 1
+press right 1
+cut 2
+press right 4
+cut 2
+press right 1
+cut 1
+press right 3
+cut 2
+press right 2
+lag right 1
+press right 9
+lag right 1
+press right 5
+lag right 1
+press right 43
+press b+right+a 78
+press right 7
+press right+a 11
+press b+right+a 98
+press right 8
+press b+right+a 60
+press right 5
+press right+a 17
+press b+right+a 7
+cut 3
+press b+right+a 1
+press b+right 4
+cut 3
+press b+right 1
+cut 3
+press right 1
+cut 3
+press right 1
+cut 4
+press right 1
+cut 2
+press right 1
+cut 4
+press right 1
+cut 3
+press right 35
+wait 1
+press right 77
+press r 1
+wait 15
+press y 1
+wait 9
+press y 1
+press left 1
+press left+a 7
+press b+right+a 1
+press b+y+right+a 1
+press left 9
+press y+right 1
+press left 9
+press y+right 1
+press b+left+a 5
+press left 4
+press y+right 1
+press left 9
+press y+right 1
+press left 9
+press y+right 1
+press a 1
+press right+a 1
+press right+a+l 1
+press a 2
+lag a 1
+press a 2
+lag a 1
+press a 2
+lag a 1
+press a 2
+lag a 1
+press a 2
+lag a 1
+press a 2
+lag a 1
+press a 2
+lag none 1
+wait 4
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 4
+lag none 1
+wait 2
+lag none 1
+wait 4
+lag none 1
+wait 68
+press right+a 33
+press b+right+a 16
+cut 3
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 2
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 1
+press b+right+a 3
+cut 1
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 39
+press right 7
+press right+a 18
+press b+right+a 7
+press b+right 3
+press b+right+a 12
+lag b+right+a 1
+press right 2
+expect 0BA6 80
+expect 0BA7 27
+press right 15
+press right+a 27
+press b+right+a 11
+lag b+right+a 1
+press b+right+a 2
+lag b+right+a 1
+press b+right+a 2
+lag b+right+a 1
+press b+right 2
+lag b+right 1
+press b+right 2
+press right 17
+lag right 1
+press right 5
+lag right 1
+press right 2
+lag right 1
+press right 2
+lag right 1
+press right 3
+lag right 1
+press right 43
+press right+a 33
+press b+right+a 4
+drop b+right+a 1
+press b+right+a 3
+cut 4
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 10
+drop b+right+a 1
+press b+right+a 5
+press right 39
+wait 27
+press r 1
+wait 13
+press y 1
+wait 9
+press y 1
+wait 9
+press y 1
+press right 9
+press y+right 1
+press right 9
+press y+right 1
+press right 9
+press y+right 1
+press right 9
+press y+right 1
+press right 9
+press y 1
+press right 9
+press y+right 1
+press right+a 2
+press right+a+l 1
+press right+a 2
+lag right+a 1
+press right+a 2
+lag right+a 1
+press right+a 2
+lag right+a 1
+press right+a 4
+lag right+a 1
+press right+a 8
+lag right+a 1
+press right+a 11
+wait 89
+press right 1
+press right+a 5
+cut 3
+press right+a 1
+cut 2
+press right+a 2
+lag right+a 1
+drop right+a 1
+press right+a 5
+cut 3
+press right+a 2
+drop right+a 1
+press right+a 3
+drop right+a 1
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 2
+press y+right+a 1
+press right+a 2
+cut 3
+press right+a 4
+cut 3
+press right+a 4
+cut 3
+press b+right+a 52
+press right 7
+press right+a 13
+press b+right+a 95
+press right 14
+press right+a 17
+press a 6
+press right+a 10
+press b+right+a 5
+press right 37
+press right+a 14
+press b+right+a 2
+press right 7
+lag right 1
+press right 7
+press right+a 22
+press b+right+a 71
+lag b+right+a 1
+press b+right+a 3
+press right 13
+press right+a 33
+press b+right+a 25
+press b+right 7
+press right 9
+expect 0BA6 D1
+expect 0BA7 94
+press right 4
+press right+a 1
+cut 3
+press right+a 5
+drop right+a 1
+press right+a 1
+cut 4
+press right+a 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 2
+press right+a 1
+cut 3
+press right+a 1
+cut 3
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 1
+press right 11
+drop right 1
+press right 28
+press right+l 1
+press right 1
+press right+l 1
+press right 6
+press y+left 1
+wait 1
+press y 1
+wait 1
+lag none 1
+press y 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 37
+press b 4
+wait 1
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 42
+press b 5
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 40
+press right 13
+press right+a 1
+lag right+a 1
+press right+a 2
+lag b+right+a 1
+press b+right+a 2
+press b+right 3
+press b+right+a 2
+press right 6
+press y 1
+wait 1
+press y 1
+wait 1
+press y 1
+wait 6
+press right 2
+lag right 1
+press right 2
+lag right 1
+press right 6
+wait 3
+press right 2
+press left 1
+wait 39
+press l 1
+wait 1
+press l 1
+press y 1
+press b+right+a 42
+press right 1
+press b+right+a 31
+press b+right 3
+press b+right+l 1
+press b+right 1
+press b+right+l 1
+press b+right 1
+press b+right+l 1
+press b 36
+wait 41
+press right 3
+press b+right+a 3
+cut 3
+press b+right+a 1
+cut 1
+press b+right+a 4
+drop b+right 1
+press b+right 1
+press right 7
+cut 3
+press right 1
+cut 2
+press right 1
+cut 2
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 3
+press right 1
+cut 3
+press right 1
+cut 1
+press right 55
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press y+right+a 1
+press right+a 27
+press right 1
+press right+a 33
+press b+right+a 3
+wait 51
+press l 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 196
+press right 1
+wait 1
+press right+a 33
+press right 1
+press right+a 50
+press a 3
+wait 23
+expect 0BA6 D7
+expect 0BA7 17
+wait 204
+lag none 5
+press r 1
+wait 1
+press r 1
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 232
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 111
+lag b+right+a 6
+press b+right+a+l 1
+press b+right+a 1
+press b+right+a+l 1
+press b+right+a 4
+press b+y+right+a 1
+press b+right+a 5
+press b+right 3
+press right 13
+wait 1
+press right 20
+press b+left+a 10
+press left 4
+wait 8
+press r 1
+wait 1
+press r 1
+press y 1
+wait 10
+press a 5
+press b 11
+press b+y 4
+press b 8
+wait 40
+press b 17
+wait 24
+press y 1
+wait 43
+press b+right 16
+press b+y+left 1
+press b+right 51
+press right 3
+wait 5
+press y+left 1
+press left 5
+wait 10
+press b+a 10
+press b+left 9
+press left 14
+press y+right 1
+press left 7
+expect 0BA6 40
+expect 0BA7 53
+press left 4
+press right 11
+press right+a 2
+press a 2
+press right 19
+wait 5
+press b 12
+wait 8
+press y 1
+wait 19
+press b 20
+wait 4
+press y 1
+wait 32
+press b 18
+wait 25
+press y 1
+wait 9
+press left 1
+press left+a 25
+press b+left+a 10
+press b+right+a 4
+press b+y+right+a 1
+press b+right+a 11
+press b+right 3
+press b 42
+wait 152
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 255
+lag none 17
+wait 196
+expect 0BA6 56
+expect 0BA7 B9
+wait 331
+press start 14
+cut 5
+press start 1
+lag start 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 56
+expect 0BA7 B9
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 56
+expect 0BA7 B9
+press start 61
+cut 6
+press start 1
+lag start 10
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 56
+wait 13
+cut 3
+wait 1
+lag none 12
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 32
+press down 1
+press b+right 1
+expect 0BA6 0B
+expect 0BA7 3E
+wait 71
+cut 6
+wait 1
+cut 5
+wait 4
+lag none 1
+wait 13
+cut 6
+wait 1
+expect 0BA6 0B
+expect 0BA7 3E
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 19
+lag none 4
+expect 0BA6 0B
+expect 0BA7 3E
+wait 276
+lag none 3
+wait 4
+press start 128
+wait 4
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 3
+cut 3
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 10
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 10
+drop none 1
+wait 13
+lag none 18
+wait 196
+press right+a 30
+press b+right+a 10
+press b+right 1
+press right 2
+press right+a 11
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 11
+press y+right+a 1
+press right+a 3
+press b+right+a 1
+press b+right 1
+press right 9
+press right+a 33
+press right 1
+press right+a 23
+press b+right+a 9
+press b+right 2
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 25
+press right 4
+press right+a 2
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 39
+press right 4
+press right+a 32
+press b+right+a 21
+expect 0BA6 7E
+expect 0BA7 A4
+press b+right+a 25
+press right 5
+press b+right+a 35
+press y+right 1
+press right 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 3
+press right 8
+press y+right 1
+press right 11
+press right+a 33
+press right 1
+press right+a 4
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press y+right+a 1
+press right+a 8
+press y+right+a 1
+press right+a 3
+press right+a+l 1
+press y+right+a 1
+press right+a 6
+press b+right+a 14
+press b+right 7
+press right 18
+press right+l 1
+press right 3
+press right+a 17
+press b+right+a 36
+press right 17
+press left 3
+press right 3
+press left 3
+wait 1
+press right 2
+cut 4
+press right 3
+cut 4
+press right 4
+drop right 1
+press right 3
+cut 4
+press right 1
+cut 3
+press right 6
+cut 4
+press right 3
+cut 4
+press right 10
+press y+right+a 33
+press b+y+right+a 43
+press y+right 2
+press y+right+a 24
+press b+y+right+a 5
+press b+y+right 2
+press y+right+a+r 1
+press right 1
+press right+a+l 1
+press y+right+a 1
+press right+a 31
+press b+right+a 27
+press right 8
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 5
+press right+a 27
+cut 4
+press right+a 1
+cut 4
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 1
+cut 4
+press b+right 4
+cut 4
+press b+right 21
+press right 11
+press right+a 14
+press b+right+a 21
+press b+right 1
+press right 1
+press b+right+a 8
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 23
+press right 4
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 21
+press b+right+a 30
+press right 5
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press right+a 33
+press b+right+a 12
+press b+right 3
+press right 17
+press b+right+a 8
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right+a 3
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right+a 9
+press b+right 6
+press right+a 22
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 6
+press b+right+a 38
+press b+right 1
+press right 1
+press b+right+a 16
+press b+right 3
+press right 6
+press right+a 33
+press b+right+a 18
+press b+right 2
+press right 1
+press b+right+a 5
+press b+left+a 12
+press b+left 1
+press left 1
+press b+left+a 4
+press b+right+a 6
+expect 0BA6 F7
+expect 0BA7 F7
+press b+right+a 5
+press b+right 1
+cut 5
+press b+right 1
+cut 2
+press b+right 1
+press right 1
+press b+right+a 2
+drop b+right+a 1
+press b+left+a 14
+press b+left 1
+press left 1
+press b+left+a 4
+press b+right+a 12
+press b+right 2
+press right 1
+press b+right 8
+press right 1
+press b+right+a 19
+press b+right 2
+press right 3
+press right+a 32
+press b+right+a 4
+press b+right 4
+press right+r 1
+press right 1
+press right+r 1
+press y+right 1
+press right 23
+press right+a 33
+press right 1
+press right+a 9
+press b+right+a 1
+press b+right 4
+press b+right+l 1
+press b+right 1
+press b+right+l 1
+press b+right+a 5
+press b+right 3
+press right 7
+lag right 1
+press right 6
+press right+a 33
+press right 1
+press right+a 14
+press b+right+a 3
+lag b+right+a 1
+press b+right+a 6
+press b+right 26
+press right 6
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press b+right+a 10
+press b+right 2
+press right 26
+press right+a 33
+press right 1
+press right+a 11
+press b+right+a 2
+press b+right 1
+press right 3
+press b+right+a+l 1
+press b+y+right+a 10
+press b+right+a 6
+press b+right 4
+press right 33
+press right+r 1
+press right 1
+drop left 1
+press left 2
+cut 3
+press left 1
+cut 3
+press left 1
+cut 3
+press left 1
+cut 4
+press left 1
+cut 3
+press left 1
+cut 2
+press left 1
+cut 4
+press left 1
+cut 3
+press left 1
+cut 3
+press left 1
+cut 2
+press left 1
+cut 4
+press left 1
+cut 3
+press left 1
+cut 3
+press right 1
+cut 4
+press right 1
+cut 3
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 4
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 4
+press right 1
+cut 3
+press right 1
+cut 3
+press right 1
+cut 3
+press right 1
+cut 4
+press right 1
+cut 2
+press right 5
+cut 4
+press right 1
+cut 4
+press right 1
+cut 3
+press right 3
+press right+a 33
+press b+right+a 1
+press right 6
+press right+a 12
+press b+right+a 30
+press right 7
+press right+a 39
+press right 10
+press b+right+a 2
+press b+right 1
+press right 11
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right+a 11
+press b+right 4
+press right 10
+press left 1
+press b+left+a 1
+press b+left 3
+press left 1
+press b+left+a 5
+press b+right+a 13
+press b+right 4
+press right 8
+press right+a 29
+press b+right+a 32
+press b+right 7
+press right 3
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 2
+press b+right+a 11
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 13
+press right 10
+press b+right+a 4
+press b+y+right+a 1
+press b+right+a 6
+press b+right 9
+press right 25
+press right+r 1
+press right 1
+press right+r 1
+press right+a 21
+press b+right+a 2
+press b+right 3
+press right 13
+press right+a 20
+press b+right+a 5
+press b+right 2
+press right 2
+press y+right+a 1
+press right+a 27
+press b+right+a 7
+press b+right 3
+press right 14
+expect 0BA6 30
+expect 0BA7 24
+press right 24
+press right+a 60
+press a 3
+wait 218
+press right 2
+press right+r 1
+press y+right+a 4
+press right+a 29
+press right 1
+press right+a 20
+press a+l 1
+press a 49
+wait 209
+cut 4
+wait 1
+lag none 4
+cut 3
+press l 1
+cut 3
+wait 1
+cut 4
+press l 1
+cut 4
+wait 1
+cut 3
+press l 1
+cut 4
+wait 1
+cut 4
+press l 1
+wait 1
+drop none 1
+wait 15
+cut 5
+wait 280
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 10
+expect 0BA6 A8
+expect 0BA7 69
+wait 47
+press l 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 1
+lag y+right+a 6
+press y+right+a 2
+press b+left+a 8
+press b+left 4
+press left+r 1
+press left 1
+press left+r 1
+press left 1
+press left+r 1
+press left 1
+press left+r 1
+press left 29
+press right 1
+press right+a 18
+press b+y+left 1
+press b+left 5
+press b+left+a 3
+press b+left 7
+press left 21
+press b+left+a 4
+press b+left 1
+press left 1
+press b+left 19
+press left 1
+press b+left+a 5
+press b+right+a 13
+press b+y+right+a 1
+press b+right+a 3
+press b+right 2
+press right 25
+press left 39
+press b+a 8
+press b 4
+press right 12
+press left 3
+press y+left 1
+press right 5
+wait 76
+press b 1
+press b+r 1
+press b 17
+press right 7
+press y+left 1
+wait 8
+press l 1
+press y 1
+wait 3
+press right 1
+press b+right+a 34
+press b+right 2
+press right 9
+press left 1
+press left+a 33
+press left 1
+press left+a 15
+press a 1
+wait 11
+press y 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+wait 1
+press b 1
+press left 12
+press b+right+a 18
+press b+y+left+a 1
+press b+right+a 24
+press right 2
+press right+a 8
+wait 320
+expect 0BA6 B1
+expect 0BA7 0E
+wait 181
+lag none 16
+wait 533
+press start 8
+cut 5
+press start 1
+lag start 4
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 3
+cut 6
+press start 1
+cut 5
+press start 1
+cut 6
+press start 4
+lag start 1
+press start 13
+cut 6
+press start 1
+expect 0BA6 EC
+expect 0BA7 77
+cut 5
+press start 2
+drop start 1
+press start 5
+expect 0BA6 EC
+expect 0BA7 77
+press start 61
+cut 6
+press start 1
+lag start 10
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 5
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 59
+wait 8
+cut 6
+wait 1
+expect 0BA6 1B
+expect 0BA7 A0
+cut 5
+wait 4
+cut 7
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+lag none 8
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+drop none 1
+wait 1
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 16
+lag none 16
+wait 142
+press start 154
+wait 158
+expect 0BA6 FB
+expect 0BA7 E0
+wait 1
+cut 5
+wait 1
+lag none 5
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 33
+press b+up+left 1
+expect 0BA6 FB
+expect 0BA7 E0
+wait 72
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 3
+cut 2
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 7
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+drop none 1
+wait 1
+cut 7
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 15
+lag none 17
+wait 147
+press y 57
+wait 107
+press start 120
+wait 62
+press y+right 5
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 35
+press right 5
+press right+a 1
+press b+right+a 2
+cut 3
+press b+right+a 3
+cut 3
+press b+right+a 1
+cut 3
+press b+right+a 1
+press b+y+right+a 1
+drop b+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 3
+press b+right 10
+cut 3
+press b+right 5
+press b+y+right 1
+press b+right 2
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press right 1
+press y+right 1
+press right 1
+press right+a 23
+press b+right+a 3
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 2
+press b+right 4
+press right 10
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 5
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press b+right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 16
+press y+right+a 1
+press right+a 1
+press b+right+a 4
+press b+right 8
+press right 18
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 8
+press b+right+a 5
+press b+right 1
+press b+right+a+l 1
+press b+y+right+a 1
+press b+right 3
+press right 2
+press right+a 14
+press right+a+r 1
+press right+a 1
+press b+right+a 11
+press b+y+right+a 1
+press b+right+a 20
+press right 1
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press right+l 1
+press y+right 1
+press right 31
+expect 0BA6 A7
+expect 0BA7 E0
+press b+right+a 10
+press b+right 5
+lag b+right 1
+press b+right 29
+press right 6
+press b+right+a 17
+press b+right 5
+press right 1
+press right+a 13
+press b+right+a 5
+press b+right 6
+press b+right+r 1
+press b+right 1
+press b+right+r 1
+press b+right 1
+press b+right+r 1
+press b+right 1
+press b+right+r 1
+press b+right 5
+press right 1
+press b+right+a 18
+press b+y+right+a 1
+press b+right+a 8
+press right 4
+press b+right+a 10
+press b+y+right+a 1
+press b+right+a 6
+press b+right 3
+press right 17
+press b+right+a 15
+press right 1
+press b+right+a 18
+press b 3
+wait 1
+press b+right 16
+press right 1
+press b+right+a 16
+press right 1
+press b+right 18
+press right 1
+press b+right+a 16
+press b+right 6
+press right 1
+press b+right+a 24
+press b+right 1
+press right 2
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+cut 2
+press y+right+a 1
+cut 2
+press right+a 1
+cut 1
+press right+a 1
+cut 2
+press right+a 1
+cut 1
+press right+a 2
+drop right+a 1
+press right+a 5
+cut 2
+press right+a 1
+cut 1
+press y+right+a 1
+cut 1
+press right+a 1
+cut 1
+press right+a 1
+cut 1
+press right+a 1
+cut 1
+press right+a 1
+cut 2
+press right+a 1
+cut 1
+press right+a 1
+cut 2
+press right+a 2
+drop right+a 1
+press right+a 8
+press right 1
+press right+a 5
+cut 3
+press right+a 19
+press b+right+a 4
+press b+right 3
+press right 2
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+right 1
+press right 2
+lag right 1
+press right 1
+press right+a 5
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 6
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 7
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right 5
+press y+right 1
+wait 1
+press y 1
+wait 5
+press b+right+a 3
+press b+y+right+a 1
+press b+right 3
+press right 2
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 19
+press y+right+a 1
+press right+a 4
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right 6
+press y+right 1
+press right+a 2
+press y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 7
+press b+right 5
+press right 1
+press b+right+a 1
+press b+left+a 16
+press left 1
+press b+left+a 5
+press b+right+a 12
+press right 1
+press b+right 4
+press b 16
+wait 1
+press b+a 4
+press b+left+a 8
+press left 4
+press left+a 2
+press left+a+r 1
+press left+a 1
+press left+a+r 1
+press y+left+a 1
+press left+a 7
+press left+a+l 1
+press left+a 1
+press left+a+l 1
+press left+a 2
+press b+left+a 17
+press b+up+left 7
+press up 11
+press b 1
+wait 1
+press b+y 11
+cut 3
+press b+y 1
+cut 2
+press b+y 3
+cut 3
+press b+y 1
+cut 1
+press y+right 1
+cut 1
+press y+right 1
+cut 2
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 3
+press y+right+a 2
+drop y+right+a 1
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 1
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 2
+press y+right+a 1
+cut 1
+press b+y+right+a 1
+cut 2
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 1
+press b+right+a 1
+cut 2
+press b+right+a 9
+press b+up+right 4
+cut 3
+press b+up+right 1
+cut 4
+press b+up+right 2
+drop b+up+right 1
+press b+up+right 2
+press up 13
+press b 1
+wait 1
+press b+left+a 35
+press left 3
+press left+a 13
+press b+left+a 4
+press b+left 4
+press b 6
+press left 1
+press b+left+a 16
+press b+left 5
+press left 1
+press b+left 16
+press b 2
+wait 1
+press b+a 5
+press b+right+a 3
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+y+right+a 32
+press b+right+a 14
+press right 39
+wait 14
+press l 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 52
+expect 0BA6 41
+expect 0BA7 9D
+wait 146
+cut 5
+wait 3
+cut 5
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 3
+cut 5
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 2
+drop none 1
+wait 5
+cut 4
+wait 2
+drop none 1
+wait 155
+press b+right+a 25
+press right 1
+press b+right+a 18
+press b+right 5
+press y+right 2
+press y+right+a 34
+wait 249
+press y+right 1
+press y+right+a 33
+press y+right 1
+press y+right+a 35
+press y+a 3
+press y 2
+wait 16
+lag none 3
+lag b+y+right+a 4
+press b+y+right+a 48
+press b+y+a 3
+press y+left 5
+press b+y+left+a 4
+press b+y+a 1
+press right 4
+press left+r 1
+press r 26
+press left+r 13
+press b+left+a+r 5
+press b+left+r 1
+press b+r 35
+press r 75
+lag r 16
+press r 3
+expect 0BA6 47
+expect 0BA7 FC
+press r 29
+lag r 1
+press r 48
+press start+r 105
+press r 1
+wait 567
+lag none 9
+drop none 1
+wait 1
+cut 4
+wait 3
+cut 4
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 2
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 2
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 3
+wait 2
+drop none 1
+wait 1
+cut 4
+wait 1
+cut 2
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 2
+wait 2
+drop none 1
+wait 146
+press start 68
+expect 0BA6 8B
+expect 0BA7 B0
+press start 81
+wait 128
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 92
+press start 195
+wait 68
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 3
+press l 1
+wait 4
+lag none 9
+wait 16
+press right 1
+press b+right+a 7
+press b+y+right 1
+wait 10
+press left 7
+press b+left+a 3
+press b+right+a 7
+press b+right 1
+press b+y+left 1
+press left 16
+press right 6
+wait 2
+press y+left 1
+wait 24
+press y 1
+wait 6
+press right 1
+press right+a 16
+press b+left+a 1
+press b+y+left+a 1
+press right 8
+press right+a 8
+press left 3
+wait 5
+press y 1
+wait 24
+press y 1
+press b+right+a 7
+press b+left+a 4
+press b+y+right+a 1
+press b+right+a 9
+press b+right 14
+wait 17
+press l 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 110
+expect 0BA6 24
+expect 0BA7 62
+wait 512
+press right 3
+press right+r 1
+press y+right+a 33
+lag y+right+a 3
+press y+right+a 20
+wait 70
+press start 175
+wait 184
+expect 0BA6 80
+expect 0BA7 E3
+wait 49
+lag none 17
+wait 217
+press right+a 69
+press b+right+a 16
+drop b+right+a 1
+press b+right+a 1
+press b+right 1
+cut 5
+press b+right 1
+cut 3
+press b+right 1
+cut 3
+press right 1
+press b+right+a 13
+cut 5
+press b+right+a 1
+cut 4
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 4
+press b+right+a 1
+cut 3
+press b+right+a 2
+press b+right 2
+press right 2
+press right+a 17
+cut 5
+press right+a 9
+press right 29
+press right+a 22
+press right 14
+lag right 1
+press right 5
+lag right 1
+press right 97
+press y+right 1
+press right 20
+press right+l 1
+press y+right 1
+press right 5
+press b+right+a 5
+press b+right 2
+press right 3
+press right+a 7
+press b+right+a 5
+press b+right 4
+press b+right+r 1
+press b+right 4
+press b 2
+wait 1
+press b 1
+wait 11
+cut 3
+wait 1
+cut 4
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+press b+right+a 4
+press b 11
+wait 1
+press b+left+a 15
+press b+a 2
+press b 3
+wait 1
+press b+a 5
+press b+right+a 5
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press right 4
+press b+right+a 8
+press b+right 6
+press right 1
+press b+right 17
+press b+right+l 1
+press b+y+right 1
+press b+right 7
+press right 1
+press b+right 10
+press right 1
+press b+right 15
+press b+right+r 1
+press b+right 6
+press right 1
+press b+right 18
+press right 1
+press b+right+a 4
+press b+left+a 11
+press b 2
+wait 1
+press b+a 4
+press b+right+a 6
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 2
+press right 1
+press y+right 1
+press right 2
+press right+a 2
+press b+right+a 3
+press b+right 4
+press right 1
+press b+right 17
+press b+right+l 1
+press b+y+right 1
+press b+right 6
+press right 1
+press b+right 22
+press right 1
+press b+right+a 1
+press b+left+a 3
+press b+left+a+r 1
+press b+left+a 12
+press b+y+left+a 1
+press b+left+a 1
+press b+y+left+a 1
+press b+left+a 3
+press b+y+left+a 1
+press b+y+left 1
+press y+left 2
+press b+y+left+a 13
+press b+y+left 2
+press y+left 1
+press b+y+left 21
+press y+left 1
+press b+y+left 8
+expect 0BA6 FE
+expect 0BA7 DF
+press b+y+left 17
+press y+left 1
+press b+y+left 20
+press b+y 1
+press y 1
+press b+y 1
+press b+y+right 16
+press b+y 2
+press y 1
+press b+y+right+a 34
+press b+y+right 1
+press y+right 3
+press y+right+a 36
+press y+a 3
+press y 8
+wait 226
+cut 3
+wait 1
+lag none 4
+cut 3
+press r 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 4
+wait 2
+drop none 1
+wait 203
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 2
+press y 22
+lag y 2
+lag y+right+a 4
+press y+right+a 20
+press left 20
+wait 8
+press right 1
+press right+a 12
+press a 1
+wait 13
+press left 29
+wait 7
+press a 9
+press left 2
+wait 18
+press y+right 1
+press left 1
+wait 5
+press y 1
+press left 19
+press right 23
+press left 23
+press right 23
+press y+right 1
+press right 79
+expect 0BA6 FA
+expect 0BA7 7A
+press y+left 1
+press right 14
+press y+right 1
+press right 20
+press left 86
+wait 2
+press y 1
+press b 19
+press b+left 4
+wait 36
+press y+right 1
+press left 6
+press b+right+a 18
+press b 1
+press b+y+left 1
+press right 6
+press y+right 63
+press y 4
+wait 155
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 4
+lag none 1
+wait 297
+lag none 12
+lag y 5
+press y 19
+press y+l 1
+press y 4
+press b+y+right 41
+press y+right 8
+press y 1
+press y+right+a 13
+cut 4
+press y+right+a 2
+drop y+right 1
+press y+right 4
+cut 3
+press y+right 1
+cut 3
+press y+right 1
+cut 3
+press b+y+right+a 14
+press b+y+right 4
+press y+right 21
+press y+right+a 12
+press y+right+a+r 1
+press y+right+a 1
+press y+right+a+r 1
+press right+a 13
+press b+right+a 5
+press b+right 2
+press right 2
+press right+a 11
+press b+y+right+a 8
+press b+right+a 4
+press b+right 6
+press right 26
+expect 0BA6 D6
+expect 0BA7 64
+press right 1
+press b+right+a 11
+press b+right 2
+press right 17
+press b+right+a 12
+press b+y+right+a 1
+press b+right+a 3
+press b+right 8
+press y+right 1
+press right 23
+press right+a 22
+press b+right+a 37
+press right 8
+press right+a 13
+wait 50
+press l 1
+wait 1
+press l 1
+wait 196
+press y+right 3
+press y+right+a 33
+press y+right 1
+press y+right+a 43
+press y+a 3
+press y 233
+cut 2
+press y 1
+lag y 9
+cut 4
+press y 1
+cut 3
+press y 59
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 3
+press y+r 1
+press y 1
+press y+r 1
+press y 2
+lag y 2
+lag b+y+left 7
+press b+y+left 28
+press y+left 31
+press b+y+left 12
+lag b+y+left 1
+press b+y+left 2
+press y+left 1
+press b+y+left 25
+press y+left 33
+expect 0BA6 7C
+expect 0BA7 D1
+press y+left 22
+press y+right 64
+press right 1
+press b+y+left+a 24
+lag b+y+left+a 1
+press b+y+left+a 2
+press y+left 1
+press b+y+left 21
+press y+left 59
+press y+right 1
+press b+y+left 14
+press y+left 1
+press b+y+left 25
+press y+left 11
+lag y+left 1
+press y+left 35
+press y+right 64
+press y 14
+press b+left+a 1
+press b+y+left+a 23
+press b+y+left 1
+lag b+y+left 1
+press y+left 1
+press b+y+left 20
+press y+left 58
+press b+y+left 21
+press y+left 17
+press b+y+left 19
+lag b+y+left 1
+press b+y+left 10
+press y+left 54
+press y+right 16
+press y+left 13
+press y 1
+press y+right 1
+press y 5
+press b+left 1
+press b+y+left 9
+press y+left 1
+press b+y+left+a 14
+lag b+y+left+a 1
+press b+y+left+a 5
+press y+left 1
+press b+y+left+a 20
+press b+y+left 7
+press y+left 1
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 67
+lag y+left 1
+press y+left 8
+press y+right 1
+press y 11
+press b+left 1
+press b+y+left 53
+press y+left 7
+press b+y+left 15
+press y+left 1
+press b+y+left 19
+press y+left 1
+press b+y+left 20
+lag b+y+left 1
+press b+y+left 6
+press y+left 22
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 9
+expect 0BA6 D1
+expect 0BA7 8A
+press y+left 7
+wait 1
+press y+right 7
+press y 22
+press b+y 22
+lag b+y 1
+press b+y 17
+press y 103
+press b+y+left+a 5
+lag b+y+left 1
+press b+y+left 3
+press b+left 1
+press b+y+left 25
+press y+left 1
+press b+y+left 20
+press y+left 1
+press b+y+left 20
+press y+left 54
+press y+right 9
+lag y+right 1
+press y+right 102
+press right 1
+press y+right 3
+press y 21
+lag y 1
+press y 5
+press y+a 6
+press y+right+a 2
+press b+y+right+a 9
+press y+right 1
+press b+y+right 18
+press y+right 17
+press b+y+right 23
+press y+right 53
+lag y+right 1
+press y+right 1
+press y+left+a 1
+press y+left 15
+press y+left+a 4
+press left+a 1
+press y+left+a 1
+press b+y+right 15
+press y+right 14
+press y+left 20
+press b+y+left+a 2
+press b+y+left 3
+press y+left 6
+press y+left+a 10
+press b+y+right+a 1
+press y+right 1
+press y+right+a 13
+press b+y+left+a 1
+press y+left 2
+press y+left+a 10
+press b+y+right+a 5
+lag b+y+right+a 1
+press b+y+right+a 20
+press b+y+right 3
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 18
+press y+right 14
+wait 1
+press b+right 13
+press right 1
+press b+right 17
+press right 1
+press b+right 19
+wait 1
+press b 4
+lag b 1
+press b 22
+press left 1
+wait 69
+press b+right+a 5
+wait 60
+expect 0BA6 8B
+expect 0BA7 85
+wait 56
+press r 1
+wait 415
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 5
+lag none 16
+wait 491
+expect 0BA6 35
+expect 0BA7 2F
+wait 44
+press start 7
+cut 3
+press start 1
+lag start 9
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 5
+press start 1
+cut 6
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 63
+wait 6
+cut 6
+wait 1
+lag none 5
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 33
+press b+up+left 1
+expect 0BA6 08
+expect 0BA7 C7
+wait 72
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 3
+cut 2
+wait 1
+cut 5
+wait 1
+cut 6
+wait 6
+lag none 7
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 2
+drop none 1
+wait 3
+cut 6
+wait 21
+lag none 12
+wait 180
+press right 8
+press b+right+a 12
+press b+y+right+a 1
+press b+right+a 26
+press right 6
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 4
+press y+right 1
+press right 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 7
+press b+right+a 32
+press right 30
+press b+right+a 11
+press b+right 4
+press b+right+r 1
+press b+y+right 1
+press b+right 4
+press right 4
+press b+right+a 2
+press right 12
+wait 4
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 18
+press b+right 1
+press right 7
+press right+l 1
+press y+right 1
+press right 4
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 2
+press y+right 1
+press right 3
+press b+right+a 22
+press b+y+right+a 1
+press b+right 5
+press right 3
+press y+right 1
+press right 1
+press y+right 1
+press right 5
+press y+right 1
+press right 7
+press right+a 13
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 15
+press b+right+a 20
+press b+y+right+a 1
+press b+right+a 18
+press right 2
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 4
+press b+y+right+a 4
+press b+y+right 3
+press b+y+right+a 8
+press b+y+right 3
+press y+right 3
+cut 4
+press y+right 4
+drop y+right 1
+press y+right 2
+cut 3
+press y+right 1
+cut 2
+press y+right 1
+cut 3
+press y+right 3
+press y+right+a 2
+press b+y+right+a 7
+press b+y+right 1
+press y+right 1
+press b+y+right+a 16
+press b+y+right 1
+press y+right 1
+press b+y+right 21
+press y+right 1
+press b+y+right 21
+press y+right 1
+press b+y+right 21
+press y+right 1
+press b+y+right+a 4
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right+a 8
+press b+y+right 4
+press y+right 8
+press y+right+a 29
+press y 46
+wait 56
+expect 0BA6 88
+expect 0BA7 51
+wait 149
+cut 5
+wait 1
+lag none 5
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 9
+cut 5
+wait 120
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 2
+lag none 2
+lag right 5
+press y+right 1
+press y+right+a 33
+press y+right 1
+press y+right+a+r 1
+press y+right+a 1
+press y+right+a+r 1
+press y+right+a 1
+press y+right+a+r 1
+press y+right+a 1
+press y+right+a+r 1
+press y+right+a 3
+press right+a 1
+press y+right+a 24
+press y+right 10
+press b+y+right+a 2
+press b+y+right 2
+press y+right 16
+press y+left 1
+press y+left+a 8
+press b+y+right+a 2
+press y 21
+press b+y+a 8
+press b+y+right 4
+press y+right 69
+press b+y+right 4
+press y+right 17
+press y 1
+press y+left 1
+press y+left+a 1
+press b+y+left+a 10
+press b+y+left 1
+press y+left 10
+press y 13
+press right 1
+press b+y+a 4
+press b+y+right+a 27
+press y+right 8
+press b+y 45
+press y 51
+press y+left 1
+press b+y+right+a 7
+press y+right 16
+press b+y+left+a 17
+press b+y+left 6
+press y+left 27
+press y+right 1
+press b+y+left+a 19
+press y+left 1
+press b+y+left+a 5
+press y+right 30
+press right 1
+press left 5
+press left+a 2
+press b+left+a 41
+press left+a 2
+press left 15
+wait 1
+press right+a 37
+expect 0BA6 8F
+expect 0BA7 AC
+press right+a 44
+press a 3
+wait 440
+lag none 7
+lag right 5
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press right+l 1
+press right 40
+press b+right+a 12
+press b+right 1
+press right 12
+press right+a 14
+press right 1
+cut 4
+press right 1
+cut 3
+press right 3
+cut 4
+press right 1
+cut 4
+press right 1
+cut 2
+press right 1
+cut 4
+press right+a 1
+cut 3
+press right+a 1
+cut 3
+press right+a 1
+cut 3
+press right+a 30
+press right 1
+press right+a 33
+press b+right+a 9
+press b+right 4
+press right 5
+press b+right+a 29
+press right 9
+press right+a 16
+press y+right+a 1
+press right+a 2
+press y+right+a 1
+press right+a 13
+press b+right+a+r 1
+press b+y+right+a 1
+press b+right+a 9
+press b+right 2
+press right 11
+press y+right 1
+press right 22
+press right+a 1
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 8
+press b+right+a 2
+press right 9
+press right+a 11
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 11
+press b+right+a 2
+press right 10
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 8
+press b+right 3
+press right 15
+press right+a 23
+press b+right+a 12
+press b+right+r 1
+press b+y+right 1
+press b+right 3
+press right 18
+press right+a 32
+press b+right+a 12
+press b+y+right+a 1
+expect 0BA6 F1
+expect 0BA7 E5
+press b+right+a 23
+press right+l 1
+press right 16
+press b+right+a 2
+drop b+right+a 1
+press b+right+a 5
+cut 3
+press b+right+a 3
+cut 3
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 2
+press b+right+a 1
+cut 3
+press b+right+a 1
+cut 1
+press right 1
+cut 3
+press right 1
+cut 2
+press right 1
+cut 2
+press right 1
+cut 3
+press right 2
+drop right 1
+press right 8
+press y+right 1
+press right 1
+press y+right 1
+press right 4
+press right+a 7
+press b+right+a 19
+press b+right 2
+press right 1
+press b+right 17
+press right 1
+press b+right 1
+press b 15
+wait 1
+press b 15
+press right 1
+press b+right 6
+press right 1
+press b+left+a 19
+press b+left 2
+press left 1
+press b+left+l 1
+press b+left 1
+press b+left+l 1
+press b+left 1
+press b+left+l 1
+press b+left 1
+press b+y+left 1
+press b+left 1
+press b+y+left 1
+press b+left 10
+press left 1
+press b+left 17
+press b+left+r 1
+press b+y+left 1
+press b+left 1
+press y+left 1
+press b+left 1
+press b+y+left 1
+press b+left 18
+press left 1
+press b+left 1
+press b 11
+wait 1
+press b 16
+wait 1
+press b+left 7
+press b 1
+wait 1
+press b+a 4
+press b+right+a 2
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 5
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 2
+press b+right 2
+press right 1
+press b+right 19
+press right 1
+press b+right 4
+press b 8
+press b+right 3
+press b 3
+wait 1
+press b 4
+wait 9
+press right 2
+press b+right 7
+press b 4
+wait 1
+press b+left+a 20
+press b+left 1
+press left 1
+press b+left 4
+press b 14
+lag b 1
+wait 1
+press b+a 5
+press b+right+a 30
+press right 3
+press right+a 26
+press y+right+a 3
+press y+right 18
+press y+right+a 6
+press b+y+right+a 8
+cut 4
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 2
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 4
+press b+y+right+a 12
+cut 5
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 4
+press b+y+right+a 11
+press y+right 3
+press y+right+a 33
+press b+y+right+a 41
+press y+right 4
+press y+right+a 35
+press y+a 7
+press y 8
+wait 17
+lag none 4
+press r 1
+wait 1
+press r 1
+wait 221
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 2
+lag none 6
+wait 5
+expect 0BA6 E6
+expect 0BA7 7A
+wait 9
+press right 16
+press b+right+a 23
+press b+right 6
+press right 15
+press b+right 7
+press b+right+r 1
+press b+right 1
+press b+right+r 1
+press b+y+right 1
+press b+right 23
+press right 11
+press b+right+a 26
+press right 2
+press y+right 1
+press right 15
+press b+right 30
+press right 13
+press y+right 1
+press right 1
+press b+right+a 26
+press b+right+a+l 1
+press b+y+right+a 1
+press b+right+a 8
+press right 8
+press b+right 9
+press b+right+r 1
+press b+right 6
+press b+y+right 1
+press b+right 15
+press right 13
+press b+right+a 31
+press right 3
+wait 1
+press right 1
+wait 1
+press right 1
+wait 1
+press right 1
+wait 1
+press right 1
+wait 1
+press right 9
+press y+a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+wait 1
+press a 1
+press y 1
+wait 41
+press b 16
+press b+y 1
+press b 22
+wait 6
+press a 1
+press right+a 14
+press b+a 14
+press b 1
+wait 4
+press y 1
+press right 13
+wait 26
+press b+a 5
+press b+right+a 11
+press b+left 1
+wait 3
+press y 1
+wait 23
+press b+right+a 16
+press b+right 13
+press y+left 1
+press right 6
+wait 21
+press b 1
+wait 193
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 4
+lag none 1
+wait 6
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 74
+expect 0BA6 23
+expect 0BA7 09
+wait 157
+press y 20
+lag y 1
+lag b+y+right+a 11
+press b+y+right+a+l 1
+press b+y+right+a 1
+press b+y+right+a+l 1
+press b+y+right 5
+press y+right 18
+press y+right+a 5
+cut 5
+press y+right+a 4
+cut 3
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 3
+press y+right+a 8
+cut 4
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 3
+press y+right+a 1
+cut 3
+press y+right+a 11
+press b+y+right+a 19
+press b+y+right 1
+press y+right 1
+press b+y+right 3
+press b+y 16
+press y 1
+press b+y 7
+press y 7
+press y+left 2
+press y+left+a 20
+press b+y+left+a 21
+press b+y+left 1
+press y+left 1
+press b+y+left 9
+press y+left 1
+press b+y+left+a 4
+press b+y+right+a 3
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+right+a 4
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press right 2
+press y+right+a 1
+press right+a 10
+press b+right+a 7
+lag b+right+a 1
+press b+right+a 2
+lag b+right+a 1
+press b+right+a 8
+press b+right 3
+press right 1
+press b+right 8
+press right 1
+press b+left+a 13
+press b+left 3
+press b+y+left+a 1
+press b+left+a 2
+press b+y+left+a 1
+press b+left+a 3
+press b+y+left+a 1
+press b+left 1
+press left 1
+press y+left 1
+press b+left+a 2
+press b+y+left+a 1
+press b+left+a 10
+press b+left 2
+press left 1
+press b+left 5
+press b 10
+wait 1
+press b+right+a 1
+press b+y+right+a 31
+press b+right+a 2
+press right 4
+press right+a 40
+press a 3
+wait 24
+press l 1
+wait 1
+press l 1
+wait 199
+press right+a 5
+cut 4
+press right+a 28
+press right 1
+press right+a 40
+press a 4
+wait 133
+expect 0BA6 0C
+expect 0BA7 49
+wait 103
+lag none 9
+wait 36
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 3
+press l 1
+wait 1
+press l 1
+wait 2
+lag b+right 6
+lag b+right+a 3
+press b+right+a+l 1
+press b+right+a 1
+press b+right+a+l 1
+press right 1
+press right+l 1
+press y+left 1
+press right 7
+press b+left+a 13
+press left 1
+press b+right+a 2
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+left 1
+press left 1
+press b+right+a 7
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 1
+press b+right+a+r 1
+press b+right+a 4
+press b+right 2
+press right 16
+press y+right 1
+press right 12
+press b+right+a 1
+press b+left+a 26
+press b+left 7
+press left 4
+press right 1
+press y+right 1
+press right 5
+wait 3
+press b+right+a 6
+press b+right 3
+press right 18
+press b+right+a 16
+press b+right 2
+press right 19
+press b+left 15
+press b+y+left 1
+press b+right 2
+press b+right+l 1
+press b+right 1
+press b+right+l 1
+press b+right 3
+press y+left 1
+press right 18
+press b+right 15
+press right 2
+press b 9
+wait 2
+press b 19
+wait 9
+press r 1
+wait 1
+press r 1
+press y+left 1
+press left 12
+press left+a 1
+press b+left+a 28
+press b+left 1
+wait 1
+press y+right 1
+press left 14
+press b+left+a 8
+press left 1
+press b+left 18
+press left 1
+press b+left 4
+press b+right 19
+press right 15
+press y+right 13
+press y+left 6
+press b+y+left+a 10
+press b+y+left 1
+press y+left 1
+press b+y+left 12
+press y+left 1
+press b+y+left 12
+press y+left 1
+press b+y+left 12
+press y+left 19
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y 1
+press y+left 2
+press y+right 2
+press y 19
+wait 1
+press b+right+a 27
+press right 1
+press b+right+a 21
+press right 1
+press b+right+a 4
+press b+left+a 7
+press left 3
+press y+left 1
+press right 39
+press y+right 1
+press right 8
+press b+right 15
+press right 1
+press b+left+a 6
+press left+a 1
+press b+left+a 7
+press b+left 9
+press left 6
+press right 15
+wait 1
+press left 7
+wait 1
+press right 1
+wait 1
+press y 1
+press right 3
+wait 24
+expect 0BA6 E8
+expect 0BA7 06
+wait 17
+press l 1
+wait 1
+press l 1
+wait 491
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 4
+lag none 17
+wait 452
+expect 0BA6 32
+expect 0BA7 82
+wait 85
+press start 8
+cut 3
+press start 1
+lag start 9
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 5
+press start 1
+cut 6
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 58
+wait 11
+cut 4
+wait 1
+lag none 5
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 33
+press b+up+left 1
+expect 0BA6 78
+expect 0BA7 BD
+wait 72
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 3
+cut 5
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 4
+lag none 4
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 4
+drop none 1
+wait 1
+cut 6
+wait 3
+cut 6
+wait 19
+lag none 7
+wait 125
+press y 73
+press b+y+right 13
+press b+y 4
+press y 1
+press b+y+left+a 19
+press b+y+left 6
+press y+left 2
+press b+y+left+a 11
+press b+y+left 4
+press y+left 1
+press b+y+left 10
+press y+left 1
+press b+y+left+a 5
+press b+y+right+a 8
+press b+y+right 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right+a 1
+press b+y+right+a+r 1
+press b+y+right 2
+press y+right 2
+press b+y+right+a 4
+press y+right 24
+press y 4
+press b+y+right+a 9
+press b+y+right 2
+press y+right 42
+press y 24
+press y+l 1
+press y 1
+press y+l 1
+press y 1
+press y+l 1
+press y 1
+press y+l 1
+press y 194
+cut 6
+press y 1
+lag y 5
+cut 3
+press y+l 1
+cut 4
+press y 1
+cut 3
+press y+l 1
+cut 4
+press y 1
+cut 3
+press y+l 1
+cut 4
+wait 1
+cut 3
+wait 9
+cut 4
+wait 2
+drop none 1
+wait 195
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 2
+expect 0BA6 0D
+expect 0BA7 5A
+wait 1
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 4
+lag none 2
+lag right+a 4
+press right+a 33
+press b+right+a 17
+press b 1
+press b+y+left 1
+press y+left 22
+press b+y+left+a 16
+press b+y+left 1
+press b+y+right 1
+press b+y+left 1
+press b+y+right 1
+press b+y+left 1
+press b+y+right 1
+press b+y+left 1
+press b+y+right 1
+press b+y+left 1
+press b+y+right 1
+press b+y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y+right 1
+press y+left 1
+press y 3
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press b+y 1
+press y 1
+press y+a 14
+press y+right 2
+press y+right+a 9
+press b+y+right+a 30
+press y+right 7
+press right 8
+press b+right+a 2
+press right 12
+wait 12
+press right 6
+press b+right 5
+press b+y+left 1
+press b+right 2
+press right 1
+press b+right 22
+press b+y+left 1
+press y+right 3
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press y+right 2
+press y 4
+press b+y+left+a 46
+press y+left 5
+press y+right 4
+press b+y+right+a 13
+press b+y+a 1
+press b+y+left+a 12
+press b+left+a 1
+press left 3
+wait 14
+press right 1
+press right+a 17
+press b+a 10
+wait 4
+press right 10
+press y+right 1
+press right 3
+press b+a 5
+press b+right+a 12
+press b+right 2
+press right 1
+press b+right+a 1
+press right 18
+press left 1
+press right 1
+press left 1
+press right 1
+press left 1
+press right 1
+press left 7
+press left+r 1
+press left 1
+press left+r 1
+press left 1
+press left+r 1
+press y+right 1
+press left 7
+wait 186
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 123
+expect 0BA6 A9
+expect 0BA7 74
+wait 121
+press right 47
+lag right 8
+press right 37
+press b 10
+press right 26
+wait 1
+press right+a 10
+cut 4
+press right+a 1
+cut 3
+press right+a 1
+press right 1
+drop right 1
+press right 1
+cut 4
+press right 6
+press right+a 23
+press b+right+a 2
+press b+right 3
+press right 1
+press b+right+a 7
+press b+left+a 7
+press b+left 3
+press left 2
+press b+left+a 15
+press b+left 3
+press left 1
+press b+left+a 2
+press b+right+a 17
+press b+right 5
+press right 2
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right 1
+press b+y+right+a 1
+press right 2
+press right+a 7
+press b+right 5
+press b+y+right 1
+press b+right 2
+press b+y+right 1
+press b+right 1
+press b+y+right 1
+press b+right 1
+press right 2
+press right+a 43
+press right 4
+wait 227
+cut 3
+wait 1
+lag none 4
+cut 3
+press l 1
+cut 3
+wait 1
+cut 3
+press l 1
+cut 4
+wait 1
+cut 3
+wait 324
+expect 0BA6 EC
+expect 0BA7 44
+wait 122
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 10
+lag none 6
+wait 1
+press b+right+a 18
+press b+y+right+a 1
+press right 12
+press y+left 1
+press right 8
+press b+right 7
+press y+right 1
+press right 6
+press y+right 34
+press b+y+right 19
+press y+right 1
+press b+y+left+a 36
+press y+left 23
+press b+y+left 15
+press y+left 1
+press b+y+left 2
+press b+y+right 33
+press y 9
+press y+right 6
+press left 1
+press right 6
+wait 1
+press right 19
+press right+a 5
+press a 3
+press y+a 1
+press b+left+a 3
+press b+left 6
+press left 6
+wait 6
+press y+left 1
+press left 4
+wait 2
+press y 1
+press y+left+a 17
+press b+y+left+a 29
+press y+left 3
+press b+y+left 8
+press y+left 1
+press b+y+left+a 3
+press b+y+right+a 14
+press b+y+right 4
+press y+right 33
+press b+y+right+a 11
+press y+right 1
+press b+y+right 4
+press b+y+left 45
+press y+left 11
+press b+y+left+a 17
+press b+left+a 16
+press left 3
+press b+right+a 22
+press b+a 7
+press b+right+a 2
+press b+y+right 1
+press left 6
+wait 4
+press y 1
+wait 1
+press y+right 1
+press right 5
+wait 225
+expect 0BA6 73
+expect 0BA7 37
+wait 273
+lag none 7
+lag right+a 1
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 30
+press right 1
+press right+a 14
+press b+right 7
+press right 18
+wait 1
+press right+a 10
+cut 4
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right 1
+cut 4
+press right 1
+cut 2
+press right 1
+cut 3
+press right 1
+cut 2
+press right 3
+cut 4
+press right 1
+cut 4
+press right 1
+press right+a 18
+press b+right+a 3
+press right 10
+press left 1
+wait 8
+press left 15
+press left+a 1
+press b+left+a 1
+press left 12
+press right 9
+press left 7
+press right 12
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 3
+press y+right+a 1
+press right+a 1
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press right+a 1
+press right+a+r 1
+press y+right+a 1
+press right+a 8
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 1
+press right+a+l 1
+press right+a 4
+press right 3
+press right+a 38
+press a 4
+wait 219
+cut 4
+wait 1
+lag none 4
+cut 3
+press l 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 220
+expect 0BA6 A4
+expect 0BA7 11
+wait 109
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 24
+lag none 2
+lag y+a 4
+press y+a 25
+press a 7
+wait 36
+press y 1
+press b+left+a 40
+press b+left 1
+press left 7
+press y+left 1
+press b+right+a 43
+press right 23
+press left 1
+press y+left 1
+press right 1
+press b+right+a 12
+press right 12
+press left 39
+press y+left 1
+press left 3
+press right 29
+press b 15
+press b+y 1
+press b+right 13
+wait 14
+press b 1
+wait 1
+press b 1
+wait 3
+press b 1
+wait 2
+press b 1
+wait 2
+press b 1
+wait 25
+press y 1
+wait 32
+press b 21
+wait 1
+press b+left+a 3
+press b+y+left+a 1
+press b+left+a 11
+press left 28
+press b+left+a 6
+press b+y+left+a 1
+press b+left+a 16
+press left 1
+press b+left+a 4
+press right 37
+press left 1
+press left+a 4
+press b+right 1
+press right 2
+press right+a 4
+press b+left 1
+press left 4
+press left+a 4
+press b+right+a 1
+press b+y+right+a 1
+wait 31
+press b+a 9
+press b+right+a 7
+press b+right 2
+press right 4
+wait 1
+press left 6
+press left+r 1
+press y+left 1
+press right 42
+wait 139
+expect 0BA6 76
+expect 0BA7 FC
+wait 12
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 291
+lag none 4
+lag right+a 3
+press right+a 24
+press b+right+a 8
+press b+right 9
+press right 32
+wait 1
+press right+a 13
+press right 1
+drop right 1
+press right 3
+cut 4
+press right 2
+drop right 1
+press right 2
+cut 4
+press right+a 1
+cut 3
+press right+a 1
+cut 3
+press right+a 1
+cut 2
+press right+a 1
+cut 4
+press right+a 1
+cut 3
+press right+a 13
+press b+right+a 3
+press right 10
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press left+l 1
+press y+left 1
+wait 1
+press y 1
+press left 7
+press left+a 9
+press b+left+a 3
+press left 14
+wait 4
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 10
+press right 1
+lag right 1
+press right 8
+lag right 1
+press right+r 1
+press y+right 1
+lag right 1
+press right 1
+press y+right 1
+lag right 1
+press right 1
+press right+l 1
+press right 2
+lag right 1
+press right 4
+lag right 1
+press right 6
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+lag right 1
+press right 7
+press y 1
+wait 1
+press y 1
+press right 1
+press y+right 1
+press right 7
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press y+right 1
+press right 6
+press right+a 10
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 1
+press y+right+a 1
+press right+a 2
+press y+right+a 1
+press b+right+a 7
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 8
+press right 2
+press right+r 1
+press y+right 1
+press right 1
+press y+right 1
+press right 1
+press right+l 1
+press right 52
+press right+a 48
+press right 3
+wait 233
+cut 3
+wait 1
+lag none 4
+press r 1
+wait 1
+press r 1
+wait 1
+cut 4
+press r 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 2
+drop none 1
+wait 3
+expect 0BA6 CF
+expect 0BA7 6D
+wait 228
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 97
+press l 1
+wait 1
+press l 1
+wait 1
+press l 1
+wait 1
+lag none 1
+lag b+right+a 5
+press b+right+a 7
+press b+y+right+a 2
+press b+right+a 3
+press b+right 4
+press right 15
+wait 1
+press right 18
+press b+right+a 7
+press b+left+a 5
+press b+left 1
+press left 7
+press left+r 1
+press left 1
+press left+r 1
+press left 1
+press left+r 1
+press y+left 1
+press left 4
+wait 12
+press b 10
+press b+y 1
+press b 5
+wait 33
+press b 10
+wait 25
+press right 19
+press y+left 1
+wait 26
+press b 7
+press b+right 11
+press y+left 1
+press right 34
+press b+left+a 3
+wait 1
+press left 12
+press b+a 17
+press b+y+a 1
+press left 18
+wait 18
+press b+left+a 17
+press b+a 1
+press b+right+a 1
+press y+right 1
+wait 23
+press y+left 1
+press right 56
+press b+a 22
+wait 18
+press y 1
+wait 19
+press left 30
+press b+left+a 10
+press b+right+a 1
+press b+y+right+a 1
+press b+right 2
+press right 13
+wait 18
+press left 11
+press right 1
+press right+a 3
+expect 0BA6 62
+expect 0BA7 C9
+press right+a 5
+press b+left+a 6
+press b+right 1
+press right 4
+wait 4
+press y 1
+wait 3
+press right 79
+wait 116
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 251
+lag none 8
+press right+l 1
+press right 1
+press right+l 1
+press right 1
+press right+l 1
+press right 28
+wait 18
+press right 6
+press b+right 3
+press right 13
+wait 1
+press right+a 4
+press y+right+a 11
+cut 4
+press y+right+a 1
+press y+right 2
+cut 3
+press y+right 3
+cut 4
+press y+right 2
+drop y+right 1
+press y+right 1
+cut 3
+press y+right+a 6
+drop y+right+a 1
+press y+right+a 17
+press b+y+right+a 13
+press b+y+right 4
+press y+right 1
+press b+y+right+a 1
+press b+y+left+a 25
+press b+y+left 3
+press y+left 2
+press b+y+left+a 7
+press b+y+left 3
+press y+left 1
+press b+y+left+a 4
+press b+y+right+a 8
+press y+right 1
+press b+y+right+a 3
+press b+y+left+a 9
+press y+left 1
+press b+y+left+a 4
+press b+y+right+a 12
+press b+y+right 1
+press y+right 2
+press y+right+a 11
+press b+y+right+a 12
+press b+y+right 5
+press b+y+right+r 1
+press b+y+right 1
+press b+y+right+r 1
+press b+right 7
+press b+right+a 10
+press right 16
+press b+right+a 6
+press b+y+right+a 1
+press b+right+a 22
+press b+right 1
+press right 1
+press right+a 1
+press b+right+a 3
+press right 19
+press y+right 1
+press right 2
+press y+right 1
+press b+right+a 2
+press y+right 1
+press right 1
+lag right 1
+press right 6
+press b+right+a 14
+lag b+right+a 1
+press b+right+a 3
+lag b+right+a 1
+press b+right+a 7
+lag b+right+a 1
+press b+right+a 1
+press b+right 1
+lag b+right 1
+press b+right 3
+press right 2
+press right+a 3
+lag b+right+a 1
+press b+right+a 3
+press right 23
+press right+a 6
+expect 0BA6 86
+expect 0BA7 42
+press right+a 26
+press b+right+a 1
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 2
+press b+y+right+a 1
+press b+right+a 25
+press b+right 3
+press right 1
+press right+a 4
+wait 50
+press l 1
+wait 1
+press l 1
+wait 198
+cut 4
+wait 1
+lag none 4
+cut 3
+press l 1
+cut 4
+wait 1
+cut 3
+press l 1
+cut 4
+wait 1
+cut 4
+press l 1
+cut 4
+wait 1
+cut 3
+press l 1
+wait 1
+drop none 1
+wait 15
+cut 5
+wait 282
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 49
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+lag none 1
+lag y+right+a 5
+press y+right+a 3
+press left 54
+press left+l 1
+press left 1
+press left+l 1
+press left 1
+press left+l 1
+press left 1
+press left+l 1
+press y+right 1
+press right 10
+press left 95
+press b+right 21
+press b+y+right 1
+press b+right 3
+press right 19
+wait 1
+press b+left+a 25
+expect 0BA6 C0
+expect 0BA7 23
+press b+left+a 15
+press left 5
+press b+right+a 38
+wait 7
+press y 1
+press left 1
+press left+a 33
+press left 21
+press right 10
+press right+a 10
+press b+y+left+a 1
+press b+left+a 21
+press left 1
+press b+a 33
+press left 9
+wait 18
+press right 1
+press b+right+a 5
+press b+a 8
+press y 1
+press left 4
+press b+left 19
+press left 1
+press b+left 1
+press b 15
+press b+left 8
+press left 7
+wait 7
+press b+right 11
+wait 22
+press y+right 1
+press right 16
+press right+a 20
+press left 63
+lag left 1
+press left 9
+wait 434
+lag none 7
+press l 1
+wait 1
+press l 1
+press y+right 1
+press b+y+right 18
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 2
+press y 1
+press y+right 1
+press y 1
+press y+right+a 12
+press y+right 1
+press y+right+l 1
+press y+right 1
+press y+right+l 1
+press y+right 1
+press y+right+l 1
+press y+right 3
+press y+right+a 22
+expect 0BA6 43
+expect 0BA7 81
+press y+right+a 11
+press y+right 1
+press y+right+a 33
+press y+right 1
+press y+right+a 44
+wait 242
+cut 4
+wait 1
+cut 3
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 32
+lag none 9
+wait 142
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+press y 4
+lag y 4
+lag b+y+right+a 5
+press b+y+right+a 10
+press b+right+a 7
+press b+right 6
+press right 15
+press b 9
+wait 17
+press b 10
+wait 7
+press y 1
+wait 15
+press y 1
+press left 1
+wait 47
+press y 1
+press b+right+a 4
+press b+y+right+a 1
+press y+right 50
+press y+left 1
+press y 8
+press y+a 8
+press y+left+a 4
+press b+y+left+a 7
+press b+y+left 7
+press y+left 11
+press y+left+a 2
+press b+y+left+a 12
+press b+y+left 3
+press y+left 5
+press y 2
+press y+right 9
+press y+a 6
+press y 4
+press y+left 2
+press b+y+left 8
+press y+left 29
+press left 12
+press left+a 21
+press left 12
+wait 13
+press y+right 1
+press left 19
+expect 0BA6 85
+expect 0BA7 EF
+press left 13
+press b+right+a 16
+press b+y+right+a 1
+press right 22
+press left 1
+press y+left 1
+press right 6
+press b+right+a 8
+press right 2
+wait 14
+press b+left+a 4
+press left 4
+wait 1
+press right 7
+press right+a 21
+wait 32
+press b+right+a 8
+press b+y+left+a 1
+press b+right 1
+press right 5
+wait 107
+press r 1
+wait 1
+press r 1
+wait 425
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 4
+lag none 17
+wait 260
+expect 0BA6 1C
+expect 0BA7 F9
+wait 274
+press start 6
+cut 3
+press start 1
+lag start 9
+cut 5
+press start 1
+cut 6
+press start 1
+cut 5
+press start 1
+cut 5
+press start 1
+cut 6
+press start 3
+cut 6
+press start 6
+drop start 1
+press start 69
+cut 4
+press start 1
+lag start 3
+lag none 2
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 5
+wait 1
+cut 6
+wait 2
+drop none 1
+wait 1
+cut 3
+wait 1
+cut 5
+wait 3
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 33
+press b+up+left 1
+expect 0BA6 C5
+expect 0BA7 20
+wait 72
+cut 6
+wait 1
+cut 6
+wait 3
+cut 6
+wait 1
+cut 6
+wait 1
+cut 5
+wait 1
+cut 6
+wait 1
+cut 5
+wait 3
+cut 5
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 4
+lag none 1
+wait 15
+cut 7
+wait 1
+cut 5
+wait 2
+drop none 1
+wait 1
+cut 6
+wait 17
+lag none 11
+wait 196
+press b+right 12
+press right 1
+press b+left+a 18
+press b+a 1
+wait 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+a 3
+press b+right+a 16
+press right 1
+press b+left+a 19
+press left 1
+press b+right+a 19
+press right 1
+press b+right+a 1
+press b+left+a 18
+press left 1
+press b+y+left+a 1
+press b+y+right+a 15
+cut 4
+press b+y+right+a 1
+cut 4
+press b+y+right+a 1
+cut 3
+press b+y+right+a 1
+cut 4
+press y+right 1
+cut 3
+press b+y+right+a 1
+cut 4
+press b+y+left+a 1
+cut 4
+press b+y+left+a 1
+cut 4
+press b+y+left+a 9
+cut 5
+press b+y+left+a 1
+cut 3
+press b+y+left+a 3
+cut 5
+press b+y+left+a 1
+cut 2
+press b+y+left+a 1
+cut 3
+press b+y+left+a 1
+cut 4
+press y+left 1
+cut 3
+press b+y+right+a 1
+cut 3
+press b+y+right+a 18
+press y+right 1
+press b+y+right+a 1
+press b+y+left+a 18
+press y+left 1
+press b+y+right+a 19
+press y+right 1
+press b+y+right+a 1
+press b+y+left+a 18
+press y+left 1
+press b+y+left+a 3
+press b+y+right+a 12
+press b+y+right 3
+press y+right 1
+press b+y+right+a 13
+expect 0BA6 32
+expect 0BA7 AE
+press b+y+right+a 13
+wait 152
+lag none 4
+wait 103
+press start 285
+wait 115
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 1
+press r 1
+wait 2
+lag none 2
+lag y+right+a 4
+press y+right+a 18
+press b+y+left+a+l 1
+press b+y+left+a 12
+press y+right 1
+press y 8
+press right 3
+press b+right+a 1
+press right 7
+press b+right+a 3
+press b+right 2
+press y+left 1
+press right 13
+press right+a 20
+press b+left+a 1
+press y+left 1
+wait 22
+press y 1
+press b+right+a 4
+press right 14
+wait 2
+press left+a 3
+press y+left+a 1
+press left+a 7
+press b+left+a 5
+press left 7
+press y+right 1
+press left 5
+press b+left+a 6
+press left 18
+press right 1
+wait 3
+press y 1
+wait 2
+press left 13
+press right 1
+wait 6
+press b+a 1
+press y 1
+wait 22
+press b+a 1
+press y 1
+press right 1
+wait 6
+press left 10
+expect 0BA6 57
+expect 0BA7 72
+press left 5
+press y+right 1
+press right 14
+wait 50
+press r 1
+wait 203
+cut 4
+wait 1
+lag none 9
+cut 5
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 4
+wait 1
+cut 5
+wait 9
+cut 5
+wait 168
+press start 145
+wait 147
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 28
+lag none 2
+lag right+a 13
+press right+a 4
+press a 4
+press y+a 1
+press b+left+a 15
+press left 1
+press b+left 15
+press left 25
+press b+right+a 4
+press b+y+right+a 14
+press b+right 14
+press b 1
+press b+y+left 1
+press right 36
+expect 0BA6 BA
+expect 0BA7 5B
+press right 5
+press b+right+a 8
+press b+y+left 1
+press b+right 2
+press right 1
+press b+right 26
+press y+left 1
+press b+right 9
+press right 1
+press b+right+a 24
+press right 12
+press y+left 80
+press b+y+left+a 25
+press y+left 1
+press b+y+left+a 1
+press y+left 1
+press b+y+left+a 3
+press b+y 8
+press y+right 4
+press y+left 1
+press y+l 1
+press y 1
+press y+l 1
+press y 32
+press b+y+right+a 27
+press y+right 2
+press y+left 1
+press y+left+r 1
+press y+left 1
+press y+left+r 1
+press left 4
+press right 38
+press y+left 1
+press b+right+a 10
+press right 1
+press b+right 14
+press y+left 1
+press y+right 21
+press y+left 32
+press b+y+left 5
+press y+left 46
+press y 1
+press y+l 1
+press y 1
+press y+l 1
+press y 11
+press y+a 19
+press b+y+a 43
+press y 7
+press y+r 1
+press y 1
+press y+r 1
+press y 3
+press b+right+a 22
+press b+a 1
+press b+y+left+a 1
+wait 20
+press right 24
+press left 30
+press right 8
+press right+a 13
+press b+left+a 1
+press b+y+left+a 1
+press right 2
+wait 6
+press a 5
+press left 3
+wait 11
+press a 10
+wait 16
+press b 6
+press y 1
+wait 13
+press right 1
+press right+a 23
+press b+a 2
+press b+y+left 1
+press b+right 2
+press right 16
+press b+right 39
+press right 44
+wait 113
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+lag none 1
+wait 2
+expect 0BA6 87
+expect 0BA7 15
+wait 166
+cut 5
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 1
+cut 4
+wait 1
+cut 3
+wait 125
+lag none 4
+press l+r 1
+wait 451
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press r 1
+wait 3
+press l 1
+wait 3
+press l 1
+wait 32
+lag none 1
+lag b+left 3
+press b+left 14
+press left 1
+press b+left 6
+press b+right 16
+press right 1
+press b+right+a 10
+press b+y+right+a 1
+press b+right 8
+press b 10
+press left 11
+wait 1
+press left 2
+wait 1
+press left 2
+wait 1
+press left 2
+wait 1
+press left 2
+wait 1
+press left 2
+wait 1
+press b+right 16
+press b+y 1
+press b+left 27
+press left 1
+press b+left 1
+press b+right 10
+expect 0BA6 F1
+expect 0BA7 C7
+press b+right 16
+press b 4
+press b+y 1
+press left 20
+press b+left 21
+press right 1
+wait 9
+press b 8
+press b+y 1
+wait 7
+press left 3
+wait 10
+press a 14
+press right 2
+press right+a 12
+press a 2
+press left 2
+press b+right 3
+press b 4
+press b+y 1
+press b+left 2
+press left 3
+wait 3
+press left 26
+press right 17
+press b 2
+press b+y 10
+press b 4
+wait 10
+press left 1
+press left+a 11
+press right 1
+press right+a 10
+press left 2
+wait 10
+press b 2
+press b+y+right 1
+wait 26
+press b+left+a 23
+press b+a 2
+press b+y+right+a 1
+press right 7
+wait 50
+press b 12
+press b+y 1
+press b 14
+wait 16
+press left 11
+press right 9
+press left 9
+press right 1
+press y+right+a 1
+wait 22
+press right 12
+wait 22
+press b 2
+press y 1
+wait 40
+press b+left+a 11
+press b+y+right+a 9
+press b+right+a 7
+press b+right 3
+press left 10
+press b+left+a 32
+press b+a 1
+press b+y+right+a 1
+press left 5
+press right 3
+press b+right+a 14
+press b+right 2
+press right 16
+press left 11
+press b+right 17
+press b+y+right 1
+press b 4
+press left 3
+wait 5
+press left 23
+press b+left 22
+press b+y+right 1
+press b+left 13
+press left 4
+press right 1
+wait 35
+press b+a 1
+press b+right+a 1
+press right 6
+press y+right 1
+wait 3
+press right 2
+press left 5
+wait 94
+press b+select+left 1
+wait 7
+press left+a 1
+wait 6
+press b+up+left+x+l+r 1
+wait 46
+press y+up+left+a 1
+wait 33
+expect 0BA6 A0
+expect 0BA7 47
+wait 8
+press b+y+start+up+left+a+x+r 1
+wait 73
+wait 10
+press b+down+left+a+l 1
+wait 14
+press y+start+down+a+x+r 1
+wait 34
+press y+select+start+down+left+a+x+l 1
+wait 12
+press b+select+start+up+left+x 1
+wait 5
+press select+up+left+x+l 1
+wait 3
+press b+select+up 1
+wait 5
+press b+y+select+start+down+left+a+x 1
+wait 3
+press start 102
+wait 300
+press start 2
+wait 298
+press start 2
+wait 298
+press start 2
+wait 298
+press start 2
+wait 298
+press start 2
+wait 298
+press start 2
+wait 298
+press start 2
+wait 298
+press start 2
+wait 298
+wait 26000

@@ -1,6 +1,7 @@
 #ifndef MMX_GAME_HOST_H
 #define MMX_GAME_HOST_H
 
+#include "frame_timing.h"
 #include "mmx_routines.h"
 #include "snes.h"
 #include "sound_host.h"
@@ -19,6 +20,8 @@ typedef struct {
     void *game;
     void *scheduler;
     void *running[TASK_SLOTS];
+    uint32_t checks_left;
+    bool cut;
     bool failed;
 } GameHost;
 
@@ -36,7 +39,7 @@ void set_chip_time(Snes *snes, const ChipTime *time);
 Snes *open_console(const uint8_t *rom, size_t rom_size);
 
 bool game_host_open(GameHost *host, const uint8_t *rom, size_t rom_size);
-bool game_host_frame(GameHost *host);
+bool game_host_frame(GameHost *host, FrameTiming timing);
 void game_host_close(GameHost *host);
 
 #endif

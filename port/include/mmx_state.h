@@ -320,6 +320,7 @@ typedef struct {
     void (*resume)(void *ctx, MmxState *s, uint8_t slot);
     void (*pause)(void *ctx, MmxState *s);
     bool (*wait_frame)(void *ctx, MmxState *s);
+    bool (*frame_over)(void *ctx, MmxState *s);
 } MmxTaskHost;
 
 struct MmxState {

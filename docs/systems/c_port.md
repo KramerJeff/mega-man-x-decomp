@@ -271,21 +271,24 @@ Known differences:
 `port/host/` builds `build/port/mmx.exe` (Windows only), which runs the whole C game. The game logic is all C. LakeSnes supplies the graphics, DMA and timer chips and the DSP, the chip that turns samples into sound. Its CPU and its sound processor (SPC700) never run in the C game. The sound driver is C; see "Sound driver".
 
 - `game_host.c`: the program behind `MmxBus`, `MmxApu` and `MmxTaskHost`. Tasks are Windows fibers. `game_host_frame` runs the chips to the next vertical blank, calling `irq_handler` when the timer fires, then holds chip time while `nmi_handler` and the game logic run.
-- `verify.c`: runs the ROM in a second LakeSnes with chip time held in the same way. `same_frame` then compares work RAM, video memory, colours, sprites, sound RAM from `$02C0` to `$E7FF`, the sound commands taken, D and DB. Left out: the stacks at `$0100` to `$02FF`, the saved stack pointers and `$000F`.
+- `verify.c`: runs the ROM in a second LakeSnes with chip time held in the same way. `same_frame` then compares work RAM, video memory, colours, sprites, sound RAM from `$02C0` to `$E7FF`, the sound commands taken, D and DB. Left out: the stacks at `$0100` to `$02FF`, the saved stack pointers, `$000F` and `$7F:B70F`. `player_shot_0d_grab_item` copies `$0000` to `$001F` to `$7F:B700`, so `$7F:B70F` holds the same untracked byte.
 - `sound_host.c`: runs the C sound driver. It steps the DSP once per sample and gives the driver a tick every 256 samples (8 ms), which is what timer 0 did.
 - `sound_check.c`: watches the original driver in the ROM's LakeSnes and runs the C driver beside it.
 - `movie.c`: reads and records the pad script. `--record FILE` replays FILE if it exists, then adds the new button presses to its end. It cannot be used with `--verify`; verify the finished file instead.
 - The script format: One instruction per line: `wait N`, `press a+b N`, `random N SEED`, `poke ADDR VALUE`, `hold ADDR VALUE`, `release`. Addresses and values are hex, and pokes go to both games.
+- Timing instructions, for movies made on a console that lags (`frame_timing.h`):
+  - `lag a+b N`: N frames whose NMI comes while the game logic is still running. NMI reads the pad and counts the frame, but uploads nothing, and no new logic step starts. Use `none` for no buttons.
+  - `drop a+b N`: N frames whose NMI comes in the last part of the background task. NMI uploads as usual, but the task then clears `wram_game_run_flag`, so no logic step starts.
+  - `cut N`: in the next frame, the Nth `task_yield_if_frame_over` finds the frame over, so the background task goes on one frame later.
+  - `expect ADDR VALUE`: stops the movie if that byte is different before the next frame.
 - `window.c`: the window, keyboard and sound for playing.
 - `draw_lines.c`: skips drawing when no picture is wanted.
 
 Both sound sides get 16 cycles per port read while time is held, and one frame of cycles per frame. This also means the C game never slows down when the original would. The checker compares one step of game logic at a time, so it does not test the original's slowdown.
 
-`python -m tools.verify_port` plays the attract mode, all eight stage clears, the ending and random play from every checkpoint of all 13 stages, several movies at once. `--only NAME` picks movies by the start of their name, `--frames` sets the length of random play and `--seeds` the runs per checkpoint. Odd seeds own every weapon and upgrade. Movies and a picture of the last frame go in `build/movies/`.
+`python -m tools.verify_port` plays a full run of the game, the attract mode, all eight stage clears, the ending and random play from every checkpoint of all 13 stages, several movies at once. `--only NAME` picks movies by the start of their name, `--frames` sets the length of random play and `--seeds` the runs per checkpoint. Odd seeds own every weapon and upgrade. Movies and a picture of the last frame go in `build/movies/`.
 
-These movies use pokes to pick stages, refill health and end stages. They are not one full run of the game played from start to finish.
-
-Open work: one full run of the game, recorded with `--record` and checked with `--verify`.
+Most of these movies use pokes to pick stages, refill health and end stages. `full_run` does not: it plays `port/movies/full_run.txt`, a TAS of the whole game, from power-on to the last screen with button presses only. All 136,572 frames match (2026-12-28, about 35 minutes). README, "Import a TAS", says where it comes from and which presses were added.
 
 ## Engine tests
 

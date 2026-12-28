@@ -155,6 +155,7 @@ static void wait_for_frame(LARGE_INTEGER *next) {
 }
 
 int play_window(GameHost *game, Recorder *recorder, bool mute) {
+    static const FrameTiming timing = { FRAME_PLAYED, 0u };
     static Sound sound;
     LARGE_INTEGER next;
     screen.open = true;
@@ -169,9 +170,9 @@ int play_window(GameHost *game, Recorder *recorder, bool mute) {
             DispatchMessageA(&message);
         }
         uint16_t buttons = held_buttons();
-        recorder_add(recorder, buttons);
+        recorder_add(recorder, buttons, timing);
         game->chips->input1->currentState = buttons;
-        ok = game_host_frame(game);
+        ok = game_host_frame(game, timing);
         snes_setPixels(game->chips, screen.pixels);
         InvalidateRect(window, NULL, FALSE);
         UpdateWindow(window);

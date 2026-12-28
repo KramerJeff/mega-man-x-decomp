@@ -23,6 +23,9 @@ bool movie_open(Movie *movie, const char *path) {
 
 static bool parse_buttons(char *names, uint16_t *buttons) {
     *buttons = 0u;
+    if (strcmp(names, "none") == 0) {
+        return true;
+    }
     for (char *name = strtok(names, "+"); name; name = strtok(NULL, "+")) {
         uint32_t i = 0u;
         while (i < BUTTON_COUNT && strcmp(name, button_names[i]) != 0) {
@@ -46,23 +49,39 @@ static bool add_byte(HeldByte *list, uint32_t *count, uint32_t address, uint32_t
     return true;
 }
 
+static bool start_buttons(Movie *movie, FrameKind kind, char *names, uint32_t frames) {
+    movie->random = false;
+    movie->left = frames;
+    movie->timing.kind = kind;
+    return parse_buttons(names, &movie->buttons);
+}
+
 static bool parse_line(Movie *movie, const char *text) {
-    char names[64] = "";
+    char names[64] = "none";
     uint32_t first = 0u;
     uint32_t second = 0u;
     if (sscanf(text, " wait %u", &first) == 1) {
-        movie->random = false;
-        movie->buttons = 0u;
-        movie->left = first;
-        return true;
+        return start_buttons(movie, FRAME_PLAYED, names, first);
     }
     if (sscanf(text, " press %63s %u", names, &first) == 2) {
-        movie->random = false;
-        movie->left = first;
-        return parse_buttons(names, &movie->buttons);
+        return start_buttons(movie, FRAME_PLAYED, names, first);
+    }
+    if (sscanf(text, " lag %63s %u", names, &first) == 2) {
+        return start_buttons(movie, FRAME_LAGGED, names, first);
+    }
+    if (sscanf(text, " drop %63s %u", names, &first) == 2) {
+        return start_buttons(movie, FRAME_DROPPED, names, first);
+    }
+    if (sscanf(text, " cut %u", &first) == 1) {
+        movie->timing.cut = first;
+        return true;
+    }
+    if (sscanf(text, " expect %x %x", &first, &second) == 2) {
+        return add_byte(movie->expected, &movie->expected_count, first, second);
     }
     if (sscanf(text, " random %u %u", &first, &second) == 2) {
         movie->random = true;
+        movie->timing.kind = FRAME_PLAYED;
         movie->change = 0u;
         movie->left = first;
         movie->seed = second * 0x9E3779B9u + 1u;
@@ -106,6 +125,8 @@ static void pick_buttons(Movie *movie) {
 bool movie_next(Movie *movie) {
     char text[256];
     movie->once_count = 0u;
+    movie->expected_count = 0u;
+    movie->timing.cut = 0u;
     while (movie->left == 0u) {
         if (!fgets(text, sizeof(text), movie->file)) {
             return false;
@@ -124,6 +145,18 @@ bool movie_next(Movie *movie) {
     return true;
 }
 
+bool movie_matches(Movie *movie, const uint8_t *wram) {
+    for (uint32_t i = 0u; i < movie->expected_count; i++) {
+        const HeldByte *byte = &movie->expected[i];
+        if (wram[byte->address] != byte->value) {
+            fprintf(stderr, "movie line %u: $%05X expected=$%02X actual=$%02X\n", (unsigned)movie->line, (unsigned)byte->address,
+                    (unsigned)byte->value, (unsigned)wram[byte->address]);
+            movie->failed = true;
+        }
+    }
+    return !movie->failed;
+}
+
 void movie_poke(const Movie *movie, uint8_t *wram) {
     for (uint32_t i = 0u; i < movie->once_count; i++) {
         wram[movie->once[i].address] = movie->once[i].value;
@@ -133,22 +166,31 @@ void movie_poke(const Movie *movie, uint8_t *wram) {
     }
 }
 
+static void write_buttons(FILE *file, uint16_t buttons) {
+    const char *before = "";
+    for (uint32_t i = 0u; i < BUTTON_COUNT; i++) {
+        if (buttons & (1u << i)) {
+            fprintf(file, "%s%s", before, button_names[i]);
+            before = "+";
+        }
+    }
+    if (buttons == 0u) {
+        fputs("none", file);
+    }
+}
+
 static void write_run(Recorder *recorder) {
     if (recorder->count == 0u) {
         return;
     }
-    if (recorder->buttons == 0u) {
-        fprintf(recorder->file, "wait %u\n", (unsigned)recorder->count);
+    static const char *const kinds[] = { "press ", "lag ", "drop " };
+    if (recorder->buttons == 0u && recorder->kind == FRAME_PLAYED) {
+        fputs("wait", recorder->file);
     } else {
-        const char *before = "press ";
-        for (uint32_t i = 0u; i < BUTTON_COUNT; i++) {
-            if (recorder->buttons & (1u << i)) {
-                fprintf(recorder->file, "%s%s", before, button_names[i]);
-                before = "+";
-            }
-        }
-        fprintf(recorder->file, " %u\n", (unsigned)recorder->count);
+        fputs(kinds[recorder->kind], recorder->file);
+        write_buttons(recorder->file, recorder->buttons);
     }
+    fprintf(recorder->file, " %u\n", (unsigned)recorder->count);
     fflush(recorder->file);
     recorder->count = 0u;
 }
@@ -162,13 +204,17 @@ bool recorder_open(Recorder *recorder, const char *path) {
     return recorder->file != NULL;
 }
 
-void recorder_add(Recorder *recorder, uint16_t buttons) {
+void recorder_add(Recorder *recorder, uint16_t buttons, FrameTiming timing) {
     if (!recorder->file) {
         return;
     }
-    if (buttons != recorder->buttons) {
+    if (buttons != recorder->buttons || timing.kind != recorder->kind || timing.cut != 0u) {
         write_run(recorder);
         recorder->buttons = buttons;
+        recorder->kind = timing.kind;
+    }
+    if (timing.cut != 0u) {
+        fprintf(recorder->file, "cut %u\n", (unsigned)timing.cut);
     }
     recorder->count++;
 }

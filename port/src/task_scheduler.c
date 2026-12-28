@@ -124,6 +124,9 @@ void task_sleep(MmxState *s) {
 }
 
 void task_yield_if_frame_over(MmxState *s) {
+    if (s->tasks && s->tasks->frame_over && s->tasks->frame_over(s->tasks->ctx, s)) {
+        mmx_wram_w8(s, WRAM_GAME_RUN_FLAG, 0xFFu);
+    }
     uint16_t sign = s->m8 ? 0x0080u : 0x8000u;
     uint16_t flag = s->m8 ? mmx_wram_r8(s, WRAM_GAME_RUN_FLAG) : mmx_wram_r16(s, WRAM_GAME_RUN_FLAG);
     s->n = (flag & sign) != 0u;
