@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-void enemy_66_spawn_enemy_vile(MmxState *s) {
+void enemy_zero_hideout_spawn_enemy_vile(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -71,7 +71,7 @@ void enemy_vile_armor_hideout_sync_grabbed_player_x(MmxState *s) {
     mmx_wram_w16(s, WRAM_PLAYER_Y_POS, (uint16_t)(dy + mmx_dp_r16(s, OBJ_Y_POS)));
 }
 
-void enemy_vile_armor_hideout_spawn_enemy_3c(MmxState *s) {
+void enemy_vile_armor_hideout_spawn_enemy_dialogue_portrait(MmxState *s) {
     for (int32_t y = 1; y >= 0; y--) {
         enemy_table_find_free(s);
         if ((s->a & 0xFFu) != 0u) {
@@ -84,7 +84,7 @@ void enemy_vile_armor_hideout_spawn_enemy_3c(MmxState *s) {
     }
 }
 
-void enemy_vile_armor_hideout_spawn_enemy_66(MmxState *s) {
+void enemy_vile_armor_hideout_spawn_enemy_zero_hideout(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -111,7 +111,7 @@ void enemy_vile_armor_hideout_sub_wait_camera(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x11u);
         obj_1928_type_2a_spawn_long(s);
         mmx_wram_w8(s, WRAM_PLAYER_FACING, 0x40u);
-        enemy_vile_armor_hideout_spawn_enemy_3c(s);
+        enemy_vile_armor_hideout_spawn_enemy_dialogue_portrait(s);
         s->a = 0x02u;
         object_anim_start(s);
         return;
@@ -696,8 +696,8 @@ void enemy_vile_armor_hideout_state_init(MmxState *s) {
     if (st == 0x02u) {
         mmx_wram_w16(s, 0x1E5Eu, 0x0A80u);
         mmx_wram_w16(s, 0x1E60u, 0x0A80u);
-        enemy_vile_armor_hideout_spawn_enemy_66(s);
-        enemy_66_spawn_enemy_vile(s);
+        enemy_vile_armor_hideout_spawn_enemy_zero_hideout(s);
+        enemy_zero_hideout_spawn_enemy_vile(s);
         object_delete_keep_record(s);
         return;
     }
@@ -721,7 +721,7 @@ void enemy_vile_armor_hideout_state_init(MmxState *s) {
     player_set_sub_state_1e(s);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x1Au);
     mmx_wram_w8(s, 0x1F49u, 0x1Au);
-    enemy_vile_armor_hideout_spawn_enemy_66(s);
+    enemy_vile_armor_hideout_spawn_enemy_zero_hideout(s);
     s->a = 0x02u;
     object_anim_start(s);
 }

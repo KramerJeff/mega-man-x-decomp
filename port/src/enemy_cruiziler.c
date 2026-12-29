@@ -131,7 +131,7 @@ void enemy_cruiziler_spawn_enemy_sky_claw(MmxState *s) {
     }
 }
 
-void enemy_cruiziler_spawn_enemies_4b(MmxState *s) {
+void enemy_cruiziler_spawn_mines(MmxState *s) {
     for (int32_t y = 5; y >= 0; y--) {
         if (mmx_wram_r8(s, 0x1F3Fu + (uint32_t)y) != 0u) {
             continue;
@@ -182,7 +182,7 @@ void enemy_cruiziler_state_active(MmxState *s) {
     }
     mmx_dp_w8(s, 0x2Cu, 0x00u);
     enemy_cruiziler_spawn_enemy_sky_claw(s);
-    enemy_cruiziler_spawn_enemies_4b(s);
+    enemy_cruiziler_spawn_mines(s);
     mmx_dp_w16(s, OBJ_HITBOX, 0xCD7Au);
     object_solid_push_player(s);
     enemy_cruiziler_mark_player_contact(s);

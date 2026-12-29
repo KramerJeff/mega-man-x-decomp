@@ -101,7 +101,7 @@ The player shot list is at $1228 ([objects.md](objects.md)). The handlers in ban
 | $0D | `player_shot_type_0d` ($02:83B0) | Slot 7 (BOOMERANG CUTTER), plain. See below. |
 | $19, $1A | `player_shot_type_19` | The ride armor's attack box: takes the ride armor's position, attributes and a hitbox picked by bits 4-5 of $0E27, and deletes itself when the ride armor has no health. |
 | $1B | `player_shot_type_1b` | Follows its parent (+$0C) while the parent is a $1928 type $2B object (the block debris of [player.md](player.md)). |
-| $1C | `player_shot_type_1c` | Like type 1 at ±$500 with hitbox $C03A. On a hit it clears every enemy shot and sets bit 7 of +$3B in its parent. Spawned by enemy type $33 (`enemy_33_spawn_buster_shot`, bank $08). |
+| $1C | `player_shot_type_1c` | Like type 1 at ±$500 with hitbox $C03A. On a hit it clears every enemy shot and sets bit 7 of +$3B in its parent. Spawned by enemy type $33 (`enemy_zero_rescue_spawn_buster_shot`, bank $08). |
 
 The other types are in bank $03 (next section): 2 (the arm level), 3 (the full charge), 4 (the hadouken, spawned by `player_spawn_hadouken_shot`), 7-$0E and $10-$17 (the Maverick weapons), and $1D (the companion of type 2).
 

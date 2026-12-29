@@ -778,7 +778,7 @@ void enemy_shot_25_state_active(MmxState *s) {
 
 void enemy_shot_25_state_hatch(MmxState *s) {
     object_delete_clear_2c(s);
-    object_spawn_enemy_4a(s);
+    object_spawn_enemy_explosion(s);
 }
 
 void enemy_shot_type_25(MmxState *s) {

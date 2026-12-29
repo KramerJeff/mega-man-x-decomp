@@ -185,7 +185,7 @@ void enemy_drop_item(MmxState *s) {
     }
 }
 
-void object_spawn_enemy_4a(MmxState *s) {
+void object_spawn_enemy_explosion(MmxState *s) {
     enemy_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

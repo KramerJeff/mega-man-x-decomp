@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-void enemy_spawn_enemy_3c_long(MmxState *s) {
+void enemy_spawn_enemy_dialogue_portrait_long(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
@@ -113,7 +113,7 @@ void enemy_vile_intro_setup(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x1Au);
         obj_1928_type_2a_spawn_long(s);
         s->a = 0x09u;
-        enemy_spawn_enemy_3c_long(s);
+        enemy_spawn_enemy_dialogue_portrait_long(s);
     } else {
         mmx_dp_w16(s, OBJ_SPAWN_FLAG_ADDR, (uint16_t)(t - 1u));
     }
@@ -145,7 +145,7 @@ void enemy_vile_intro_dialog(MmxState *s) {
             mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x1Bu);
             obj_1928_type_2a_spawn_long(s);
             s->a = 0x09u;
-            enemy_spawn_enemy_3c_long(s);
+            enemy_spawn_enemy_dialogue_portrait_long(s);
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         }
         dp_dec8(s, OBJ_SPAWN_FLAG_ADDR);

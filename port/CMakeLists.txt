@@ -90,28 +90,28 @@ add_library(mmx_port STATIC
   src/enemy_vile_armor_highway.c
   src/enemy_vile_armor_hideout.c
   src/enemy_vile.c
-  src/enemy_type_66.c
+  src/enemy_zero_hideout.c
   src/enemy_road_attacker.c
   src/enemy_utuboros.c
   src/enemy_armor_soldier.c
-  src/enemy_type_4d.c
+  src/enemy_upgrade_capsule.c
   src/enemy_hotarion.c
   src/enemy_cruiziler.c
-  src/enemy_type_0d.c
+  src/enemy_rush_roader.c
   src/enemy_gulpfer.c
   src/enemy_bee_blader.c
-  src/enemy_type_62.c
-  src/enemy_type_33.c
-  src/enemy_type_5e.c
+  src/enemy_d_rex_lower_half.c
+  src/enemy_zero_rescue.c
+  src/enemy_rangda_bangda_eyes.c
   src/enemy_rt_55j.c
-  src/enemy_type_2b.c
+  src/enemy_mine_cart.c
   src/enemy_death_rogumer.c
   src/enemy_mole_borer.c
   src/enemy_tombot.c
   src/enemy_sky_claw.c
-  src/enemy_type_6b.c
+  src/enemy_wolf_sigma_hand.c
   src/enemy_spiky.c
-  src/enemy_type_24.c
+  src/enemy_utuboros_body.c
   src/enemy_batton_bone.c
   src/enemy_ball_de_voux.c
   src/enemy_scrap_robo.c
@@ -119,66 +119,66 @@ add_library(mmx_port STATIC
   src/enemy_hoganmer.c
   src/enemy_flammingle.c
   src/enemy_planty.c
-  src/enemy_type_08.c
+  src/enemy_launch_octopus_torpedo.c
   src/enemy_axe_max.c
-  src/enemy_type_0e.c
+  src/enemy_flame_mammoth_trunk.c
   src/enemy_crusher.c
   src/enemy_sine_faller.c
-  src/enemy_type_12.c
+  src/enemy_road_attacker_car.c
   src/enemy_dodge_blaster.c
-  src/enemy_type_16.c
+  src/enemy_turn_cannon_platform.c
   src/enemy_turn_cannon.c
-  src/enemy_type_18.c
+  src/enemy_falling_rock.c
   src/enemy_bomb_been.c
-  src/enemy_type_1b.c
+  src/enemy_death_rogumer_arm.c
   src/enemy_sea_attacker.c
   src/enemy_mad_pecker.c
   src/enemy_creeper.c
-  src/enemy_type_25.c
+  src/enemy_utuboros_tail.c
   src/enemy_gun_volt.c
   src/enemy_metall_c15.c
   src/enemy_dig_labour.c
   src/enemy_crag_man.c
   src/enemy_metal_wing.c
   src/enemy_jamminger.c
-  src/enemy_type_38.c
-  src/enemy_type_39.c
+  src/enemy_flamer.c
+  src/enemy_factory_press.c
   src/enemy_ladder_yadder.c
-  src/enemy_type_3c.c
-  src/enemy_type_3d.c
-  src/enemy_type_3e.c
-  src/enemy_type_3f.c
-  src/enemy_type_40.c
-  src/enemy_type_41.c
-  src/enemy_type_42.c
-  src/enemy_type_43.c
-  src/enemy_type_44.c
-  src/enemy_type_45.c
-  src/enemy_type_46.c
-  src/enemy_type_47.c
-  src/enemy_type_48.c
-  src/enemy_type_4a.c
-  src/enemy_type_4b.c
-  src/enemy_type_4c.c
-  src/enemy_type_4e.c
-  src/enemy_type_4f.c
-  src/enemy_type_50.c
+  src/enemy_dialogue_portrait.c
+  src/enemy_tower_elevator.c
+  src/enemy_tombot_hive.c
+  src/enemy_slide_cannon.c
+  src/enemy_spring_launcher.c
+  src/enemy_breakable_window.c
+  src/enemy_sensor_beam_emitter.c
+  src/enemy_sensor_beam.c
+  src/enemy_sensor_turret.c
+  src/enemy_travelling_spark.c
+  src/enemy_exploding_structure.c
+  src/enemy_fire_plume.c
+  src/enemy_storm_eagle_platform.c
+  src/enemy_explosion.c
+  src/enemy_cruiziler_mine.c
+  src/enemy_leaking_pipe.c
+  src/enemy_armor_part.c
+  src/enemy_rolling_gabyoall.c
+  src/enemy_deck_cannon.c
   src/enemy_ray_bit.c
   src/enemy_snow_shooter.c
-  src/enemy_type_54.c
-  src/enemy_type_55.c
-  src/enemy_type_56.c
-  src/enemy_type_57.c
+  src/enemy_snowball.c
+  src/enemy_storm_eagle_egg.c
+  src/enemy_storm_eagle_chick.c
+  src/enemy_tombot_dome.c
   src/enemy_lift_cannon.c
-  src/enemy_type_59.c
-  src/enemy_type_5a.c
+  src/enemy_lift_cannon_platform.c
+  src/enemy_lift_cannon_pillar.c
   src/enemy_mega_tortoise.c
-  src/enemy_type_5c.c
-  src/enemy_type_5f.c
-  src/enemy_type_60.c
-  src/enemy_type_64.c
-  src/enemy_type_68.c
-  src/enemy_type_6a.c
+  src/enemy_dr_light_hologram.c
+  src/enemy_rangda_bangda_nose.c
+  src/enemy_rangda_bangda_walls.c
+  src/enemy_vile_room_cage.c
+  src/enemy_creeper_spawner.c
+  src/enemy_shaft_creeper.c
   src/boss_chill_penguin.c
   src/boss_launch_octopus.c
   src/boss_bospider.c

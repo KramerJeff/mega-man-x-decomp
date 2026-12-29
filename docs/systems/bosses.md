@@ -115,7 +115,7 @@ Level 5, rematch in level 10. In `asm/bosses/storm_eagle.asm`. Not in a stage li
 - The fight has four sub-states, each picking the next at random with `storm_eagle_pick_next_action` (weights from $06:D41B, a row per sub-state).
 - Flying moves play sound $0E.
 - One sub-state fires enemy shot $24 (`enemy_shot_type_24`, bank $07).
-- One spawns enemy type $55, which spawns enemy type $56 (`enemy_type_55`, `enemy_type_56`).
+- One spawns enemy type $55, which spawns enemy type $56 (`enemy_storm_eagle_egg`, `enemy_storm_eagle_chick`).
 - It spawns $1928 type $29 objects (`obj_1928_type_29`, bank $03).
 
 States and steps: `storm_eagle_state_init` ($07:D869), `storm_eagle_state_intro` ($07:D8BE), `storm_eagle_intro_setup` ($07:D8D1), `storm_eagle_intro_descend` ($07:D902), `storm_eagle_intro_pose` ($07:D93D), `storm_eagle_intro_fill_health` ($07:D94A), `storm_eagle_intro_wait` ($07:D992), `storm_eagle_state_active` ($07:D9A1), `storm_eagle_sub_gust_dispatch` ($07:DA2A), `storm_eagle_gust_init` ($07:DA37), `storm_eagle_gust_land` ($07:DA98), `storm_eagle_gust_blow` ($07:DABD), `storm_eagle_gust_recover` ($07:DB27), `storm_eagle_sub_dive_dispatch` ($07:DB33), `storm_eagle_dive_init` ($07:DB44), `storm_eagle_dive_ascend` ($07:DB7D), `storm_eagle_dive_swoop` ($07:DBEC), `storm_eagle_dive_wait_reenter` ($07:DC10), `storm_eagle_dive_reenter` ($07:DC46), `storm_eagle_dive_recover` ($07:DC6C), `storm_eagle_sub_tornado_dispatch` ($07:DC7C), `storm_eagle_tornado_init` ($07:DC89), `storm_eagle_tornado_land` ($07:DCCD), `storm_eagle_tornado_fire` ($07:DCE4), `storm_eagle_tornado_recover` ($07:DD25), `storm_eagle_sub_egg_dispatch` ($07:DD31), `storm_eagle_egg_init` ($07:DD3E), `storm_eagle_egg_rise` ($07:DD71), `storm_eagle_egg_drop` ($07:DD82), `storm_eagle_egg_recover` ($07:DDD0), `storm_eagle_state_defeat` ($07:DDE0), `storm_eagle_play_flap_sound` ($07:DE3F), `storm_eagle_spawn_feather_effect` ($07:DE63).
@@ -187,7 +187,7 @@ States and steps: `bospider_state_init` ($02:DB8A), `bospider_state_intro` ($02:
 
 Level 10 (one). In `asm/bosses/rangda_bangda.asm`. It is the controller of a fight against three parts.
 
-- State 0 loads palette set $112, sets `wram_stage_gfx_variant` to 8, holds the player and plays song $23. Once the player is past X $1400 it locks the camera there and spawns the parts, enemy types $5E, $5F and $60 (`enemy_type_5e` fires enemy shot $26 with `enemy_5e_spawn_shot_26`; `enemy_type_60` applies tile patches). Then it steps through palette sets $B8-$BE, fills its health with sound $0C, frees the player and plays song $24.
+- State 0 loads palette set $112, sets `wram_stage_gfx_variant` to 8, holds the player and plays song $23. Once the player is past X $1400 it locks the camera there and spawns the parts, enemy types $5E, $5F and $60 (`enemy_rangda_bangda_eyes` fires enemy shot $26 with `enemy_rangda_bangda_eyes_spawn_shot_26`; `enemy_rangda_bangda_walls` applies tile patches). Then it steps through palette sets $B8-$BE, fills its health with sound $0C, frees the player and plays song $24.
 - State 2 waits until `$1F3F`, `$1F40` and `$1F41` (one byte per part, written by the parts) ANDed together are $80, then applies tile patch 2.
 - State 4 freezes the player, shakes the camera with random explosions (`object_spawn_effect_random`), and works the 224-byte table at $7F:D000 with `table_7fd000_clear`, `table_7fd000_spread_from_middle` and `table_7fd000_spread_8_from_middle`. The two spread routines move the bytes outward from the middle with block moves and write +$3D ORed with $E0 into the one or eight middle bytes. Then it counts `wram_coldata_red`, `_green` and `_blue` down every second frame, and at 0 sets `wram_stage_exit` and `wram_sigma_progress` = 2.
 
@@ -197,7 +197,7 @@ States and steps: `rangda_bangda_state_intro_dispatch`, `rangda_bangda_intro_set
 
 Level 11. In `asm/bosses/d_rex.asm`, with `enemy_shot_type_2a`, which it fires.
 
-- Enemy type $62 (one in level 11) spawns it. That enemy slides BG2 in (`enemy_62_anchor_bg2` makes itself the BG2 anchor object) and watches the sub-state of the slot in its +$35 (`enemy_62_test_link_sub_state_0c`, `enemy_62_test_link_sub_state_0e`, `enemy_62_test_link_sub_state_10`).
+- Enemy type $62 (one in level 11) spawns it. That enemy slides BG2 in (`enemy_d_rex_lower_half_anchor_bg2` makes itself the BG2 anchor object) and watches the sub-state of the slot in its +$35 (`enemy_d_rex_lower_half_test_link_sub_state_0c`, `enemy_d_rex_lower_half_test_link_sub_state_0e`, `enemy_d_rex_lower_half_test_link_sub_state_10`).
 - `d_rex_hit_flash_step` runs the hit flash on +$3C: step 2 sets +$28 to 5, plays sound $13 and starts a $3C-frame timer; step 4 blinks until the timer or the player's health runs out and restores the palette with `d_rex_load_palette` (palette set $19C while the player has health).
 - `d_rex_test_near_link` is Z clear when the slot in +$37 is within 2 pixels in X.
 - Its defeat is the same table fill and colour fade as `boss_rangda_bangda`'s, ending with `wram_stage_exit` and `wram_sigma_progress` = 3.
@@ -211,7 +211,7 @@ Enemy shot $2A: `enemy_shot_2a_state_init`, `enemy_shot_2a_state_active`, `enemy
 Level 12 (one). In `asm/bosses/sigma.asm`, with `obj_1928_type_43`. Ten states:
 
 - It freezes the player and sends a sound command, runs an intro, puts the player into sub-state $3A, and fights in state $0A.
-- When that health runs out it runs `boss_defeat_step`, loads new graphics (`stage_gfx_load_task_start_long`), spawns $1928 type $43 and two enemy type $6B objects, and fights again in states $0E-$12. The player can stand on the type $6B objects: `enemy_type_6b` calls `object_platform_collide_player` and fires enemy shot $30.
+- When that health runs out it runs `boss_defeat_step`, loads new graphics (`stage_gfx_load_task_start_long`), spawns $1928 type $43 and two enemy type $6B objects, and fights again in states $0E-$12. The player can stand on the type $6B objects: `enemy_wolf_sigma_hand` calls `object_platform_collide_player` and fires enemy shot $30.
 - Over the fight it fires enemy shots $2C, $2D, $31 and $32, spawns enemy type $26 and $1928 type $3E, starts the screen effect of `obj_1928_type_2a_spawn_long`, and uses player sub-states $1E, $34 and $3A.
 - `sigma_shake_timer` counts +$39 down and starts a horizontal camera shake every $F0 frames.
 - `sigma_spawn_effect_random` spawns an explosion at a random point in a 64 × 64 box around it.

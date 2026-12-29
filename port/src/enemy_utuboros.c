@@ -39,7 +39,7 @@ void enemy_utuboros_record_trail(MmxState *s) {
     mmx_dp_w16(s, 0x34u, (uint16_t)((pos + 5u) & 0x03FFu));
 }
 
-void enemy_utuboros_spawn_enemies_24_25(MmxState *s) {
+void enemy_utuboros_spawn_body_and_tail(MmxState *s) {
     for (uint8_t y = 0u; y < 6u; y++) {
         enemy_table_find_free(s);
         uint16_t slot = s->x;
@@ -133,7 +133,7 @@ void enemy_utuboros_state_init(MmxState *s) {
         mmx_dp_w16(s, OBJ_Y_POS, 0x02E0u);
         dp_add16(s, 0x39u, 1u);
     }
-    enemy_utuboros_spawn_enemies_24_25(s);
+    enemy_utuboros_spawn_body_and_tail(s);
     enemy_utuboros_reset_trail(s);
 }
 
