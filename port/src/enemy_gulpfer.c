@@ -93,7 +93,7 @@ void enemy_gulpfer_state_approach(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x33u) - 1u);
     mmx_dp_w8(s, 0x33u, t);
     if (t == 0u) {
-        enemy_gulpfer_spawn_obj_1928_17(s);
+        enemy_gulpfer_spawn_effect_water_bubble(s);
     }
     enemy_contact_damage(s);
 }
@@ -188,7 +188,7 @@ void enemy_gulpfer_idle_wait(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x00u);
     mmx_wram_w8(s, WRAM_SCRATCH, 0x10u);
     mmx_wram_w8(s, WRAM_SCRATCH + 1u, 0x00u);
-    enemy_gulpfer_spawn_obj_1928_17_at(s);
+    enemy_gulpfer_spawn_effect_water_bubble_at(s);
     enemy_anim_start(s, 0x01u);
     dp_inc8(s, 0x3Eu);
     player_freeze(s);
@@ -222,7 +222,7 @@ void enemy_gulpfer_state_patrol(MmxState *s) {
         if (cnt >= 0x08u) {
             prng_next(s);
             if ((s->a & 0x01u) != 0u) {
-                enemy_gulpfer_spawn_obj_1928_17(s);
+                enemy_gulpfer_spawn_effect_water_bubble(s);
                 return;
             }
         }
@@ -356,7 +356,7 @@ void enemy_gulpfer_state_die(MmxState *s) {
         object_delete(s);
         mmx_wram_w8(s, WRAM_SCRATCH, 0x00u);
         mmx_wram_w8(s, WRAM_SCRATCH + 1u, 0x00u);
-        enemy_gulpfer_spawn_obj_1928_17_at(s);
+        enemy_gulpfer_spawn_effect_water_bubble_at(s);
     }
 }
 
@@ -406,7 +406,7 @@ void enemy_gulpfer_take_damage(MmxState *s) {
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) & (uint8_t)~0x0Eu));
 }
 
-void enemy_gulpfer_spawn_obj_1928_17(MmxState *s) {
+void enemy_gulpfer_spawn_effect_water_bubble(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x04u);
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x00u);
     dp_inc8(s, 0x03u);
@@ -424,7 +424,7 @@ void enemy_gulpfer_spawn_obj_1928_17(MmxState *s) {
     }
 }
 
-void enemy_gulpfer_spawn_obj_1928_17_at(MmxState *s) {
+void enemy_gulpfer_spawn_effect_water_bubble_at(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

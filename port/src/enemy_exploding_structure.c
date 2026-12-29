@@ -68,6 +68,6 @@ void enemy_exploding_structure_spawn_sparks(MmxState *s) {
         mmx_wram_w16(s, WRAM_SCRATCH + 2u, y);
         mmx_dp_w16(s, OBJ_Y_POS, y);
         enemy_sound(s, 0x23u);
-        obj_1928_type_02_spawn_at(s);
+        effect_explosion_spawn_at(s);
     }
 }

@@ -81,7 +81,7 @@ void enemy_cruiziler_detach_bg2(MmxState *s) {
     }
 }
 
-void enemy_cruiziler_spawn_obj_1928_0c(MmxState *s) {
+void enemy_cruiziler_spawn_effect_splash(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x03u) != 0u) {
         return;
     }
@@ -99,7 +99,7 @@ void enemy_cruiziler_spawn_obj_1928_0c(MmxState *s) {
     }
 }
 
-void enemy_cruiziler_spawn_obj_1928_26(MmxState *s) {
+void enemy_cruiziler_spawn_effect_cruiziler_core(MmxState *s) {
     for (int32_t y = 1; y >= 0; y--) {
         obj_list_1928_find_free(s);
         if ((s->a & 0xFFu) != 0u) {
@@ -166,7 +166,7 @@ void enemy_cruiziler_state_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_ANIM_STEP, mmx_rom_r16(s, 0x06u, (uint16_t)(0xCDB4u + idx)));
     mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
     mmx_dp_w16(s, OBJ_Y_SPEED, 0x0040u);
-    enemy_cruiziler_spawn_obj_1928_26(s);
+    enemy_cruiziler_spawn_effect_cruiziler_core(s);
     palette_save_row_1_by_param(s);
     mmx_dp_w8(s, OBJ_X_ACCEL, 0x00u);
     mmx_dp_w8(s, OBJ_GRAVITY, 0x01u);
@@ -253,7 +253,7 @@ void enemy_cruiziler_sub_crash_fall(MmxState *s) {
             tile_patch_apply(s);
         }
     }
-    enemy_cruiziler_spawn_obj_1928_0c(s);
+    enemy_cruiziler_spawn_effect_splash(s);
     object_apply_accel_down_left(s);
     if (mmx_dp_r8(s, 0x33u) == 0x18u) {
         enemy_cruiziler_set_hitbox(s);

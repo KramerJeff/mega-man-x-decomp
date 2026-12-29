@@ -86,5 +86,5 @@ void enemy_utuboros_tail_sub_explode(MmxState *s) {
     uint32_t point = TRAIL_BUFFER + ((mmx_wram_r16(s, head + 0x34u) - mmx_dp_r16(s, 0x34u)) & 0x03FFu);
     mmx_wram_w16(s, WRAM_SCRATCH, mmx_wram_r16(s, point));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, mmx_wram_r16(s, point + 2u));
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
 }

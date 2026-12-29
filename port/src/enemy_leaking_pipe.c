@@ -42,7 +42,7 @@ void enemy_leaking_pipe_state_fire(MmxState *s) {
         object_anim_advance(s);
         return;
     }
-    enemy_leaking_pipe_spawn_shot_1f(s);
+    enemy_leaking_pipe_spawn_leaking_pipe_drop(s);
     mmx_dp_w8(s, OBJ_STATE, 0x06u);
     enemy_anim_start(s, 0x00u);
     mmx_dp_w8(s, 0x33u, pauses[enemy_random(s, 0x0003u)]);
@@ -56,7 +56,7 @@ void enemy_leaking_pipe_state_cooldown(MmxState *s) {
     }
 }
 
-void enemy_leaking_pipe_spawn_shot_1f(MmxState *s) {
+void enemy_leaking_pipe_spawn_leaking_pipe_drop(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;

@@ -24,7 +24,7 @@ void enemy_deck_cannon(MmxState *s) {
         if (!enemy_shots_hit(s)) {
             dp_set_bits(s, OBJ_ATTR, mmx_dp_r8(s, 0x34u));
         } else if (enemy_out_of_hp(s)) {
-            enemy_deck_cannon_spawn_obj_1928_38(s);
+            enemy_deck_cannon_spawn_effect_smoke_emitter(s);
             enemy_deck_cannon_spawn_debris(s);
             object_spawn_effect_here(s);
             object_delete_keep_record(s);
@@ -65,7 +65,7 @@ void enemy_deck_cannon_state_idle(MmxState *s) {
         object_anim_advance(s);
         return;
     }
-    enemy_deck_cannon_spawn_shot_13(s);
+    enemy_deck_cannon_spawn_cannon_bullet(s);
     enemy_deck_cannon_spawn_muzzle_smoke(s);
     mmx_dp_w8(s, 0x33u, 0x5Au);
     enemy_anim_start(s, 0x01u);
@@ -83,7 +83,7 @@ void enemy_deck_cannon_state_turn(MmxState *s) {
     mmx_dp_w8(s, 0x33u, 0x5Au);
 }
 
-void enemy_deck_cannon_spawn_shot_13(MmxState *s) {
+void enemy_deck_cannon_spawn_cannon_bullet(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;
@@ -132,7 +132,7 @@ void enemy_deck_cannon_check_aim_angle(MmxState *s) {
     mmx_dp_w8(s, 0x36u, 0x01u);
 }
 
-void enemy_deck_cannon_spawn_obj_1928_38(MmxState *s) {
+void enemy_deck_cannon_spawn_effect_smoke_emitter(MmxState *s) {
     obj_list_1928_find_free(s);
     if (!s->z) {
         return;

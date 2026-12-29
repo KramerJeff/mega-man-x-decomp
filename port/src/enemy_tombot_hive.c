@@ -45,7 +45,7 @@ void enemy_tombot_hive(MmxState *s) {
         } else if (enemy_out_of_hp(s)) {
             object_spawn_effect_here(s);
             enemy_tombot_hive_spawn_debris(s);
-            enemy_tombot_hive_spawn_obj_1928_38_mid(s);
+            enemy_tombot_hive_spawn_effect_smoke_emitter_mid(s);
             object_delete_keep_record(s);
             return;
         } else {
@@ -64,7 +64,7 @@ void enemy_tombot_hive_state_init(MmxState *s) {
         dp_set_bits(s, OBJ_ATTR, 0x40u);
     }
     if (mmx_dp_r8(s, OBJ_PARAM) != 0x02u) {
-        enemy_tombot_hive_spawn_obj_1928_38_low(s);
+        enemy_tombot_hive_spawn_effect_smoke_emitter_low(s);
     }
     mmx_dp_w8(s, OBJ_HP, 0x06u);
     mmx_dp_w8(s, 0x26u, 0x04u);
@@ -130,14 +130,14 @@ void enemy_tombot_hive_state_cooldown(MmxState *s) {
     mmx_dp_w16(s, OBJ_HITBOX, 0xD1ACu);
 }
 
-void enemy_tombot_hive_spawn_obj_1928_38_low(MmxState *s) {
+void enemy_tombot_hive_spawn_effect_smoke_emitter_low(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         enemy_tombot_hive_spawn_38(s, 0x001Cu, 0xEFu, 0x00u);
     }
 }
 
-void enemy_tombot_hive_spawn_obj_1928_38_mid(MmxState *s) {
+void enemy_tombot_hive_spawn_effect_smoke_emitter_mid(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         enemy_tombot_hive_spawn_38(s, 0x0008u, 0xFFu, 0x01u);

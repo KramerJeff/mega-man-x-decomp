@@ -1414,22 +1414,22 @@ direct_pages:
   - {at: "$03:E7E1", struct: armor}
   - {at: "$03:AE81", struct: enemy_hoganmer}
   - {at: "$03:BF44", struct: enemy_mole_borer}
-  - {at: "$03:F27D", struct: item_13}
-  - {at: "$01:FC57", struct: obj_1d08_05}
-  - {at: "$02:FE7B", struct: obj_1d08_1e}
-  - {at: "$02:F7C8", struct: obj_1928_27}
-  - {at: "$02:EF14", struct: obj_1928_18}
+  - {at: "$03:F27D", struct: item_side_platform}
+  - {at: "$01:FC57", struct: trigger_sine_faller_spawner}
+  - {at: "$02:FE7B", struct: trigger_slide_cannon_platform}
+  - {at: "$02:F7C8", struct: effect_water_wave}
+  - {at: "$02:EF14", struct: effect_water_surface}
   - {at: "$07:8A7E", struct: boomer_kuwanger}
   - {at: "$07:A45F", struct: enemy_hotarion}
-  - {at: "$01:E16B", struct: item_03}
+  - {at: "$01:E16B", struct: item_hoganmer_shield}
   - {at: "$02:A341", struct: enemy_gulpfer}
-  - {at: "$02:85A2", struct: enemy_shot_09}
-  - {at: "$02:EBC8", struct: item_0c}
-  - {at: "$01:F091", struct: obj_1928_0a}
-  - {at: "$01:F36E", struct: obj_1928_0f}
-  - {at: "$01:F437", struct: obj_1928_12}
-  - {at: "$02:FCB0", struct: obj_1d08_10}
-  - {at: "$02:FD0A", struct: obj_1d08_11}
+  - {at: "$02:85A2", struct: enemy_shot_crusher_claw}
+  - {at: "$02:EBC8", struct: item_cruiziler_ship_background}
+  - {at: "$01:F091", struct: effect_unused_screen_center}
+  - {at: "$01:F36E", struct: effect_road_attacker_piece}
+  - {at: "$01:F437", struct: effect_crusher_debris}
+  - {at: "$02:FCB0", struct: trigger_water_level}
+  - {at: "$02:FD0A", struct: trigger_color_fade}
   - {at: "$01:A16D", struct: child}
   - {at: "$07:82CC", struct: child}
   - {at: "$01:BB81", struct: child}
@@ -1483,19 +1483,19 @@ direct_pages:
   - {at: "$08:C3B2", struct: sigma}
   - {at: "$02:DB7D", struct: bospider}
   - {at: "$08:DADA", struct: enemy_vile}
-  - {at: "$01:B191", struct: enemy_shot_08}
-  - {at: "$01:F001", struct: obj_1928_09}
-  - {at: "$07:F56F", struct: obj_1928_39}
-  - {at: "$01:F2D6", struct: obj_1928_0e}
-  - {at: "$01:F493", struct: obj_1928_16}
-  - {at: "$02:F192", struct: obj_1928_1b}
-  - {at: "$02:FA71", struct: obj_1928_37}
-  - {at: "$07:F477", struct: obj_1928_38}
-  - {at: "$08:E3E5", struct: obj_1928_41}
-  - {at: "$03:F945", struct: obj_1928_2b}
-  - {at: "$03:FE44", struct: obj_1d08_1b}
-  - {at: "$07:F797", struct: obj_1d08_02}
-  - {at: "$07:FB40", struct: obj_1d08_1d}
+  - {at: "$01:B191", struct: enemy_shot_axe_max_log}
+  - {at: "$01:F001", struct: effect_puff}
+  - {at: "$07:F56F", struct: effect_smoke}
+  - {at: "$01:F2D6", struct: effect_death_orb}
+  - {at: "$01:F493", struct: effect_cruiziler_ship}
+  - {at: "$02:F192", struct: effect_weaving_bubble}
+  - {at: "$02:FA71", struct: effect_capsule_spark}
+  - {at: "$07:F477", struct: effect_smoke_emitter}
+  - {at: "$08:E3E5", struct: effect_zero_scene_actor}
+  - {at: "$03:F945", struct: effect_debris}
+  - {at: "$03:FE44", struct: trigger_tile_patch}
+  - {at: "$07:F797", struct: trigger_boss_gate_blocks}
+  - {at: "$07:FB40", struct: trigger_rt_55j_arena}
   - {at: "$03:8E9D", struct: homing_shot}
   - {at: "$03:995D", struct: homing_shot}
   - {at: "$01:A18C", struct: child}
@@ -1504,31 +1504,31 @@ direct_pages:
   - {at: "$04:A4D0", struct: obj}
   - {at: "$03:917D", struct: obj}
 index_registers:
-  - {at: "$03:BB24", reg: x, struct: obj_1928_2b}
-  - {at: "$03:BB6A", reg: x, struct: obj_1928_2b}
-  - {at: "$03:CC8A", reg: x, struct: obj_1928_2b}
-  - {at: "$03:A8B7", reg: x, struct: obj_1928_2b}
-  - {at: "$04:B7E3", reg: x, struct: obj_1928_2b}
-  - {at: "$01:D220", reg: x, struct: enemy_shot_08}
-  - {at: "$03:BF16", reg: x, struct: obj_1928_2b}
-  - {at: "$02:D177", reg: x, struct: obj_1928_2b}
-  - {at: "$08:9B3D", reg: x, struct: obj_1928_2b}
-  - {at: "$03:D7E7", reg: x, struct: obj_1928_2b}
-  - {at: "$03:DAF5", reg: x, struct: obj_1928_2b}
-  - {at: "$07:B12E", reg: x, struct: obj_1928_38}
-  - {at: "$07:B169", reg: x, struct: obj_1928_38}
+  - {at: "$03:BB24", reg: x, struct: effect_debris}
+  - {at: "$03:BB6A", reg: x, struct: effect_debris}
+  - {at: "$03:CC8A", reg: x, struct: effect_debris}
+  - {at: "$03:A8B7", reg: x, struct: effect_debris}
+  - {at: "$04:B7E3", reg: x, struct: effect_debris}
+  - {at: "$01:D220", reg: x, struct: enemy_shot_axe_max_log}
+  - {at: "$03:BF16", reg: x, struct: effect_debris}
+  - {at: "$02:D177", reg: x, struct: effect_debris}
+  - {at: "$08:9B3D", reg: x, struct: effect_debris}
+  - {at: "$03:D7E7", reg: x, struct: effect_debris}
+  - {at: "$03:DAF5", reg: x, struct: effect_debris}
+  - {at: "$07:B12E", reg: x, struct: effect_smoke_emitter}
+  - {at: "$07:B169", reg: x, struct: effect_smoke_emitter}
   - {at: "$07:B699", reg: x, struct: obj}
-  - {at: "$07:C00B", reg: x, struct: obj_1928_2b}
-  - {at: "$07:D5C3", reg: x, struct: obj_1928_38}
-  - {at: "$07:E4F6", reg: x, struct: obj_1928_2b}
-  - {at: "$07:E523", reg: x, struct: obj_1928_2b}
-  - {at: "$07:EE66", reg: x, struct: obj_1928_2b}
+  - {at: "$07:C00B", reg: x, struct: effect_debris}
+  - {at: "$07:D5C3", reg: x, struct: effect_smoke_emitter}
+  - {at: "$07:E4F6", reg: x, struct: effect_debris}
+  - {at: "$07:E523", reg: x, struct: effect_debris}
+  - {at: "$07:EE66", reg: x, struct: effect_debris}
   - {at: "$00:DD91", reg: x, struct: obj}
-  - {at: "$04:AAAD", reg: x, struct: obj_1928_09}
-  - {at: "$02:F5E2", reg: x, struct: obj_1928_09}
-  - {at: "$07:F52B", reg: x, struct: obj_1928_39}
-  - {at: "$02:FF40", reg: x, struct: obj_1928_38}
-  - {at: "$03:FE8C", reg: x, struct: obj_1d08_1b}
+  - {at: "$04:AAAD", reg: x, struct: effect_puff}
+  - {at: "$02:F5E2", reg: x, struct: effect_puff}
+  - {at: "$07:F52B", reg: x, struct: effect_smoke}
+  - {at: "$02:FF40", reg: x, struct: effect_smoke_emitter}
+  - {at: "$03:FE8C", reg: x, struct: trigger_tile_patch}
   - {at: "$02:82CE", reg: x, struct: child}
   - {at: "$02:82E8", reg: x, struct: child}
   - {at: "$02:8302", reg: x, struct: child}

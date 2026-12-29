@@ -121,13 +121,13 @@ void enemy_turn_cannon_sub_fire(MmxState *s) {
         wram_inc8(s, parent + 0x36u);
     }
     if (flags == 0x02u) {
-        enemy_turn_cannon_fire_pair(s, 0x0000u, enemy_turn_cannon_init_shot_13);
+        enemy_turn_cannon_fire_pair(s, 0x0000u, enemy_turn_cannon_init_cannon_bullet);
     } else if (flags == 0x01u) {
-        enemy_turn_cannon_fire_pair(s, 0x0010u, enemy_turn_cannon_init_shot_27);
+        enemy_turn_cannon_fire_pair(s, 0x0010u, enemy_turn_cannon_init_cannon_angled_bullet);
     }
 }
 
-void enemy_turn_cannon_init_shot_13(MmxState *s) {
+void enemy_turn_cannon_init_cannon_bullet(MmxState *s) {
     uint16_t slot = s->x;
     enemy_turn_cannon_init_shot(s, 0x13u);
     mmx_wram_w8(s, slot + 0x0Bu, 0x05u);
@@ -135,7 +135,7 @@ void enemy_turn_cannon_init_shot_13(MmxState *s) {
     enemy_turn_cannon_place(s, slot, (uint16_t)(0xCA5Cu + s->y));
 }
 
-void enemy_turn_cannon_init_shot_27(MmxState *s) {
+void enemy_turn_cannon_init_cannon_angled_bullet(MmxState *s) {
     uint16_t slot = s->x;
     bool flipped = enemy_turn_cannon_upside_down(s);
     enemy_turn_cannon_init_shot(s, 0x27u);

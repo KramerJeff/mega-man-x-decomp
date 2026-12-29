@@ -54,7 +54,7 @@ void weapon_energy_refill_owned(MmxState *s) {
     s->x8 = saved_x8;
 }
 
-void item_01_state_init(MmxState *s) {
+void item_weapon_energy_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0u);
     mmx_dp_w8(s, 0x18u, 0u);
@@ -71,7 +71,7 @@ void item_01_state_init(MmxState *s) {
     object_anim_start(s);
 }
 
-void item_01_collect_init(MmxState *s) {
+void item_weapon_energy_collect_init(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x04u);
         return;
@@ -98,7 +98,7 @@ void item_01_collect_init(MmxState *s) {
     player_freeze(s);
 }
 
-void item_01_collect_refill_step(MmxState *s) {
+void item_weapon_energy_collect_refill_step(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x26u) - 1u);
     mmx_dp_w8(s, 0x26u, t);
     if (t != 0u) {
@@ -126,7 +126,7 @@ void item_01_collect_refill_step(MmxState *s) {
     }
 }
 
-void item_01_collect_unfreeze(MmxState *s) {
+void item_weapon_energy_collect_unfreeze(MmxState *s) {
     mmx_wram_w8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMIES, 0u);
@@ -139,11 +139,11 @@ void item_01_collect_unfreeze(MmxState *s) {
     player_unfreeze(s);
 }
 
-void item_01_state_collect(MmxState *s) {
+void item_weapon_energy_state_collect(MmxState *s) {
     switch (mmx_dp_r8(s, 0x03u)) {
-        case 0u: item_01_collect_init(s); break;
-        case 2u: item_01_collect_refill_step(s); break;
-        case 4u: item_01_collect_unfreeze(s); break;
+        case 0u: item_weapon_energy_collect_init(s); break;
+        case 2u: item_weapon_energy_collect_refill_step(s); break;
+        case 4u: item_weapon_energy_collect_unfreeze(s); break;
         default: break;
     }
 }
@@ -158,7 +158,7 @@ static bool item_check_player_overlap(MmxState *s) {
     return s->c;
 }
 
-void item_01_sub_pop_init(MmxState *s) {
+void item_weapon_energy_sub_pop_init(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0u);
@@ -183,13 +183,13 @@ void item_01_sub_pop_init(MmxState *s) {
     if (item_check_player_overlap(s)) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
-        item_01_state_collect(s);
+        item_weapon_energy_state_collect(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_01_sub_fall(MmxState *s) {
+void item_weapon_energy_sub_fall(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x2Fu, 0u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
@@ -209,13 +209,13 @@ void item_01_sub_fall(MmxState *s) {
     if (item_check_player_overlap(s)) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
-        item_01_state_collect(s);
+        item_weapon_energy_state_collect(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_01_sub_grounded(MmxState *s) {
+void item_weapon_energy_sub_grounded(MmxState *s) {
     item_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
@@ -244,13 +244,13 @@ void item_01_sub_grounded(MmxState *s) {
     if (item_check_player_overlap(s)) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
-        item_01_state_collect(s);
+        item_weapon_energy_state_collect(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_01_state_wait_pickup(MmxState *s) {
+void item_weapon_energy_state_wait_pickup(MmxState *s) {
     object_test_out_of_range(s);
     if (s->c) {
         if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) {
@@ -261,28 +261,28 @@ void item_01_state_wait_pickup(MmxState *s) {
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_01_sub_pop_init(s); break;
-        case 2u: item_01_sub_fall(s); break;
-        case 4u: item_01_sub_grounded(s); break;
-        case 6u: item_01_state_collect(s); break;
+        case 0u: item_weapon_energy_sub_pop_init(s); break;
+        case 2u: item_weapon_energy_sub_fall(s); break;
+        case 4u: item_weapon_energy_sub_grounded(s); break;
+        case 6u: item_weapon_energy_state_collect(s); break;
         default: break;
     }
 }
 
-void item_01_state_delete(MmxState *s) {
+void item_weapon_energy_state_delete(MmxState *s) {
     object_delete_keep_record(s);
 }
 
-void item_type_01(MmxState *s) {
+void item_weapon_energy(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_01_state_init(s); break;
-        case 2u: item_01_state_wait_pickup(s); break;
-        case 4u: item_01_state_delete(s); break;
+        case 0u: item_weapon_energy_state_init(s); break;
+        case 2u: item_weapon_energy_state_wait_pickup(s); break;
+        case 4u: item_weapon_energy_state_delete(s); break;
         default: break;
     }
 }
 
-static void item_04_collect_life(MmxState *s) {
+static void item_extra_life_collect_life(MmxState *s) {
     uint8_t lives = mmx_wram_r8(s, WRAM_LIVES);
     if (lives > 0x09u) {
         mmx_wram_w8(s, WRAM_LIVES, 0x09u);
@@ -294,7 +294,7 @@ static void item_04_collect_life(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x04u);
 }
 
-void item_04_state_init(MmxState *s) {
+void item_extra_life_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0u);
     mmx_dp_w8(s, 0x18u, 0u);
@@ -310,7 +310,7 @@ void item_04_state_init(MmxState *s) {
     object_anim_start(s);
 }
 
-void item_04_sub_pop_init(MmxState *s) {
+void item_extra_life_sub_pop_init(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0u);
@@ -333,13 +333,13 @@ void item_04_sub_pop_init(MmxState *s) {
     }
     item_collide_terrain(s);
     if (item_check_player_overlap(s)) {
-        item_04_collect_life(s);
+        item_extra_life_collect_life(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_04_sub_fall(MmxState *s) {
+void item_extra_life_sub_fall(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x2Fu, 0u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
@@ -357,13 +357,13 @@ void item_04_sub_fall(MmxState *s) {
     }
     item_collide_terrain(s);
     if (item_check_player_overlap(s)) {
-        item_04_collect_life(s);
+        item_extra_life_collect_life(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_04_sub_grounded(MmxState *s) {
+void item_extra_life_sub_grounded(MmxState *s) {
     item_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
@@ -390,13 +390,13 @@ void item_04_sub_grounded(MmxState *s) {
         object_update_visibility(s);
     }
     if (item_check_player_overlap(s)) {
-        item_04_collect_life(s);
+        item_extra_life_collect_life(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_04_state_wait_pickup(MmxState *s) {
+void item_extra_life_state_wait_pickup(MmxState *s) {
     object_test_out_of_range(s);
     if (s->c) {
         if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) {
@@ -407,27 +407,27 @@ void item_04_state_wait_pickup(MmxState *s) {
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_04_sub_pop_init(s); break;
-        case 2u: item_04_sub_fall(s); break;
-        case 4u: item_04_sub_grounded(s); break;
+        case 0u: item_extra_life_sub_pop_init(s); break;
+        case 2u: item_extra_life_sub_fall(s); break;
+        case 4u: item_extra_life_sub_grounded(s); break;
         default: break;
     }
 }
 
-void item_04_state_delete(MmxState *s) {
+void item_extra_life_state_delete(MmxState *s) {
     object_delete_keep_record(s);
 }
 
-void item_type_04(MmxState *s) {
+void item_extra_life(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_04_state_init(s); break;
-        case 2u: item_04_state_wait_pickup(s); break;
-        case 4u: item_04_state_delete(s); break;
+        case 0u: item_extra_life_state_init(s); break;
+        case 2u: item_extra_life_state_wait_pickup(s); break;
+        case 4u: item_extra_life_state_delete(s); break;
         default: break;
     }
 }
 
-void item_02_state_init(MmxState *s) {
+void item_health_energy_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0u);
     mmx_dp_w8(s, 0x18u, 0u);
@@ -444,7 +444,7 @@ void item_02_state_init(MmxState *s) {
     object_anim_start(s);
 }
 
-void item_02_collect_init(MmxState *s) {
+void item_health_energy_collect_init(MmxState *s) {
     uint8_t hp = (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu);
     if (hp == mmx_wram_r8(s, WRAM_MAX_HEALTH)) {
         mmx_wram_w8(s, WRAM_SCRATCH, (uint8_t)(mmx_dp_r8(s, OBJ_PARAM) & 0x7Fu));
@@ -496,7 +496,7 @@ void item_02_collect_init(MmxState *s) {
     player_freeze(s);
 }
 
-void item_02_collect_refill_step(MmxState *s) {
+void item_health_energy_collect_refill_step(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x04u);
         return;
@@ -523,7 +523,7 @@ void item_02_collect_refill_step(MmxState *s) {
     }
 }
 
-void item_02_collect_unfreeze(MmxState *s) {
+void item_health_energy_collect_unfreeze(MmxState *s) {
     mmx_wram_w8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMIES, 0u);
@@ -536,11 +536,11 @@ void item_02_collect_unfreeze(MmxState *s) {
     player_unfreeze(s);
 }
 
-void item_02_state_delete(MmxState *s) {
+void item_health_energy_state_delete(MmxState *s) {
     object_delete_keep_record(s);
 }
 
-void item_02_collect_play_sound(MmxState *s) {
+void item_health_energy_collect_play_sound(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x26u) - 1u);
     mmx_dp_w8(s, 0x26u, t);
     if (t != 0u) {
@@ -548,20 +548,20 @@ void item_02_collect_play_sound(MmxState *s) {
     }
     set_a8(s, 0x0Du);
     apu_queue_sound_long(s);
-    item_02_state_delete(s);
+    item_health_energy_state_delete(s);
 }
 
-void item_02_state_collect_dispatch(MmxState *s) {
+void item_health_energy_state_collect_dispatch(MmxState *s) {
     switch (mmx_dp_r8(s, 0x03u)) {
-        case 0u: item_02_collect_init(s); break;
-        case 2u: item_02_collect_refill_step(s); break;
-        case 4u: item_02_collect_unfreeze(s); break;
-        case 6u: item_02_collect_play_sound(s); break;
+        case 0u: item_health_energy_collect_init(s); break;
+        case 2u: item_health_energy_collect_refill_step(s); break;
+        case 4u: item_health_energy_collect_unfreeze(s); break;
+        case 6u: item_health_energy_collect_play_sound(s); break;
         default: break;
     }
 }
 
-void item_02_sub_pop_init(MmxState *s) {
+void item_health_energy_sub_pop_init(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0u);
@@ -586,11 +586,11 @@ void item_02_sub_pop_init(MmxState *s) {
     if (item_check_player_overlap(s)) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
-        item_02_state_collect_dispatch(s);
+        item_health_energy_state_collect_dispatch(s);
     }
 }
 
-void item_02_sub_fall(MmxState *s) {
+void item_health_energy_sub_fall(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x2Fu, 0u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
@@ -614,11 +614,11 @@ void item_02_sub_fall(MmxState *s) {
     if (item_check_player_overlap(s)) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
-        item_02_state_collect_dispatch(s);
+        item_health_energy_state_collect_dispatch(s);
     }
 }
 
-void item_02_sub_grounded(MmxState *s) {
+void item_health_energy_sub_grounded(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
         uint8_t anim_idx = (uint8_t)((mmx_dp_r8(s, OBJ_PARAM) & 0x7Fu) + 2u);
@@ -653,13 +653,13 @@ void item_02_sub_grounded(MmxState *s) {
     if (item_check_player_overlap(s)) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
-        item_02_state_collect_dispatch(s);
+        item_health_energy_state_collect_dispatch(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_02_state_wait_pickup(MmxState *s) {
+void item_health_energy_state_wait_pickup(MmxState *s) {
     object_test_out_of_range(s);
     if (s->c) {
         if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) {
@@ -670,24 +670,24 @@ void item_02_state_wait_pickup(MmxState *s) {
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_02_sub_pop_init(s); break;
-        case 2u: item_02_sub_fall(s); break;
-        case 4u: item_02_sub_grounded(s); break;
-        case 6u: item_02_state_collect_dispatch(s); break;
+        case 0u: item_health_energy_sub_pop_init(s); break;
+        case 2u: item_health_energy_sub_fall(s); break;
+        case 4u: item_health_energy_sub_grounded(s); break;
+        case 6u: item_health_energy_state_collect_dispatch(s); break;
         default: break;
     }
 }
 
-void item_type_02(MmxState *s) {
+void item_health_energy(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_02_state_init(s); break;
-        case 2u: item_02_state_wait_pickup(s); break;
-        case 4u: item_02_state_delete(s); break;
+        case 0u: item_health_energy_state_init(s); break;
+        case 2u: item_health_energy_state_wait_pickup(s); break;
+        case 4u: item_health_energy_state_delete(s); break;
         default: break;
     }
 }
 
-void item_05_state_init(MmxState *s) {
+void item_sub_tank_state_init(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_UPGRADE_FLAGS) & mmx_dp_r8(s, OBJ_PARAM)) != 0u) {
         object_delete_keep_record(s);
         return;
@@ -710,7 +710,7 @@ void item_05_state_init(MmxState *s) {
     object_anim_start(s);
 }
 
-void item_05_sub_fall_init(MmxState *s) {
+void item_sub_tank_sub_fall_init(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0u);
@@ -740,7 +740,7 @@ void item_05_sub_fall_init(MmxState *s) {
     object_anim_advance(s);
 }
 
-void item_05_sub_fall(MmxState *s) {
+void item_sub_tank_sub_fall(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x2Fu, 0u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
@@ -765,7 +765,7 @@ void item_05_sub_fall(MmxState *s) {
     object_anim_advance(s);
 }
 
-void item_05_sub_grounded(MmxState *s) {
+void item_sub_tank_sub_grounded(MmxState *s) {
     item_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
@@ -799,7 +799,7 @@ void item_05_sub_grounded(MmxState *s) {
     object_anim_advance(s);
 }
 
-void item_05_collected_grant(MmxState *s) {
+void item_sub_tank_collected_grant(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x04u);
         return;
@@ -832,7 +832,7 @@ void item_05_collected_grant(MmxState *s) {
     apu_queue_sound_long(s);
 }
 
-void item_05_collected_wait(MmxState *s) {
+void item_sub_tank_collected_wait(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x27u) - 1u);
     mmx_dp_w8(s, 0x27u, t);
     if (t == 0u) {
@@ -840,7 +840,7 @@ void item_05_collected_wait(MmxState *s) {
     }
 }
 
-void item_05_collected_unfreeze(MmxState *s) {
+void item_sub_tank_collected_unfreeze(MmxState *s) {
     mmx_wram_w8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMIES, 0u);
@@ -852,45 +852,45 @@ void item_05_collected_unfreeze(MmxState *s) {
     player_unfreeze(s);
 }
 
-void item_05_state_collected(MmxState *s) {
+void item_sub_tank_state_collected(MmxState *s) {
     switch (mmx_dp_r8(s, 0x03u)) {
-        case 0u: item_05_collected_grant(s); break;
-        case 2u: item_05_collected_wait(s); break;
-        case 4u: item_05_collected_unfreeze(s); break;
+        case 0u: item_sub_tank_collected_grant(s); break;
+        case 2u: item_sub_tank_collected_wait(s); break;
+        case 4u: item_sub_tank_collected_unfreeze(s); break;
         default: break;
     }
 }
 
-void item_05_state_wait_pickup(MmxState *s) {
+void item_sub_tank_state_wait_pickup(MmxState *s) {
     object_test_out_of_range(s);
     if (s->c) {
         object_delete(s);
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_05_sub_fall_init(s); break;
-        case 2u: item_05_sub_fall(s); break;
-        case 4u: item_05_sub_grounded(s); break;
-        case 6u: item_05_state_collected(s); break;
+        case 0u: item_sub_tank_sub_fall_init(s); break;
+        case 2u: item_sub_tank_sub_fall(s); break;
+        case 4u: item_sub_tank_sub_grounded(s); break;
+        case 6u: item_sub_tank_state_collected(s); break;
         default: break;
     }
 }
 
-void item_05_collected_delete(MmxState *s) {
+void item_sub_tank_collected_delete(MmxState *s) {
     mmx_wram_w8(s, 0x1F3Bu, 0u);
     object_delete_keep_record(s);
 }
 
-void item_type_05(MmxState *s) {
+void item_sub_tank(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_05_state_init(s); break;
-        case 2u: item_05_state_wait_pickup(s); break;
-        case 4u: item_05_collected_delete(s); break;
+        case 0u: item_sub_tank_state_init(s); break;
+        case 2u: item_sub_tank_state_wait_pickup(s); break;
+        case 4u: item_sub_tank_collected_delete(s); break;
         default: break;
     }
 }
 
-void item_0b_state_init(MmxState *s) {
+void item_heart_tank_state_init(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_PARAM) & mmx_wram_r8(s, WRAM_HEART_TANK_FLAGS)) != 0u) {
         object_delete_keep_record(s);
         return;
@@ -912,7 +912,7 @@ void item_0b_state_init(MmxState *s) {
     object_anim_start(s);
 }
 
-void item_0b_collected_init(MmxState *s) {
+void item_heart_tank_collected_init(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x04u);
         return;
@@ -938,7 +938,7 @@ void item_0b_collected_init(MmxState *s) {
     apu_queue_sound_long(s);
 }
 
-void item_0b_collected_wait(MmxState *s) {
+void item_heart_tank_collected_wait(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x27u) - 1u);
     mmx_dp_w8(s, 0x27u, t);
     if (t == 0u) {
@@ -947,7 +947,7 @@ void item_0b_collected_wait(MmxState *s) {
     }
 }
 
-void item_0b_collected_grow_max(MmxState *s) {
+void item_heart_tank_collected_grow_max(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x06u);
     } else {
@@ -978,7 +978,7 @@ void item_0b_collected_grow_max(MmxState *s) {
     }
 }
 
-void item_0b_collected_finish(MmxState *s) {
+void item_heart_tank_collected_finish(MmxState *s) {
     mmx_wram_w8(s, WRAM_OBJ_HOLD_PLAYER_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMY_SHOTS, 0u);
     mmx_wram_w8(s, WRAM_OBJ_HOLD_ENEMIES, 0u);
@@ -993,17 +993,17 @@ void item_0b_collected_finish(MmxState *s) {
     }
 }
 
-void item_0b_state_collected(MmxState *s) {
+void item_heart_tank_state_collected(MmxState *s) {
     switch (mmx_dp_r8(s, 0x03u)) {
-        case 0u: item_0b_collected_init(s); break;
-        case 2u: item_0b_collected_wait(s); break;
-        case 4u: item_0b_collected_grow_max(s); break;
-        case 6u: item_0b_collected_finish(s); break;
+        case 0u: item_heart_tank_collected_init(s); break;
+        case 2u: item_heart_tank_collected_wait(s); break;
+        case 4u: item_heart_tank_collected_grow_max(s); break;
+        case 6u: item_heart_tank_collected_finish(s); break;
         default: break;
     }
 }
 
-void item_0b_sub_fall_init(MmxState *s) {
+void item_heart_tank_sub_fall_init(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 1u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0u);
@@ -1029,11 +1029,11 @@ void item_0b_sub_fall_init(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
         mmx_wram_w8(s, 0x1F3Bu, 0x06u);
-        item_0b_state_collected(s);
+        item_heart_tank_state_collected(s);
     }
 }
 
-void item_0b_sub_fall(MmxState *s) {
+void item_heart_tank_sub_fall(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) != 0u) {
         mmx_dp_w8(s, 0x2Fu, 0u);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x04u);
@@ -1048,13 +1048,13 @@ void item_0b_sub_fall(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
         mmx_wram_w8(s, 0x1F3Bu, 0x06u);
-        item_0b_state_collected(s);
+        item_heart_tank_state_collected(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_0b_sub_grounded(MmxState *s) {
+void item_heart_tank_sub_grounded(MmxState *s) {
     item_collide_terrain(s);
     if ((mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x04u) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
@@ -1066,42 +1066,42 @@ void item_0b_sub_grounded(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         mmx_dp_w8(s, 0x03u, 0u);
         mmx_wram_w8(s, 0x1F3Bu, 0x06u);
-        item_0b_state_collected(s);
+        item_heart_tank_state_collected(s);
         return;
     }
     object_anim_advance(s);
 }
 
-void item_0b_state_wait_pickup(MmxState *s) {
+void item_heart_tank_state_wait_pickup(MmxState *s) {
     object_test_out_of_range(s);
     if (s->c) {
         object_delete(s);
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_0b_sub_fall_init(s); break;
-        case 2u: item_0b_sub_fall(s); break;
-        case 4u: item_0b_sub_grounded(s); break;
-        case 6u: item_0b_state_collected(s); break;
+        case 0u: item_heart_tank_sub_fall_init(s); break;
+        case 2u: item_heart_tank_sub_fall(s); break;
+        case 4u: item_heart_tank_sub_grounded(s); break;
+        case 6u: item_heart_tank_state_collected(s); break;
         default: break;
     }
 }
 
-void item_0b_collected_delete(MmxState *s) {
+void item_heart_tank_collected_delete(MmxState *s) {
     mmx_wram_w8(s, 0x1F3Bu, 0u);
     object_delete_keep_record(s);
 }
 
-void item_type_0b(MmxState *s) {
+void item_heart_tank(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_0b_state_init(s); break;
-        case 2u: item_0b_state_wait_pickup(s); break;
-        case 4u: item_0b_collected_delete(s); break;
+        case 0u: item_heart_tank_state_init(s); break;
+        case 2u: item_heart_tank_state_wait_pickup(s); break;
+        case 4u: item_heart_tank_collected_delete(s); break;
         default: break;
     }
 }
 
-void item_10_state_init(MmxState *s) {
+void item_drop_platform_state_init(MmxState *s) {
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     uint16_t ox = mmx_dp_r16(s, OBJ_X_POS);
     if (px >= ox) {
@@ -1119,7 +1119,7 @@ void item_10_state_init(MmxState *s) {
     mmx_dp_w8(s, 0x2Cu, 0u);
 }
 
-void item_10_state_wait_trigger(MmxState *s) {
+void item_drop_platform_state_wait_trigger(MmxState *s) {
     object_anim_advance(s);
     if ((mmx_dp_r8(s, 0x2Cu) | mmx_wram_r8(s, 0x1F45u)) != 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x04u);
@@ -1132,7 +1132,7 @@ void item_10_state_wait_trigger(MmxState *s) {
     }
 }
 
-void item_10_state_fall(MmxState *s) {
+void item_drop_platform_state_fall(MmxState *s) {
     object_anim_advance(s);
     uint8_t p = mmx_dp_r8(s, OBJ_PARAM);
     if (p != 0u) {
@@ -1142,11 +1142,11 @@ void item_10_state_fall(MmxState *s) {
     object_apply_accel_down(s);
 }
 
-void item_type_10(MmxState *s) {
+void item_drop_platform(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_10_state_init(s); break;
-        case 2u: item_10_state_wait_trigger(s); break;
-        case 4u: item_10_state_fall(s); break;
+        case 0u: item_drop_platform_state_init(s); break;
+        case 2u: item_drop_platform_state_wait_trigger(s); break;
+        case 4u: item_drop_platform_state_fall(s); break;
         default: break;
     }
     if (mmx_dp_r8(s, OBJ_ACTIVE) == 0u) {
@@ -1163,7 +1163,7 @@ void item_type_10(MmxState *s) {
     object_update_visibility(s);
 }
 
-void item_12_fill_bg3_map(MmxState *s) {
+void item_blizzard_machine_fill_bg3_map(MmxState *s) {
     uint16_t flip = (uint16_t)((uint16_t)(mmx_dp_r8(s, OBJ_ATTR) & 0x40u) << 8);
     mmx_dp_w16(s, OBJ_Y_SPEED, flip);
     mmx_wram_w16(s, WRAM_BG3_VSCROLL, 0u);
@@ -1194,7 +1194,7 @@ void item_12_fill_bg3_map(MmxState *s) {
     mmx_wram_w8(s, WRAM_VRAM_QUEUE_SIZE, (uint8_t)(q + 8u));
 }
 
-static void item_12_check_boss_dead(MmxState *s) {
+static void item_blizzard_machine_check_boss_dead(MmxState *s) {
     uint16_t boss = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     if ((mmx_wram_r8(s, (uint16_t)(boss + 0x27u)) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, OBJ_X_SPEED, 0x20u);
@@ -1204,7 +1204,7 @@ static void item_12_check_boss_dead(MmxState *s) {
     }
 }
 
-void item_12_state_init(MmxState *s) {
+void item_blizzard_machine_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
     mmx_dp_w8(s, OBJ_X_SPEED + 1u, 0u);
@@ -1219,7 +1219,7 @@ void item_12_state_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y) + 0x000Cu));
 }
 
-void item_12_state_descend(MmxState *s) {
+void item_blizzard_machine_state_descend(MmxState *s) {
     dp_add16(s, OBJ_Y_POS, 1u);
     uint8_t t = (uint8_t)(mmx_dp_r8(s, OBJ_X_SPEED) - 1u);
     mmx_dp_w8(s, OBJ_X_SPEED, t);
@@ -1228,7 +1228,7 @@ void item_12_state_descend(MmxState *s) {
     }
 }
 
-void item_12_state_idle(MmxState *s) {
+void item_blizzard_machine_state_idle(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_X_SPEED + 1u) != 0u) {
         mmx_dp_w8(s, OBJ_X_SPEED + 1u, 0u);
         mmx_wram_w8(s, 0x1F3Fu, 0x78u);
@@ -1241,30 +1241,30 @@ void item_12_state_idle(MmxState *s) {
         uint8_t dir = (uint8_t)(mmx_wram_r8(s, (uint16_t)(boss + 0x11u)) & 0x40u);
         mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(attr | dir));
         mmx_wram_w8(s, 0x1F40u, dir);
-        item_12_fill_bg3_map(s);
+        item_blizzard_machine_fill_bg3_map(s);
         set_a8(s, 0x73u);
         apu_queue_sound_long(s);
     }
-    item_12_check_boss_dead(s);
+    item_blizzard_machine_check_boss_dead(s);
 }
 
-void item_12_state_flash(MmxState *s) {
+void item_blizzard_machine_state_flash(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_wram_r8(s, 0x1F3Fu) - 1u);
     mmx_wram_w8(s, 0x1F3Fu, t);
     if (t == 0u) {
         mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
         mmx_dp_w8(s, OBJ_STATE, 0x04u);
-        item_12_check_boss_dead(s);
+        item_blizzard_machine_check_boss_dead(s);
         return;
     }
     s->y = (uint16_t)(((t & 0x03u) + 0x30u) << 1);
     vram_dma_list_queue_long(s);
     uint16_t dx = ((mmx_dp_r8(s, OBJ_ATTR) & 0x40u) != 0u) ? 0x0002u : 0xFFFEu;
     mmx_wram_w16(s, WRAM_PLAYER_X_POS, (uint16_t)(dx + mmx_wram_r16(s, WRAM_PLAYER_X_POS)));
-    item_12_check_boss_dead(s);
+    item_blizzard_machine_check_boss_dead(s);
 }
 
-void item_12_state_ascend(MmxState *s) {
+void item_blizzard_machine_state_ascend(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 1u));
     uint8_t t = (uint8_t)(mmx_dp_r8(s, OBJ_X_SPEED) - 1u);
     mmx_dp_w8(s, OBJ_X_SPEED, t);
@@ -1275,13 +1275,13 @@ void item_12_state_ascend(MmxState *s) {
     }
 }
 
-void item_type_12(MmxState *s) {
+void item_blizzard_machine(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_12_state_init(s); break;
-        case 2u: item_12_state_descend(s); break;
-        case 4u: item_12_state_idle(s); break;
-        case 6u: item_12_state_flash(s); break;
-        case 8u: item_12_state_ascend(s); break;
+        case 0u: item_blizzard_machine_state_init(s); break;
+        case 2u: item_blizzard_machine_state_descend(s); break;
+        case 4u: item_blizzard_machine_state_idle(s); break;
+        case 6u: item_blizzard_machine_state_flash(s); break;
+        case 8u: item_blizzard_machine_state_ascend(s); break;
         default: break;
     }
     if (mmx_dp_r8(s, OBJ_ACTIVE) == 0u) {
@@ -1290,7 +1290,7 @@ void item_type_12(MmxState *s) {
     object_update_visibility(s);
 }
 
-void item_type_11(MmxState *s) {
+void item_ceiling_rock(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 1u);
         mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 18u));
@@ -1324,7 +1324,7 @@ void item_type_11(MmxState *s) {
     object_update_visibility(s);
 }
 
-void item_0d_state_cycle(MmxState *s) {
+void item_falling_rock_spawner_state_cycle(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, OBJ_X_SPEED) - 1u);
     mmx_dp_w8(s, OBJ_X_SPEED, t);
     if (t != 0u) {
@@ -1360,7 +1360,7 @@ void item_0d_state_cycle(MmxState *s) {
     s->x8 = true;
 }
 
-void item_0d_state_init(MmxState *s) {
+void item_falling_rock_spawner_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     prng_next(s);
     mmx_dp_w8(s, OBJ_PARAM, (uint8_t)(s->a & 0xF0u));
@@ -1374,10 +1374,10 @@ void item_0d_state_init(MmxState *s) {
             }
         }
     }
-    item_0d_state_cycle(s);
+    item_falling_rock_spawner_state_cycle(s);
 }
 
-void item_type_0d(MmxState *s) {
+void item_falling_rock_spawner(MmxState *s) {
     if (mmx_wram_r8(s, 0x1F3Fu) != 0u) {
         object_delete_keep_record(s);
         return;
@@ -1393,13 +1393,13 @@ void item_type_0d(MmxState *s) {
         return;
     }
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_0d_state_init(s); break;
-        case 2u: item_0d_state_cycle(s); break;
+        case 0u: item_falling_rock_spawner_state_init(s); break;
+        case 2u: item_falling_rock_spawner_state_cycle(s); break;
         default: break;
     }
 }
 
-void item_0e_state_init(MmxState *s) {
+void item_track_platform_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_ANIM, 0x5Bu);
     mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 90u));
     mmx_dp_w8(s, OBJ_ATTR, mmx_wram_r8(s, WRAM_GFX_SET_ATTR + 90u));
@@ -1417,7 +1417,7 @@ void item_0e_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) ? 0x04u : 0x02u);
 }
 
-static void item_0e_finish_move(MmxState *s) {
+static void item_track_platform_finish_move(MmxState *s) {
     object_test_out_of_range(s);
     if (s->c) {
         return;
@@ -1430,7 +1430,7 @@ static void item_0e_finish_move(MmxState *s) {
     object_update_visibility(s);
 }
 
-static void item_0e_rect_step(MmxState *s) {
+static void item_track_platform_rect_step(MmxState *s) {
     uint16_t cnt = (uint16_t)(mmx_dp_r16(s, OBJ_PROBE_X) - 1u);
     mmx_dp_w16(s, OBJ_PROBE_X, cnt);
     if (cnt == 0u) {
@@ -1438,40 +1438,40 @@ static void item_0e_rect_step(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, sub);
         mmx_dp_w16(s, OBJ_PROBE_X, ((sub & 0x02u) != 0u) ? 0x0040u : 0x0200u);
     }
-    item_0e_finish_move(s);
+    item_track_platform_finish_move(s);
 }
 
-void item_0e_rect_up(MmxState *s) {
+void item_track_platform_rect_up(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 1u));
-    item_0e_rect_step(s);
+    item_track_platform_rect_step(s);
 }
 
-void item_0e_rect_right(MmxState *s) {
+void item_track_platform_rect_right(MmxState *s) {
     dp_add16(s, OBJ_X_POS, 1u);
-    item_0e_rect_step(s);
+    item_track_platform_rect_step(s);
 }
 
-void item_0e_rect_down(MmxState *s) {
+void item_track_platform_rect_down(MmxState *s) {
     dp_add16(s, OBJ_Y_POS, 1u);
-    item_0e_rect_step(s);
+    item_track_platform_rect_step(s);
 }
 
-void item_0e_rect_left(MmxState *s) {
+void item_track_platform_rect_left(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - 1u));
-    item_0e_rect_step(s);
+    item_track_platform_rect_step(s);
 }
 
-void item_0e_state_rect_dispatch(MmxState *s) {
+void item_track_platform_state_rect_dispatch(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_0e_rect_up(s); break;
-        case 2u: item_0e_rect_right(s); break;
-        case 4u: item_0e_rect_down(s); break;
-        case 6u: item_0e_rect_left(s); break;
+        case 0u: item_track_platform_rect_up(s); break;
+        case 2u: item_track_platform_rect_right(s); break;
+        case 4u: item_track_platform_rect_down(s); break;
+        case 6u: item_track_platform_rect_left(s); break;
         default: break;
     }
 }
 
-void item_0e_poly_up(MmxState *s) {
+void item_track_platform_poly_up(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 1u));
     uint16_t cnt = (uint16_t)(mmx_dp_r16(s, OBJ_PROBE_X) - 1u);
     mmx_dp_w16(s, OBJ_PROBE_X, cnt);
@@ -1479,10 +1479,10 @@ void item_0e_poly_up(MmxState *s) {
         dp_add16(s, OBJ_SUB_STATE, 2u);
         mmx_dp_w16(s, OBJ_PROBE_X, 0x0080u);
     }
-    item_0e_finish_move(s);
+    item_track_platform_finish_move(s);
 }
 
-void item_0e_poly_up_right(MmxState *s) {
+void item_track_platform_poly_up_right(MmxState *s) {
     dp_add16(s, OBJ_X_POS, 1u);
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 1u));
     uint16_t cnt = (uint16_t)(mmx_dp_r16(s, OBJ_PROBE_X) - 1u);
@@ -1491,10 +1491,10 @@ void item_0e_poly_up_right(MmxState *s) {
         dp_add16(s, OBJ_SUB_STATE, 2u);
         mmx_dp_w16(s, OBJ_PROBE_X, 0x0040u);
     }
-    item_0e_finish_move(s);
+    item_track_platform_finish_move(s);
 }
 
-void item_0e_poly_right(MmxState *s) {
+void item_track_platform_poly_right(MmxState *s) {
     dp_add16(s, OBJ_X_POS, 1u);
     uint16_t cnt = (uint16_t)(mmx_dp_r16(s, OBJ_PROBE_X) - 1u);
     mmx_dp_w16(s, OBJ_PROBE_X, cnt);
@@ -1502,10 +1502,10 @@ void item_0e_poly_right(MmxState *s) {
         dp_add16(s, OBJ_SUB_STATE, 2u);
         mmx_dp_w16(s, OBJ_PROBE_X, 0x00E0u);
     }
-    item_0e_finish_move(s);
+    item_track_platform_finish_move(s);
 }
 
-void item_0e_poly_down(MmxState *s) {
+void item_track_platform_poly_down(MmxState *s) {
     dp_add16(s, OBJ_Y_POS, 1u);
     uint16_t cnt = (uint16_t)(mmx_dp_r16(s, OBJ_PROBE_X) - 1u);
     mmx_dp_w16(s, OBJ_PROBE_X, cnt);
@@ -1513,10 +1513,10 @@ void item_0e_poly_down(MmxState *s) {
         dp_add16(s, OBJ_SUB_STATE, 2u);
         mmx_dp_w16(s, OBJ_PROBE_X, 0x00C0u);
     }
-    item_0e_finish_move(s);
+    item_track_platform_finish_move(s);
 }
 
-void item_0e_poly_left(MmxState *s) {
+void item_track_platform_poly_left(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - 1u));
     uint16_t cnt = (uint16_t)(mmx_dp_r16(s, OBJ_PROBE_X) - 1u);
     mmx_dp_w16(s, OBJ_PROBE_X, cnt);
@@ -1524,30 +1524,30 @@ void item_0e_poly_left(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0u);
         mmx_dp_w16(s, OBJ_PROBE_X, 0x0060u);
     }
-    item_0e_finish_move(s);
+    item_track_platform_finish_move(s);
 }
 
-void item_0e_state_poly_dispatch(MmxState *s) {
+void item_track_platform_state_poly_dispatch(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_0e_poly_up(s); break;
-        case 2u: item_0e_poly_up_right(s); break;
-        case 4u: item_0e_poly_right(s); break;
-        case 6u: item_0e_poly_down(s); break;
-        case 8u: item_0e_poly_left(s); break;
+        case 0u: item_track_platform_poly_up(s); break;
+        case 2u: item_track_platform_poly_up_right(s); break;
+        case 4u: item_track_platform_poly_right(s); break;
+        case 6u: item_track_platform_poly_down(s); break;
+        case 8u: item_track_platform_poly_left(s); break;
         default: break;
     }
 }
 
-void item_type_0e(MmxState *s) {
+void item_track_platform(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_0e_state_init(s); break;
-        case 2u: item_0e_state_rect_dispatch(s); break;
-        case 4u: item_0e_state_poly_dispatch(s); break;
+        case 0u: item_track_platform_state_init(s); break;
+        case 2u: item_track_platform_state_rect_dispatch(s); break;
+        case 4u: item_track_platform_state_poly_dispatch(s); break;
         default: break;
     }
 }
 
-void item_0f_state_init(MmxState *s) {
+void item_flamer_platform_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_ANIM, 0x5Cu);
     mmx_dp_w8(s, OBJ_X_ACCEL, 0u);
     mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 91u));
@@ -1568,7 +1568,7 @@ void item_0f_state_init(MmxState *s) {
     prng_next(s);
 }
 
-void item_0f_state_rise(MmxState *s) {
+void item_flamer_platform_state_rise(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 1u);
         s->a = (uint16_t)(s->a & 0xFF00u);
@@ -1582,7 +1582,7 @@ void item_0f_state_rise(MmxState *s) {
     }
 }
 
-void item_0f_state_lower(MmxState *s) {
+void item_flamer_platform_state_lower(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 1u);
         set_a8(s, 0x02u);
@@ -1596,7 +1596,7 @@ void item_0f_state_lower(MmxState *s) {
     }
 }
 
-void item_0f_state_pause(MmxState *s) {
+void item_flamer_platform_state_pause(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 1u);
         mmx_dp_w8(s, OBJ_GRAVITY, 0x1Eu);
@@ -1611,19 +1611,19 @@ void item_0f_state_pause(MmxState *s) {
     }
 }
 
-void item_0f_state_reset_cycle(MmxState *s) {
+void item_flamer_platform_state_reset_cycle(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
-    item_0f_state_rise(s);
+    item_flamer_platform_state_rise(s);
 }
 
-void item_type_0f(MmxState *s) {
+void item_flamer_platform(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_0f_state_init(s); break;
-        case 2u: item_0f_state_rise(s); break;
+        case 0u: item_flamer_platform_state_init(s); break;
+        case 2u: item_flamer_platform_state_rise(s); break;
         case 4u:
-        case 8u: item_0f_state_pause(s); break;
-        case 6u: item_0f_state_lower(s); break;
-        case 10u: item_0f_state_reset_cycle(s); break;
+        case 8u: item_flamer_platform_state_pause(s); break;
+        case 6u: item_flamer_platform_state_lower(s); break;
+        case 10u: item_flamer_platform_state_reset_cycle(s); break;
         default: break;
     }
     object_anim_advance(s);
@@ -1663,17 +1663,17 @@ void item_type_0f(MmxState *s) {
     object_update_visibility(s);
 }
 
-void item_13_set_x_speed(MmxState *s) {
+void item_side_platform_set_x_speed(MmxState *s) {
     uint16_t idx = (uint16_t)((mmx_dp_r8(s, OBJ_PARAM) & 0x03u) << 1);
     mmx_dp_w16(s, OBJ_X_SPEED, mmx_rom_r16(s, 0x86u, (uint16_t)(0xDB90u + idx)));
 }
 
-void item_13_init(MmxState *s) {
+void item_side_platform_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_ANIM, 0x9Cu);
     mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 147u));
     mmx_dp_w8(s, OBJ_ATTR, mmx_wram_r8(s, WRAM_GFX_SET_ATTR + 147u));
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x06u);
-    item_13_set_x_speed(s);
+    item_side_platform_set_x_speed(s);
     uint16_t idx = (uint16_t)((mmx_dp_r8(s, OBJ_PARAM) & 0x1Cu) >> 1);
     uint16_t bx = mmx_rom_r16(s, 0x86u, (uint16_t)(0xDB66u + idx));
     mmx_dp_w16(s, 0x1Eu, bx);
@@ -1685,7 +1685,7 @@ void item_13_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
 }
 
-void item_13_state_move(MmxState *s) {
+void item_side_platform_state_move(MmxState *s) {
     object_apply_speed_x(s);
     object_anim_advance(s);
     mmx_dp_w16(s, OBJ_HITBOX, 0xDB58u);
@@ -1699,7 +1699,7 @@ void item_13_state_move(MmxState *s) {
             mmx_dp_w8(s, OBJ_STATE, 0x04u);
             mmx_dp_w8(s, 0x26u, 0x40u);
             mmx_dp_w8(s, OBJ_PARAM, (uint8_t)(mmx_dp_r8(s, OBJ_PARAM) & ~0x02u));
-            item_13_set_x_speed(s);
+            item_side_platform_set_x_speed(s);
         }
     } else {
         uint16_t d = (uint16_t)(mmx_dp_r16(s, 0x1Eu) - mmx_dp_r16(s, OBJ_X_POS));
@@ -1707,12 +1707,12 @@ void item_13_state_move(MmxState *s) {
             mmx_dp_w8(s, OBJ_STATE, 0x04u);
             mmx_dp_w8(s, 0x26u, 0x40u);
             dp_set_bits(s, OBJ_PARAM, 0x02u);
-            item_13_set_x_speed(s);
+            item_side_platform_set_x_speed(s);
         }
     }
 }
 
-void item_13_state_pause(MmxState *s) {
+void item_side_platform_state_pause(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x26u) - 1u);
     mmx_dp_w8(s, 0x26u, t);
     if (t == 0u) {
@@ -1725,17 +1725,17 @@ void item_13_state_pause(MmxState *s) {
     object_mark_player_contact(s);
 }
 
-void item_type_13(MmxState *s) {
+void item_side_platform(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_13_init(s); break;
-        case 2u: item_13_state_move(s); break;
-        case 4u: item_13_state_pause(s); break;
+        case 0u: item_side_platform_init(s); break;
+        case 2u: item_side_platform_state_move(s); break;
+        case 4u: item_side_platform_state_pause(s); break;
         default: break;
     }
     object_update_visibility(s);
 }
 
-void item_14_state_init(MmxState *s) {
+void item_square_track_platform_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_ANIM, 0x5Bu);
     mmx_dp_w8(s, 0x18u, mmx_wram_r8(s, WRAM_GFX_SET_VRAM + 90u));
     uint8_t attr = mmx_wram_r8(s, WRAM_GFX_SET_ATTR + 90u);
@@ -1755,7 +1755,7 @@ void item_14_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
 }
 
-static void item_14_finish_move(MmxState *s) {
+static void item_square_track_platform_finish_move(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x26u) - 1u);
     mmx_dp_w8(s, 0x26u, t);
     if (t == 0u) {
@@ -1770,48 +1770,48 @@ static void item_14_finish_move(MmxState *s) {
     object_update_visibility(s);
 }
 
-void item_14_move_up(MmxState *s) {
+void item_square_track_platform_move_up(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 1u));
-    item_14_finish_move(s);
+    item_square_track_platform_finish_move(s);
 }
 
-void item_14_move_horiz_a(MmxState *s) {
+void item_square_track_platform_move_horiz_a(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) {
         mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - 1u));
     } else {
         dp_add16(s, OBJ_X_POS, 1u);
     }
-    item_14_finish_move(s);
+    item_square_track_platform_finish_move(s);
 }
 
-void item_14_move_down(MmxState *s) {
+void item_square_track_platform_move_down(MmxState *s) {
     dp_add16(s, OBJ_Y_POS, 1u);
-    item_14_finish_move(s);
+    item_square_track_platform_finish_move(s);
 }
 
-void item_14_move_horiz_b(MmxState *s) {
+void item_square_track_platform_move_horiz_b(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_PARAM) & 0x80u) != 0u) {
         dp_add16(s, OBJ_X_POS, 1u);
     } else {
         mmx_dp_w16(s, OBJ_X_POS, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) - 1u));
     }
-    item_14_finish_move(s);
+    item_square_track_platform_finish_move(s);
 }
 
-void item_14_state_move_dispatch(MmxState *s) {
+void item_square_track_platform_state_move_dispatch(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0u: item_14_move_up(s); break;
-        case 2u: item_14_move_horiz_a(s); break;
-        case 4u: item_14_move_down(s); break;
-        case 6u: item_14_move_horiz_b(s); break;
+        case 0u: item_square_track_platform_move_up(s); break;
+        case 2u: item_square_track_platform_move_horiz_a(s); break;
+        case 4u: item_square_track_platform_move_down(s); break;
+        case 6u: item_square_track_platform_move_horiz_b(s); break;
         default: break;
     }
 }
 
-void item_type_14(MmxState *s) {
+void item_square_track_platform(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0u: item_14_state_init(s); break;
-        case 2u: item_14_state_move_dispatch(s); break;
+        case 0u: item_square_track_platform_state_init(s); break;
+        case 2u: item_square_track_platform_state_move_dispatch(s); break;
         default: break;
     }
 }

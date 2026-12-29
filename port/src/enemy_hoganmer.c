@@ -141,7 +141,7 @@ void enemy_hoganmer_fire_spawn(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x01u) != 0u) {
         mmx_dp_w8(s, OBJ_STEP, 0x04u);
         mmx_dp_w8(s, 0x36u, 0x00u);
-        enemy_hoganmer_spawn_shot_01(s);
+        enemy_hoganmer_spawn_chain_ball(s);
         if (!s->z) {
             dp_inc8(s, 0x36u);
         }
@@ -234,7 +234,7 @@ void enemy_hoganmer_set_sub_state_6(MmxState *s) {
     enemy_set_sub(s, 0x06u);
 }
 
-void enemy_hoganmer_spawn_shot_01(MmxState *s) {
+void enemy_hoganmer_spawn_chain_ball(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         s->x8 = true;

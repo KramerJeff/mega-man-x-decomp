@@ -33,7 +33,7 @@ void enemy_upgrade_capsule_dec_beam_speed(MmxState *s) {
     mmx_dp_w8(s, 0x36u, 0x01u);
 }
 
-void enemy_upgrade_capsule_spawn_obj_1928_37(MmxState *s) {
+void enemy_upgrade_capsule_spawn_effect_capsule_spark(MmxState *s) {
     uint8_t mode = get_a8(s);
     mmx_wram_w8(s, WRAM_SCRATCH, mode);
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x35u) - 1u);
@@ -160,7 +160,7 @@ void enemy_upgrade_capsule_spawn_ring_sparks(MmxState *s) {
     }
 }
 
-void enemy_upgrade_capsule_spawn_obj_1928_31(MmxState *s) {
+void enemy_upgrade_capsule_spawn_effect_rising_puff(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x03u) != 0u) {
         return;
     }
@@ -240,7 +240,7 @@ void enemy_upgrade_capsule_sub_descend(MmxState *s) {
     }
     if (mmx_wram_r8(s, WRAM_LEVEL_ID) != 0x05u) {
         enemy_upgrade_capsule_spawn_ring_sparks(s);
-        enemy_upgrade_capsule_spawn_obj_1928_31(s);
+        enemy_upgrade_capsule_spawn_effect_rising_puff(s);
     }
     object_probe_tile_long(s);
     if ((s->a & 0xFFu) < 0x34u) {
@@ -386,7 +386,7 @@ void enemy_upgrade_capsule_grant_wait_light(MmxState *s) {
 
 void enemy_upgrade_capsule_grant_beam_in(MmxState *s) {
     s->a = 0x00u;
-    enemy_upgrade_capsule_spawn_obj_1928_37(s);
+    enemy_upgrade_capsule_spawn_effect_capsule_spark(s);
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x33u) - 1u);
     mmx_dp_w8(s, 0x33u, t);
     if (t == 0u) {
@@ -403,7 +403,7 @@ void enemy_upgrade_capsule_grant_beam_in(MmxState *s) {
 
 void enemy_upgrade_capsule_grant_beam_out(MmxState *s) {
     s->a = 0x01u;
-    enemy_upgrade_capsule_spawn_obj_1928_37(s);
+    enemy_upgrade_capsule_spawn_effect_capsule_spark(s);
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x33u) - 1u);
     mmx_dp_w8(s, 0x33u, t);
     if (t == 0u) {

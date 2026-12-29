@@ -113,7 +113,7 @@ void enemy_dr_light_hologram_sub_idle(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
     mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
     mmx_wram_w8(s, WRAM_SCRATCH + 8u, enemy_data_r8(s, (uint16_t)(0xD4E3u + mmx_wram_r8(s, WRAM_LEVEL_ID))));
-    obj_1928_type_2a_spawn_long(s);
+    effect_dialogue_window_spawn_long(s);
 }
 
 void enemy_dr_light_hologram_sub_charge_sfx(MmxState *s) {

@@ -61,7 +61,7 @@ void enemy_dig_labour_state_idle(MmxState *s) {
 
 void enemy_dig_labour_state_windup(MmxState *s) {
     if (dp_dec8(s, 0x35u) == 0u) {
-        enemy_dig_labour_spawn_shot_14(s);
+        enemy_dig_labour_spawn_pickaxe(s);
         mmx_dp_w8(s, 0x35u, 0x12u);
         mmx_dp_w8(s, OBJ_STATE, 0x06u);
         return;
@@ -78,7 +78,7 @@ void enemy_dig_labour_state_recover(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_dig_labour_spawn_shot_14(MmxState *s) {
+void enemy_dig_labour_spawn_pickaxe(MmxState *s) {
     enemy_shot_table_find_free(s);
     uint16_t slot = s->x;
     if (s->z) {

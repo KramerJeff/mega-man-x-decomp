@@ -199,7 +199,7 @@ void enemy_rangda_bangda_eyes_shot_a_fire(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 0x06u);
         mmx_dp_w8(s, 0x38u, 0x3Cu);
         s->a = (uint16_t)(s->a & 0xFF00u);
-        enemy_rangda_bangda_eyes_spawn_shot_26(s);
+        enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(s);
     }
 }
 
@@ -265,9 +265,9 @@ void enemy_rangda_bangda_eyes_shot_b_fire(MmxState *s) {
     mmx_dp_w8(s, 0x34u, mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Bu + x)));
     mmx_dp_w8(s, 0x38u, mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Cu + x)));
     set_a8(s, mmx_rom_r8(s, 0x86u, (uint16_t)(0xD53Du + x)));
-    enemy_rangda_bangda_eyes_spawn_shot_26(s);
+    enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(s);
     set_a8(s, mmx_dp_r8(s, 0x38u));
-    enemy_rangda_bangda_eyes_spawn_shot_26(s);
+    enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(s);
     mmx_dp_w8(s, 0x39u, mmx_dp_r8(s, 0x34u));
     enemy_rangda_bangda_eyes_angle_to_player(s);
     uint8_t idx = (uint8_t)((s->a & 0xFFu) << 2);
@@ -365,11 +365,11 @@ void enemy_rangda_bangda_eyes_hide_reappear(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x06u);
     mmx_dp_w8(s, 0x38u, 0x5Au);
     s->a = (uint16_t)(s->a & 0xFF00u);
-    enemy_rangda_bangda_eyes_spawn_shot_26(s);
+    enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(s);
     set_a8(s, 0x02u);
-    enemy_rangda_bangda_eyes_spawn_shot_26(s);
+    enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(s);
     set_a8(s, 0xFEu);
-    enemy_rangda_bangda_eyes_spawn_shot_26(s);
+    enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(s);
 }
 
 void enemy_rangda_bangda_eyes_hide_wait(MmxState *s) {
@@ -414,7 +414,7 @@ void enemy_rangda_bangda_eyes_place_from_param(MmxState *s) {
     s->a = oy;
 }
 
-void enemy_rangda_bangda_eyes_spawn_shot_26(MmxState *s) {
+void enemy_rangda_bangda_eyes_spawn_rangda_bangda_shot(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     enemy_shot_table_find_free(s);
     if (s->z) {

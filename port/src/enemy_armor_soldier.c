@@ -153,7 +153,7 @@ void enemy_armor_soldier_sub_board_armor(MmxState *s) {
         return;
     }
     if ((af & 0x01u) != 0u) {
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
     }
     object_anim_advance(s);
 }
@@ -258,7 +258,7 @@ void enemy_armor_soldier_sub_jump_init(MmxState *s) {
         apu_queue_sound_at_object_long(s);
         mmx_dp_w8(s, 0x2Fu, 0x08u);
         s->a = 0x0Cu;
-        armor_spawn_obj_1928_2c(s);
+        armor_spawn_effect_armor_spark(s);
         s->a = (uint16_t)((s->dp & 0xFF00u) | 0x03u);
         object_anim_start(s);
     }
@@ -465,7 +465,7 @@ void enemy_armor_soldier_sub_land(MmxState *s) {
         s->a = 0x39u;
         apu_queue_sound_at_object_long(s);
         mmx_dp_w8(s, 0x2Fu, 0x00u);
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
         armor_spawn_effect_pair(s);
         s->a = 0x04u;
         object_anim_start(s);
@@ -518,7 +518,7 @@ void enemy_armor_soldier_state_active(MmxState *s) {
             mmx_dp_w8(s, 0x3Au, f);
             mmx_dp_w8(s, ARMOR_FACING, f);
             s->a = 0x0Du;
-            armor_spawn_obj_1928_2c(s);
+            armor_spawn_effect_armor_spark(s);
             uint8_t w = mmx_wram_r8(s, 0x1F1Du);
             s->a = (w == 0x19u || w == 0x1Au) ? 0x3Cu : 0x09u;
             apu_queue_sound_at_object_long(s);

@@ -99,7 +99,7 @@ void enemy_zero_rescue_intro_setup_text(MmxState *s) {
         id++;
     }
     mmx_wram_w8(s, WRAM_SCRATCH + 8u, id);
-    obj_1928_type_2a_spawn_long(s);
+    effect_dialogue_window_spawn_long(s);
 }
 
 void enemy_zero_rescue_intro_anim_2(MmxState *s) {

@@ -157,7 +157,7 @@ void enemy_tombot_swoop_dive(MmxState *s) {
     }
     uint8_t cur34 = mmx_dp_r8(s, 0x34u);
     if (cur34 != 0x01u && (cur34 & 0x05u) == 0u) {
-        enemy_tombot_spawn_obj_1928_31(s);
+        enemy_tombot_spawn_effect_rising_puff(s);
     }
     uint16_t lim = ((mmx_dp_r8(s, OBJ_PARAM) & 0x01u) != 0u) ? 0x0200u : 0xFE00u;
     mmx_wram_w16(s, WRAM_SCRATCH, lim);
@@ -188,7 +188,7 @@ void enemy_tombot_swoop_pull_up(MmxState *s) {
     mmx_dp_w8(s, OBJ_SPRITE_LIST, 0x00u);
     dp_set_bits(s, OBJ_ATTR, 0x10u);
     mmx_dp_w8(s, 0x39u, 0x01u);
-    enemy_tombot_spawn_obj_1928_30(s);
+    enemy_tombot_spawn_effect_small_enemy_piece(s);
     enemy_tombot_aim_at_player(s);
     enemy_tombot_set_speed_from_angle(s);
     enemy_tombot_set_timer(s);
@@ -262,7 +262,7 @@ void enemy_tombot_aim_at_player(MmxState *s) {
     }
 }
 
-void enemy_tombot_spawn_obj_1928_30(MmxState *s) {
+void enemy_tombot_spawn_effect_small_enemy_piece(MmxState *s) {
     for (;;) {
         obj_list_1928_find_free(s);
         if (!s->z) {
@@ -306,7 +306,7 @@ void enemy_tombot_spawn_obj_1928_30(MmxState *s) {
     mmx_dp_w8(s, 0x39u, 0x00u);
 }
 
-void enemy_tombot_spawn_obj_1928_31(MmxState *s) {
+void enemy_tombot_spawn_effect_rising_puff(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

@@ -212,7 +212,7 @@ void enemy_amenhopper_state_wait_jump(MmxState *s) {
         return;
     }
     if (t == 0x28u) {
-        enemy_amenhopper_maybe_fire_shot_0c(s);
+        enemy_amenhopper_maybe_fire_amenhopper_bomb(s);
     }
 }
 
@@ -277,11 +277,11 @@ void enemy_amenhopper_tick_shot_timer(MmxState *s) {
     mmx_dp_w8(s, 0x35u, t);
     if (t == 0u) {
         mmx_dp_w8(s, 0x35u, 0x3Cu);
-        enemy_amenhopper_maybe_fire_shot_0c(s);
+        enemy_amenhopper_maybe_fire_amenhopper_bomb(s);
     }
 }
 
-void enemy_amenhopper_maybe_fire_shot_0c(MmxState *s) {
+void enemy_amenhopper_maybe_fire_amenhopper_bomb(MmxState *s) {
     prng_next(s);
     if ((s->a & 0x1Fu) < 0x0Bu) {
         enemy_shot_table_find_free(s);

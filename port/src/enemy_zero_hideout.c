@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-static void enemy_zero_hideout_spawn_obj_1928_42(MmxState *s) {
+static void enemy_zero_hideout_spawn_effect_zero_scene_prop(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -76,7 +76,7 @@ void enemy_zero_hideout_dialog_init(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
     mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
     mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x15u);
-    obj_1928_type_2a_spawn_long(s);
+    effect_dialogue_window_spawn_long(s);
     s->a = 0x08u;
     enemy_spawn_enemy_dialogue_portrait_long(s);
 }
@@ -298,7 +298,7 @@ void enemy_zero_hideout_sac_grab(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
         mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x14u);
-        obj_1928_type_2a_spawn_long(s);
+        effect_dialogue_window_spawn_long(s);
         s->a = 0x05u;
         enemy_spawn_enemy_dialogue_portrait_long(s);
     }
@@ -540,7 +540,7 @@ void enemy_zero_hideout_aftermath_dialog(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
         uint8_t msg = ((mmx_wram_r8(s, WRAM_UPGRADE_FLAGS) & 0x02u) != 0u) ? 0x1Cu : 0x1Du;
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, msg);
-        obj_1928_type_2a_spawn_long(s);
+        effect_dialogue_window_spawn_long(s);
         s->a = 0x06u;
         enemy_spawn_enemy_dialogue_portrait_long(s);
     }
@@ -573,7 +573,7 @@ void enemy_zero_hideout_aftermath_fade_music(MmxState *s) {
         s->a = 0xF6u;
         apu_queue_command_long(s);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
-        enemy_zero_hideout_spawn_obj_1928_42(s);
+        enemy_zero_hideout_spawn_effect_zero_scene_prop(s);
         return;
     }
     if ((mmx_wram_r8(s, 0x1F2Cu) & 0x80u) == 0u) {

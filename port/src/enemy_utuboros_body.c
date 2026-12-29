@@ -62,7 +62,7 @@ void enemy_utuboros_body_state_die_dispatch(MmxState *s) {
         prng_next(s);
         uint8_t idx = (uint8_t)(s->a & 0x03u);
         mmx_dp_w8(s, 0x37u, mmx_rom_r8(s, 0x86u, (uint16_t)(0xCD05u + idx)));
-        object_spawn_obj_1928_0c_below(s);
+        object_spawn_effect_splash_below(s);
     }
 }
 

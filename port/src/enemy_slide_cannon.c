@@ -114,7 +114,7 @@ void enemy_slide_cannon_state_flash(MmxState *s) {
     if (turn && !enemy_slide_cannon_is_platform(s)) {
         mmx_dp_w8(s, OBJ_STATE, 0x08u);
         enemy_anim_start(s, 0x02u);
-        enemy_slide_cannon_spawn_shot_13(s);
+        enemy_slide_cannon_spawn_cannon_bullet(s);
     } else {
         mmx_dp_w8(s, 0x33u, turn ? 0x52u : 0x1Eu);
         enemy_anim_start(s, mmx_dp_r8(s, 0x39u));
@@ -139,7 +139,7 @@ void enemy_slide_cannon_push_player(MmxState *s) {
     }
 }
 
-void enemy_slide_cannon_spawn_shot_13(MmxState *s) {
+void enemy_slide_cannon_spawn_cannon_bullet(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;

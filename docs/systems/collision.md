@@ -19,7 +19,7 @@ Two kinds of collision run on objects: terrain tests against the layer 1 block m
 | --- | --- | --- |
 | `object_probe_tile_long` / `object_probe_tile` | $04:90A0 / $04:90A4 | Entered with D = the slot. Copies D to X, sets D = 0 and falls into `terrain_probe_tile`. Callers set the probe offset in +$29/+$2A first. |
 | `terrain_probe_tile` | $04:90B3 | With D = 0 and X = the slot, adds the signed probe offsets +$29 (`OBJ_PROBE_X`) and +$2A (`OBJ_PROBE_Y`) to the position in scratch $00/$02, finds the block with `block_map_offset_at`, and returns the tile byte of that block from the collision table at [`wram_stage_collision_ptr`]. |
-| `block_map_write_long` / `block_map_write` | $04:9111 / $04:9115 | Writes the word in scratch $08 into `wram_layer1_block_map` at the point in $00/$02. Used by enemy shot 9 (`enemy_shot_09_redraw_block`) to change a block. |
+| `block_map_write_long` / `block_map_write` | $04:9111 / $04:9115 | Writes the word in scratch $08 into `wram_layer1_block_map` at the point in $00/$02. Used by enemy shot 9 (`enemy_shot_crusher_claw_redraw_block`) to change a block. |
 | `block_map_inc_long` / `block_map_inc` | $04:9129 / $04:912D | Increments the layer 1 block number in `wram_layer1_block_map` at `wram_scratch`/`wram_scratch+2`. Called by `player_break_ceiling_block` and `player_break_wall_block`. |
 | `block_map_offset_at_long` / `block_map_offset_at` | $04:9156 / $04:916A | Turns the point in scratch $00/$02 into an offset into `wram_layer1_block_map`. |
 | `block_map_layer2_offset_at` | $04:915E | Same as `block_map_offset_at`, reading the layer 2 screen map at `$7E:EC00`. Called by `tile_patch_apply_at`. |

@@ -1,6 +1,6 @@
 #include "mmx_enemy.h"
 
-void obj_1928_type_35(MmxState *s) {
+void effect_fire_plume_ember(MmxState *s) {
     uint8_t kind = mmx_dp_r8(s, OBJ_PARAM);
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);

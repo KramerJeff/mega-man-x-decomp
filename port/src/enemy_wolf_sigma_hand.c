@@ -187,7 +187,7 @@ void enemy_wolf_sigma_hand_sweep_fire(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
         enemy_anim_start(s, 0x0Au);
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x0Cu);
-        enemy_wolf_sigma_hand_spawn_shot_30(s);
+        enemy_wolf_sigma_hand_spawn_wolf_sigma_lightning(s);
     }
     enemy_wolf_sigma_hand_common_update(s);
 }
@@ -237,7 +237,7 @@ void enemy_wolf_sigma_hand_fire_shoot(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         enemy_anim_start(s, 0x0Au);
-        enemy_wolf_sigma_hand_spawn_shot_30(s);
+        enemy_wolf_sigma_hand_spawn_wolf_sigma_lightning(s);
     }
     enemy_wolf_sigma_hand_common_update(s);
 }
@@ -319,7 +319,7 @@ void enemy_wolf_sigma_hand_circle_point(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH + 6u, (uint16_t)((uint16_t)dy + 0x0070u));
 }
 
-void enemy_wolf_sigma_hand_spawn_shot_30(MmxState *s) {
+void enemy_wolf_sigma_hand_spawn_wolf_sigma_lightning(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

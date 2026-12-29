@@ -83,11 +83,11 @@ void enemy_snow_shooter_state_fire(MmxState *s) {
     }
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, 0x33u, 0x5Au);
-    enemy_snow_shooter_spawn_shot_23(s);
+    enemy_snow_shooter_spawn_snow_shooter_shot(s);
     enemy_anim_start(s, 0x01u);
 }
 
-void enemy_snow_shooter_spawn_shot_23(MmxState *s) {
+void enemy_snow_shooter_spawn_snow_shooter_shot(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;

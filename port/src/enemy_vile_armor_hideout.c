@@ -44,7 +44,7 @@ void enemy_vile_armor_hideout_pick_attack_or_grab(MmxState *s) {
     enemy_vile_armor_hideout_pick_sub_common(s, 0x04u);
 }
 
-void enemy_vile_armor_hideout_spawn_shot_16(MmxState *s) {
+void enemy_vile_armor_hideout_spawn_vile_stun_shot(MmxState *s) {
     enemy_shot_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -109,7 +109,7 @@ void enemy_vile_armor_hideout_sub_wait_camera(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
         mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x11u);
-        obj_1928_type_2a_spawn_long(s);
+        effect_dialogue_window_spawn_long(s);
         mmx_wram_w8(s, WRAM_PLAYER_FACING, 0x40u);
         enemy_vile_armor_hideout_spawn_enemy_dialogue_portrait(s);
         s->a = 0x02u;
@@ -271,7 +271,7 @@ void enemy_vile_armor_hideout_sub_jump(MmxState *s) {
         s->a = 0x38u;
         apu_queue_sound_at_object_long(s);
         s->a = 0x0Cu;
-        armor_spawn_obj_1928_2c(s);
+        armor_spawn_effect_armor_spark(s);
         s->a = (uint16_t)((s->dp & 0xFF00u) | 0x03u);
         object_anim_start(s);
     }
@@ -465,7 +465,7 @@ void enemy_vile_armor_hideout_sub_land(MmxState *s) {
         camera_shake_y_start_at(s);
         s->a = 0x39u;
         apu_queue_sound_at_object_long(s);
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
         armor_spawn_effect_pair(s);
         s->a = 0x04u;
         object_anim_start(s);
@@ -504,7 +504,7 @@ void enemy_vile_armor_hideout_stun_shot_fall(MmxState *s) {
 
 void enemy_vile_armor_hideout_stun_shot_fire(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-        enemy_vile_armor_hideout_spawn_shot_16(s);
+        enemy_vile_armor_hideout_spawn_vile_stun_shot(s);
         s->a = 0x00u;
         object_set_sub_state(s);
         return;

@@ -228,7 +228,7 @@ void bospider_sub_aim_attack(MmxState *s) {
         uint8_t column = bospider_next_column(s);
         mmx_dp_w8(s, WINDOW_COLUMN, column);
         mmx_dp_w8(s, LAST_COLUMN, column);
-        bospider_spawn_obj_1928_3c(s);
+        bospider_spawn_effect_bospider_door(s);
     }
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x0Eu);
     mmx_dp_w8(s, TIMER, 0x3Cu);
@@ -517,7 +517,7 @@ void bospider_follow_rail(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_SPEED, bospider_speed_down(s));
 }
 
-void bospider_spawn_obj_1928_3c(MmxState *s) {
+void bospider_spawn_effect_bospider_door(MmxState *s) {
     obj_list_1928_find_free(s);
     if (!s->z) {
         return;

@@ -106,7 +106,7 @@ void enemy_fire_plume_state_wait(MmxState *s) {
         enemy_fire_plume_spawn_effect(s);
         break;
     case 0x13u:
-        enemy_fire_plume_spawn_obj_1928_36(s);
+        enemy_fire_plume_spawn_effect_fire_plume_base(s);
         break;
     default:
         break;
@@ -178,7 +178,7 @@ void enemy_fire_plume_spawn_debris(MmxState *s) {
     }
 }
 
-void enemy_fire_plume_spawn_obj_1928_36(MmxState *s) {
+void enemy_fire_plume_spawn_effect_fire_plume_base(MmxState *s) {
     obj_list_1928_find_free(s);
     if (!s->z) {
         return;

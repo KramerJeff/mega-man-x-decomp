@@ -1,6 +1,6 @@
 #include "mmx_enemy.h"
 
-void enemy_shot_type_10(MmxState *s) {
+void enemy_shot_metall_bullet(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w8(s, 0x28u, 0x01u);
@@ -32,7 +32,7 @@ void enemy_shot_type_10(MmxState *s) {
     }
 }
 
-void enemy_shot_13_state_init(MmxState *s) {
+void enemy_shot_cannon_bullet_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, 0x27u, 0x02u);
     mmx_dp_w8(s, 0x28u, 0x01u);
@@ -43,7 +43,7 @@ void enemy_shot_13_state_init(MmxState *s) {
     enemy_anim_start(s, mmx_dp_r8(s, OBJ_PARAM));
 }
 
-void enemy_shot_13_state_active(MmxState *s) {
+void enemy_shot_cannon_bullet_state_active(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x39u) - 1u);
     mmx_dp_w8(s, 0x39u, t);
     if (t == 0u) {
@@ -72,15 +72,15 @@ void enemy_shot_13_state_active(MmxState *s) {
     }
 }
 
-void enemy_shot_type_13(MmxState *s) {
+void enemy_shot_cannon_bullet(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_13_state_init(s); break;
-        case 0x02u: enemy_shot_13_state_active(s); break;
+        case 0x00u: enemy_shot_cannon_bullet_state_init(s); break;
+        case 0x02u: enemy_shot_cannon_bullet_state_active(s); break;
         default: break;
     }
 }
 
-void enemy_shot_14_state_init(MmxState *s) {
+void enemy_shot_pickaxe_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, 0x27u, 0x02u);
     mmx_dp_w8(s, 0x28u, 0x01u);
@@ -95,7 +95,7 @@ void enemy_shot_14_state_init(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_14_state_fall(MmxState *s) {
+void enemy_shot_pickaxe_state_fall(MmxState *s) {
     uint16_t parent = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     if ((mmx_wram_r8(s, (uint32_t)(parent + 0x27u)) & 0x7Fu) == 0u) {
         mmx_dp_w8(s, 0x37u, 0x01u);
@@ -120,15 +120,15 @@ void enemy_shot_14_state_fall(MmxState *s) {
     }
 }
 
-void enemy_shot_type_14(MmxState *s) {
+void enemy_shot_pickaxe(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_14_state_init(s); break;
-        case 0x02u: enemy_shot_14_state_fall(s); break;
+        case 0x00u: enemy_shot_pickaxe_state_init(s); break;
+        case 0x02u: enemy_shot_pickaxe_state_fall(s); break;
         default: break;
     }
 }
 
-void enemy_shot_17_spawn_debris(MmxState *s) {
+void enemy_shot_crag_man_rock_spawn_debris(MmxState *s) {
     prng_next(s);
     mmx_dp_w16(s, 0x39u, (uint16_t)((s->a & 0x03FFu) + 0x0100u));
     prng_next(s);
@@ -156,7 +156,7 @@ void enemy_shot_17_spawn_debris(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)(slot + OBJ_SPAWN_FLAG_ADDR), 0x0000u);
 }
 
-void enemy_shot_17_state_init(MmxState *s) {
+void enemy_shot_crag_man_rock_state_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_HITBOX, 0xC2D5u);
     s->a = 0xC20Cu;
     object_anim_start(s);
@@ -194,7 +194,7 @@ void enemy_shot_17_state_init(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_17_state_arc(MmxState *s) {
+void enemy_shot_crag_man_rock_state_arc(MmxState *s) {
     object_apply_accel_down(s);
     enemy_contact_damage(s);
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0u) {
@@ -222,7 +222,7 @@ void enemy_shot_17_state_arc(MmxState *s) {
     object_delete_clear_2c(s);
 }
 
-void enemy_shot_17_state_fly(MmxState *s) {
+void enemy_shot_crag_man_rock_state_fly(MmxState *s) {
     object_apply_speed(s);
     enemy_contact_damage(s);
     bool hit = !s->z;
@@ -241,35 +241,35 @@ void enemy_shot_17_state_fly(MmxState *s) {
     mmx_dp_w8(s, 0x37u, 0x18u);
     mmx_dp_w8(s, 0x3Cu, 0x03u);
     mmx_dp_w8(s, 0x3Bu, 0x00u);
-    enemy_shot_17_spawn_debris(s);
+    enemy_shot_crag_man_rock_spawn_debris(s);
     mmx_dp_w8(s, 0x38u, 0x40u);
     mmx_dp_w8(s, 0x37u, 0x19u);
     mmx_dp_w8(s, 0x3Cu, 0x03u);
     mmx_dp_w8(s, 0x3Bu, 0x00u);
-    enemy_shot_17_spawn_debris(s);
+    enemy_shot_crag_man_rock_spawn_debris(s);
     mmx_dp_w8(s, 0x38u, 0x00u);
     mmx_dp_w8(s, 0x37u, 0x19u);
     mmx_dp_w8(s, 0x3Bu, 0x00u);
     mmx_dp_w8(s, 0x3Cu, 0x00u);
-    enemy_shot_17_spawn_debris(s);
+    enemy_shot_crag_man_rock_spawn_debris(s);
     mmx_dp_w8(s, 0x38u, 0x40u);
     mmx_dp_w8(s, 0x37u, 0x1Au);
     mmx_dp_w8(s, 0x3Bu, 0x00u);
     mmx_dp_w8(s, 0x3Cu, 0x00u);
-    enemy_shot_17_spawn_debris(s);
+    enemy_shot_crag_man_rock_spawn_debris(s);
     object_delete_clear_2c(s);
 }
 
-void enemy_shot_type_17(MmxState *s) {
+void enemy_shot_crag_man_rock(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_17_state_init(s); break;
-        case 0x02u: enemy_shot_17_state_arc(s); break;
-        case 0x04u: enemy_shot_17_state_fly(s); break;
+        case 0x00u: enemy_shot_crag_man_rock_state_init(s); break;
+        case 0x02u: enemy_shot_crag_man_rock_state_arc(s); break;
+        case 0x04u: enemy_shot_crag_man_rock_state_fly(s); break;
         default: break;
     }
 }
 
-static void enemy_shot_19_check_wall(MmxState *s) {
+static void enemy_shot_thunder_slimer_slime_check_wall(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_TERRAIN_FLAGS) & 0x03u) {
         mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) ^ 0x40u));
         uint16_t vx = mmx_dp_r16(s, OBJ_X_SPEED);
@@ -279,19 +279,19 @@ static void enemy_shot_19_check_wall(MmxState *s) {
     }
 }
 
-static void enemy_shot_19_sync_player(MmxState *s) {
+static void enemy_shot_thunder_slimer_slime_sync_player(MmxState *s) {
     mmx_wram_w16(s, WRAM_PLAYER_Y_POS, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFF8u));
     mmx_wram_w16(s, WRAM_PLAYER_X_POS, mmx_dp_r16(s, OBJ_X_POS));
 }
 
-void enemy_shot_19_cap_fall_speed(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_cap_fall_speed(MmxState *s) {
     int16_t vy = (int16_t)mmx_dp_r16(s, OBJ_Y_SPEED);
     if (vy < (int16_t)0xFD00) {
         mmx_dp_w16(s, OBJ_Y_SPEED, 0xFD00u);
     }
 }
 
-void enemy_shot_19_sub_rise(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_rise(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         dp_inc8(s, 0x2Fu);
@@ -304,10 +304,10 @@ void enemy_shot_19_sub_rise(MmxState *s) {
     }
     object_apply_accel_down_left(s);
     object_anim_advance(s);
-    enemy_shot_19_check_wall(s);
+    enemy_shot_thunder_slimer_slime_check_wall(s);
 }
 
-void enemy_shot_19_sub_fall(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_fall(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         dp_inc8(s, 0x2Fu);
@@ -320,12 +320,12 @@ void enemy_shot_19_sub_fall(MmxState *s) {
         return;
     }
     object_apply_accel_down_left(s);
-    enemy_shot_19_cap_fall_speed(s);
+    enemy_shot_thunder_slimer_slime_cap_fall_speed(s);
     object_anim_advance(s);
-    enemy_shot_19_check_wall(s);
+    enemy_shot_thunder_slimer_slime_check_wall(s);
 }
 
-void enemy_shot_19_sub_bounce_anim(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_bounce_anim(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         enemy_anim_start(s, 0x03u);
@@ -339,7 +339,7 @@ void enemy_shot_19_sub_bounce_anim(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_shot_19_sub_land_bounce(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_land_bounce(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         dp_inc8(s, 0x10u);
@@ -359,7 +359,7 @@ void enemy_shot_19_sub_land_bounce(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_shot_19_sub_expand(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_expand(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         enemy_anim_start(s, 0x05u);
@@ -372,7 +372,7 @@ void enemy_shot_19_sub_expand(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_shot_19_sub_linger(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_linger(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         mmx_dp_w8(s, 0x10u, 0x5Au);
@@ -391,7 +391,7 @@ void enemy_shot_19_sub_linger(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_shot_19_sub_trap_player(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_trap_player(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         mmx_dp_w16(s, OBJ_HITBOX, 0xC307u);
@@ -425,10 +425,10 @@ void enemy_shot_19_sub_trap_player(MmxState *s) {
         }
     }
     object_anim_advance(s);
-    enemy_shot_19_sync_player(s);
+    enemy_shot_thunder_slimer_slime_sync_player(s);
 }
 
-void enemy_shot_19_sub_hold_player(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_hold_player(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
@@ -438,7 +438,7 @@ void enemy_shot_19_sub_hold_player(MmxState *s) {
         mmx_dp_w16(s, OBJ_Y_POS, py);
         s->a = (uint16_t)((py & 0xFF00u) | 0x08u);
         object_anim_start(s);
-        enemy_shot_19_sync_player(s);
+        enemy_shot_thunder_slimer_slime_sync_player(s);
         return;
     }
     mmx_wram_w8(s, WRAM_PLAYER_CONTACT_FLAGS, (uint8_t)(mmx_wram_r8(s, WRAM_PLAYER_CONTACT_FLAGS) | 0x08u));
@@ -449,11 +449,11 @@ void enemy_shot_19_sub_hold_player(MmxState *s) {
         return;
     }
     object_apply_accel_down_left(s);
-    enemy_shot_19_cap_fall_speed(s);
-    enemy_shot_19_sync_player(s);
+    enemy_shot_thunder_slimer_slime_cap_fall_speed(s);
+    enemy_shot_thunder_slimer_slime_sync_player(s);
 }
 
-void enemy_shot_19_sub_fade(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_sub_fade(MmxState *s) {
     if (mmx_dp_r8(s, 0x03u) == 0u) {
         mmx_dp_w8(s, 0x03u, 0x01u);
         enemy_anim_start(s, 0x09u);
@@ -464,7 +464,7 @@ void enemy_shot_19_sub_fade(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_shot_19_state_active(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_state_active(MmxState *s) {
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_wram_r8(s, WRAM_GFX_SET_ATTR + 92u) | 0x30u));
     object_test_out_of_range(s);
     if (s->c) {
@@ -472,15 +472,15 @@ void enemy_shot_19_state_active(MmxState *s) {
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0x00u: enemy_shot_19_sub_rise(s); break;
-        case 0x02u: enemy_shot_19_sub_fall(s); break;
-        case 0x04u: enemy_shot_19_sub_bounce_anim(s); break;
-        case 0x06u: enemy_shot_19_sub_land_bounce(s); break;
-        case 0x08u: enemy_shot_19_sub_expand(s); break;
-        case 0x0Au: enemy_shot_19_sub_linger(s); break;
-        case 0x0Cu: enemy_shot_19_sub_trap_player(s); break;
-        case 0x0Eu: enemy_shot_19_sub_hold_player(s); break;
-        case 0x10u: enemy_shot_19_sub_fade(s); break;
+        case 0x00u: enemy_shot_thunder_slimer_slime_sub_rise(s); break;
+        case 0x02u: enemy_shot_thunder_slimer_slime_sub_fall(s); break;
+        case 0x04u: enemy_shot_thunder_slimer_slime_sub_bounce_anim(s); break;
+        case 0x06u: enemy_shot_thunder_slimer_slime_sub_land_bounce(s); break;
+        case 0x08u: enemy_shot_thunder_slimer_slime_sub_expand(s); break;
+        case 0x0Au: enemy_shot_thunder_slimer_slime_sub_linger(s); break;
+        case 0x0Cu: enemy_shot_thunder_slimer_slime_sub_trap_player(s); break;
+        case 0x0Eu: enemy_shot_thunder_slimer_slime_sub_hold_player(s); break;
+        case 0x10u: enemy_shot_thunder_slimer_slime_sub_fade(s); break;
         default: break;
     }
     if ((mmx_dp_r8(s, 0x34u) & 0x40u) == 0u) {
@@ -510,7 +510,7 @@ void enemy_shot_19_state_active(MmxState *s) {
     object_collide_terrain(s);
 }
 
-void enemy_shot_19_state_init(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_PROBE_X, 0x00u);
     mmx_dp_w8(s, OBJ_PROBE_Y, 0x00u);
     object_probe_tile_long(s);
@@ -537,25 +537,25 @@ void enemy_shot_19_state_init(MmxState *s) {
     s->a = 0x0040u;
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | ((mmx_dp_r8(s, OBJ_X_SPEED) & 0x40u) ^ 0x40u)));
     mmx_dp_w8(s, OBJ_ANIM, 0x65u);
-    enemy_shot_19_state_active(s);
+    enemy_shot_thunder_slimer_slime_state_active(s);
 }
 
-void enemy_shot_19_state_delete(MmxState *s) {
+void enemy_shot_thunder_slimer_slime_state_delete(MmxState *s) {
     uint16_t parent = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     mmx_wram_w8(s, (uint32_t)(parent + 0x37u), (uint8_t)(mmx_wram_r8(s, (uint32_t)(parent + 0x37u)) - 1u));
     object_delete_clear_2c(s);
 }
 
-void enemy_shot_type_19(MmxState *s) {
+void enemy_shot_thunder_slimer_slime(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_19_state_init(s); break;
-        case 0x02u: enemy_shot_19_state_active(s); break;
-        case 0x04u: enemy_shot_19_state_delete(s); break;
+        case 0x00u: enemy_shot_thunder_slimer_slime_state_init(s); break;
+        case 0x02u: enemy_shot_thunder_slimer_slime_state_active(s); break;
+        case 0x04u: enemy_shot_thunder_slimer_slime_state_delete(s); break;
         default: break;
     }
 }
 
-void enemy_shot_1b_state_init(MmxState *s) {
+void enemy_shot_kuwanger_boomerang_state_init(MmxState *s) {
     mmx_dp_w8(s, 0x28u, 0x00u);
     object_angle_to_player(s);
     uint8_t ang = get_a8(s);
@@ -577,7 +577,7 @@ void enemy_shot_1b_state_init(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_1b_state_fly_out(MmxState *s) {
+void enemy_shot_kuwanger_boomerang_state_fly_out(MmxState *s) {
     object_apply_speed(s);
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x38u) - 1u);
     mmx_dp_w8(s, 0x38u, t);
@@ -589,7 +589,7 @@ void enemy_shot_1b_state_fly_out(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_1b_state_return(MmxState *s) {
+void enemy_shot_kuwanger_boomerang_state_return(MmxState *s) {
     uint16_t parent = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, mmx_wram_r16(s, (uint32_t)(parent + OBJ_X_POS)));
     mmx_wram_w16(s, WRAM_SCRATCH + 6u, (uint16_t)(mmx_wram_r16(s, (uint32_t)(parent + OBJ_Y_POS)) - 0x0010u));
@@ -629,7 +629,7 @@ void enemy_shot_1b_state_return(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_type_1b(MmxState *s) {
+void enemy_shot_kuwanger_boomerang(MmxState *s) {
     uint16_t parent = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     if ((mmx_wram_r8(s, (uint32_t)(parent + 0x27u)) & 0x7Fu) == 0u) {
         object_delete_clear_2c(s);
@@ -639,14 +639,14 @@ void enemy_shot_type_1b(MmxState *s) {
         enemy_sound(s, 0x51u);
     }
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_1b_state_init(s); break;
-        case 0x02u: enemy_shot_1b_state_fly_out(s); break;
-        case 0x04u: enemy_shot_1b_state_return(s); break;
+        case 0x00u: enemy_shot_kuwanger_boomerang_state_init(s); break;
+        case 0x02u: enemy_shot_kuwanger_boomerang_state_fly_out(s); break;
+        case 0x04u: enemy_shot_kuwanger_boomerang_state_return(s); break;
         default: break;
     }
 }
 
-void enemy_shot_1c_state_init(MmxState *s) {
+void enemy_shot_sensor_turret_state_init(MmxState *s) {
     dp_inc8(s, 0x28u);
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, 0x27u, 0x02u);
@@ -669,7 +669,7 @@ void enemy_shot_1c_state_init(MmxState *s) {
     }
 }
 
-void enemy_shot_1c_state_expand(MmxState *s) {
+void enemy_shot_sensor_turret_state_expand(MmxState *s) {
     enemy_contact_damage(s);
     object_probe_tile_long(s);
     if ((s->a & 0xFFu) != 0u) {
@@ -695,7 +695,7 @@ void enemy_shot_1c_state_expand(MmxState *s) {
     }
 }
 
-void enemy_shot_1c_state_fade(MmxState *s) {
+void enemy_shot_sensor_turret_state_fade(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
         object_delete_clear_2c(s);
         return;
@@ -704,16 +704,16 @@ void enemy_shot_1c_state_fade(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_type_1c(MmxState *s) {
+void enemy_shot_sensor_turret(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_1c_state_init(s); break;
-        case 0x02u: enemy_shot_1c_state_expand(s); break;
-        case 0x04u: enemy_shot_1c_state_fade(s); break;
+        case 0x00u: enemy_shot_sensor_turret_state_init(s); break;
+        case 0x02u: enemy_shot_sensor_turret_state_expand(s); break;
+        case 0x04u: enemy_shot_sensor_turret_state_fade(s); break;
         default: break;
     }
 }
 
-void enemy_shot_25_state_init(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb_state_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_HITBOX, 0xC3BBu);
     uint16_t vx = (uint16_t)((mmx_wram_r16(s, WRAM_PLAYER_X_POS) - mmx_dp_r16(s, OBJ_X_POS)) << 3);
     mmx_dp_w16(s, OBJ_X_SPEED, vx);
@@ -734,7 +734,7 @@ void enemy_shot_25_state_init(MmxState *s) {
     object_anim_start(s);
 }
 
-void enemy_shot_25_sub_rise(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb_sub_rise(MmxState *s) {
     object_apply_accel_down(s);
     if (mmx_dp_r16(s, OBJ_Y_SPEED) & 0x8000u) {
         s->a = (uint16_t)((mmx_dp_r16(s, OBJ_Y_SPEED) & 0xFF00u) | 0x04u);
@@ -743,7 +743,7 @@ void enemy_shot_25_sub_rise(MmxState *s) {
     }
 }
 
-void enemy_shot_25_sub_open(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb_sub_open(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) {
         enemy_anim_start(s, 0x06u);
         mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
@@ -757,7 +757,7 @@ void enemy_shot_25_sub_open(MmxState *s) {
     object_anim_advance(s);
 }
 
-void enemy_shot_25_sub_fall(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb_sub_fall(MmxState *s) {
     object_apply_speed_y(s);
     object_anim_advance(s);
     object_collide_terrain(s);
@@ -767,25 +767,25 @@ void enemy_shot_25_sub_fall(MmxState *s) {
     }
 }
 
-void enemy_shot_25_state_active(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb_state_active(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0x00u: enemy_shot_25_sub_rise(s); break;
-        case 0x02u: enemy_shot_25_sub_open(s); break;
-        case 0x04u: enemy_shot_25_sub_fall(s); break;
+        case 0x00u: enemy_shot_mega_tortoise_bomb_sub_rise(s); break;
+        case 0x02u: enemy_shot_mega_tortoise_bomb_sub_open(s); break;
+        case 0x04u: enemy_shot_mega_tortoise_bomb_sub_fall(s); break;
         default: break;
     }
 }
 
-void enemy_shot_25_state_hatch(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb_state_hatch(MmxState *s) {
     object_delete_clear_2c(s);
     object_spawn_enemy_explosion(s);
 }
 
-void enemy_shot_type_25(MmxState *s) {
+void enemy_shot_mega_tortoise_bomb(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_25_state_init(s); break;
-        case 0x02u: enemy_shot_25_state_active(s); break;
-        case 0x04u: enemy_shot_25_state_hatch(s); break;
+        case 0x00u: enemy_shot_mega_tortoise_bomb_state_init(s); break;
+        case 0x02u: enemy_shot_mega_tortoise_bomb_state_active(s); break;
+        case 0x04u: enemy_shot_mega_tortoise_bomb_state_hatch(s); break;
         default: break;
     }
     mmx_dp_w8(s, OBJ_ATTR, (uint8_t)(mmx_dp_r8(s, OBJ_ATTR) | mmx_dp_r8(s, 0x37u)));
@@ -815,7 +815,7 @@ void enemy_shot_type_25(MmxState *s) {
     }
 }
 
-void enemy_shot_27_state_init(MmxState *s) {
+void enemy_shot_cannon_angled_bullet_state_init(MmxState *s) {
     mmx_dp_w8(s, 0x26u, 0x02u);
     mmx_dp_w8(s, 0x27u, 0x02u);
     mmx_dp_w8(s, 0x28u, 0x01u);
@@ -825,7 +825,7 @@ void enemy_shot_27_state_init(MmxState *s) {
     enemy_anim_start(s, 0x05u);
 }
 
-void enemy_shot_27_state_fly(MmxState *s) {
+void enemy_shot_cannon_angled_bullet_state_fly(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x38u) - 1u);
     mmx_dp_w8(s, 0x38u, t);
     if (t == 0u) {
@@ -846,10 +846,10 @@ void enemy_shot_27_state_fly(MmxState *s) {
     object_update_visibility(s);
 }
 
-void enemy_shot_type_27(MmxState *s) {
+void enemy_shot_cannon_angled_bullet(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: enemy_shot_27_state_init(s); break;
-        case 0x02u: enemy_shot_27_state_fly(s); break;
+        case 0x00u: enemy_shot_cannon_angled_bullet_state_init(s); break;
+        case 0x02u: enemy_shot_cannon_angled_bullet_state_fly(s); break;
         default: break;
     }
 }

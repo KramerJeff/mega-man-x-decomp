@@ -7,7 +7,6 @@ Add a new problem under "Open" as `- DATE area: what is wrong (file)`. When it i
 These were found on 2026-12-23 by checking the finished phase plans against the repo.
 
 - 2026-12-23 trace: the plan asked for zero stops and zero conflicts. `docs/COVERAGE.md` lists 4 stops ($00:80E6 indirect, $00:80F4 `plp_unknown`, $01:A274 and $01:A290 overlap) and 560 conflicts. All are explained (the scheduler, and stale calls in $1D08 type $0A; the conflicts are joins that decode the same), but none is modelled away (tools/trace.py).
-- 2026-12-23 names: enemy shots (except `enemy_shot_iworm`), items and the $1928, $1D08 and $0C98 objects keep type names.
 - 2026-12-23 names: 4,367 of 12,068 labels are named. The rest are branch targets and data labels with generated names. Every real routine is named (README, "Status").
 - 2026-12-23 objects: the latent crash in item type 9 (a `BRK` at $02:E9A4 when the hitbox test at $02:E999 reports a hit) has not been shown reachable or unreachable in the real game (`docs/systems/objects.md`, "Latent crash in item type 9").
 
@@ -104,6 +103,7 @@ All answered by `rom_facts.md`, "Settled with the log", unless another note is n
 ### Names
 
 - 2026-12-23 49 enemy types kept `enemy_type_NN`. Four have official names and 45 have descriptive names (`docs/systems/enemies.md`, "Names").
+- 2026-12-23 Shots, items and the $1928, $1D08 and $0C98 objects kept type numbers. All are named for what they do; empty slots keep a number.
 
 ### Tools, tests and docs
 

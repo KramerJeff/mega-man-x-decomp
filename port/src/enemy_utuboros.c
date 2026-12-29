@@ -70,7 +70,7 @@ void enemy_utuboros_reset_trail(MmxState *s) {
     }
 }
 
-void enemy_utuboros_spawn_obj_1928_1a(MmxState *s) {
+void enemy_utuboros_spawn_effect_utuboros_wreck(MmxState *s) {
     obj_list_1928_find_free(s);
     uint16_t slot = s->x;
     wram_inc8(s, slot + 0x00u);
@@ -82,7 +82,7 @@ void enemy_utuboros_spawn_obj_1928_1a(MmxState *s) {
     mmx_wram_w16(s, slot + 0x08u, mmx_dp_r16(s, OBJ_Y_POS));
 }
 
-void enemy_utuboros_spawn_obj_1d08_12(MmxState *s) {
+void enemy_utuboros_spawn_trigger_water_drop_spawner(MmxState *s) {
     obj_list_1d08_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -142,7 +142,7 @@ void enemy_utuboros_rise_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_SPEED, 0x0000u);
     mmx_dp_w16(s, OBJ_Y_SPEED, 0xFE80u);
     mmx_wram_w16(s, WRAM_SCRATCH, 0x0010u);
-    enemy_utuboros_spawn_obj_1d08_12(s);
+    enemy_utuboros_spawn_trigger_water_drop_spawner(s);
     enemy_anim_start(s, 0x06u);
 }
 
@@ -208,7 +208,7 @@ void enemy_utuboros_dive_enter_water(MmxState *s) {
         mmx_dp_w8(s, 0x03u, 0x04u);
         mmx_dp_w8(s, 0x36u, 0x3Cu);
         mmx_wram_w16(s, WRAM_SCRATCH, 0xFFE8u);
-        enemy_utuboros_spawn_obj_1d08_12(s);
+        enemy_utuboros_spawn_trigger_water_drop_spawner(s);
     }
     object_apply_speed_y(s);
     enemy_utuboros_play_rumble(s);
@@ -481,7 +481,7 @@ void enemy_utuboros_state_active(MmxState *s) {
 
 void enemy_utuboros_die_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
-    enemy_utuboros_spawn_obj_1928_1a(s);
+    enemy_utuboros_spawn_effect_utuboros_wreck(s);
     object_spawn_effect_here(s);
     mmx_dp_w8(s, OBJ_PROBE_X, 0x00u);
     mmx_dp_w8(s, OBJ_PROBE_Y, 0xF0u);

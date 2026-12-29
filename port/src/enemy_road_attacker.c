@@ -562,7 +562,7 @@ void enemy_road_attacker_state_explode(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, 0x0508u);
     mmx_wram_w16(s, WRAM_SCRATCH, (uint16_t)(mmx_rom_r16(s, 0x06u, (uint16_t)(0xC90Du + idx)) + mmx_dp_r16(s, OBJ_X_POS)));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, mmx_dp_r16(s, OBJ_Y_POS));
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     s->a = 0x23u;
     apu_queue_sound_at_object_long(s);
     if (mmx_dp_r8(s, 0x36u) == 0u) {

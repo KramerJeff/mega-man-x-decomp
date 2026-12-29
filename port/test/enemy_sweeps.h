@@ -1377,18 +1377,18 @@ static void nudge_charge_effect(MmxState *in, uint32_t *seed) {
     mmx_wram_w8(in, 0x0BB9u, (uint8_t)sweep_next(seed));
 }
 
-static void prepare_obj_1928_35(MmxState *in, uint32_t *seed) {
+static void prepare_effect_fire_plume_ember(MmxState *in, uint32_t *seed) {
     mmx_dp_w16(in, OBJ_Y_SPEED, (uint16_t)(sweep_next(seed) % 0x400u));
     mmx_dp_w16(in, OBJ_X_SPEED, (uint16_t)(sweep_next(seed) % 0x200u));
     mmx_dp_w8(in, OBJ_GRAVITY, 0x40u);
 }
 
-static void prepare_obj_1d08_0b(MmxState *in, uint32_t *seed) {
+static void prepare_trigger_checkpoint(MmxState *in, uint32_t *seed) {
     mmx_dp_w8(in, OBJ_PARAM, (uint8_t)((sweep_next(seed) & 0xC0u) | (sweep_next(seed) & 0x03u)));
     mmx_wram_w8(in, WRAM_CHECKPOINT, (uint8_t)(sweep_next(seed) & 0x01u));
 }
 
-static void nudge_obj_1d08_0b(MmxState *in, uint32_t *seed) {
+static void nudge_trigger_checkpoint(MmxState *in, uint32_t *seed) {
     if (mmx_dp_r8(in, OBJ_STATE) != 0u && sweep_chance(seed, 3u)) {
         uint16_t off = ((mmx_dp_r8(in, OBJ_PARAM) & 0x80u) != 0u) ? 0x0040u : 0xFFC0u;
         mmx_wram_w16(in, WRAM_PLAYER_X_POS, (uint16_t)(mmx_dp_r16(in, OBJ_X_POS) + off));
@@ -1400,7 +1400,7 @@ static void nudge_obj_1d08_0b(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_obj_1d08_0d(MmxState *in, uint32_t *seed) {
+static void nudge_trigger_background_slide(MmxState *in, uint32_t *seed) {
     mmx_wram_w16(in, WRAM_PLAYER_X_POS, sweep_chance(seed, 100u) ? (uint16_t)(0x0A80u + sweep_next(seed) % 0x200u) : 0x0B80u);
     if (sweep_chance(seed, 12u)) {
         uint16_t line = mmx_rom_r16(in, 0x86u, 0xE479u);
@@ -1412,7 +1412,7 @@ static void nudge_obj_1d08_0d(MmxState *in, uint32_t *seed) {
     mmx_wram_w8(in, WRAM_BG2_SLIDE_ACTIVE, sweep_chance(seed, 4u) ? 0x00u : 0x01u);
 }
 
-static void nudge_obj_1d08_1c(MmxState *in, uint32_t *seed) {
+static void nudge_trigger_scrap_robo_spawner(MmxState *in, uint32_t *seed) {
     if (sweep_chance(seed, 2u)) {
         mmx_wram_w16(in, WRAM_PLAYER_X_POS, 0x0100u);
         mmx_wram_w16(in, WRAM_PLAYER_Y_POS, 0x0100u);
@@ -1425,7 +1425,7 @@ static void nudge_obj_1d08_1c(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_obj_1d08_21(MmxState *in, uint32_t *seed) {
+static void nudge_trigger_darkness(MmxState *in, uint32_t *seed) {
     static const uint16_t spots[] = { 0x0100u, 0x0200u, 0x0C00u, 0x0E00u, 0x1C00u };
     if (sweep_chance(seed, 6u)) {
         mmx_wram_w16(in, WRAM_PLAYER_X_POS, spots[sweep_next(seed) % 5u]);
@@ -1436,7 +1436,7 @@ static void nudge_obj_1d08_21(MmxState *in, uint32_t *seed) {
     }
 }
 
-static void nudge_obj_1d08_22(MmxState *in, uint32_t *seed) {
+static void nudge_trigger_palette_steps(MmxState *in, uint32_t *seed) {
     uint16_t reach = (uint16_t)(sweep_next(seed) % 0x600u);
     if (sweep_chance(seed, 8u)) {
         reach = (uint16_t)(0u - 0x0010u);
@@ -1518,22 +1518,22 @@ static const EnemyRun enemy_runs[] = {
     { 0x68u, 0x88D8A9u, enemy_creeper_spawner, { 0x00u, 0x40u, 0x00u, 0x40u }, NULL, nudge_enemy_creeper_spawner, 0u },
     { 0x6Au, 0x88D942u, enemy_shaft_creeper, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_enemy_shaft_creeper, 80u },
     { 0x02u, 0x81B516u, boss_chill_penguin, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_chill_penguin, 250u, "boss_chill_penguin", 0u },
-    { 0x06u, 0x81BB81u, enemy_shot_type_06, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
-    { 0x1Au, 0x81BC85u, enemy_shot_type_1a, { 0x00u, 0x01u, 0x01u, 0x01u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
-    { 0x08u, 0x81BE1Bu, obj_1928_type_08, { 0x00u, 0x00u, 0x00u, 0x01u }, prepare_penguin_shot, nudge_player_ice, 80u, "boss_chill_penguin", 0x1928u },
+    { 0x06u, 0x81BB81u, enemy_shot_chill_penguin_ice, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
+    { 0x1Au, 0x81BC85u, enemy_shot_ice_breath, { 0x00u, 0x01u, 0x01u, 0x01u }, prepare_penguin_shot, nudge_penguin_shot, 200u, "boss_chill_penguin", 0x1428u },
+    { 0x08u, 0x81BE1Bu, effect_ice, { 0x00u, 0x00u, 0x00u, 0x01u }, prepare_penguin_shot, nudge_player_ice, 80u, "boss_chill_penguin", 0x1928u },
     { 0x07u, 0x81C433u, boss_launch_octopus, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_launch_octopus, 300u, "boss_launch_octopus", 0u },
     { 0x63u, 0x82DB7Du, boss_bospider, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_boss, nudge_boss_bospider, 160u, "boss_bospider", 0u },
     { 0x00u, 0x81A13Du, armor_part_overlay_update, { 0x00u, 0x01u, 0x02u, 0x01u }, NULL, NULL, 0u, "player_overlays", 0x0C38u },
-    { 0x01u, 0x81A16Du, obj_0c98_type_00, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_trail, nudge_trail, 0u, "player_overlays", 0x0C98u },
+    { 0x01u, 0x81A16Du, shot_effect_trail, { 0x00u, 0x01u, 0x02u, 0x03u }, prepare_trail, nudge_trail, 0u, "player_overlays", 0x0C98u },
     { 0x02u, 0x81A1BFu, charge_effect_update, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_charge_effect, 0u, "player_overlays", 0x0C98u },
-    { 0x35u, 0x86E3A0u, obj_1928_type_35, { 0x00u, 0x04u, 0x06u, 0x02u }, prepare_obj_1928_35, NULL, 0u, "obj_1928_bank_06", 0x1928u },
-    { 0x0Bu, 0x81FF22u, obj_1d08_type_0b, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_obj_1d08_0b, nudge_obj_1d08_0b, 0u, "obj_1d08_leftovers", 0x1D18u },
-    { 0x0Du, 0x88EBEEu, obj_1d08_type_0d, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_obj_1d08_0d, 0u, "obj_1d08_leftovers", 0x1D18u },
-    { 0x1Cu, 0x83FEA0u, obj_1d08_type_1c, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, nudge_obj_1d08_1c, 0u, "obj_1d08_leftovers", 0x1D18u },
-    { 0x21u, 0x87FDC7u, obj_1d08_type_21, { 0x00u, 0x01u, 0x00u, 0x01u }, NULL, nudge_obj_1d08_21, 0u, "obj_1d08_leftovers", 0x1D18u },
-    { 0x22u, 0x82FF63u, obj_1d08_type_22, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_obj_1d08_22, 0u, "obj_1d08_leftovers", 0x1D18u },
-    { 0x3Du, 0x80A94Bu, obj_1928_type_3d, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_opening_window, 0u, "obj_1928_bank_00", 0x1928u },
-    { 0x40u, 0x80AB42u, obj_1928_type_40, { 0x00u, 0x05u, 0x0Au, 0x0Fu }, NULL, NULL, 0u, "obj_1928_bank_00", 0x1928u },
+    { 0x35u, 0x86E3A0u, effect_fire_plume_ember, { 0x00u, 0x04u, 0x06u, 0x02u }, prepare_effect_fire_plume_ember, NULL, 0u, "obj_1928_bank_06", 0x1928u },
+    { 0x0Bu, 0x81FF22u, trigger_checkpoint, { 0x00u, 0x00u, 0x00u, 0x00u }, prepare_trigger_checkpoint, nudge_trigger_checkpoint, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x0Du, 0x88EBEEu, trigger_background_slide, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_trigger_background_slide, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x1Cu, 0x83FEA0u, trigger_scrap_robo_spawner, { 0x00u, 0x01u, 0x02u, 0x03u }, NULL, nudge_trigger_scrap_robo_spawner, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x21u, 0x87FDC7u, trigger_darkness, { 0x00u, 0x01u, 0x00u, 0x01u }, NULL, nudge_trigger_darkness, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x22u, 0x82FF63u, trigger_palette_steps, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_trigger_palette_steps, 0u, "obj_1d08_leftovers", 0x1D18u },
+    { 0x3Du, 0x80A94Bu, effect_opening_window, { 0x00u, 0x00u, 0x00u, 0x00u }, NULL, nudge_opening_window, 0u, "obj_1928_bank_00", 0x1928u },
+    { 0x40u, 0x80AB42u, effect_weapon_get_particle, { 0x00u, 0x05u, 0x0Au, 0x0Fu }, NULL, NULL, 0u, "obj_1928_bank_00", 0x1928u },
 };
 
 static bool test_enemy_runs(Snes *snes, const uint8_t *rom, size_t rom_size, const char *only) {

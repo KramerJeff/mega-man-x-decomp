@@ -27,7 +27,7 @@ static void enemy_breakable_window_window_frame(MmxState *s) {
         }
         enemy_patch_tiles_at(s, window, enemy_data_r16(s, (window != 0u) ? RIGHT_WINDOW_X : LEFT_WINDOW_X), 0x0230u);
         set_a8(s, window);
-        enemy_breakable_window_spawn_obj_1928_10(s);
+        enemy_breakable_window_spawn_effect_dust(s);
         wram_inc8(s, (uint32_t)(WRAM_WINDOW_BROKEN + window));
     }
     object_delete_keep_record(s);
@@ -147,7 +147,7 @@ void enemy_breakable_window_spawn_enemy_gun_volt(MmxState *s) {
     mmx_wram_w16(s, slot + 0x0Cu, 0x0000u);
 }
 
-void enemy_breakable_window_spawn_obj_1928_10(MmxState *s) {
+void enemy_breakable_window_spawn_effect_dust(MmxState *s) {
     uint8_t window = get_a8(s);
     mmx_wram_w16(s, WRAM_SCRATCH, window);
     obj_list_1928_find_free(s);
@@ -167,7 +167,7 @@ void enemy_breakable_window_spawn_effects_step(MmxState *s) {
             if (mmx_wram_r8(s, (uint32_t)(WRAM_WINDOW_BROKEN + window)) == 0u) {
                 wram_inc8(s, (uint32_t)(WRAM_WINDOW_BROKEN + window));
                 set_a8(s, window);
-                enemy_breakable_window_spawn_obj_1928_10(s);
+                enemy_breakable_window_spawn_effect_dust(s);
             }
         }
         return;
