@@ -181,7 +181,7 @@ void enemy_batton_bone_sub_walk(MmxState *s) {
         mmx_dp_w8(s, 0x3Au, t3a);
         if (t3a == 0u) {
             mmx_dp_w8(s, 0x3Au, 0x08u);
-            enemy_batton_bone_spawn_obj_1928_10(s);
+            enemy_batton_bone_spawn_effect_dust(s);
         }
     }
 }
@@ -205,7 +205,7 @@ void enemy_batton_bone_rise_move(MmxState *s) {
         mmx_dp_w8(s, 0x3Au, t3a);
         if (t3a == 0u) {
             mmx_dp_w8(s, 0x3Au, 0x08u);
-            enemy_batton_bone_spawn_obj_1928_10(s);
+            enemy_batton_bone_spawn_effect_dust(s);
         }
     }
     if ((mmx_dp_r8(s, 0x3Bu) & 0x80u) != 0u) {
@@ -293,7 +293,7 @@ void enemy_batton_bone_set_timer(MmxState *s) {
     mmx_dp_w8(s, 0x39u, 0x00u);
 }
 
-void enemy_batton_bone_spawn_obj_1928_10(MmxState *s) {
+void enemy_batton_bone_spawn_effect_dust(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

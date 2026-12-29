@@ -247,7 +247,7 @@ void enemy_sky_claw_grab_carry(MmxState *s) {
     if (t33 == 0u) {
         mmx_dp_w8(s, 0x03u, 0x06u);
         mmx_dp_w8(s, 0x33u, 0x04u);
-        object_spawn_enemy_4a(s);
+        object_spawn_enemy_explosion(s);
         return;
     }
     if ((mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 4u) | mmx_wram_r8(s, WRAM_PLAYER_PAD_DATA + 5u)) != 0u) {
@@ -263,7 +263,7 @@ void enemy_sky_claw_grab_carry(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_PLAYER_TERRAIN_FLAGS) & 0x03u) != 0u) {
         mmx_dp_w8(s, 0x03u, 0x06u);
         mmx_dp_w8(s, 0x33u, 0x04u);
-        object_spawn_enemy_4a(s);
+        object_spawn_enemy_explosion(s);
         return;
     }
     enemy_sky_claw_move_and_animate(s);

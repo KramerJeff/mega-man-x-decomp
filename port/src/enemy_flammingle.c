@@ -79,7 +79,7 @@ void enemy_flammingle_sub_anim_2(MmxState *s) {
         return;
     }
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x40u) != 0u) {
-        enemy_flammingle_spawn_shot_03(s);
+        enemy_flammingle_spawn_flammingle_shot(s);
     }
     if (enemy_anim_ended(s)) {
         enemy_set_sub(s, 0x00u);
@@ -141,15 +141,15 @@ void enemy_flammingle_state_die(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH, (uint16_t)(ox + enemy_data_r16(s, (uint16_t)(0xC57Du + first))));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, (uint16_t)(oy - enemy_data_r16(s, (uint16_t)(0xC585u + second))));
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, 0x0508u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     mmx_wram_w16(s, WRAM_SCRATCH, (uint16_t)(ox + enemy_data_r16(s, (uint16_t)(0xC57Du + second))));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, (uint16_t)(oy + enemy_data_r16(s, (uint16_t)(0xC585u + first))));
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     object_delete(s);
     mmx_dp_w8(s, 0x30u, 0x00u);
 }
 
-void enemy_flammingle_spawn_shot_03(MmxState *s) {
+void enemy_flammingle_spawn_flammingle_shot(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;

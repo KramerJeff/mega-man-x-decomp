@@ -65,7 +65,7 @@ void armor_spawn_large_debris(MmxState *s) {
     s->x8 = true;
 }
 
-void armor_spawn_obj_1928_2c(MmxState *s) {
+void armor_spawn_effect_armor_spark(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     obj_list_1928_find_free(s);
     if (s->z) {
@@ -80,7 +80,7 @@ void armor_spawn_obj_1928_2c(MmxState *s) {
     s->x8 = true;
 }
 
-void armor_spawn_obj_1928_10(MmxState *s) {
+void armor_spawn_effect_dust(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t x = s->x;
@@ -669,7 +669,7 @@ void ride_armor_sub_jump(MmxState *s) {
         mmx_dp_w16(s, OBJ_Y_SPEED, 0x0553u);
         mmx_dp_w16(s, OBJ_GRAVITY, 0x0040u);
         s->a = 0x000Cu;
-        armor_spawn_obj_1928_2c(s);
+        armor_spawn_effect_armor_spark(s);
         dp_inc8(s, 0x2Fu);
         set_a8(s, 0x38u);
         apu_queue_sound_long(s);
@@ -713,7 +713,7 @@ void ride_armor_sub_land(MmxState *s) {
         s->y = 0x01u;
         set_a8(s, 0x0Au);
         camera_shake_y_start_at(s);
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
         armor_spawn_effect_pair(s);
         set_a8(s, 0x39u);
         apu_queue_sound_long(s);
@@ -940,7 +940,7 @@ void ride_armor_sub_board(MmxState *s) {
         return;
     }
     if ((af & 0x01u) != 0u) {
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
     }
     object_anim_advance(s);
 }
@@ -1105,7 +1105,7 @@ void ride_armor_state_active(MmxState *s) {
             object_set_sub_state(s);
         }
         set_a8(s, 0x0Du);
-        armor_spawn_obj_1928_2c(s);
+        armor_spawn_effect_armor_spark(s);
         set_a8(s, 0x09u);
         apu_queue_sound_long(s);
         dp_set_bits(s, RIDE_ARMOR_FLAGS, 0x02u);

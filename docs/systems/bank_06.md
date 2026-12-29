@@ -1,6 +1,6 @@
 # Bank $06
 
-Bank $06 is the game's main data bank: tables, records, HDMA and DMA lists, read with DB $86 almost everywhere ([data_tables.md](data_tables.md)). It also holds one object handler, `obj_1928_type_35`, at $06:E3A0-$06:E3E9, and 1,468 bytes of $FF padding at the end ($06:FA44-$06:FFFF). This page lists the references into the bank and the hints that type them.
+Bank $06 is the game's main data bank: tables, records, HDMA and DMA lists, read with DB $86 almost everywhere ([data_tables.md](data_tables.md)). It also holds one object handler, `effect_fire_plume_ember`, at $06:E3A0-$06:E3E9, and 1,468 bytes of $FF padding at the end ($06:FA44-$06:FFFF). This page lists the references into the bank and the hints that type them.
 
 Every pointer into the bank is typed, and the bank shifts without `--force` ([shift_blockers.md](shift_blockers.md)). An insert at $06:8000 plays every test movie the same as the original ROM ([rom_facts.md](rom_facts.md), "Playing a shifted ROM").
 
@@ -37,7 +37,7 @@ Read in banks $00, $02, $03, $07 or $08, each of them would land on code or on a
 
 | Range | What | Read by |
 | --- | --- | --- |
-| $06:E3A0-$06:E3E9 | `obj_1928_type_35` (code) | `JSL` from its bank $00 type stub; long read at $00:F53E |
+| $06:E3A0-$06:E3E9 | `effect_fire_plume_ember` (code) | `JSL` from its bank $00 type stub; long read at $00:F53E |
 | $06:E3EA-$06:E4E1 | small tables: speeds ($E3EA), bytes ($E3FA-$E3FD), words at $E40A read in pairs by $07:F68E/$07:F695 with X = +$0B + 8 (stored to +$1A/+$1C), 6-byte records from base $E41A read through `#$E41A` + 6 × +$0B at $07:F7E1 (the two views overlap), index bytes ($E444-$E4DC) | absolute reads with DB $86 in banks $01, $02, $03, $07, $08 |
 | $06:E4E2-$06:E4FB | `camera_region_table`: 13 pointers, one per `wram_level_id` | $01:F6CF |
 | $06:E4FC-$06:E645 | second level: 13 lists, 165 pointers in all, to region records | $01:F6D7 (`LDA $0000,X`) |
@@ -56,7 +56,7 @@ Read in banks $00, $02, $03, $07 or $08, each of them would land on code or on a
 
 ### Camera regions
 
-`obj_1d08_00_load_region` ($01:F6B8) reads `camera_region_table` by `wram_level_id` (index 2 × $1F7A), adds 2 × the spawn parameter +$0B, and reads the second-level word with `LDA $0000,X` (DB $86). That word is a region record:
+`trigger_camera_region_load_region` ($01:F6B8) reads `camera_region_table` by `wram_level_id` (index 2 × $1F7A), adds 2 × the spawn parameter +$0B, and reads the second-level word with `LDA $0000,X` (DB $86). That word is a region record:
 
 - 4 words: right, left, bottom and top bounds. The routine skips the record when `wram_player_x_pos` ≥ word 0 or < word 1, or `wram_player_y_pos` ≥ word 2 or < word 3.
 - bytes, ended by $00: each byte n (1-70) selects entry n-1 of `camera_region_writes`, whose RAM address ($1E5E, $1E60, $1E68 or $1E6E) gets the value. These sit next to `wram_obj_camera_x` ($1E4D), so they are probably camera limits.

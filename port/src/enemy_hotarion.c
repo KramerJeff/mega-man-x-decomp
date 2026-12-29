@@ -263,7 +263,7 @@ void enemy_hotarion_release_window(MmxState *s) {
     }
 }
 
-void enemy_hotarion_spawn_obj_1928_30(MmxState *s) {
+void enemy_hotarion_spawn_effect_small_enemy_piece(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -335,7 +335,7 @@ void enemy_hotarion_state_move(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x2Fu) - 1u);
     mmx_dp_w8(s, 0x2Fu, t);
     if (t == 0u) {
-        enemy_hotarion_spawn_obj_1928_30(s);
+        enemy_hotarion_spawn_effect_small_enemy_piece(s);
         mmx_dp_w8(s, 0x2Fu, 0x03u);
     }
 }

@@ -9,7 +9,7 @@ static uint16_t enemy_crag_man_flip(uint16_t v, bool flip) {
     return flip ? (uint16_t)(0u - v) : v;
 }
 
-static uint16_t enemy_crag_man_init_shot_17(MmxState *s, uint8_t param) {
+static uint16_t enemy_crag_man_init_crag_man_rock(MmxState *s, uint8_t param) {
     uint16_t slot = s->x;
     wram_inc8(s, slot);
     mmx_wram_w8(s, slot + 0x0Au, 0x17u);
@@ -140,7 +140,7 @@ void enemy_crag_man_state_idle(MmxState *s) {
         if ((s->a & 0x0Fu) >= 0x0Au) {
             enemy_shot_table_find_free(s);
             if (s->z) {
-                uint16_t slot = enemy_crag_man_init_shot_17(s, 0x00u);
+                uint16_t slot = enemy_crag_man_init_crag_man_rock(s, 0x00u);
                 mmx_wram_w16(s, slot + 0x0Cu, s->dp);
                 mmx_wram_w16(s, slot + 0x05u, mmx_dp_r16(s, OBJ_X_POS));
                 mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_wram_r16(s, WRAM_OBJ_CAMERA_Y) + 0x0008u));
@@ -177,7 +177,7 @@ void enemy_crag_man_state_fire_2(MmxState *s) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x01u);
         enemy_shot_table_find_free(s);
         if (s->z) {
-            uint16_t slot = enemy_crag_man_init_shot_17(s, 0x17u);
+            uint16_t slot = enemy_crag_man_init_crag_man_rock(s, 0x17u);
             mmx_wram_w16(s, slot + 0x05u, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) + (enemy_faces_right(s) ? 0x0016u : 0xFFEAu)));
             mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 0x0008u));
         }

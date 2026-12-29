@@ -47,13 +47,13 @@ files:
   - {path: weapons/charge.asm, start: player_charge_update, end: player_break_wall_block}
   - {path: weapons/switch.asm, start: player_weapon_switch, end: player_low_health_check}
   - {path: player/effects.asm, start: player_spawn_victory_effect, end: player_probe_slide_wall}
-  - {path: weapons/shots.asm, start: player_shot_type_00, end: enemy_shot_type_00}
-  - {path: objects/ride_armor.asm, start: ride_armor_main, end: player_shot_type_02}
-  - {path: weapons/shots_bank_03.asm, start: player_shot_type_02, end: enemy_shot_type_10}
-  - {path: enemies/enemy_shots.asm, start: enemy_shot_type_10, end: enemy_hoganmer}
+  - {path: weapons/shots.asm, start: player_shot_buster, end: enemy_shot_chain_ball}
+  - {path: objects/ride_armor.asm, start: ride_armor_main, end: player_shot_charge_2}
+  - {path: weapons/shots_bank_03.asm, start: player_shot_charge_2, end: enemy_shot_metall_bullet}
+  - {path: enemies/enemy_shots.asm, start: enemy_shot_metall_bullet, end: enemy_hoganmer}
   - {path: enemies/hoganmer.asm, start: enemy_hoganmer, end: boss_armored_armadillo}
-  - {path: bosses/armored_armadillo.asm, start: boss_armored_armadillo, end: enemy_type_18}
-  - {path: enemies/type_18.asm, start: enemy_type_18, end: enemy_mole_borer}
+  - {path: bosses/armored_armadillo.asm, start: boss_armored_armadillo, end: enemy_falling_rock}
+  - {path: enemies/falling_rock.asm, start: enemy_falling_rock, end: enemy_mole_borer}
   - {path: enemies/mole_borer.asm, start: enemy_mole_borer, end: enemy_metall_c15}
   - {path: enemies/metall_c15.asm, start: enemy_metall_c15, end: enemy_armor_soldier}
   - {path: enemies/armor_soldier.asm, start: enemy_armor_soldier, end: armor_face_player}
@@ -62,108 +62,108 @@ files:
   - {path: enemies/vile_armor_highway.asm, start: enemy_vile_armor_highway, end: enemy_crag_man}
   - {path: enemies/crag_man.asm, start: enemy_crag_man, end: enemy_metal_wing}
   - {path: enemies/metal_wing.asm, start: enemy_metal_wing, end: enemy_jamminger}
-  - {path: enemies/jamminger.asm, start: enemy_jamminger, end: enemy_type_38}
-  - {path: enemies/type_38.asm, start: enemy_type_38, end: enemy_type_39}
-  - {path: enemies/type_39.asm, start: enemy_type_39, end: enemy_tombot}
+  - {path: enemies/jamminger.asm, start: enemy_jamminger, end: enemy_flamer}
+  - {path: enemies/flamer.asm, start: enemy_flamer, end: enemy_factory_press}
+  - {path: enemies/factory_press.asm, start: enemy_factory_press, end: enemy_tombot}
   - {path: enemies/tombot.asm, start: enemy_tombot, end: enemy_vile_armor_hideout}
-  - {path: enemies/vile_armor_hideout.asm, start: enemy_vile_armor_hideout, end: item_type_0d}
-  - {path: objects/items_bank_03.asm, start: item_type_0d, end: obj_1928_type_28}
-  - {path: objects/obj_1928_bank_03.asm, start: obj_1928_type_28, end: obj_1d08_type_15}
-  - {path: objects/obj_1d08_bank_03.asm, start: obj_1d08_type_15, end: obj_1d08_type_1c}
-  - {path: objects/password.asm, start: password_digits_update_all, end: obj_0c98_type_02}
-  - {path: objects/obj_0c98_bank_07.asm, start: obj_0c98_type_02, end: enemy_shot_type_11}
-  - {path: enemies/enemy_shots_bank_07.asm, start: enemy_shot_type_11, end: boss_boomer_kuwanger}
+  - {path: enemies/vile_armor_hideout.asm, start: enemy_vile_armor_hideout, end: item_falling_rock_spawner}
+  - {path: objects/items_bank_03.asm, start: item_falling_rock_spawner, end: effect_scrap_robo_piece}
+  - {path: objects/obj_1928_bank_03.asm, start: effect_scrap_robo_piece, end: trigger_stage_graphics_switch}
+  - {path: objects/obj_1d08_bank_03.asm, start: trigger_stage_graphics_switch, end: trigger_scrap_robo_spawner}
+  - {path: objects/password.asm, start: password_digits_update_all, end: shot_effect_ice_spark}
+  - {path: objects/obj_0c98_bank_07.asm, start: shot_effect_ice_spark, end: enemy_shot_chameleon_spike}
+  - {path: enemies/enemy_shots_bank_07.asm, start: enemy_shot_chameleon_spike, end: boss_boomer_kuwanger}
   - {path: bosses/boomer_kuwanger.asm, start: boss_boomer_kuwanger, end: boss_flame_mammoth}
-  - {path: bosses/flame_mammoth.asm, start: boss_flame_mammoth, end: enemy_type_16}
-  - {path: enemies/type_16.asm, start: enemy_type_16, end: enemy_turn_cannon}
+  - {path: bosses/flame_mammoth.asm, start: boss_flame_mammoth, end: enemy_turn_cannon_platform}
+  - {path: enemies/turn_cannon_platform.asm, start: enemy_turn_cannon_platform, end: enemy_turn_cannon}
   - {path: enemies/turn_cannon.asm, start: enemy_turn_cannon, end: enemy_scrap_robo}
   - {path: enemies/scrap_robo.asm, start: enemy_scrap_robo, end: object_face_player_bank_07}
   - {path: enemies/batton_bone.asm, start: enemy_batton_bone, end: object_test_near_point_long}
   - {path: enemies/hotarion.asm, start: enemy_hotarion, end: enemy_ladder_yadder}
-  - {path: enemies/ladder_yadder.asm, start: enemy_ladder_yadder, end: enemy_type_3c}
-  - {path: enemies/type_3c.asm, start: enemy_type_3c, end: enemy_type_3d}
-  - {path: enemies/type_3d.asm, start: enemy_type_3d, end: enemy_type_3e}
-  - {path: enemies/type_3e.asm, start: enemy_type_3e, end: enemy_type_3f}
-  - {path: enemies/type_3f.asm, start: enemy_type_3f, end: enemy_type_40}
-  - {path: enemies/type_40.asm, start: enemy_type_40, end: enemy_type_41}
-  - {path: enemies/type_41.asm, start: enemy_type_41, end: enemy_type_42}
-  - {path: enemies/type_42.asm, start: enemy_type_42, end: enemy_type_43}
-  - {path: enemies/type_43.asm, start: enemy_type_43, end: enemy_type_44}
-  - {path: enemies/type_44.asm, start: enemy_type_44, end: enemy_type_45}
-  - {path: enemies/type_45.asm, start: enemy_type_45, end: enemy_type_46}
-  - {path: enemies/type_46.asm, start: enemy_type_46, end: enemy_type_47}
-  - {path: enemies/type_47.asm, start: enemy_type_47, end: enemy_type_48}
-  - {path: enemies/type_48.asm, start: enemy_type_48, end: enemy_sky_claw}
-  - {path: enemies/sky_claw.asm, start: enemy_sky_claw, end: enemy_type_4a}
-  - {path: enemies/type_4a.asm, start: enemy_type_4a, end: enemy_type_4b}
-  - {path: enemies/type_4b.asm, start: enemy_type_4b, end: enemy_type_4c}
-  - {path: enemies/type_4c.asm, start: enemy_type_4c, end: enemy_type_4d}
-  - {path: enemies/type_4d.asm, start: enemy_type_4d, end: enemy_type_4e}
-  - {path: enemies/type_4e.asm, start: enemy_type_4e, end: enemy_type_4f}
-  - {path: enemies/type_4f.asm, start: enemy_type_4f, end: enemy_type_50}
-  - {path: enemies/type_50.asm, start: enemy_type_50, end: enemy_ray_bit}
+  - {path: enemies/ladder_yadder.asm, start: enemy_ladder_yadder, end: enemy_dialogue_portrait}
+  - {path: enemies/dialogue_portrait.asm, start: enemy_dialogue_portrait, end: enemy_tower_elevator}
+  - {path: enemies/tower_elevator.asm, start: enemy_tower_elevator, end: enemy_tombot_hive}
+  - {path: enemies/tombot_hive.asm, start: enemy_tombot_hive, end: enemy_slide_cannon}
+  - {path: enemies/slide_cannon.asm, start: enemy_slide_cannon, end: enemy_spring_launcher}
+  - {path: enemies/spring_launcher.asm, start: enemy_spring_launcher, end: enemy_breakable_window}
+  - {path: enemies/breakable_window.asm, start: enemy_breakable_window, end: enemy_sensor_beam_emitter}
+  - {path: enemies/sensor_beam_emitter.asm, start: enemy_sensor_beam_emitter, end: enemy_sensor_beam}
+  - {path: enemies/sensor_beam.asm, start: enemy_sensor_beam, end: enemy_sensor_turret}
+  - {path: enemies/sensor_turret.asm, start: enemy_sensor_turret, end: enemy_travelling_spark}
+  - {path: enemies/travelling_spark.asm, start: enemy_travelling_spark, end: enemy_exploding_structure}
+  - {path: enemies/exploding_structure.asm, start: enemy_exploding_structure, end: enemy_fire_plume}
+  - {path: enemies/fire_plume.asm, start: enemy_fire_plume, end: enemy_storm_eagle_platform}
+  - {path: enemies/storm_eagle_platform.asm, start: enemy_storm_eagle_platform, end: enemy_sky_claw}
+  - {path: enemies/sky_claw.asm, start: enemy_sky_claw, end: enemy_explosion}
+  - {path: enemies/explosion.asm, start: enemy_explosion, end: enemy_cruiziler_mine}
+  - {path: enemies/cruiziler_mine.asm, start: enemy_cruiziler_mine, end: enemy_leaking_pipe}
+  - {path: enemies/leaking_pipe.asm, start: enemy_leaking_pipe, end: enemy_upgrade_capsule}
+  - {path: enemies/upgrade_capsule.asm, start: enemy_upgrade_capsule, end: enemy_armor_part}
+  - {path: enemies/armor_part.asm, start: enemy_armor_part, end: enemy_rolling_gabyoall}
+  - {path: enemies/rolling_gabyoall.asm, start: enemy_rolling_gabyoall, end: enemy_deck_cannon}
+  - {path: enemies/deck_cannon.asm, start: enemy_deck_cannon, end: enemy_ray_bit}
   - {path: enemies/ray_bit.asm, start: enemy_ray_bit, end: boss_storm_eagle}
   - {path: bosses/storm_eagle.asm, start: boss_storm_eagle, end: enemy_snow_shooter}
-  - {path: enemies/snow_shooter.asm, start: enemy_snow_shooter, end: enemy_type_54}
-  - {path: enemies/type_54.asm, start: enemy_type_54, end: enemy_type_55}
-  - {path: enemies/type_55.asm, start: enemy_type_55, end: enemy_type_56}
-  - {path: enemies/type_56.asm, start: enemy_type_56, end: enemy_type_57}
-  - {path: enemies/type_57.asm, start: enemy_type_57, end: enemy_lift_cannon}
-  - {path: enemies/lift_cannon.asm, start: enemy_lift_cannon, end: enemy_type_59}
-  - {path: enemies/type_59.asm, start: enemy_type_59, end: enemy_type_5a}
-  - {path: enemies/type_5a.asm, start: enemy_type_5a, end: enemy_mega_tortoise}
-  - {path: enemies/mega_tortoise.asm, start: enemy_mega_tortoise, end: enemy_type_64}
-  - {path: enemies/type_64.asm, start: enemy_type_64, end: item_type_10}
-  - {path: objects/items_bank_07.asm, start: item_type_10, end: obj_1928_type_2e}
-  - {path: objects/obj_1928_bank_07.asm, start: obj_1928_type_2e, end: obj_1d08_type_02}
-  - {path: objects/obj_1d08_bank_07.asm, start: obj_1d08_type_02, end: obj_1d08_type_21}
-  - {path: enemies/enemy_shots_bank_08.asm, start: enemy_shot_type_26, end: boss_sting_chameleon}
-  - {path: bosses/sting_chameleon.asm, start: boss_sting_chameleon, end: enemy_type_0d}
-  - {path: enemies/type_0d.asm, start: enemy_type_0d, end: enemy_death_rogumer}
-  - {path: enemies/death_rogumer.asm, start: enemy_death_rogumer, end: enemy_type_2b}
-  - {path: enemies/type_2b.asm, start: enemy_type_2b, end: boss_spark_mandrill}
-  - {path: bosses/spark_mandrill.asm, start: boss_spark_mandrill, end: enemy_type_33}
-  - {path: enemies/type_33.asm, start: enemy_type_33, end: enemy_type_5c}
-  - {path: enemies/type_5c.asm, start: enemy_type_5c, end: boss_rangda_bangda}
+  - {path: enemies/snow_shooter.asm, start: enemy_snow_shooter, end: enemy_snowball}
+  - {path: enemies/snowball.asm, start: enemy_snowball, end: enemy_storm_eagle_egg}
+  - {path: enemies/storm_eagle_egg.asm, start: enemy_storm_eagle_egg, end: enemy_storm_eagle_chick}
+  - {path: enemies/storm_eagle_chick.asm, start: enemy_storm_eagle_chick, end: enemy_tombot_dome}
+  - {path: enemies/tombot_dome.asm, start: enemy_tombot_dome, end: enemy_lift_cannon}
+  - {path: enemies/lift_cannon.asm, start: enemy_lift_cannon, end: enemy_lift_cannon_platform}
+  - {path: enemies/lift_cannon_platform.asm, start: enemy_lift_cannon_platform, end: enemy_lift_cannon_pillar}
+  - {path: enemies/lift_cannon_pillar.asm, start: enemy_lift_cannon_pillar, end: enemy_mega_tortoise}
+  - {path: enemies/mega_tortoise.asm, start: enemy_mega_tortoise, end: enemy_vile_room_cage}
+  - {path: enemies/vile_room_cage.asm, start: enemy_vile_room_cage, end: item_drop_platform}
+  - {path: objects/items_bank_07.asm, start: item_drop_platform, end: effect_light_window}
+  - {path: objects/obj_1928_bank_07.asm, start: effect_light_window, end: trigger_boss_gate_blocks}
+  - {path: objects/obj_1d08_bank_07.asm, start: trigger_boss_gate_blocks, end: trigger_darkness}
+  - {path: enemies/enemy_shots_bank_08.asm, start: enemy_shot_rangda_bangda, end: boss_sting_chameleon}
+  - {path: bosses/sting_chameleon.asm, start: boss_sting_chameleon, end: enemy_rush_roader}
+  - {path: enemies/rush_roader.asm, start: enemy_rush_roader, end: enemy_death_rogumer}
+  - {path: enemies/death_rogumer.asm, start: enemy_death_rogumer, end: enemy_mine_cart}
+  - {path: enemies/mine_cart.asm, start: enemy_mine_cart, end: boss_spark_mandrill}
+  - {path: bosses/spark_mandrill.asm, start: boss_spark_mandrill, end: enemy_zero_rescue}
+  - {path: enemies/zero_rescue.asm, start: enemy_zero_rescue, end: enemy_dr_light_hologram}
+  - {path: enemies/dr_light_hologram.asm, start: enemy_dr_light_hologram, end: boss_rangda_bangda}
   - {path: bosses/rangda_bangda.asm, start: boss_rangda_bangda, end: table_7fd000_spread_from_middle}
-  - {path: enemies/type_5e.asm, start: enemy_type_5e, end: enemy_type_5f}
-  - {path: enemies/type_5f.asm, start: enemy_type_5f, end: enemy_type_60}
-  - {path: enemies/type_60.asm, start: enemy_type_60, end: boss_d_rex}
-  - {path: bosses/d_rex.asm, start: boss_d_rex, end: enemy_type_62}
-  - {path: enemies/type_62.asm, start: enemy_type_62, end: boss_sigma}
-  - {path: bosses/sigma.asm, start: boss_sigma, end: obj_1928_type_43}
-  - {path: objects/obj_1928_type_43.asm, start: obj_1928_type_43, end: enemy_shot_type_31}
-  - {path: enemies/enemy_shots_31_32.asm, start: enemy_shot_type_31, end: enemy_type_66}
-  - {path: enemies/type_66.asm, start: enemy_type_66, end: enemy_spawn_enemy_3c_long}
-  - {path: objects/obj_1928_type_42.asm, start: obj_1928_type_42, end: enemy_type_68}
-  - {path: enemies/type_68.asm, start: enemy_type_68, end: enemy_type_6a}
-  - {path: enemies/type_6a.asm, start: enemy_type_6a, end: enemy_vile}
-  - {path: enemies/vile.asm, start: enemy_vile, end: obj_1928_type_3f}
-  - {path: objects/obj_1928_3f_41.asm, start: obj_1928_type_3f, end: enemy_type_6b}
-  - {path: enemies/type_6b.asm, start: enemy_type_6b, end: enemy_shot_type_30}
-  - {path: enemies/enemy_shot_30.asm, start: enemy_shot_type_30, end: obj_1928_type_06}
-  - {path: objects/obj_1928_bank_08.asm, start: obj_1928_type_06, end: obj_1d08_type_0c}
-  - {path: objects/obj_1d08_bank_08.asm, start: obj_1d08_type_0c, end: obj_1d08_type_0d}
-  - {path: enemies/enemy_shots_bank_01.asm, start: enemy_shot_type_00, end: boss_chill_penguin}
+  - {path: enemies/rangda_bangda_eyes.asm, start: enemy_rangda_bangda_eyes, end: enemy_rangda_bangda_nose}
+  - {path: enemies/rangda_bangda_nose.asm, start: enemy_rangda_bangda_nose, end: enemy_rangda_bangda_walls}
+  - {path: enemies/rangda_bangda_walls.asm, start: enemy_rangda_bangda_walls, end: boss_d_rex}
+  - {path: bosses/d_rex.asm, start: boss_d_rex, end: enemy_d_rex_lower_half}
+  - {path: enemies/d_rex_lower_half.asm, start: enemy_d_rex_lower_half, end: boss_sigma}
+  - {path: bosses/sigma.asm, start: boss_sigma, end: effect_wolf_sigma_part}
+  - {path: objects/effect_wolf_sigma_part.asm, start: effect_wolf_sigma_part, end: enemy_shot_sigma_charged}
+  - {path: enemies/enemy_shots_sigma.asm, start: enemy_shot_sigma_charged, end: enemy_zero_hideout}
+  - {path: enemies/zero_hideout.asm, start: enemy_zero_hideout, end: enemy_spawn_enemy_dialogue_portrait_long}
+  - {path: objects/effect_zero_scene_prop.asm, start: effect_zero_scene_prop, end: enemy_creeper_spawner}
+  - {path: enemies/creeper_spawner.asm, start: enemy_creeper_spawner, end: enemy_shaft_creeper}
+  - {path: enemies/shaft_creeper.asm, start: enemy_shaft_creeper, end: enemy_vile}
+  - {path: enemies/vile.asm, start: enemy_vile, end: effect_vile_hold_ring}
+  - {path: objects/effects_vile_hold_and_zero_scene.asm, start: effect_vile_hold_ring, end: enemy_wolf_sigma_hand}
+  - {path: enemies/wolf_sigma_hand.asm, start: enemy_wolf_sigma_hand, end: enemy_shot_wolf_sigma_lightning}
+  - {path: enemies/enemy_shot_wolf_sigma_lightning.asm, start: enemy_shot_wolf_sigma_lightning, end: effect_mandrill_ice_piece}
+  - {path: objects/obj_1928_bank_08.asm, start: effect_mandrill_ice_piece, end: trigger_hideout_graphics}
+  - {path: objects/obj_1d08_bank_08.asm, start: trigger_hideout_graphics, end: trigger_background_slide}
+  - {path: enemies/enemy_shots_bank_01.asm, start: enemy_shot_chain_ball, end: boss_chill_penguin}
   - {path: enemies/flammingle.asm, start: enemy_flammingle, end: enemy_planty}
   - {path: enemies/planty.asm, start: enemy_planty, end: boss_launch_octopus}
-  - {path: enemies/type_08.asm, start: enemy_type_08, end: enemy_rt_55j}
+  - {path: enemies/launch_octopus_torpedo.asm, start: enemy_launch_octopus_torpedo, end: enemy_rt_55j}
   - {path: enemies/rt_55j.asm, start: enemy_rt_55j, end: enemy_axe_max}
   - {path: enemies/axe_max.asm, start: enemy_axe_max, end: enemy_sine_faller}
   - {path: enemies/sine_faller.asm, start: enemy_sine_faller, end: enemy_road_attacker}
-  - {path: enemies/road_attacker.asm, start: enemy_road_attacker, end: enemy_type_12}
-  - {path: enemies/type_12.asm, start: enemy_type_12, end: item_type_01}
-  - {path: objects/items_bank_01.asm, start: item_type_01, end: obj_1928_type_01}
-  - {path: objects/obj_1928_bank_01.asm, start: obj_1928_type_01, end: obj_1d08_type_00}
-  - {path: objects/obj_1d08_bank_01.asm, start: obj_1d08_type_00, end: obj_1d08_type_0b}
-  - {path: enemies/enemy_shots_bank_02.asm, start: enemy_shot_type_09, end: enemy_type_0e}
-  - {path: enemies/type_0e.asm, start: enemy_type_0e, end: enemy_crusher}
+  - {path: enemies/road_attacker.asm, start: enemy_road_attacker, end: enemy_road_attacker_car}
+  - {path: enemies/road_attacker_car.asm, start: enemy_road_attacker_car, end: item_weapon_energy}
+  - {path: objects/items_bank_01.asm, start: item_weapon_energy, end: effect_planty_fragment}
+  - {path: objects/obj_1928_bank_01.asm, start: effect_planty_fragment, end: trigger_camera_region}
+  - {path: objects/obj_1d08_bank_01.asm, start: trigger_camera_region, end: trigger_checkpoint}
+  - {path: enemies/enemy_shots_bank_02.asm, start: enemy_shot_crusher_claw, end: enemy_flame_mammoth_trunk}
+  - {path: enemies/flame_mammoth_trunk.asm, start: enemy_flame_mammoth_trunk, end: enemy_crusher}
   - {path: enemies/crusher.asm, start: enemy_crusher, end: enemy_dodge_blaster}
-  - {path: enemies/dodge_blaster.asm, start: enemy_dodge_blaster, end: enemy_shot_type_02}
-  - {path: enemies/enemy_shot_02.asm, start: enemy_shot_type_02, end: enemy_spiky}
+  - {path: enemies/dodge_blaster.asm, start: enemy_dodge_blaster, end: enemy_shot_dodge_blaster}
+  - {path: enemies/enemy_shot_dodge_blaster.asm, start: enemy_shot_dodge_blaster, end: enemy_spiky}
   - {path: enemies/spiky.asm, start: enemy_spiky, end: enemy_bomb_been}
-  - {path: enemies/bomb_been.asm, start: enemy_bomb_been, end: enemy_type_1b}
-  - {path: enemies/type_1b.asm, start: enemy_type_1b, end: enemy_sea_attacker}
+  - {path: enemies/bomb_been.asm, start: enemy_bomb_been, end: enemy_death_rogumer_arm}
+  - {path: enemies/death_rogumer_arm.asm, start: enemy_death_rogumer_arm, end: enemy_sea_attacker}
   - {path: enemies/sea_attacker.asm, start: enemy_sea_attacker, end: enemy_gulpfer}
   - {path: enemies/gulpfer.asm, start: enemy_gulpfer, end: enemy_mad_pecker}
   - {path: enemies/mad_pecker.asm, start: enemy_mad_pecker, end: enemy_creeper}
@@ -171,14 +171,14 @@ files:
   - {path: enemies/amenhopper.asm, start: enemy_amenhopper, end: enemy_anglerge}
   - {path: enemies/anglerge.asm, start: enemy_anglerge, end: enemy_bee_blader}
   - {path: enemies/bee_blader.asm, start: enemy_bee_blader, end: enemy_utuboros}
-  - {path: enemies/utuboros.asm, start: enemy_utuboros, end: enemy_type_24}
-  - {path: enemies/type_24.asm, start: enemy_type_24, end: enemy_type_25}
-  - {path: enemies/type_25.asm, start: enemy_type_25, end: enemy_velguarder}
+  - {path: enemies/utuboros.asm, start: enemy_utuboros, end: enemy_utuboros_body}
+  - {path: enemies/utuboros_body.asm, start: enemy_utuboros_body, end: enemy_utuboros_tail}
+  - {path: enemies/utuboros_tail.asm, start: enemy_utuboros_tail, end: enemy_velguarder}
   - {path: enemies/velguarder.asm, start: enemy_velguarder, end: enemy_ball_de_voux}
   - {path: enemies/ball_de_voux.asm, start: enemy_ball_de_voux, end: enemy_cruiziler}
   - {path: enemies/cruiziler.asm, start: enemy_cruiziler, end: enemy_gun_volt}
   - {path: enemies/gun_volt.asm, start: enemy_gun_volt, end: boss_bospider}
-  - {path: objects/obj_1928_3c.asm, start: obj_1928_type_3c, end: item_type_02}
-  - {path: objects/items_bank_02.asm, start: item_type_02, end: obj_1928_type_10}
-  - {path: objects/obj_1928_bank_02.asm, start: obj_1928_type_10, end: obj_1d08_type_0e}
-  - {path: objects/obj_1d08_bank_02.asm, start: obj_1d08_type_0e, end: obj_1d08_type_22}
+  - {path: objects/effect_bospider_door.asm, start: effect_bospider_door, end: item_health_energy}
+  - {path: objects/items_bank_02.asm, start: item_health_energy, end: effect_dust}
+  - {path: objects/obj_1928_bank_02.asm, start: effect_dust, end: trigger_death_rogumer_start}
+  - {path: objects/obj_1d08_bank_02.asm, start: trigger_death_rogumer_start, end: trigger_palette_steps}

@@ -145,33 +145,33 @@ structs:
     - {name: ENEMY_MOLE_BORER_CELL_X, offset: 0x31, size: 1}
     - {name: ENEMY_MOLE_BORER_CELL_Y, offset: 0x32, size: 1}
     - {name: ENEMY_MOLE_BORER_DEATH_TIMER, offset: 0x33, size: 1}
-  item_13:
+  item_side_platform:
     extends: obj
     drop: [OBJ_GRAVITY, OBJ_X_ACCEL]
     fields:
-    - {name: ITEM_13_BASE_X, offset: 0x1E, size: 2}
-  obj_1d08_05:
+    - {name: ITEM_SIDE_PLATFORM_BASE_X, offset: 0x1E, size: 2}
+  trigger_sine_faller_spawner:
     extends: obj
     drop: [OBJ_SCREEN_FLAGS, OBJ_ANIM_FLAGS]
     fields:
-    - {name: OBJ_1D08_05_SPAWN_TIMER, offset: 0x0E, size: 2}
-  obj_1d08_1e:
+    - {name: TRIGGER_SINE_FALLER_SPAWNER_SPAWN_TIMER, offset: 0x0E, size: 2}
+  trigger_slide_cannon_platform:
     extends: obj
     drop: [OBJ_ANIM_FLAGS]
     fields:
-    - {name: OBJ_1D08_1E_SPAWNED, offset: 0x0F, size: 1}
-  obj_1928_27:
+    - {name: TRIGGER_SLIDE_CANNON_PLATFORM_SPAWNED, offset: 0x0F, size: 1}
+  effect_water_wave:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR, OBJ_ANIM_FLAGS, OBJ_ANIM_STEP]
     fields:
-    - {name: OBJ_1928_27_WAVE_PHASE, offset: 0x0C, size: 2}
-    - {name: OBJ_1928_27_BUFFER, offset: 0x0F, size: 2}
-    - {name: OBJ_1928_27_WAVE_TIMER, offset: 0x14, size: 2}
-  obj_1928_18:
+    - {name: EFFECT_WATER_WAVE_WAVE_PHASE, offset: 0x0C, size: 2}
+    - {name: EFFECT_WATER_WAVE_BUFFER, offset: 0x0F, size: 2}
+    - {name: EFFECT_WATER_WAVE_WAVE_TIMER, offset: 0x14, size: 2}
+  effect_water_surface:
     extends: obj
     drop: [OBJ_X_ACCEL]
     fields:
-    - {name: OBJ_1928_18_LAST_PLAYER_SUB_STATE, offset: 0x1F, size: 1}
+    - {name: EFFECT_WATER_SURFACE_LAST_PLAYER_SUB_STATE, offset: 0x1F, size: 1}
   boomer_kuwanger:
     extends: obj
     drop: [OBJ_SPRITE_SET]
@@ -187,59 +187,59 @@ structs:
     - {name: ENEMY_HOTARION_WINDOW_INSET, offset: 0x1F, size: 1}
     - {name: ENEMY_HOTARION_BUFFER, offset: 0x2B, size: 2}
     - {name: ENEMY_HOTARION_WINDOW_BIT, offset: 0x2D, size: 1}
-  item_03:
+  item_hoganmer_shield:
     extends: obj
     drop: [OBJ_PROBE_X, OBJ_PROBE_Y]
     fields:
-    - {name: ITEM_03_PARENT_SLOT, offset: 0x29, size: 2, holds: obj}
+    - {name: ITEM_HOGANMER_SHIELD_PARENT_SLOT, offset: 0x29, size: 2, holds: obj}
   enemy_gulpfer:
     extends: obj
     drop: [OBJ_SPRITE_SET]
     fields:
     - {name: ENEMY_GULPFER_HOME_X, offset: 0x31, size: 2}
-  enemy_shot_09:
+  enemy_shot_crusher_claw:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR, OBJ_X_ACCEL, OBJ_SPRITE_SET]
     fields:
-    - {name: ENEMY_SHOT_09_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
-    - {name: ENEMY_SHOT_09_BLOCK_SHAPE, offset: 0x1F, size: 1}
-    - {name: ENEMY_SHOT_09_LINKS, offset: 0x31, size: 14}
-  item_0c:
+    - {name: ENEMY_SHOT_CRUSHER_CLAW_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
+    - {name: ENEMY_SHOT_CRUSHER_CLAW_BLOCK_SHAPE, offset: 0x1F, size: 1}
+    - {name: ENEMY_SHOT_CRUSHER_CLAW_LINKS, offset: 0x31, size: 14}
+  item_cruiziler_ship_background:
     extends: obj
     drop: [OBJ_X_SPEED]
     fields:
-    - {name: ITEM_0C_ENEMY_SLOT, offset: 0x1A, size: 2, holds: obj}
-  obj_1928_0a:
+    - {name: ITEM_CRUIZILER_SHIP_BACKGROUND_ENEMY_SLOT, offset: 0x1A, size: 2, holds: obj}
+  effect_unused_screen_center:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_0A_TIMER, offset: 0x0C, size: 1}
-  obj_1928_0f:
+    - {name: EFFECT_UNUSED_SCREEN_CENTER_TIMER, offset: 0x0C, size: 1}
+  effect_road_attacker_piece:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_0F_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
-  obj_1928_12:
+    - {name: EFFECT_ROAD_ATTACKER_PIECE_PARENT_SLOT, offset: 0x0C, size: 2, holds: obj}
+  effect_crusher_debris:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_12_TIMER, offset: 0x0C, size: 1}
-  obj_1d08_10:
+    - {name: EFFECT_CRUSHER_DEBRIS_TIMER, offset: 0x0C, size: 1}
+  trigger_water_level:
     extends: obj
     drop: [OBJ_X_SUB, OBJ_X_POS, OBJ_Y_SUB]
     fields:
-    - {name: OBJ_1D08_10_SCROLL, offset: 0x04, size: 2}
-    - {name: OBJ_1D08_10_INDEX, offset: 0x06, size: 1}
-    - {name: OBJ_1D08_10_TIMER, offset: 0x07, size: 1}
-  obj_1d08_11:
+    - {name: TRIGGER_WATER_LEVEL_SCROLL, offset: 0x04, size: 2}
+    - {name: TRIGGER_WATER_LEVEL_INDEX, offset: 0x06, size: 1}
+    - {name: TRIGGER_WATER_LEVEL_TIMER, offset: 0x07, size: 1}
+  trigger_color_fade:
     extends: obj
     drop: [OBJ_X_SUB, OBJ_X_POS, OBJ_Y_SUB, OBJ_Y_POS, OBJ_PARAM]
     fields:
-    - {name: OBJ_1D08_11_SHOWN_STEP, offset: 0x04, size: 1}
-    - {name: OBJ_1D08_11_PREV_POINT, offset: 0x05, size: 2}
-    - {name: OBJ_1D08_11_DISTANCE, offset: 0x07, size: 2}
-    - {name: OBJ_1D08_11_DEATH_WAIT, offset: 0x09, size: 1}
-    - {name: OBJ_1D08_11_STEP, offset: 0x0B, size: 1}
+    - {name: TRIGGER_COLOR_FADE_SHOWN_STEP, offset: 0x04, size: 1}
+    - {name: TRIGGER_COLOR_FADE_PREV_POINT, offset: 0x05, size: 2}
+    - {name: TRIGGER_COLOR_FADE_DISTANCE, offset: 0x07, size: 2}
+    - {name: TRIGGER_COLOR_FADE_DEATH_WAIT, offset: 0x09, size: 1}
+    - {name: TRIGGER_COLOR_FADE_STEP, offset: 0x0B, size: 1}
   child:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
@@ -271,73 +271,73 @@ structs:
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
     - {name: ENEMY_VILE_TIMER, offset: 0x0C, size: 2}
-  enemy_shot_08:
+  enemy_shot_axe_max_log:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: ENEMY_SHOT_08_START_ANIM, offset: 0x0C, size: 1}
-    - {name: ENEMY_SHOT_08_START_STATE, offset: 0x0D, size: 1}
-  obj_1928_09:
+    - {name: ENEMY_SHOT_AXE_MAX_LOG_START_ANIM, offset: 0x0C, size: 1}
+    - {name: ENEMY_SHOT_AXE_MAX_LOG_START_STATE, offset: 0x0D, size: 1}
+  effect_puff:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_09_DRIFT_SIDE, offset: 0x0C, size: 1}
-  obj_1928_39:
+    - {name: EFFECT_PUFF_DRIFT_SIDE, offset: 0x0C, size: 1}
+  effect_smoke:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_39_DRIFT_SIDE, offset: 0x0C, size: 1}
-  obj_1928_0e:
+    - {name: EFFECT_SMOKE_DRIFT_SIDE, offset: 0x0C, size: 1}
+  effect_death_orb:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_0E_TURN_DELAY, offset: 0x0C, size: 1}
-    - {name: OBJ_1928_0E_LIFE_TIMER, offset: 0x0D, size: 1}
-  obj_1928_16:
+    - {name: EFFECT_DEATH_ORB_TURN_DELAY, offset: 0x0C, size: 1}
+    - {name: EFFECT_DEATH_ORB_LIFE_TIMER, offset: 0x0D, size: 1}
+  effect_cruiziler_ship:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_16_SPAWNS_LEFT, offset: 0x0C, size: 1}
-  obj_1928_1b:
+    - {name: EFFECT_CRUIZILER_SHIP_SPAWNS_LEFT, offset: 0x0C, size: 1}
+  effect_weaving_bubble:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_1B_PARENT_OR_START_X, offset: 0x0C, size: 2}
-  obj_1928_37:
+    - {name: EFFECT_WEAVING_BUBBLE_PARENT_OR_START_X, offset: 0x0C, size: 2}
+  effect_capsule_spark:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_37_FLOOR_Y, offset: 0x0C, size: 2}
-  obj_1928_38:
+    - {name: EFFECT_CAPSULE_SPARK_FLOOR_Y, offset: 0x0C, size: 2}
+  effect_smoke_emitter:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_38_EMITTER, offset: 0x0C, size: 1}
-  obj_1928_41:
+    - {name: EFFECT_SMOKE_EMITTER_EMITTER, offset: 0x0C, size: 1}
+  effect_zero_scene_actor:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_41_TIMER, offset: 0x0C, size: 1}
-  obj_1928_2b:
+    - {name: EFFECT_ZERO_SCENE_ACTOR_TIMER, offset: 0x0C, size: 1}
+  effect_debris:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1928_2B_BOUNCE_Y, offset: 0x0C, size: 2}
-  obj_1d08_1b:
+    - {name: EFFECT_DEBRIS_BOUNCE_Y, offset: 0x0C, size: 2}
+  trigger_tile_patch:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1D08_1B_PATCH, offset: 0x0C, size: 1}
-  obj_1d08_02:
+    - {name: TRIGGER_TILE_PATCH_PATCH, offset: 0x0C, size: 1}
+  trigger_boss_gate_blocks:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1D08_02_BLOCK_LIST, offset: 0x0C, size: 2}
-  obj_1d08_1d:
+    - {name: TRIGGER_BOSS_GATE_BLOCKS_BLOCK_LIST, offset: 0x0C, size: 2}
+  trigger_rt_55j_arena:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]
     fields:
-    - {name: OBJ_1D08_1D_SPAWNED_SLOT, offset: 0x0C, size: 2, holds: obj}
+    - {name: TRIGGER_RT_55J_ARENA_SPAWNED_SLOT, offset: 0x0C, size: 2, holds: obj}
   homing_shot:
     extends: obj
     drop: [OBJ_SPAWN_FLAG_ADDR]

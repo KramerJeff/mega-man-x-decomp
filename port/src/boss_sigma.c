@@ -168,7 +168,7 @@ void sigma_velguarder_wait(MmxState *s) {
             mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
             mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
             mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x12u);
-            obj_1928_type_2a_spawn_long(s);
+            effect_dialogue_window_spawn_long(s);
             object_update_visibility(s);
             return;
         }
@@ -268,7 +268,7 @@ void sigma_phase1_appear(MmxState *s) {
             mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
             mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
             mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x13u);
-            obj_1928_type_2a_spawn_long(s);
+            effect_dialogue_window_spawn_long(s);
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
             object_update_visibility(s);
             return;
@@ -1090,7 +1090,7 @@ void sigma_p2_defeat_spawn_flash(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
     mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
     mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x1Eu);
-    obj_1928_type_2a_spawn_long(s);
+    effect_dialogue_window_spawn_long(s);
     sigma_spawn_effect_random(s);
     sigma_shake_timer(s);
     object_update_visibility(s);

@@ -251,7 +251,7 @@ void enemy_scrap_robo_state_burn(MmxState *s) {
         mmx_dp_w8(s, 0x33u, 0x01u);
         mmx_dp_w8(s, OBJ_ATTR, (uint8_t)((mmx_dp_r8(s, OBJ_ATTR) & 0xF1u) | 0x0Au));
         mmx_wram_w16(s, WRAM_SCRATCH, 0xFFE8u);
-        enemy_scrap_robo_spawn_obj_1928_31(s);
+        enemy_scrap_robo_spawn_effect_rising_puff(s);
     }
     mmx_dp_w8(s, 0x2Cu, 0x80u);
     object_solid_push_player(s);
@@ -355,7 +355,7 @@ void enemy_scrap_robo_test_crusher_hit(MmxState *s) {
     enemy_scrap_robo_spawn_pieces(s);
 }
 
-void enemy_scrap_robo_spawn_obj_1928_31(MmxState *s) {
+void enemy_scrap_robo_spawn_effect_rising_puff(MmxState *s) {
     for (;;) {
         uint8_t rem = (uint8_t)(mmx_dp_r8(s, 0x3Au) - 1u);
         mmx_dp_w8(s, 0x3Au, rem);

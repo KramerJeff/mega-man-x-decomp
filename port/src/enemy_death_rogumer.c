@@ -254,7 +254,7 @@ void enemy_death_rogumer_phase_spawn_parts(MmxState *s) {
     mmx_dp_w8(s, 0x03u, 0x0Au);
     mmx_dp_w8(s, 0x33u, 0xE8u);
     mmx_dp_w8(s, 0x34u, 0x00u);
-    enemy_death_rogumer_spawn_obj_1928_2d(s);
+    enemy_death_rogumer_spawn_effect_death_rogumer_smoke(s);
     enemy_death_rogumer_spawn_part(s);
 }
 
@@ -302,7 +302,7 @@ void enemy_death_rogumer_phase_spawn_drop(MmxState *s) {
     mmx_dp_w8(s, 0x33u, t);
     if (t == 0u) {
         mmx_dp_w8(s, 0x03u, 0x14u);
-        enemy_death_rogumer_spawn_obj_1928_2d(s);
+        enemy_death_rogumer_spawn_effect_death_rogumer_smoke(s);
         uint16_t child = mmx_dp_r16(s, 0x3Bu);
         mmx_wram_w16(s, child + 0x0Cu, mmx_wram_r16(s, WRAM_SCRATCH));
     }
@@ -328,7 +328,7 @@ void enemy_death_rogumer_phase_flash(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
         mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x00u);
-        obj_1928_type_2a_spawn_long(s);
+        effect_dialogue_window_spawn_long(s);
         enemy_death_rogumer_spawn_enemies_3c(s);
         return;
     }
@@ -362,7 +362,7 @@ void enemy_death_rogumer_clamp_offset(MmxState *s) {
     }
 }
 
-void enemy_death_rogumer_spawn_obj_1928_2d(MmxState *s) {
+void enemy_death_rogumer_spawn_effect_death_rogumer_smoke(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

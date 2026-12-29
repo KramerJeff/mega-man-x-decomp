@@ -65,7 +65,7 @@ void enemy_thunder_slimer_aim_x_speed(MmxState *s) {
     mmx_dp_w16(s, OBJ_X_SPEED, spd);
 }
 
-void enemy_thunder_slimer_spawn_shot_18(MmxState *s) {
+void enemy_thunder_slimer_spawn_thunder_slimer_lightning(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
@@ -76,7 +76,7 @@ void enemy_thunder_slimer_spawn_shot_18(MmxState *s) {
     }
 }
 
-void enemy_thunder_slimer_spawn_obj_1928_10(MmxState *s) {
+void enemy_thunder_slimer_spawn_effect_dust(MmxState *s) {
     obj_list_1928_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
@@ -665,7 +665,7 @@ void enemy_thunder_slimer_hover_charge(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_WEAPON_ENERGY + 9u) & 0x40u) == 0u) {
         mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, (uint8_t)(mmx_wram_r8(s, WRAM_CGADSUB_SHADOW) ^ 0x40u));
         if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x07u) == 0u) {
-            enemy_thunder_slimer_spawn_obj_1928_10(s);
+            enemy_thunder_slimer_spawn_effect_dust(s);
         }
     }
 }
@@ -719,7 +719,7 @@ void enemy_thunder_slimer_hover_fire_repeat(MmxState *s) {
         return;
     }
     if (t == 0x0Fu) {
-        enemy_thunder_slimer_spawn_shot_18(s);
+        enemy_thunder_slimer_spawn_thunder_slimer_lightning(s);
     }
     mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, (uint8_t)(mmx_wram_r8(s, WRAM_CGADSUB_SHADOW) ^ 0x40u));
 }
@@ -732,7 +732,7 @@ void enemy_thunder_slimer_hover_fire_once(MmxState *s) {
         return;
     }
     if (t == 0x0Fu) {
-        enemy_thunder_slimer_spawn_shot_18(s);
+        enemy_thunder_slimer_spawn_thunder_slimer_lightning(s);
     }
     mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, (uint8_t)(mmx_wram_r8(s, WRAM_CGADSUB_SHADOW) ^ 0x40u));
 }
@@ -900,11 +900,11 @@ void enemy_thunder_slimer_defeat_finish(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH, 0x0CF8u);
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, 0x0508u);
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, 0x0390u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, 0x03A0u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, 0x03B0u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     mmx_wram_w16(s, 0x1E5Eu, mmx_wram_r16(s, 0x1D384u));
     mmx_wram_w16(s, 0x1E60u, mmx_wram_r16(s, 0x1D386u));
     mmx_wram_w16(s, 0x1E68u, mmx_wram_r16(s, 0x1D388u));

@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-void obj_1d08_type_0e(MmxState *s) {
+void trigger_death_rogumer_start(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         if (mmx_wram_r16(s, WRAM_PLAYER_X_POS) >= 0x1B60u) {
             mmx_wram_w16(s, 0x1E5Eu, 0x1B40u);
@@ -51,7 +51,7 @@ void object_test_player_in_range_long(MmxState *s) {
     s->n = false;
 }
 
-void obj_1d08_0f_spawn_obj_1928_17(MmxState *s) {
+void trigger_sea_attacker_spawner_spawn_effect_water_bubble(MmxState *s) {
     obj_list_1928_find_free(s);
     if (!s->z) {
         return;
@@ -65,14 +65,14 @@ void obj_1d08_0f_spawn_obj_1928_17(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), mmx_dp_r16(s, OBJ_Y_POS));
 }
 
-void obj_1d08_0f_state_init(MmxState *s) {
+void trigger_sea_attacker_spawner_state_init(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
     mmx_dp_w8(s, 0x03u, 0x01u);
     mmx_dp_w8(s, OBJ_SUB_STATE, (mmx_dp_r8(s, OBJ_PARAM) != 0u) ? 0x04u : 0x06u);
     mmx_dp_w8(s, OBJ_ANIM_FLAGS, 0x01u);
 }
 
-void obj_1d08_0f_state_wait_player(MmxState *s) {
+void trigger_sea_attacker_spawner_state_wait_player(MmxState *s) {
     s->x = 0x00u;
     s->y = 0x00u;
     object_test_player_in_range_long(s);
@@ -103,11 +103,11 @@ void obj_1d08_0f_state_wait_player(MmxState *s) {
         }
     }
     mmx_dp_w8(s, OBJ_STATE, 0x04u);
-    obj_1d08_0f_spawn_obj_1928_17(s);
+    trigger_sea_attacker_spawner_spawn_effect_water_bubble(s);
     mmx_dp_w8(s, 0x03u, 0x24u);
 }
 
-void obj_1d08_0f_state_delay(MmxState *s) {
+void trigger_sea_attacker_spawner_state_delay(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x03u) - 1u);
     mmx_dp_w8(s, 0x03u, t);
     if (t == 0u) {
@@ -115,7 +115,7 @@ void obj_1d08_0f_state_delay(MmxState *s) {
     }
 }
 
-void obj_1d08_0f_state_spawn(MmxState *s) {
+void trigger_sea_attacker_spawner_state_spawn(MmxState *s) {
     while (true) {
         enemy_table_find_free(s);
         if (!s->z) {
@@ -140,12 +140,12 @@ void obj_1d08_0f_state_spawn(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x02u);
 }
 
-void obj_1d08_type_0f(MmxState *s) {
+void trigger_sea_attacker_spawner(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: obj_1d08_0f_state_init(s); break;
-        case 0x02u: obj_1d08_0f_state_wait_player(s); break;
-        case 0x04u: obj_1d08_0f_state_delay(s); break;
-        case 0x06u: obj_1d08_0f_state_spawn(s); break;
+        case 0x00u: trigger_sea_attacker_spawner_state_init(s); break;
+        case 0x02u: trigger_sea_attacker_spawner_state_wait_player(s); break;
+        case 0x04u: trigger_sea_attacker_spawner_state_delay(s); break;
+        case 0x06u: trigger_sea_attacker_spawner_state_spawn(s); break;
         default: break;
     }
     s->x = 0x00u;
@@ -157,7 +157,7 @@ void obj_1d08_type_0f(MmxState *s) {
     }
 }
 
-void obj_1d08_type_10(MmxState *s) {
+void trigger_water_level(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w8(s, 0x06u, 0x00u);
@@ -176,7 +176,7 @@ void obj_1d08_type_10(MmxState *s) {
     mmx_wram_w16(s, WRAM_BG3_VSCROLL, scr);
 }
 
-void obj_1d08_11_step_from_camera_x(MmxState *s) {
+void trigger_color_fade_step_from_camera_x(MmxState *s) {
     mmx_dp_w16(s, 0x05u, 0x0000u);
     uint16_t cam_x = mmx_wram_r16(s, WRAM_OBJ_CAMERA_X);
     for (uint8_t x = 0u; x < 0x20u; x = (uint8_t)(x + 2u)) {
@@ -204,13 +204,13 @@ void obj_1d08_11_step_from_camera_x(MmxState *s) {
     mmx_dp_w8(s, 0x0Bu, 0x00u);
 }
 
-void obj_1d08_type_11(MmxState *s) {
+void trigger_color_fade(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {
             mmx_dp_w8(s, OBJ_STATE, 0x01u);
             mmx_dp_w8(s, 0x09u, 0x3Cu);
         }
-        obj_1d08_11_step_from_camera_x(s);
+        trigger_color_fade_step_from_camera_x(s);
     } else {
         uint8_t w = mmx_dp_r8(s, 0x09u);
         if (w != 0u) {
@@ -234,7 +234,7 @@ void obj_1d08_type_11(MmxState *s) {
     mmx_dp_w8(s, 0x04u, step);
 }
 
-void obj_1d08_type_12(MmxState *s) {
+void trigger_water_drop_spawner(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w8(s, OBJ_SCREEN_FLAGS, 0x78u);
@@ -261,7 +261,7 @@ void obj_1d08_type_12(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)(slot + OBJ_X_POS), (uint16_t)((s->a & 0x001Fu) + mmx_dp_r16(s, OBJ_X_POS)));
 }
 
-void obj_1d08_type_13(MmxState *s) {
+void trigger_beaten_stage_exit(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         if ((mmx_wram_r8(s, WRAM_WEAPON_ENERGY + 9u) & 0x40u) == 0u) {
@@ -286,7 +286,7 @@ void obj_1d08_type_13(MmxState *s) {
     }
 }
 
-void obj_1d08_type_14(MmxState *s) {
+void trigger_utuboros_start(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         enemy_table_clear(s);
@@ -304,7 +304,7 @@ void obj_1d08_type_14(MmxState *s) {
     object_delete_keep_record(s);
 }
 
-void obj_1d08_type_1e(MmxState *s) {
+void trigger_slide_cannon_platform(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x02u);
         mmx_dp_w8(s, 0x0Fu, 0x00u);

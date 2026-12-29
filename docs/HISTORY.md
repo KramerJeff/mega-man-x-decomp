@@ -59,13 +59,14 @@ Goal: every routine in C, proved equal to the ROM. Details are in `systems/c_por
 | 93 | 12-22 | `mmx.exe --record FILE` saves and replays button presses. The first full run came on 12-28 (see "After the phases"). | 4,018 |
 | 94 | 12-23 | The SPC700 sound driver in C (`port/src/sound_driver.c`, `port/src/sound_voices.c`). All songs and sound effects match the original, tick by tick. | 4,306 (see below) |
 
-Not ported: `obj_1d08_type_0a`, which is dead code that calls stale addresses.
+Not ported: `trigger_unused_camera`, which is dead code that calls stale addresses.
 
 ## After the phases
 
 - 2026-12-22, open issues closed (47 of 47): `tools/rom_facts.py` logs the original ROM over 107 test movies. That proves the data bank of every read the tracer could not, so raw data refs went from 22 to 0 and unverified yield-dependent refs from 732 to 0. Every pointer into bank $06 is typed. 3,566 words inside offset tables are label differences. Banks $06, $2D and $2F can move. One ROM with an extra byte in every bank that has room (`shift_build --all`) plays 57 movies the same as the original (`tools/play_shifted.py`). The tracer follows a routine that returns to its caller's caller. All sound track and effect pointers are labels. 191 enemy and object notes were checked against their code; 60 had mistakes. Fields read through another object's slot are named (230 to 2,049 operands).
 - 2026-12-23, progress table: "Ported to C" is now a share of routines, not of all labels (33.3% to 99.8%, 4,306 routines). Stubs count when their target is in C, merged pieces when `config/port_merged.yaml` lists them. `tools.progress` takes about 15 seconds instead of over 110.
 - 2026-12-28, full run: `tools/import_tas.py` turns a Snes9x 1.43 TAS into a movie, and movies can now hold the original's lag frames. FractalFusion's any% TAS plays the whole game in C and matches the ROM on all 136,572 frames. It exposed three C port bugs, now fixed (`ISSUES.md`, "C port"). This finishes Phase 4.
+- 2026-12-28, enemy names: the last 49 `enemy_type_NN` names say what the enemy is, across symbols, asm files, C port and docs. Shots, items, effects and triggers follow (1,320 symbols).
 
 ## Shifted ROM sha1s (builds of 2026-12-17)
 

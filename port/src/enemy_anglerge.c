@@ -238,7 +238,7 @@ void enemy_anglerge_test_player_angle(MmxState *s) {
     s->n = false;
 }
 
-void enemy_anglerge_spawn_obj_1928_1b(MmxState *s) {
+void enemy_anglerge_spawn_effect_weaving_bubble(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x03u) != 0u) {
         return;
     }
@@ -261,7 +261,7 @@ void enemy_anglerge_spawn_obj_1928_1b(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)slot + 0x05u, (uint16_t)((s->a & 0x0007u) + 0xFFF4u + mmx_dp_r16(s, OBJ_X_POS)));
 }
 
-void enemy_anglerge_spawn_obj_1928_1c(MmxState *s) {
+void enemy_anglerge_spawn_effect_anglerge_falling_part(MmxState *s) {
     obj_list_1928_find_free(s);
     uint16_t slot = s->x;
     wram_inc8(s, slot);
@@ -296,7 +296,7 @@ void enemy_anglerge_spawn_shots_0f(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH + 1u, 0xFFu);
 }
 
-void enemy_anglerge_spawn_item_0a(MmxState *s) {
+void enemy_anglerge_spawn_item_anglerge_lure(MmxState *s) {
     item_table_find_free(s);
     uint16_t slot = s->x;
     wram_inc8(s, slot);
@@ -308,7 +308,7 @@ void enemy_anglerge_spawn_item_0a(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFEFu));
 }
 
-void enemy_anglerge_spawn_obj_1928_1e(MmxState *s) {
+void enemy_anglerge_spawn_effect_anglerge_lit_part(MmxState *s) {
     obj_list_1928_find_free(s);
     uint16_t slot = s->x;
     wram_inc8(s, slot);
@@ -342,7 +342,7 @@ void enemy_anglerge_drop_items(MmxState *s) {
     }
 }
 
-void enemy_anglerge_spawn_obj_1928_20(MmxState *s) {
+void enemy_anglerge_spawn_effect_water_drop(MmxState *s) {
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x03u) != 0u) {
         return;
     }
@@ -365,9 +365,9 @@ void enemy_anglerge_intro_init(MmxState *s) {
     }
     mmx_dp_w16(s, 0x3Bu, 0x012Cu);
     palette_save_row_1_by_param(s);
-    enemy_anglerge_spawn_obj_1928_1c(s);
-    enemy_anglerge_spawn_item_0a(s);
-    enemy_anglerge_spawn_obj_1928_1e(s);
+    enemy_anglerge_spawn_effect_anglerge_falling_part(s);
+    enemy_anglerge_spawn_item_anglerge_lure(s);
+    enemy_anglerge_spawn_effect_anglerge_lit_part(s);
     mmx_dp_w8(s, OBJ_SCREEN_FLAGS, 0x01u);
     mmx_dp_w8(s, OBJ_ATTR, 0x00u);
     mmx_dp_w8(s, 0x26u, 0x04u);
@@ -434,7 +434,7 @@ void enemy_anglerge_intro_wait_camera(MmxState *s) {
 
 void enemy_anglerge_intro_raise(MmxState *s) {
     enemy_anglerge_raise_children(s);
-    enemy_anglerge_spawn_obj_1928_20(s);
+    enemy_anglerge_spawn_effect_water_drop(s);
     uint16_t lo = mmx_dp_r16(s, 0x33u);
     uint8_t borrow = (lo < 0x0108u) ? 1u : 0u;
     mmx_dp_w16(s, 0x33u, (uint16_t)(lo - 0x0108u));
@@ -564,7 +564,7 @@ void enemy_anglerge_sub_charge_beam(MmxState *s) {
         return;
     }
     mmx_dp_w8(s, 0x2Cu, 0x00u);
-    enemy_anglerge_spawn_obj_1928_1b(s);
+    enemy_anglerge_spawn_effect_weaving_bubble(s);
     if ((mmx_wram_r8(s, WRAM_FRAME_COUNTER_EFFECTIVE) & 0x1Fu) == 0u) {
         uint8_t sfx = (mmx_dp_r8(s, OBJ_SUB_STATE) == 0x06u) ? 0x32u : 0x31u;
         s->a = (s->a & 0xFF00u) | sfx;

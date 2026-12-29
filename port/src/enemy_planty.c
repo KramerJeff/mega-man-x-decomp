@@ -92,7 +92,7 @@ void enemy_planty_sub_emerge(MmxState *s) {
     }
     mmx_dp_w8(s, 0x33u, enemy_player_side(s));
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x01u) != 0u) {
-        enemy_planty_spawn_shot_05(s);
+        enemy_planty_spawn_iworm(s);
     }
     if (enemy_anim_ended(s)) {
         enemy_planty_test_player_near(s);
@@ -124,7 +124,7 @@ void enemy_planty_state_delete(MmxState *s) {
     object_delete(s);
 }
 
-void enemy_planty_spawn_shot_05(MmxState *s) {
+void enemy_planty_spawn_iworm(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;

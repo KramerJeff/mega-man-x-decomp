@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-void enemy_spawn_enemy_3c_long(MmxState *s) {
+void enemy_spawn_enemy_dialogue_portrait_long(MmxState *s) {
     mmx_wram_w8(s, WRAM_SCRATCH, get_a8(s));
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
@@ -40,7 +40,7 @@ void enemy_vile_init_spread_table(MmxState *s) {
     }
 }
 
-void enemy_vile_spawn_shot_2e(MmxState *s) {
+void enemy_vile_spawn_vile_splitting_shot(MmxState *s) {
     mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x10u);
     uint8_t idx = (uint8_t)((mmx_dp_r8(s, 0x37u) << 1) & 0xFFu);
     uint16_t vx = mmx_rom_r16(s, 0x06u, (uint16_t)(0xD834u + idx));
@@ -66,7 +66,7 @@ void enemy_vile_spawn_shot_2e(MmxState *s) {
     }
 }
 
-void enemy_vile_spawn_obj_1928_31(MmxState *s) {
+void enemy_vile_spawn_effect_rising_puff(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -111,9 +111,9 @@ void enemy_vile_intro_setup(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
         mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x1Au);
-        obj_1928_type_2a_spawn_long(s);
+        effect_dialogue_window_spawn_long(s);
         s->a = 0x09u;
-        enemy_spawn_enemy_3c_long(s);
+        enemy_spawn_enemy_dialogue_portrait_long(s);
     } else {
         mmx_dp_w16(s, OBJ_SPAWN_FLAG_ADDR, (uint16_t)(t - 1u));
     }
@@ -143,9 +143,9 @@ void enemy_vile_intro_dialog(MmxState *s) {
             mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
             mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x30u);
             mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x1Bu);
-            obj_1928_type_2a_spawn_long(s);
+            effect_dialogue_window_spawn_long(s);
             s->a = 0x09u;
-            enemy_spawn_enemy_3c_long(s);
+            enemy_spawn_enemy_dialogue_portrait_long(s);
             mmx_dp_w8(s, OBJ_SUB_STATE, 0x06u);
         }
         dp_dec8(s, OBJ_SPAWN_FLAG_ADDR);
@@ -269,7 +269,7 @@ void enemy_vile_jump_shot_windup(MmxState *s) {
                 s->a = (uint16_t)((vy & 0xFF00u) | 0x09u);
                 object_anim_start(s);
                 mmx_dp_w8(s, 0x37u, 0x01u);
-                enemy_vile_spawn_shot_2e(s);
+                enemy_vile_spawn_vile_splitting_shot(s);
                 dp_dec8(s, 0x37u);
                 return;
             }
@@ -299,7 +299,7 @@ void enemy_vile_jump_shot_fire(MmxState *s) {
         if ((mmx_dp_r8(s, 0x37u) & 0x80u) == 0u) {
             s->a = 0x09u;
             object_anim_start(s);
-            enemy_vile_spawn_shot_2e(s);
+            enemy_vile_spawn_vile_splitting_shot(s);
             dp_dec8(s, 0x37u);
         } else {
             mmx_dp_w8(s, 0x03u, 0x0Au);
@@ -472,7 +472,7 @@ void enemy_vile_dash_windup(MmxState *s) {
         object_anim_advance(s);
     }
     if (mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR) == 0u) {
-        enemy_vile_spawn_obj_1928_31(s);
+        enemy_vile_spawn_effect_rising_puff(s);
         mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x03u);
     }
     dp_dec8(s, OBJ_SPAWN_FLAG_ADDR);
@@ -493,7 +493,7 @@ void enemy_vile_dash_windup(MmxState *s) {
 
 void enemy_vile_dash_move(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR) == 0u) {
-        enemy_vile_spawn_obj_1928_31(s);
+        enemy_vile_spawn_effect_rising_puff(s);
         mmx_dp_w8(s, OBJ_SPAWN_FLAG_ADDR, 0x03u);
     }
     dp_dec8(s, OBJ_SPAWN_FLAG_ADDR);

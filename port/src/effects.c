@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-void obj_1928_type_02_spawn_at(MmxState *s) {
+void effect_explosion_spawn_at(MmxState *s) {
     uint16_t saved_x = s->x;
     bool saved_m8 = s->m8;
     bool saved_x8 = s->x8;
@@ -40,7 +40,7 @@ void object_spawn_effect_here(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH + 0u, mmx_dp_r16(s, OBJ_X_POS));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, mmx_dp_r16(s, OBJ_Y_POS));
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, 0x0508u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
     s->a = saved_a;
 }
 
@@ -66,7 +66,7 @@ void object_spawn_effect_random(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, y);
 
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, 0x0508u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
 }
 
 void shot_spawn_hit_effect(MmxState *s) {
@@ -110,19 +110,19 @@ static void enemy_drop_spawn_item_with_param(MmxState *s, uint8_t type, uint8_t 
     s->x8 = true;
 }
 
-void enemy_drop_item_01_0(MmxState *s) {
+void enemy_drop_weapon_energy_large(MmxState *s) {
     enemy_drop_spawn_item_with_param(s, 0x01u, 0x00u);
 }
 
-void enemy_drop_item_01_1(MmxState *s) {
+void enemy_drop_weapon_energy_small(MmxState *s) {
     enemy_drop_spawn_item_with_param(s, 0x01u, 0x01u);
 }
 
-void enemy_drop_item_02_0(MmxState *s) {
+void enemy_drop_health_energy_large(MmxState *s) {
     enemy_drop_spawn_item_with_param(s, 0x02u, 0x00u);
 }
 
-void enemy_drop_item_02_2(MmxState *s) {
+void enemy_drop_health_energy_small(MmxState *s) {
     enemy_drop_spawn_item_with_param(s, 0x02u, 0x02u);
 }
 
@@ -142,7 +142,7 @@ void enemy_drop_extra_life_jump(MmxState *s) {
     enemy_drop_extra_life(s);
 }
 
-void enemy_drop_item_05_jump(MmxState *s) {
+void enemy_drop_sub_tank_jump(MmxState *s) {
     item_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
@@ -175,17 +175,17 @@ void enemy_drop_item(MmxState *s) {
     }
     switch (x & 0x07u) {
         case 0u: case 7u: enemy_drop_nothing(s); break;
-        case 1u: enemy_drop_item_02_2(s); break;
-        case 2u: enemy_drop_item_02_0(s); break;
-        case 3u: enemy_drop_item_01_1(s); break;
-        case 4u: enemy_drop_item_01_0(s); break;
+        case 1u: enemy_drop_health_energy_small(s); break;
+        case 2u: enemy_drop_health_energy_large(s); break;
+        case 3u: enemy_drop_weapon_energy_small(s); break;
+        case 4u: enemy_drop_weapon_energy_large(s); break;
         case 5u: enemy_drop_extra_life_jump(s); break;
-        case 6u: enemy_drop_item_05_jump(s); break;
+        case 6u: enemy_drop_sub_tank_jump(s); break;
         default: break;
     }
 }
 
-void object_spawn_enemy_4a(MmxState *s) {
+void object_spawn_enemy_explosion(MmxState *s) {
     enemy_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;

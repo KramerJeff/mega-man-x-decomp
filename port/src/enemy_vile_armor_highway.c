@@ -15,7 +15,7 @@ static void enemy_vile_armor_highway_check_player_grabbed(MmxState *s) {
     }
 }
 
-static void enemy_vile_armor_highway_spawn_enemy_3c(MmxState *s) {
+static void enemy_vile_armor_highway_spawn_enemy_dialogue_portrait(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -59,7 +59,7 @@ void enemy_vile_armor_highway_pick_attack_or_grab(MmxState *s) {
     enemy_vile_armor_highway_pick_sub_common(s, 0x08u);
 }
 
-void enemy_vile_armor_highway_spawn_shot_16(MmxState *s) {
+void enemy_vile_armor_highway_spawn_vile_stun_shot(MmxState *s) {
     enemy_shot_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -83,7 +83,7 @@ void enemy_vile_armor_highway_sync_grabbed_player_x(MmxState *s) {
     mmx_wram_w16(s, WRAM_PLAYER_Y_POS, (uint16_t)(dy + mmx_dp_r16(s, OBJ_Y_POS)));
 }
 
-void enemy_vile_armor_highway_spawn_enemy_33(MmxState *s) {
+void enemy_vile_armor_highway_spawn_enemy_zero_rescue(MmxState *s) {
     enemy_table_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -94,7 +94,7 @@ void enemy_vile_armor_highway_spawn_enemy_33(MmxState *s) {
     }
 }
 
-void enemy_vile_armor_highway_spawn_obj_1928_2b_14(MmxState *s) {
+void enemy_vile_armor_highway_spawn_effect_debris_14(MmxState *s) {
     obj_list_1928_find_free(s);
     if ((s->a & 0xFFu) == 0u) {
         uint16_t slot = s->x;
@@ -111,11 +111,11 @@ void enemy_vile_armor_highway_spawn_obj_1928_2b_14(MmxState *s) {
     }
 }
 
-void enemy_vile_armor_highway_spawn_obj_1928_02_spark(MmxState *s) {
+void enemy_vile_armor_highway_spawn_effect_explosion_spark(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH, (uint16_t)(mmx_dp_r16(s, OBJ_X_POS) + 0xFFEDu));
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0xFFF4u));
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, 0x0508u);
-    obj_1928_type_02_spawn_at(s);
+    effect_explosion_spawn_at(s);
 }
 
 void enemy_vile_armor_highway_spawn_effect(MmxState *s) {
@@ -316,7 +316,7 @@ void enemy_vile_armor_highway_sub_jump(MmxState *s) {
         s->a = 0x38u;
         apu_queue_sound_at_object_long(s);
         s->a = 0x0Cu;
-        armor_spawn_obj_1928_2c(s);
+        armor_spawn_effect_armor_spark(s);
         s->a = (uint16_t)((s->dp & 0xFF00u) | 0x03u);
         object_anim_start(s);
     }
@@ -510,7 +510,7 @@ void enemy_vile_armor_highway_sub_land(MmxState *s) {
         camera_shake_y_start_at(s);
         s->a = 0x39u;
         apu_queue_sound_at_object_long(s);
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
         armor_spawn_effect_pair(s);
         s->a = 0x04u;
         object_anim_start(s);
@@ -549,7 +549,7 @@ void enemy_vile_armor_highway_stun_shot_fall(MmxState *s) {
 
 void enemy_vile_armor_highway_stun_shot_fire(MmxState *s) {
     if ((mmx_dp_r8(s, OBJ_ANIM_FLAGS) & 0x80u) != 0u) {
-        enemy_vile_armor_highway_spawn_shot_16(s);
+        enemy_vile_armor_highway_spawn_vile_stun_shot(s);
         s->a = 0x04u;
         object_set_sub_state(s);
         return;
@@ -625,8 +625,8 @@ void enemy_vile_armor_highway_script_grab_lift(MmxState *s) {
         mmx_wram_w8(s, WRAM_SCRATCH + 4u, 0x58u);
         mmx_wram_w8(s, WRAM_SCRATCH + 6u, 0x28u);
         mmx_wram_w8(s, WRAM_SCRATCH + 8u, 0x01u);
-        obj_1928_type_2a_spawn_long(s);
-        enemy_vile_armor_highway_spawn_enemy_3c(s);
+        effect_dialogue_window_spawn_long(s);
+        enemy_vile_armor_highway_spawn_enemy_dialogue_portrait(s);
         return;
     }
     if ((af & 0x40u) != 0u) {
@@ -645,7 +645,7 @@ void enemy_vile_armor_highway_script_grab_spawn_zero(MmxState *s) {
         return;
     }
     mmx_dp_w8(s, 0x03u, 0x0Au);
-    enemy_vile_armor_highway_spawn_enemy_33(s);
+    enemy_vile_armor_highway_spawn_enemy_zero_rescue(s);
 }
 
 void enemy_vile_armor_highway_sub_script_grab_dispatch(MmxState *s) {
@@ -786,7 +786,7 @@ void enemy_vile_armor_highway_intro_enter_land(MmxState *s) {
         s->y = 0x01u;
         s->a = 0x0Au;
         camera_shake_y_start_at(s);
-        armor_spawn_obj_1928_10(s);
+        armor_spawn_effect_dust(s);
         armor_spawn_effect_pair(s);
         s->a = 0x04u;
         object_anim_start(s);
@@ -805,7 +805,7 @@ void enemy_vile_armor_highway_intro_enter_jump(MmxState *s) {
     s->a = 0x38u;
     apu_queue_sound_at_object_long(s);
     s->a = 0x0Cu;
-    armor_spawn_obj_1928_2c(s);
+    armor_spawn_effect_armor_spark(s);
     s->a = (uint16_t)((s->dp & 0xFF00u) | 0x03u);
     object_anim_start(s);
     enemy_vile_armor_highway_intro_enter_land(s);
@@ -910,8 +910,8 @@ void enemy_vile_armor_highway_state_active(MmxState *s) {
         }
         if (mmx_wram_r8(s, 0x1F1Du) == 0x1Cu && (mmx_dp_r8(s, 0x10u) & 0x40u) == 0u) {
             dp_set_bits(s, 0x10u, 0x40u);
-            enemy_vile_armor_highway_spawn_obj_1928_2b_14(s);
-            enemy_vile_armor_highway_spawn_obj_1928_02_spark(s);
+            enemy_vile_armor_highway_spawn_effect_debris_14(s);
+            enemy_vile_armor_highway_spawn_effect_explosion_spark(s);
             s->a = 0x1Cu;
             object_set_sub_state(s);
             wram_inc8(s, 0x1F3Bu);
@@ -924,7 +924,7 @@ void enemy_vile_armor_highway_state_active(MmxState *s) {
         if (mmx_dp_r8(s, 0x3Cu) == 0u) {
             mmx_dp_w8(s, 0x3Cu, 0x05u);
             s->a = 0x0Du;
-            armor_spawn_obj_1928_2c(s);
+            armor_spawn_effect_armor_spark(s);
         }
         if ((mmx_dp_r8(s, 0x10u) & 0x40u) == 0u) {
             s->a = 0x13u;

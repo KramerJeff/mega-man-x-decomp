@@ -23,7 +23,7 @@ $1F20 and $1FFE are not named: $1FFE is a threshold against the entry's first by
 
 An object comes back after it is deleted and its column scrolls into view again, because `object_delete` clears the spawned flag ([objects.md](objects.md)).
 
-The handlers of the types the lists place are in [enemies.md](enemies.md) (one section per object kind, split by bank). `obj_1d08_type_0b`, placed in levels 0-10, is the checkpoint marker ([checkpoint.md](checkpoint.md), "Checkpoint markers").
+The handlers of the types the lists place are in [enemies.md](enemies.md) (one section per object kind, split by bank). `trigger_checkpoint`, placed in levels 0-10, is the checkpoint marker ([checkpoint.md](checkpoint.md), "Checkpoint markers").
 
 ## Stage layout
 

@@ -119,7 +119,7 @@ void enemy_table_clear(MmxState *s) {
     s->x8 = true;
 }
 
-void enemy_table_clear_except_48(MmxState *s) {
+void enemy_table_clear_except_storm_eagle_platform(MmxState *s) {
     for (uint16_t x = 0x0E68u; x < 0x1228u; x = (uint16_t)(x + 0x0040u)) {
         if (mmx_wram_r8(s, (uint32_t)(x + OBJ_TYPE)) != 0x48u) {
             mmx_wram_w16(s, (uint32_t)(x + OBJ_ACTIVE), 0u);

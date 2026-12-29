@@ -28,7 +28,7 @@ void armor_part_overlay_update(MmxState *s) {
     overlay_follow_player(s);
 }
 
-void obj_0c98_type_00(MmxState *s) {
+void shot_effect_trail(MmxState *s) {
     uint8_t part = mmx_dp_r8(s, OBJ_PARAM);
     if (overlay_begin(s)) {
         mmx_dp_w8(s, OBJ_ANIM, 0x0Eu);

@@ -166,13 +166,13 @@ void enemy_bee_blader_state_fire_homing(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_SUB_STATE, 0x01u);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
-        enemy_bee_blader_spawn_shot_0d(s);
+        enemy_bee_blader_spawn_bee_blader_missile(s);
         enemy_sound(s, 0x1Eu);
     }
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x34u) - 1u);
     mmx_dp_w8(s, 0x34u, t);
     if (t == 0u) {
-        enemy_bee_blader_spawn_shot_0d(s);
+        enemy_bee_blader_spawn_bee_blader_missile(s);
         enemy_sound(s, 0x1Eu);
         mmx_dp_w8(s, 0x34u, 0x3Cu);
         mmx_dp_w8(s, OBJ_STATE, 0x06u);
@@ -277,7 +277,7 @@ void enemy_bee_blader_crash_fall_2(MmxState *s) {
         object_anim_start(s);
         mmx_wram_w8(s, WRAM_SCRATCH, 0x00u);
         s->y = 0x05u;
-        enemy_bee_blader_spawn_obj_1928_25(s);
+        enemy_bee_blader_spawn_effect_bee_blader_piece(s);
     }
     object_update_visibility_wide(s);
 }
@@ -290,7 +290,7 @@ void enemy_bee_blader_crash_explode(MmxState *s) {
         mmx_wram_w16(s, 0x002Eu, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) - 0x0020u));
         mmx_wram_w8(s, WRAM_SCRATCH + 1u, 0x02u);
         mmx_wram_w8(s, WRAM_SCRATCH, 0x00u);
-        obj_1d08_type_1b_spawn_long(s);
+        trigger_tile_patch_spawn_long(s);
         obj_list_1928_find_free(s);
         if (s->z) {
             uint16_t slot = s->x;
@@ -302,7 +302,7 @@ void enemy_bee_blader_crash_explode(MmxState *s) {
             mmx_wram_w16(s, slot + 0x08u, (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + 0x0010u));
             mmx_wram_w16(s, WRAM_SCRATCH, 0x0006u);
             s->y = 0x0006u;
-            enemy_bee_blader_spawn_obj_1928_25(s);
+            enemy_bee_blader_spawn_effect_bee_blader_piece(s);
         }
         mmx_wram_w16(s, 0x1E5Eu, mmx_dp_r16(s, 0x3Bu));
         mmx_wram_w16(s, 0x1E60u, mmx_dp_r16(s, OBJ_SPRITE_SET));
@@ -335,7 +335,7 @@ void enemy_bee_blader_bob_vertical(MmxState *s) {
     }
 }
 
-void enemy_bee_blader_spawn_shot_0d(MmxState *s) {
+void enemy_bee_blader_spawn_bee_blader_missile(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (s->z) {
         uint16_t slot = s->x;
@@ -392,7 +392,7 @@ void enemy_bee_blader_crush_player(MmxState *s) {
     player_take_damage(s);
 }
 
-void enemy_bee_blader_spawn_obj_1928_25(MmxState *s) {
+void enemy_bee_blader_spawn_effect_bee_blader_piece(MmxState *s) {
     int16_t y = (int16_t)(int8_t)(s->y & 0xFFu);
     for (;;) {
         obj_list_1928_find_free(s);

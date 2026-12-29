@@ -949,7 +949,7 @@ void boss_armored_armadillo(MmxState *s) {
     }
 }
 
-void enemy_shot_type_04(MmxState *s) {
+void enemy_shot_armored_armadillo(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w8(s, 0x28u, 0x01u);

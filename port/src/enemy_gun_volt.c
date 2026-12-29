@@ -92,7 +92,7 @@ void enemy_gun_volt_state_idle(MmxState *s) {
 void enemy_gun_volt_state_fire_shot(MmxState *s) {
     uint8_t flags = enemy_gun_volt_take_frame_flags(s);
     if ((flags & 0x7Fu) != 0u) {
-        enemy_gun_volt_spawn_shot_0e(s);
+        enemy_gun_volt_spawn_gun_volt_missile(s);
         enemy_sound(s, 0x1Eu);
     }
     if ((flags & 0x80u) != 0u && (dp_dec8(s, 0x35u) & 0x80u) != 0u) {
@@ -105,16 +105,16 @@ void enemy_gun_volt_state_fire_burst(MmxState *s) {
     if ((flags & 0x7Fu) != 0u) {
         enemy_sound(s, 0x44u);
         mmx_wram_w16(s, WRAM_SCRATCH, 0xFFEFu);
-        enemy_gun_volt_spawn_shot_0e_at(s);
+        enemy_gun_volt_spawn_gun_volt_missile_at(s);
         mmx_wram_w16(s, WRAM_SCRATCH, 0x0000u);
-        enemy_gun_volt_spawn_shot_0e_at(s);
+        enemy_gun_volt_spawn_gun_volt_missile_at(s);
     }
     if ((flags & 0x80u) != 0u) {
         enemy_gun_volt_return_to_idle(s);
     }
 }
 
-void enemy_gun_volt_spawn_shot_0e(MmxState *s) {
+void enemy_gun_volt_spawn_gun_volt_missile(MmxState *s) {
     uint8_t pick = (uint8_t)(mmx_dp_r8(s, 0x36u) * 2u + mmx_dp_r8(s, 0x35u));
     uint8_t offset = enemy_data_r8(s, (uint16_t)(0xCDF6u + pick));
     enemy_shot_table_find_free(s);
@@ -129,7 +129,7 @@ void enemy_gun_volt_spawn_shot_0e(MmxState *s) {
     mmx_wram_w16(s, slot + 0x08u, (uint16_t)(enemy_data_r16(s, (uint16_t)(0xCE0Eu + offset)) + mmx_dp_r16(s, OBJ_Y_POS)));
 }
 
-void enemy_gun_volt_spawn_shot_0e_at(MmxState *s) {
+void enemy_gun_volt_spawn_gun_volt_missile_at(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;

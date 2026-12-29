@@ -1,6 +1,6 @@
 #include "mmx_routines.h"
 
-static void obj_1928_2e_spawn_child(MmxState *s, uint8_t param) {
+static void effect_light_window_spawn_child(MmxState *s, uint8_t param) {
     mmx_wram_w8(s, WRAM_SCRATCH + 0u, param);
     obj_list_1928_find_free(s);
     if (s->z) {
@@ -12,24 +12,24 @@ static void obj_1928_2e_spawn_child(MmxState *s, uint8_t param) {
     }
 }
 
-void obj_1928_2e_beam_tier_1(MmxState *s) {
-    obj_1928_2e_spawn_child(s, 0x04u);
+void effect_light_window_beam_tier_1(MmxState *s) {
+    effect_light_window_spawn_child(s, 0x04u);
 }
 
-void obj_1928_2e_beam_tier_2(MmxState *s) {
-    obj_1928_2e_spawn_child(s, 0x06u);
+void effect_light_window_beam_tier_2(MmxState *s) {
+    effect_light_window_spawn_child(s, 0x06u);
 }
 
-void obj_1928_2e_beam_tier_3(MmxState *s) {
-    obj_1928_2e_spawn_child(s, 0x08u);
+void effect_light_window_beam_tier_3(MmxState *s) {
+    effect_light_window_spawn_child(s, 0x08u);
 }
 
-void obj_1928_2e_beam_close_parent(MmxState *s) {
+void effect_light_window_beam_close_parent(MmxState *s) {
     uint16_t child = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     mmx_wram_w8(s, (uint32_t)(child + OBJ_STATE), 0x06u);
 }
 
-void obj_1928_2e_clear_window(MmxState *s) {
+void effect_light_window_clear_window(MmxState *s) {
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x17u);
     mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x00u);
     mmx_wram_w8(s, WRAM_CGWSEL_SHADOW, 0x00u);
@@ -49,7 +49,7 @@ void obj_1928_2e_clear_window(MmxState *s) {
     mmx_wram_w8(s, 0x1F2Cu, (uint8_t)(mmx_wram_r8(s, 0x1F2Cu) & (uint8_t)~mmx_dp_r8(s, 0x10u)));
 }
 
-void obj_1928_2e_state_init(MmxState *s) {
+void effect_light_window_state_init(MmxState *s) {
     obj_list_1928_collect_same_type(s);
     uint8_t cnt = (uint8_t)(s->y & 0xFFu);
     if (cnt != 0u) {
@@ -88,7 +88,7 @@ void obj_1928_2e_state_init(MmxState *s) {
     mmx_reg_w8(s, HW_WOBJLOG, 0x00u);
 }
 
-void obj_1928_2e_state_setup_layers(MmxState *s) {
+void effect_light_window_state_setup_layers(MmxState *s) {
     mmx_dp_w8(s, OBJ_STATE, 0x04u);
     mmx_wram_w8(s, WRAM_MAIN_SCREEN_LAYERS, 0x13u);
     mmx_wram_w8(s, WRAM_SUB_SCREEN_LAYERS, 0x10u);
@@ -96,23 +96,23 @@ void obj_1928_2e_state_setup_layers(MmxState *s) {
     mmx_wram_w8(s, WRAM_CGADSUB_SHADOW, 0x41u);
 }
 
-void obj_1928_2e_state_active(MmxState *s) {
+void effect_light_window_state_active(MmxState *s) {
     uint8_t x = mmx_dp_r8(s, OBJ_PARAM);
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     uint16_t lo = mmx_rom_r16(s, s->db, (uint16_t)(0xE241u + x));
     uint16_t hi = mmx_rom_r16(s, s->db, (uint16_t)(0xE24Du + x));
     if (px < lo || px >= hi) {
-        obj_1928_2e_clear_window(s);
+        effect_light_window_clear_window(s);
         object_delete(s);
     }
 }
 
-void obj_1928_2e_state_delete(MmxState *s) {
-    obj_1928_2e_clear_window(s);
+void effect_light_window_state_delete(MmxState *s) {
+    effect_light_window_clear_window(s);
     object_delete_keep_record(s);
 }
 
-void obj_1928_2e_build_window_hdma(MmxState *s) {
+void effect_light_window_build_window_hdma(MmxState *s) {
     uint16_t x = (mmx_dp_r8(s, 0x10u) & 0x40u) ? 0x00u : 0x16u;
     uint16_t y = (mmx_dp_r8(s, 0x10u) & 0x40u) ? 0x0Bu : 0x21u;
     uint16_t left = (uint16_t)(mmx_wram_r16(s, WRAM_SCRATCH + 4u) - mmx_wram_r16(s, WRAM_OBJ_CAMERA_X));
@@ -200,7 +200,7 @@ void obj_1928_2e_build_window_hdma(MmxState *s) {
     mmx_wram_w8(s, 0x0B22u + y, 0x00u);
 }
 
-void obj_1928_2e_find_player_band(MmxState *s) {
+void effect_light_window_find_player_band(MmxState *s) {
     uint16_t py = mmx_wram_r16(s, WRAM_PLAYER_Y_POS);
     uint8_t x = 0u;
     while (x != 0x0Au) {
@@ -213,7 +213,7 @@ void obj_1928_2e_find_player_band(MmxState *s) {
     s->x = (uint16_t)((s->x & 0xFF00u) | x);
 }
 
-void obj_1928_type_2e(MmxState *s) {
+void effect_light_window(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_PARAM) & 0x80u) {
         if (mmx_wram_r16(s, WRAM_PLAYER_X_POS) >= 0x0400u) {
             return;
@@ -224,26 +224,26 @@ void obj_1928_type_2e(MmxState *s) {
         }
         uint8_t prev = mmx_dp_r8(s, OBJ_X_SUB);
         mmx_dp_w8(s, OBJ_X_POS, prev);
-        obj_1928_2e_find_player_band(s);
+        effect_light_window_find_player_band(s);
         uint8_t band = (uint8_t)(s->x & 0xFFu);
         if (band != prev) {
             switch (band) {
-                case 0x00u: obj_1928_2e_beam_close_parent(s); break;
-                case 0x02u: obj_1928_2e_beam_tier_1(s); break;
-                case 0x04u: obj_1928_2e_beam_close_parent(s); break;
-                case 0x06u: obj_1928_2e_beam_tier_2(s); break;
-                case 0x08u: obj_1928_2e_beam_close_parent(s); break;
-                case 0x0Au: obj_1928_2e_beam_tier_3(s); break;
+                case 0x00u: effect_light_window_beam_close_parent(s); break;
+                case 0x02u: effect_light_window_beam_tier_1(s); break;
+                case 0x04u: effect_light_window_beam_close_parent(s); break;
+                case 0x06u: effect_light_window_beam_tier_2(s); break;
+                case 0x08u: effect_light_window_beam_close_parent(s); break;
+                case 0x0Au: effect_light_window_beam_tier_3(s); break;
                 default: break;
             }
         }
         return;
     }
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: obj_1928_2e_state_init(s); break;
-        case 0x02u: obj_1928_2e_state_setup_layers(s); break;
-        case 0x04u: obj_1928_2e_state_active(s); break;
-        case 0x06u: obj_1928_2e_state_delete(s); break;
+        case 0x00u: effect_light_window_state_init(s); break;
+        case 0x02u: effect_light_window_state_setup_layers(s); break;
+        case 0x04u: effect_light_window_state_active(s); break;
+        case 0x06u: effect_light_window_state_delete(s); break;
         default: break;
     }
     if (mmx_dp_r8(s, OBJ_ACTIVE) == 0u) {
@@ -254,10 +254,10 @@ void obj_1928_type_2e(MmxState *s) {
     mmx_wram_w16(s, WRAM_SCRATCH + 2u, mmx_rom_r16(s, s->db, (uint16_t)(0xE21Du + p)));
     mmx_wram_w16(s, WRAM_SCRATCH + 4u, mmx_rom_r16(s, s->db, (uint16_t)(0xE229u + p)));
     mmx_wram_w16(s, WRAM_SCRATCH + 6u, mmx_rom_r16(s, s->db, (uint16_t)(0xE235u + p)));
-    obj_1928_2e_build_window_hdma(s);
+    effect_light_window_build_window_hdma(s);
 }
 
-void obj_1928_type_34(MmxState *s) {
+void effect_kuwanger_afterimage(MmxState *s) {
     uint16_t parent = mmx_dp_r16(s, OBJ_SPAWN_FLAG_ADDR);
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
@@ -289,7 +289,7 @@ void obj_1928_type_34(MmxState *s) {
     }
 }
 
-void obj_1928_36_state_active(MmxState *s) {
+void effect_fire_plume_base_state_active(MmxState *s) {
     uint8_t t = (uint8_t)(mmx_dp_r8(s, 0x03u) - 1u);
     mmx_dp_w8(s, 0x03u, t);
     if (t == 0u) {
@@ -300,7 +300,7 @@ void obj_1928_36_state_active(MmxState *s) {
     }
 }
 
-void obj_1928_type_36(MmxState *s) {
+void effect_fire_plume_base(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         uint8_t y = (uint8_t)(mmx_dp_r8(s, OBJ_PARAM) << 2);
@@ -315,11 +315,11 @@ void obj_1928_type_36(MmxState *s) {
         return;
     }
     if (mmx_dp_r8(s, OBJ_SUB_STATE) == 0x00u) {
-        obj_1928_36_state_active(s);
+        effect_fire_plume_base_state_active(s);
     }
 }
 
-void obj_1928_38_spawn_spark(MmxState *s) {
+void effect_smoke_emitter_spawn_spark(MmxState *s) {
     obj_list_1928_find_free(s);
     if (!s->z) {
         return;
@@ -343,7 +343,7 @@ void obj_1928_38_spawn_spark(MmxState *s) {
     mmx_wram_w16(s, (uint32_t)(slot + OBJ_Y_POS), (uint16_t)(mmx_dp_r16(s, OBJ_Y_POS) + dy));
 }
 
-void obj_1928_38_state_emit(MmxState *s) {
+void effect_smoke_emitter_state_emit(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_SPAWN_FLAG_ADDR) != 0u) {
         uint16_t g = (uint16_t)(mmx_dp_r16(s, OBJ_GRAVITY) - 1u);
         mmx_dp_w16(s, OBJ_GRAVITY, g);
@@ -354,7 +354,7 @@ void obj_1928_38_state_emit(MmxState *s) {
             mmx_dp_w8(s, 0x03u, t);
             if (t == 0u) {
                 mmx_dp_w8(s, 0x03u, 0x08u);
-                obj_1928_38_spawn_spark(s);
+                effect_smoke_emitter_spawn_spark(s);
             }
         }
     }
@@ -366,7 +366,7 @@ void obj_1928_38_state_emit(MmxState *s) {
     }
 }
 
-void obj_1928_38_state_follow_parent(MmxState *s) {
+void effect_smoke_emitter_state_follow_parent(MmxState *s) {
     object_anim_advance(s);
     object_update_visibility(s);
     uint16_t parent = mmx_dp_r16(s, OBJ_GRAVITY);
@@ -375,7 +375,7 @@ void obj_1928_38_state_follow_parent(MmxState *s) {
     }
 }
 
-void obj_1928_type_38(MmxState *s) {
+void effect_smoke_emitter(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         if (mmx_dp_r8(s, OBJ_SUB_STATE) != 0x02u) {
@@ -395,13 +395,13 @@ void obj_1928_type_38(MmxState *s) {
         return;
     }
     switch (mmx_dp_r8(s, OBJ_SUB_STATE)) {
-        case 0x00u: obj_1928_38_state_emit(s); break;
-        case 0x02u: obj_1928_38_state_follow_parent(s); break;
+        case 0x00u: effect_smoke_emitter_state_emit(s); break;
+        case 0x02u: effect_smoke_emitter_state_follow_parent(s); break;
         default: break;
     }
 }
 
-void obj_1928_type_39(MmxState *s) {
+void effect_smoke(MmxState *s) {
     if (mmx_dp_r8(s, OBJ_STATE) == 0u) {
         mmx_dp_w8(s, OBJ_STATE, 0x01u);
         mmx_dp_w8(s, 0x18u, 0x00u);
@@ -451,7 +451,7 @@ void obj_1928_type_39(MmxState *s) {
     object_update_visibility(s);
 }
 
-void obj_1928_3a_state_init(MmxState *s) {
+void effect_screen_darkness_state_init(MmxState *s) {
     mmx_wram_w8(s, 0x00C6u, 0x00u);
     mmx_reg_w8(s, HW_W12SEL, 0x00u);
     mmx_wram_w8(s, 0x00C7u, 0x00u);
@@ -489,7 +489,7 @@ void obj_1928_3a_state_init(MmxState *s) {
     mmx_dp_w16(s, OBJ_Y_SPEED, mmx_rom_r16(s, s->db, (uint16_t)(0xE40Cu + x)));
 }
 
-void obj_1928_3a_state_check_zone(MmxState *s) {
+void effect_screen_darkness_state_check_zone(MmxState *s) {
     uint16_t px = mmx_wram_r16(s, WRAM_PLAYER_X_POS);
     if ((int16_t)(px - mmx_dp_r16(s, OBJ_X_SPEED)) >= 0 && (int16_t)(px - mmx_dp_r16(s, OBJ_Y_SPEED)) < 0) {
         if (mmx_dp_r8(s, OBJ_SPRITE_LIST) == 0u) {
@@ -504,7 +504,7 @@ void obj_1928_3a_state_check_zone(MmxState *s) {
     }
 }
 
-void obj_1928_3a_state_fade_in(MmxState *s) {
+void effect_screen_darkness_state_fade_in(MmxState *s) {
     uint8_t g = (uint8_t)(mmx_dp_r8(s, OBJ_GRAVITY) - 1u);
     mmx_dp_w8(s, OBJ_GRAVITY, g);
     if (g != 0u) {
@@ -530,7 +530,7 @@ void obj_1928_3a_state_fade_in(MmxState *s) {
     mmx_dp_w8(s, OBJ_GRAVITY, 0x02u);
 }
 
-void obj_1928_3a_state_fade_out(MmxState *s) {
+void effect_screen_darkness_state_fade_out(MmxState *s) {
     uint8_t g = (uint8_t)(mmx_dp_r8(s, OBJ_GRAVITY) - 1u);
     mmx_dp_w8(s, OBJ_GRAVITY, g);
     if (g != 0u) {
@@ -557,7 +557,7 @@ void obj_1928_3a_state_fade_out(MmxState *s) {
     mmx_dp_w8(s, OBJ_GRAVITY, 0x02u);
 }
 
-void obj_1928_3a_state_hold(MmxState *s) {
+void effect_screen_darkness_state_hold(MmxState *s) {
     if (mmx_dp_r8(s, 0x10u) == 0u) {
         dp_dec8(s, OBJ_GRAVITY);
     }
@@ -584,7 +584,7 @@ void obj_1928_3a_state_hold(MmxState *s) {
     }
 }
 
-void obj_1928_3a_state_clear_tint(MmxState *s) {
+void effect_screen_darkness_state_clear_tint(MmxState *s) {
     uint8_t cur = mmx_dp_r8(s, OBJ_X_ACCEL);
     if (cur != 0u) {
         cur = (uint8_t)(cur - 1u);
@@ -595,14 +595,14 @@ void obj_1928_3a_state_clear_tint(MmxState *s) {
     }
 }
 
-void obj_1928_type_3a(MmxState *s) {
+void effect_screen_darkness(MmxState *s) {
     switch (mmx_dp_r8(s, OBJ_STATE)) {
-        case 0x00u: obj_1928_3a_state_init(s); break;
-        case 0x02u: obj_1928_3a_state_check_zone(s); break;
-        case 0x04u: obj_1928_3a_state_fade_in(s); break;
-        case 0x06u: obj_1928_3a_state_fade_out(s); break;
-        case 0x08u: obj_1928_3a_state_hold(s); break;
-        case 0x0Au: obj_1928_3a_state_clear_tint(s); break;
+        case 0x00u: effect_screen_darkness_state_init(s); break;
+        case 0x02u: effect_screen_darkness_state_check_zone(s); break;
+        case 0x04u: effect_screen_darkness_state_fade_in(s); break;
+        case 0x06u: effect_screen_darkness_state_fade_out(s); break;
+        case 0x08u: effect_screen_darkness_state_hold(s); break;
+        case 0x0Au: effect_screen_darkness_state_clear_tint(s); break;
         default: break;
     }
     if ((mmx_wram_r8(s, WRAM_PLAYER_HEALTH) & 0x7Fu) == 0u) {

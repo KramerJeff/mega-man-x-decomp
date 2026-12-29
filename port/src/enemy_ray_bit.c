@@ -112,7 +112,7 @@ void enemy_ray_bit_state_jump(MmxState *s) {
 
 void enemy_ray_bit_state_fire(MmxState *s) {
     if (mmx_dp_r8(s, SHOT_FIRED) == 0u && mmx_dp_r8(s, OBJ_ANIM_FLAGS) == 0x01u) {
-        enemy_ray_bit_spawn_shot_22(s);
+        enemy_ray_bit_spawn_ray_bit_shot(s);
         mmx_dp_w8(s, SHOT_FIRED, 0x01u);
     }
     if (enemy_anim_ended(s)) {
@@ -162,7 +162,7 @@ void enemy_ray_bit_roll_action(MmxState *s) {
     mmx_dp_w8(s, LEAPS, 0x00u);
 }
 
-void enemy_ray_bit_spawn_shot_22(MmxState *s) {
+void enemy_ray_bit_spawn_ray_bit_shot(MmxState *s) {
     enemy_shot_table_find_free(s);
     if (!s->z) {
         return;
